@@ -51,7 +51,8 @@ flowchart TD
 ### Quién interviene y cómo reconoces el resultado
 
 Actúan la persona responsable, el coordinador y, para instalación o cuentas, un
-administrador. `/setup` y `/doctor` son los comandos principales; las herramientas
+administrador. `/setup` y `/doctor` son los comandos principales; `/work-context`
+muestra las guías y piezas aplicables al proyecto. Las herramientas
 son la lectura y escritura de configuración del proyecto. Si eliges cobertura de
 pruebas, `unit-tests` aplica los criterios acordados.
 
@@ -206,7 +207,7 @@ el principio; no significa escribir al final una prueba que siempre confirme el 
 Después, `adversarial-review` organiza la revisión. Puede comparar el cambio con lo
 acordado y buscar errores de funcionamiento; añade miradas de seguridad o rendimiento
 cuando corresponden. El agente revisor (`reviewer`) devuelve hallazgos. El implementador
-corrige los que se confirman. El plugin reabre las tareas afectadas por gaps Critical o Important, o marca **Completada** una tarea con veredicto limpio y todos sus criterios verificados. La traza conserva los intentos anteriores.
+corrige los que se confirman y explica con evidencia por qué descarta uno equivocado. El plugin reabre las tareas afectadas por gaps Critical o Important, o marca **Completada** una tarea con veredicto limpio y todos sus criterios verificados. La traza conserva los intentos anteriores.
 
 QA (`qa`) ejecuta las pruebas aplicables y prepara su informe. La skill `unit-tests`
 utiliza el runner y el umbral del proyecto. Un runner es el programa que ejecuta
@@ -228,7 +229,9 @@ de que se publique un comentario no cambia el resultado de una prueba fallida.
 ### Qué pedir y qué ocurre si algo falla
 
 Pide el informe, los casos ejecutados y los que no se pudieron comprobar. Una respuesta
-«todos los tests pasan» debe identificar qué ejecución lo demuestra. Si el ciclo de
+«todos los tests pasan» debe identificar qué ejecución lo demuestra. Un tiempo
+de espera agotado al preparar una prueba no demuestra que falle una regla de negocio:
+pregunta qué parte no llegó a comprobarse. Si el ciclo de
 corrección acumula tres resultados rojos de QA, el método pide una depuración de causa
 raíz con `debug-root-cause` antes de decidir cómo seguir. El problema se explica;
 no se reduce un umbral para declarar éxito.
@@ -276,7 +279,8 @@ resuelto de una función que nunca se aprobó.
 
 `/retro` ayuda a revisar qué se aprendió. Si se propone guardar conocimiento técnico,
 `knowledge-curator` decide si merece aprobarse. Una nota de un asistente no se convierte
-en una norma permanente sin esa revisión. Las métricas que falten se indican como
+en una norma permanente sin esa revisión. El conocimiento aprobado solo llega a un
+servicio externo si el proyecto ha activado esa publicación. Las métricas que falten se indican como
 «sin medida»; una espera larga no se presenta como esfuerzo de programación medido.
 
 ## W-06. Resolver un cambio pequeño sin inventar una iniciativa enorme
@@ -343,6 +347,7 @@ flowchart TD
 |---|---|---|
 | «¿Qué iniciativas conviene priorizar?» | `/pm-backlog` | Comparación de propuestas y criterios, sin cambiar prioridades a escondidas |
 | «¿Cómo va el conjunto del roadmap?» | `/roadmap-status`, con `roadmap-dashboard` | Resumen de los registros locales; panel adicional si está disponible |
+| «Quiero verlo como un tablero» | `/plugin-catalog --serve`, con `plugin-panel` | Consola local con planes y kanban a partir de los mismos registros |
 | «Necesito un resumen para dirección» | `/roadmap-brief` | Breve explicativo en un formato disponible, con fecha y datos ausentes visibles |
 | «¿Qué se gastó frente a lo estimado?» | `/roadmap-status --metrics` | Comparación con la procedencia y cobertura de las medidas |
 | «Consulta el tablero externo ahora» | `/roadmap-live` y adaptador compatible | Estado remoto consultado en ese momento; no una promesa de refresco continuo |
@@ -351,7 +356,8 @@ flowchart TD
 
 Las consultas locales no necesitan conexión a Jira. Una consulta remota requiere
 una herramienta disponible con permiso de lectura. Si el resultado está desactualizado,
-pide qué fecha y qué fuente utiliza. Si no hay medición de coste, «sin dato» no significa
+pide qué fecha y qué fuente utiliza. Una tarea en curso no demuestra que haya un
+asistente trabajando en este momento. Si no hay medición de coste, «sin dato» no significa
 «coste cero». Si hay varias iniciativas, indica cuál quieres retomar.
 
 La [referencia técnica del ciclo](../reference/core-workflows.md) describe los archivos,

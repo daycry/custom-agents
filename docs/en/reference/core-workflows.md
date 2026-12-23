@@ -1,175 +1,202 @@
-> Advanced reference. Start with the [plain-language handbook](../CUSTOMIZATION.md). This chapter preserves implementation contracts and configuration details.
+> Advanced reference. Start with the [step-by-step handbook](../CUSTOMIZATION.md). This chapter keeps the implementation and configuration contracts.
 
 # 2. Detailed core workflows
 
 **English** · [Español](../../reference/core-workflows.md)
 
-Skills listed below are selected when relevant, not all preloaded. Agent invocation
-uses the runtime's actual native IDs. Each workflow retains local artifact ownership.
+Each workflow states who starts it, who acts, what it needs and what it leaves behind.
+Skills are activated according to the work; a list of applicable skills does not mean
+preloading them all. Agents are dispatched with the runtime's actual IDs.
 
-## W-01. Set up a project
+## W-01. Prepare a project
 
-**Trigger:** a team starts using the product in a repository. **Commands:** `/setup`
-and `/doctor`. **Actor:** the command's current thread; no extra onboarding agent.
-**Skills:** `rates-verify` and `unit-tests` when selected. **Tools:** local file access,
-plus official pricing reads when requested.
+**Trigger:** someone in charge wants to start using the product in a repository.
+**Commands:** `/setup`, and `/doctor` for the diagnosis before or after.
+**Agent:** the thread running the command; no extra onboarding agent is needed.
+**Skills:** `rates-verify` and `unit-tests` if the user chooses their options.
+**Tools:** local reads and writes; official pricing sources when requested.
 
-| Step | Actor/action | Input | Output/gate |
+| Step | Actor and action | Input/configuration | Output or gate |
 |---|---|---|---|
-| 1 | Orchestrator identifies root, runtime and installation | Explicit project | Correct scope, without cross-project settings |
-| 2 | Doctor reviews existing setup | Bundle and project config | Read-only diagnostic and fixes |
-| 3 | User confirms financial parameters | Rate, working day, supervision | `rates.json`, with unverified prices labeled |
-| 4 | User chooses external functions or none | Tracking/documentation/other | `integrations.json` bindings or empty list |
-| 5 | Adapter defines preferences | Destination, granularity, permission, states | Provider settings; credentials outside Git |
-| 6 | User chooses discipline and principles | TDD, worktrees, delegation, constitution | `dev.json` and optional constitution |
-| 7 | Orchestrator presents observability/model options | Setup/runtime options | Only accepted changes |
-| 8 | Router and doctor validate configuration | Written declarations | Valid config; connectivity remains separately unverified |
+| 1 | Orchestrator identifies the project and installation | Explicit root and runtime | Correct scope; no configuration taken from another project |
+| 2 | `/doctor` reviews what exists if it was already configured | Bundle and the project's `.claude/` | Report of problems and actions; does not reconfigure by itself |
+| 3 | User confirms financial parameters | Rates template and hourly rate/working day/supervision | `.claude/rates.json`; unverified prices are flagged |
+| 4 | User chooses external functions, or none | Tracking, documentation or other functions | `.claude/integrations.json` with bindings or an empty list |
+| 5 | Adapter defines its preferences, without publishing | Destination, granularity, permissions, statuses | Provider settings; credentials outside Git |
+| 6 | User chooses discipline and permanent criteria | TDD, worktrees, subagents, constitution | `.claude/dev.json`, and a constitution if approved |
+| 7 | Orchestrator shows observability/model options | Setup and runtime options | Only accepted choices are changed |
+| 8 | The configuration is validated and summarized | Integration router and doctor | Configured; connectivity and permissions stay unverified until checked |
 
-Example: “Configure local work, TDD and coverage; do not connect external services yet.”
-This does not create accounts, issues, pages or MCP servers. Invalid existing settings
-are reviewed, not discarded to restart onboarding.
+**Example request:** "Configure this project for local work, TDD and coverage; do not
+connect external tools for now". The result includes no accounts, publications, new remote
+tasks or automatically installed MCP servers. A corrupt configuration is reviewed; it is
+not deleted to ask everything again.
 
-## W-02. Turn an idea into a product decision
+## W-02. From an idea to a product decision
 
-**Command:** `/pm-cycle <objective>`. **Agents:** optional analyst, evaluator, optional
-architect after go. **Skills:** research-first for alternatives, code-health for debt
-evidence, rates-verify as needed, stack/memory context on demand. **Tools:** repository
-reads, estimation/meter scripts, document writes and official research when relevant.
+**Trigger:** "We need request approval; prepare the proposal".
+**Command:** `/pm-cycle <objective>`.
+**Agents:** optional analyst, evaluator and optional architect after the go.
+**Skills:** `research-first` when a solution is compared; `code-health` for evidence of
+debt; `rates-verify` when needed. Stack context and memory on demand.
+**Tools:** repository search and reads, estimation/measurement scripts, document writes;
+official browsing when research is needed.
 
-| Step | Owner | Work/artifact | Decision/handoff |
+| Step | Owner | Work and artifact | Decision/handoff |
 |---|---|---|---|
-| 1 | Orchestrator | Reuse/create initiative folder | Avoid duplicate initiatives |
-| 2 | Analyst if ambiguous | Clarify users, permissions, scope, exclusions, acceptance | Verifiable spec reviewed with user |
-| 3 | Evaluator | Inspect code and estimate effort, cost, tokens, complexity, risks | Evaluation in review, estimates labeled |
-| 4 | User | Go, revise or no-go | Approved spec/completed evaluation, iteration or traced cancellation |
-| 5 | Architect if requested | Compare options; user chooses | Approved design and linked decision |
-| 6 | Orchestrator | Summarize and offer dev-cycle on the same folder | PM cycle ends without automatic implementation |
+| 1 | Orchestrator | Reuses or creates the initiative folder | Does not duplicate an existing initiative |
+| 2 | Analyst, if there is ambiguity | Clarifies users, permissions, scope, exclusions and criteria; produces the spec | User reviews verifiable requirements |
+| 3 | Evaluator | Reads code and requirements; evaluates effort, cost, tokens, complexity and risks | `evaluation.md` in review; estimated figures identified |
+| 4 | User | Decides go, revise or no-go | Approved spec/completed evaluation, iteration or recorded cancellation |
+| 5 | Architect, if a design is chosen | Compares options and their consequences; user chooses | Approved `design.md` and linked decision |
+| 6 | Orchestrator | Summarizes the decision and offers `/dev-cycle` on the same folder | The PM cycle ends here; it does not implement automatically |
 
-For request approval, clarify who may approve, repeat decisions, audit retention and
-rejection validation. A vague “approval screen” is not sufficient acceptance.
-An external container is optional and needs a compatible `plan.container` adapter;
-this stage does not bulk-create development tasks. Documentation projection does
-not replace go/no-go.
+For the example, the spec must clarify who can approve, what happens to a request that is
+already resolved, what audit trail is kept and how a rejection without a reason is checked.
+"Approval screen" is not enough as an acceptance criterion.
+
+**Integrations:** an external container is prepared only if the user asks for it and an
+adapter compatible with `plan.container` exists. The tasks are not all created during the
+evaluation. `docs.changed` can project approved documentation according to the binding and
+its policy; it does not replace the go/no-go gate.
 
 ## W-03. Select capabilities and plan
 
-**Commands:** `/work-context` and `/dev-cycle <initiative>`. **Agent:** planner, using
-the chosen design. **Skills:** relevant stack-practices, backend-practices,
-frontend-quality, delivery-practices, api-contract, dependency-upgrade, research-first;
-roadmap-dashboard for portfolio data. **Tools:** manifests, inventory and ledger scripts.
+**Trigger:** running an initiative is approved.
+**Commands:** `/work-context` to get to know the project; `/dev-cycle <initiative>` to go
+through the cycle. An already approved spec/evaluation is reused.
+**Agent:** planner, with the chosen design when there is one.
+**Skills:** `stack-practices`, `backend-practices`, `frontend-quality`,
+`delivery-practices`, `api-contract`, `dependency-upgrade` or `research-first`,
+depending on the manifests and the objective; `roadmap-dashboard` for portfolio data.
 
-| Step | Component | Work | Output/check |
+| Step | Component | Concrete work | Output and check |
 |---|---|---|---|
-| 1 | Shared context | Inspect manifests, versions and task area | Applicable capability IDs and provenance |
-| 2 | Project-pieces | Inventory declared agents, skills, personas, tools, MCP | Extension references, not availability proof |
-| 3 | Planner | Split acceptance into phases/tasks | Plan and canonical ledger in the initiative folder |
-| 4 | Planner | Set description, type, files, criteria and verification | Concrete testable scope and labeled estimates |
-| 5 | Planner | Record selected capability/extension IDs and scenarios | Shared contract for implementation, review and QA |
-| 6 | Ledger scripts | Validate structure | Ledger-lint without errors |
-| 7 | User/orchestrator | Review the execution plan | Approved scope/dependencies |
-| 8 | Optional adapter | Handle plan.created/plan.export | Preview of remote task/phase objects before authorized creation |
+| 1 | Shared context | Inspects manifests/versions and the task area | IDs and provenance of relevant capabilities |
+| 2 | `project-pieces.py` | Inventories declared agents, skills, personas, tools and MCP | Extension references; availability still unverified |
+| 3 | Planner | Turns criteria into phases and `T-XX` tasks | `improvement-plan.md` and `tasks.md` in the same folder |
+| 4 | Planner | Sets description, type, files, acceptance and verification per task | Concrete, checkable scope; estimates identified |
+| 5 | Planner | Records the chosen capabilities/extensions and scenarios | Implementer, reviewer and QA share the same contract |
+| 6 | Ledger scripts | Validate the structure and consistency of the plan | `ledger-lint.py` without errors before execution |
+| 7 | User/orchestrator | Reviews the plan and its dependencies | The work to be executed is approved |
+| 8 | Optional adapter | Receives `plan.created`/`plan.export` | Preview of task/phase and destination; creation only when authorized |
 
-The example can split foundation, experience and verification phases. Every task keeps
-its acceptance even if the remote board has only one card per phase.
+Example breakdown: Phase 1, permissions and model; Phase 2, API and UI; Phase 3,
+verification and documentation. Each task keeps its acceptance criteria even if you choose
+one remote issue per phase. The external tool does not reduce that detail in the ledger.
 
-## W-04. Implement, review and verify a task
+## W-04. Implement, review and check a task
 
-**Command:** dev-cycle. **Agents:** implementer, independent reviewers and QA.
-**Skills:** selected stack methods, TDD when enabled, adversarial-review, unit-tests,
-debug-root-cause when needed. **Tools:** editor, shell, official test runner, ledger,
-meter/gate scripts and Playwright where UI E2E applies.
+**Trigger:** approved plan and a task ready to start.
+**Command:** `/dev-cycle` coordinates; review and QA are not run as if they were the same role.
+**Agents:** implementer, independent reviewers and qa.
+**Skills:** `tdd` when enabled; the selected stack guides; `adversarial-review`,
+`unit-tests` and `debug-root-cause` when applicable.
+**Tools:** editor, shell, the project's official runner, ledger/measurement/gate scripts;
+Playwright for applicable E2E, without inventing visual tests where there is no UI.
 
-| Step | Owner | Action | Evidence/optional event |
+| Step | Owner | Action | Evidence and optional external effect |
 |---|---|---|---|
-| 1 | Orchestrator | Select task and bounded brief; apply normal/lite and delegation choices | Scope, persona, capabilities and extensions |
-| 2 | Implementer | Set in-progress and start measurement | Ledger; task.started |
-| 3 | Implementer/TDD | Observe a real failing test before code when applicable | Case, failure and date; fixture errors do not count |
-| 4 | Implementer | Implement and run declared verification | Observed command/result, files and measurement; task.implemented |
-| 5 | Review skill | Scope gate and lens selection | A conformance, B defects, conditional C security/D performance |
-| 6 | Fresh reviewers | Inspect and report concrete evidence/scenarios | Graded findings; no edits to reviewed code |
-| 7 | Review skill | Arbitrate findings/rebuttals and record attempt | Per-criterion verdict; review.completed or review.gaps |
-| 8 | Implementer | Fix validated findings with dedicated regressions | New reviewable patch; no blind fixes/dismissals |
-| 9 | QA | Execute applicable official checks | Testing artifacts, counts, applicable captures and qa-gate result |
-| 10 | QA | Return actual verdict | task.qa-passed/failed; no independent remote Done |
-| 11 | Orchestrator | Require review without gaps and green QA | Final closure permitted; task.done with evidence |
+| 1 | Orchestrator | Selects a task and a bounded brief; applies normal/lite mode and the chosen delegation | Scope, persona, capabilities and extensions of that task |
+| 2 | Implementer | Opens the measurement with `usage-meter.py start`; the script moves the task to `en-progreso` | `tasks.md`; event `task.started` |
+| 3 | Implementer + TDD skill | Observes a red test before the code when TDD applies | Case, failure and date; a fixture failure does not count as a product red |
+| 4 | Implementer | Implements, runs the declared verification and closes the measurement; the script moves the task to `en-revision` | Actual command and result, files and measurements; `task.implemented` |
+| 5 | Review skill | Checks scope and selects lenses A/B and conditional C/D | Lens A: conformance; B: defects; C: security; D: performance |
+| 6 | Reviewers | Inspect with fresh context and provide scenarios/evidence | Graded findings; they do not edit the code they review |
+| 7 | Review skill | Arbitrates findings and rebuttals and records the attempt; the script marks the task `completado` if it is clean or returns it to `en-progreso` if there are gaps | Verdicts per criterion; `review.completed` or `review.gaps` |
+| 8 | Implementer | Fixes valid findings with a dedicated regression test | New reviewable change; does not dismiss feedback without evidence |
+| 9 | QA | Runs applicable tests and the official runner/gate | `testing/`, count, screenshots if applicable and the result of `qa-gate.py` |
+| 10 | QA | Returns the verdict to the orchestrator | `task.qa-passed` or `task.qa-failed`; does not move to Done by itself |
+| 11 | Orchestrator | Checks review without gaps and green QA; if QA is red, reopens the task | Allows the acceptance to be projected; emits `task.done` with evidence |
 
-Implementation completion is not delivery acceptance. The orchestrator checks both
-verdicts before projecting Done, without inventing ledger states to match board columns.
+The implementer records criteria and evidence, but does not decide final acceptance of the
+delivery. The orchestrator's gate checks both verdicts before projecting Done. The ledger's
+allowed statuses are not extended by hand to imitate every column of an external board.
 
-Correction is bounded. After three red QA attempts, run one root-cause pass with
-reproduction, isolation, tested hypothesis and proposal, then decide whether to continue,
-replan or cancel. Never lower coverage or falsify a gate to close.
+**If something fails:** the correction cycle is bounded. After three red QA results, one
+pass of `debug-root-cause` is run, with reproduction, isolation, a tested hypothesis and a
+proposal. The diagnosis is presented and the user decides whether to continue, replan or
+cancel. Coverage is not lowered and the gate is not falsified in order to close.
 
-External failure preserves local results and reports pending projection. Reconcile an
-uncertain write before retrying. Board trouble does not change QA or require repeating
-already valid checks without a reason.
+**If the integration fails:** the local result is kept and the pending external operation is
+reported. An uncertain creation or comment is not repeated without first finding out whether
+the provider received it. A problem with the board does not turn a red review green, nor does
+it force you to repeat an already valid test without a reason.
 
-## W-05. Close a phase and deliver
+## W-05. Close a phase and deliver the initiative
 
-**Entry:** phase criteria and gates satisfied. **Command:** dev-cycle closure and retro.
-**Agents:** implementer, documenter and knowledge-curator for actual candidates.
-**Skills:** changelog-sync, roadmap-dashboard, opted-in knowledge-services and optional
-to-pdf when requested/available. **Tools:** ledger checks, documentation and approved Git flow.
+**Trigger:** the tasks of a phase have their evidence and required gates.
+**Command:** the closure of `/dev-cycle`; `/retro` for the learning step of the ritual.
+**Agents:** implementer verifies the phase; documenter maintains documentation;
+knowledge-curator judges knowledge proposals when there are any.
+**Skills:** `changelog-sync`, `roadmap-dashboard`, `knowledge-services` only with opt-in;
+`to-pdf` when a document is requested and the module/tool are available.
 
-| Step | Owner | Work | Output/gate |
+| Step | Owner | Work | Result or gate |
 |---|---|---|---|
-| 1 | Implementer/orchestrator | Verify phase and progress | Coherent ledger, no hidden unfinished task |
-| 2 | Implementer | Emit phase.completed | Publishable documents once per revision |
-| 3 | Documenter | Update owning documentation and indexes | Examples match the product |
-| 4 | Changelog-sync | Generate user-facing notes from closed tasks | No invented release scope/version |
-| 5 | Producers/curator | Propose/judge knowledge with evidence | Candidates remain distinct from approved |
-| 6 | Orchestrator | Check branch, own diff and tests | Commits/PR under the approved repository flow |
-| 7 | User/CI | Required delivery review/checks | Push is not CI green or deployment |
-| 8 | Retro | Compare estimate/actual and lessons | Retro/calibration; absent measurements explicit |
-| 9 | Orchestrator | Close only after the ritual | Completed plan/implemented spec under their contracts |
+| 1 | Implementer/orchestrator | Verifies the phase criteria and progress summary | Consistent ledger; no hidden unresolved task |
+| 2 | Implementer | Emits `phase.completed` | Publishable documentation of the phase, once per revision |
+| 3 | Documenter | Updates the documents that own the changes, with tests green | Indexes, guides and examples consistent with the product |
+| 4 | Producers/curator | Propose and judge knowledge with evidence | Candidates separate from approved; no automatic promotion |
+| 5 | Orchestrator | Verifies branch, own changes and tests before Git, and closes the ledger with `roadmap-sync.py --cerrar` | Commits and PR according to the project's approved flow |
+| 6 | User/CI | Delivery review and required checks | A push is not confused with green CI or deployment |
+| 7 | Changelog-sync | Generates notes from the tasks of the closed ledger | User-facing changes; does not invent scope or a version number |
+| 8 | Retro | Compares estimated/actual, failures and decisions | `retro.md` and calibration, with missing data explicit |
+| 9 | Orchestrator | Closes statuses only when `retro-gate.py` opens the gate | Completed plan/implemented spec according to the contract |
 
-Release/deployment has its own authorization and workflow. A PDF request or task closure
-does not authorize a release. Publishing docs does not implicitly attach every PDF.
+Publishing a release and deploying are separate operations, subject to the repository's flow.
+Asking for a PDF or closing tasks does not by itself authorize a release. External publication
+of docs excludes sensitive evidence according to the adapter's policy; attaching a PDF is
+another operation, not an implicit effect.
 
-## W-06. Make a small, defined change
+## W-06. Make a small change through the quick path
 
-**Entry:** quick-implement or dev-cycle quick path. **Agents:** implementer, review and
-QA; documenter when needed. **Skills/tools:** the same implementation/quality checks as
-W-04, retaining the selected TDD policy.
+**Trigger:** a defined, contained change that needs no discovery or design.
+**Entry:** the `quick-implement` skill or the quick path of `/dev-cycle`.
+**Agents:** implementer, review and QA; documenter only when the flow requires it.
+**Skills:** the implementation and quality skills of W-04, without skipping the chosen TDD.
 
-The orchestrator creates a lightweight ledger with one phase, minimal tasks, acceptance
-and verification. It skips extensive PM paperwork, not review or QA. The same evidence
-and optional events apply. Ambiguous or structurally complex work returns to the normal
-cycle rather than using the quick path to avoid required tests.
+The orchestrator creates a lightweight ledger with one phase, minimal tasks, criteria and
+verifications. It skips the extensive spec/evaluation/plan; it keeps adversarial review and
+QA. The same circuit of evidence and external events is used. A change with uncertain
+requirements or several structural decisions goes back to the ordinary cycle. This path is
+not chosen to save a mandatory test.
 
-## W-07. Portfolio, drift and resumption
+## W-07. Consult portfolio and drift, and resume work
 
-| Command | Owner/skill | Inputs/output | Limit |
+| Need and command | Actor/skill | Reads or produces | Limit and next step |
 |---|---|---|---|
-| pm-backlog | PM role, roadmap-dashboard | Evaluations and portfolio priority | Does not silently implement/cancel |
-| roadmap-status | Roadmap-dashboard; optional plugin-panel | Local ledgers, summary/panel | Snapshot, not live process evidence |
-| roadmap-brief | Roadmap-dashboard; optional PDF | Executive summary/budget | Source/date shown; no fabricated metrics |
-| roadmap-status --metrics | Roadmap-dashboard | Estimate versus actual | Wall time is not measured AI effort |
-| roadmap-live | Tracking adapter, task.read | Remote state at query time | No ledger mutation or constant polling claim |
-| spec-drift | Comparison command | Spec, plan, code, evidence | Reports drift, does not silently rewrite approved scope |
-| work-resume | Progress/history compositor | Current ledger, reviews, selected session | History does not override current state |
-| plugin-catalog | Optional plugin-panel/catalog module | Bundle/extensions, conflicts/provenance | Declared is not loaded or connected |
+| `/pm-backlog` | PM role; data from `roadmap-dashboard` | Portfolio evaluations and priorities | Prioritizing neither implements nor silently cancels tasks |
+| `/roadmap-status` | `roadmap-dashboard`, and `plugin-panel` if available | Local ledgers; summary/panel | Local snapshot, not dispatch or live processes |
+| `/roadmap-brief` | `roadmap-dashboard`; optional PDF | Executive summary and budget | Source and date visible; does not invent measurements |
+| `/roadmap-status --metrics` | `roadmap-dashboard` | Estimated versus actual | Missing data stays missing; clock time is not AI effort |
+| `/roadmap-live` | Tracking adapter with `task.read` | Remote status at that moment | Does not modify the ledger or promise constant polling |
+| `/spec-drift` | Comparison command | Spec, plan, code and evidence | Presents deviations; does not rewrite approved scope by itself |
+| `/work-resume` | Progress and history composer | Current ledger, reviews and selected session | History does not replace the current status; an ambiguous selection is clarified |
+| `/plugin-catalog` | `plugin-panel`, optional catalog module | Bundle and extensions, conflicts/provenance; with `--serve`, the local console | Declared does not mean loaded or connected |
 
-Supply the initiative folder or slug when resuming. Recover the current ledger and
-associated decisions, identify unfinished work and continue there. Historical “continue”
-messages do not reactivate cancelled initiatives or create a duplicate plan.
-# Context and consumption across phases
+When resuming, give the initiative's folder or slug. The orchestrator recovers the current
+ledger and the associated decisions, checks what is still open and continues from there. It
+does not create another initiative or reactivate cancelled tasks just because it finds an old
+message saying "continue".
 
-`read-discipline.md` owns source exploration and reuse; `output-discipline.md`
-owns handoff responses and waits. Commands and roles retain complete criteria,
-permissions and gates. Conditional kit references preserve original procedures.
+## Context between phases and consumption
 
-`agent-kits/shared/source-snapshot.py snapshot --project <root> --file <path>`
-emits JSON on stdout; `verify --project <root>` accepts that JSON on stdin.
-`fresh` verifies local project identity and source bytes, not interpretation,
-coverage or approval. Partial, stale, invalid or unavailable receipts require
-relevant sources to be inspected. Producers embed receipts and findings only
-in already permitted artifacts; write guards remain unchanged.
+`read-discipline.md` governs exploration and reuse; `output-discipline.md` governs handoff
+responses and waits. Roles and commands keep full criteria, permissions and gates. The kits'
+conditional references keep the original procedures and are read when their condition is met.
 
-`context-footprint.py --project <root> [--file <path>] [--baseline <relative-path>]`
-compares complete reports with identical path sets. It separates physical bytes,
-LF-normalized characters and a `characters/4` estimate. References are classified
-by path. It does not observe native loading, caching or billing. Actual usage
-remains unknown here and is owned by `usage-meter.py`. Static reductions do not
-establish end-to-end savings. See [TOKEN-EFFICIENCY](../TOKEN-EFFICIENCY.md)
-for limits, statuses and examples.
+`agent-kits/shared/source-snapshot.py snapshot --project <root> --file <path>` emits a JSON
+receipt on stdout. `verify --project <root>` receives it on stdin. `fresh` verifies the bytes
+and the local identity of the project, not the meaning of the finding, its coverage or an
+approval. A `stale`, partial, invalid or missing receipt means going back to the relevant
+sources. The producer inserts receipt and findings only in artifacts that were already
+allowed; write guards do not change.
+
+`context-footprint.py --project <root> [--file <path>] [--baseline <relative-path>]` compares
+exactly the same complete paths. It separates physical bytes, LF-normalized characters and a
+`characters/4` estimate. References are counted separately, by their path. The result does not
+observe native loading, caching or billing: both actual-usage fields are unknown.
+`usage-meter.py` still owns session measurements. A static reduction does not establish
+end-to-end savings. Limits, statuses and examples are in
+[TOKEN-EFFICIENCY](../TOKEN-EFFICIENCY.md).

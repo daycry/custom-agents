@@ -98,19 +98,19 @@ Playwright para E2E aplicable, sin inventar pruebas visuales donde no hay UI.
 | Paso | Dueño | Acción | Evidencia y efecto externo opcional |
 |---|---|---|---|
 | 1 | Orquestador | Selecciona tarea y brief acotado; aplica modo normal/lite y delegación elegida | Scope, persona, capacidades y extensiones de esa tarea |
-| 2 | Implementer | Marca en-progreso y abre medición | `tasks.md`; evento `task.started` |
+| 2 | Implementer | Abre la medición con `usage-meter.py start`; el script pasa la tarea a `en-progreso` | `tasks.md`; evento `task.started` |
 | 3 | Implementer + skill TDD | Observa un test rojo antes del código cuando TDD aplica | Caso, fallo y fecha; no cuenta un fallo del fixture como rojo del producto |
-| 4 | Implementer | Implementa y ejecuta la verificación declarada | Comando y resultado real, archivos y mediciones; `task.implemented` |
+| 4 | Implementer | Implementa, ejecuta la verificación declarada y cierra la medición; el script pasa la tarea a `en-revision` | Comando y resultado real, archivos y mediciones; `task.implemented` |
 | 5 | Skill de revisión | Comprueba scope y selecciona lentes A/B y C/D condicionales | Lente A: conformidad; B: defectos; C: seguridad; D: rendimiento |
 | 6 | Revisores | Inspeccionan con contexto fresco y aportan escenarios/evidencia | Hallazgos graduados; no editan el código que revisan |
-| 7 | Skill de revisión | Arbitra hallazgos y rebates, registra intento | Veredictos por criterio; `review.completed` o `review.gaps` |
+| 7 | Skill de revisión | Arbitra hallazgos y rebates y registra el intento; el script marca la tarea `completado` si está limpia o la devuelve a `en-progreso` si hay gaps | Veredictos por criterio; `review.completed` o `review.gaps` |
 | 8 | Implementer | Corrige hallazgos válidos con regresión dedicada | Nuevo cambio revisable; no descarta feedback sin evidencia |
 | 9 | QA | Ejecuta pruebas aplicables y runner/gate oficial | `testing/`, conteo, capturas si aplica y resultado de `qa-gate.py` |
 | 10 | QA | Devuelve veredicto al orquestador | `task.qa-passed` o `task.qa-failed`; no mueve por sí solo a Done |
-| 11 | Orquestador | Comprueba revisión sin gaps y QA verde | Permite el cierre local; emite `task.done` con evidencia |
+| 11 | Orquestador | Comprueba revisión sin gaps y QA verde; si QA está en rojo, reabre la tarea | Permite proyectar la aceptación; emite `task.done` con evidencia |
 
-El implementer puede terminar su parte y actualizar el ledger según su contrato,
-pero eso no equivale a la aceptación final de entrega. La puerta del orquestador
+El implementer registra criterios y evidencia, pero no decide la aceptación final
+de la entrega. La puerta del orquestador
 comprueba ambos veredictos antes de proyectar Done. Los estados permitidos del
 ledger no se amplían a mano para imitar cada columna de un tablero externo.
 
@@ -137,13 +137,13 @@ knowledge-curator juzga propuestas de conocimiento cuando existen.
 |---|---|---|---|
 | 1 | Implementer/orquestador | Verifica criterios de la fase y resumen de progreso | Ledger coherente; ninguna tarea oculta sin resolver |
 | 2 | Implementer | Emite `phase.completed` | Documentación publicable de la fase, una vez por revisión |
-| 3 | Documenter | Actualiza los documentos dueños de los cambios | Índices, guías y ejemplos consistentes con el producto |
-| 4 | Changelog-sync | Genera notas desde tareas cerradas | Cambios de usuario; no inventa alcance o número de versión |
-| 5 | Productores/curator | Proponen y juzgan conocimiento con evidencia | Candidatos separados de approved; sin promoción automática |
-| 6 | Orquestador | Verifica rama, cambios propios y pruebas antes de Git | Commits y PR según el flujo aprobado del proyecto |
-| 7 | Usuario/CI | Revisión de entrega y comprobaciones requeridas | No se confunde push con CI verde o despliegue |
+| 3 | Documenter | Actualiza los documentos dueños de los cambios, con las pruebas en verde | Índices, guías y ejemplos consistentes con el producto |
+| 4 | Productores/curator | Proponen y juzgan conocimiento con evidencia | Candidatos separados de approved; sin promoción automática |
+| 5 | Orquestador | Verifica rama, cambios propios y pruebas antes de Git, y cierra el ledger con `roadmap-sync.py --cerrar` | Commits y PR según el flujo aprobado del proyecto |
+| 6 | Usuario/CI | Revisión de entrega y comprobaciones requeridas | No se confunde push con CI verde o despliegue |
+| 7 | Changelog-sync | Genera notas desde las tareas del ledger cerrado | Cambios de usuario; no inventa alcance o número de versión |
 | 8 | Retro | Compara estimado/real, fallos y decisiones | `retro.md` y calibración con datos ausentes explícitos |
-| 9 | Orquestador | Cierra estados solo con el ritual satisfecho | Plan completado/spec implementada según el contrato |
+| 9 | Orquestador | Cierra estados solo cuando `retro-gate.py` abre la puerta | Plan completado/spec implementada según el contrato |
 
 Publicar una release o desplegar son operaciones propias, sujetas al flujo del
 repositorio. Pedir un PDF o cerrar tareas no autoriza por sí solo una release.
@@ -174,13 +174,14 @@ No se selecciona esta vía para ahorrar una prueba obligatoria.
 | `/roadmap-live` | Adaptador de seguimiento con `task.read` | Estado remoto consultado en ese momento | No modifica el ledger ni promete polling constante |
 | `/spec-drift` | Comando de comparación | Spec, plan, código y evidencia | Presenta desviaciones; no reescribe el alcance aprobado por sí solo |
 | `/work-resume` | Compositor de progreso e historial | Ledger actual, revisiones y sesión seleccionada | La historia no sustituye el estado actual; selección ambigua se aclara |
-| `/plugin-catalog` | `plugin-panel`, módulo de catálogo opcional | Bundle y extensiones, conflictos/procedencia | Declarado no significa cargado ni conectado |
+| `/plugin-catalog` | `plugin-panel`, módulo de catálogo opcional | Bundle y extensiones, conflictos/procedencia; con `--serve`, la consola local | Declarado no significa cargado ni conectado |
 
 Al retomar, indica la carpeta o slug de la iniciativa. El orquestador recupera
 el ledger vigente y las decisiones asociadas, comprueba qué sigue abierto y
 continúa desde ahí. No crea otra iniciativa ni reactiva tareas canceladas por
 el mero hecho de encontrar un mensaje histórico que decía «continúa».
-# Contexto entre fases y consumo
+
+## Contexto entre fases y consumo
 
 `read-discipline.md` gobierna exploración y reutilización; `output-discipline.md`
 gobierna las respuestas de handoff y las esperas. Roles y comandos mantienen
