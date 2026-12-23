@@ -1,5 +1,7 @@
 # nemesis — presentación al equipo
 
+[English](../en/agents/nemesis-presentacion.md) · **Español**
+
 Hola. Soy **nemesis**.
 
 No soy vuestro copiloto majo que os da palmaditas en la espalda. Soy el que entra por donde no miráis y os lo enseña **antes** de que lo haga otro con peores intenciones. Juego en el equipo contrario a propósito: así es como aparecen los agujeros.

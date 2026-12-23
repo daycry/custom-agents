@@ -1,5 +1,7 @@
 # Documentación del agente `knowledge-curator`
 
+[English](../en/agents/knowledge-curator.md) · **Español**
+
 Único agente que **aprueba, rechaza o pide cambios** sobre conocimiento propuesto bajo
 `docs/knowledge/candidates/`, y el **único dueño del juicio y las transiciones** a `docs/knowledge/approved/`
 (`ADR-018`, `knowledge-services` T-04). El veredicto de contrato (evidencia mínima, `fuentes`,

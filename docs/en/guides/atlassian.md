@@ -1,5 +1,7 @@
 # 3. Working with Jira and Confluence while retaining project control
 
+**English** · [Español](../../guides/atlassian.md)
+
 Jira helps organize issues on a board. Confluence shares documentation in pages.
 They are different products: enabling one does not automatically configure the
 other. custom-agents maintains the project’s authoritative local records and can

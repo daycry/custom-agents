@@ -2,6 +2,8 @@
 
 # 4. Redmine, wiki y proveedores de proyecto
 
+[English](../en/reference/redmine.md) · **Español**
+
 Redmine se incorpora como adaptador del proyecto. No hace falta añadir otra marca
 al core ni publicar una versión del plugin para cada organización. El mismo patrón
 sirve para una wiki propia: función, contrato, herramienta, configuración y recibos.

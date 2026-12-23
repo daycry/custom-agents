@@ -1,5 +1,7 @@
 # 5. Adaptar el producto a las personas y al trabajo del equipo
 
+[English](../en/guides/customization.md) · **Español**
+
 Puedes elegir herramientas diferentes en cada proyecto y añadir especialidades
 sin llenar el plugin de piezas que nadie necesita. Primero se concreta una necesidad,
 después se elige la pieza más pequeña que la resuelve y se comprueba con un caso real.

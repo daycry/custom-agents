@@ -2,6 +2,8 @@
 
 # 2. Detailed core workflows
 
+**English** · [Español](../../reference/core-workflows.md)
+
 Skills listed below are selected when relevant, not all preloaded. Agent invocation
 uses the runtime's actual native IDs. Each workflow retains local artifact ownership.
 

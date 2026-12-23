@@ -1,5 +1,7 @@
 # nemesis — sistema de auditoría de ciberseguridad
 
+[English](../en/agents/nemesis-toolkit.md) · **Español**
+
 Orquesta **SAST** (skill `cybersecurity`) + **DAST/pentest activo local** con **memoria persistente** e
 **informe visual** (`index.html`) por cada auditoría. Pensado para auditar **tus propios entornos locales**.
 

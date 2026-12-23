@@ -1,5 +1,7 @@
 # Ejemplos de categorías del proyecto / Project category examples
 
+[English](../../../en/examples/memory/categories/README.md) · **Español**
+
 Los JSON son solicitudes sintéticas de configuración, no taxonomías completas.
 No activan conexiones ni contienen conocimiento aprobado. Las plantillas incluidas
 son ejemplos que la herramienta copia al proyecto: los archivos que utiliza el

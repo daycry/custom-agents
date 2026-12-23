@@ -1,5 +1,7 @@
 # Documentación del agente `evaluator`
 
+[English](../en/agents/evaluator.md) · **Español**
+
 Agente que **evalúa y presupuesta** el coste de implementar una **especificación (spec)**. Responde a "¿cuánto costaría esto y conviene hacerlo?" — para decidir, no para ejecutar. Es el eslabón central de la cadena **spec → evaluación → plan**: primero se especifica, luego se evalúa/decide con `evaluator`, y por último se planifica el detalle con `planner`.
 
 > **Coste medido:** este agente arranca/cierra `usage-meter.py` sobre su artefacto: el frontmatter `generacion:` registra los tokens REALES consumidos al producirlo (fechas = contexto · tokens = medida · horas = tokens × ratio calibrado). `/roadmap-status --metrics` lo agrega como coste de proceso.
@@ -66,7 +68,8 @@ Vocabulario **único** del repo (una evaluación nace en `borrador`):
 
 Estados: `borrador` 📝 · `en-progreso` 🚧 · `en-revision` 🔍 · `completado` ✅ · `cancelado` ❌
 
-Prioridades (default `Media`): `Baja` 🟢
+Prioridades (default `Media`): `Baja` 🟢 · `Media` 🟡 · `Alta` 🟠 · `Crítica` 🔴
+
 ## Contexto técnico común
 
 Aplica `agent-kits/shared/capability-check.md` con tu rol y el paquete/áreas de

@@ -1,5 +1,7 @@
 # 7. Memory: retain useful knowledge and choose optional services
 
+**English** · [Español](../../guides/memory.md)
+
 Memory helps recover decisions and lessons without reading an old conversation.
 It is not a store of everything an assistant says. Continuity notes, proposed
 knowledge and approved knowledge have different authority.

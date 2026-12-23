@@ -2,6 +2,8 @@
 
 # 1. Product, modules and ownership
 
+**English** · [Español](../../reference/product.md)
+
 custom-agents organizes AI-assisted work from an idea to a verified delivery. It
 separates requirements, estimates, design, planning, implementation, review and QA.
 Decisions and evidence stay in the project. Jira, Redmine or another collaboration

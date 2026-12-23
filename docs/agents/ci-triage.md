@@ -1,5 +1,7 @@
 # ci-triage
 
+[English](../en/agents/ci-triage.md) · **Español**
+
 Usa este agente cuando una matriz de integración continua da resultados contradictorios.
 Su ficha identifica la menor reproducción que separa dos causas posibles y el conjunto
 que debe repetirse para comprobar la corrección. La ficha se devuelve en la conversación.

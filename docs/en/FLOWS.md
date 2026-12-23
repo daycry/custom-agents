@@ -781,7 +781,7 @@ do not prove loading or execution; OpenCode's terminal stream has its own contra
 and does not inherit Codex's teardown timeout.
 
 Details on each file: rule 9 of [`CONVENTIONS.md`](CONVENTIONS.md). Atlassian connector
-behaviors: [`atlassian-connector-notes.md` (Spanish)](../atlassian-connector-notes.md).
+behaviors: [`atlassian-connector-notes.md`](atlassian-connector-notes.md).
 
 > **Note (Confluence):** if this page is published to Confluence via `confluence-publish`, the
 > Mermaid diagrams only render if the space has a Mermaid app/macro installed; otherwise

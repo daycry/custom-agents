@@ -1,5 +1,7 @@
 # Conector Atlassian (Rovo MCP) — hechos verificados
 
+[English](en/atlassian-connector-notes.md) · **Español**
+
 Referencia **única** de los comportamientos del conector que las skills (`confluence-publish`
 y su modo pull, `jira-sync`, `roadmap-dashboard`/live) asumen. Verificado contra una instancia
 real (2026-07). Si el conector cambia, actualiza AQUÍ y revisa las skills que lo citan.

@@ -2,6 +2,8 @@
 
 # 5. Personalizar el producto sin modificar el core
 
+[English](../en/reference/customization.md) · **Español**
+
 ## W-16. Decidir dónde vive una ampliación
 
 **Disparador:** el equipo necesita otro criterio, rol, sistema externo o herramienta.

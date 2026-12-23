@@ -1,5 +1,7 @@
 # Agente: reviewer (una lente, solo lectura)
 
+[English](../en/agents/reviewer.md) · **Español**
+
 ## Propósito
 Dar cuerpo a las **lentes** de la skill `adversarial-review` con un agente de contexto fresco que
 revisa sin modificar el código: `tools: Read, Grep, Glob, Bash` (Bash solo para ejecutar
@@ -14,7 +16,7 @@ tier propio (`opus` · `effort: high`, override en `dev.json` `modelos.reviewer`
 ## Entrada / salida
 - **Entrada (la da la skill):** la lente (`A` conformidad con spec/plan/constitución — y `docs-style.md`
   en iniciativas de prosa —, `B` corrección/robustez con persona de dominio, `C` seguridad introducida por
-  el diff), el diff/rango, los artefactos (`improvement-plan.md`, `design.md` si existe y la vista `task-brief.py <carpeta> --fase N` para la Lente A con ledger) y, si
+  el diff, `D` rendimiento del diff), el diff/rango, los artefactos (`improvement-plan.md`, `design.md` si existe y la vista `task-brief.py <carpeta> --fase N` para la Lente A con ledger) y, si
   N > 1, la tabla del intento anterior. El prompt literal viene de
   `skills/adversarial-review/references/lens-prompts.md`.
 - **Salida (estructura fija que la skill fusiona):** tabla por criterio ✓/✗/no verificable con evidencia
@@ -24,7 +26,7 @@ tier propio (`opus` · `effort: high`, override en `dev.json` `modelos.reviewer`
 
 ## Cómo lo usa la cadena
 - `adversarial-review` §2 despacha **una llamada al Agent tool por lente** con `subagent_type: reviewer`
-  y el `model` de `model-tier.py reviewer` (si viene de `dev.json`); las 2-3 llamadas van en paralelo.
+  y el `model` de `model-tier.py reviewer` (si viene de `dev.json`); las 2-4 llamadas van en paralelo.
 - **Fallback:** si el agente no está disponible (instalación parcial), la skill lanza un subagente
   genérico con el mismo prompt y lo anota — degradación, no bloqueo.
 - Una petición del usuario tipo «revisa este diff» va a la **skill** (que decide lentes, puerta

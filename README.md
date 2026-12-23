@@ -22,13 +22,13 @@ Use `npx @daycry/custom-agents install` to choose a runtime. npm gets each relea
 
 ![Animated terminal demo of an orders CSV export from requirements to review and roadmap status](docs/demo/demo.svg)
 
-The opening request is illustrative. The spec, budget, plan, review, checks, and roadmap use captures from the sample orders project. [Scene-by-scene script](docs/demo/video-script.md)
+The opening request is illustrative. The spec, budget, plan, review, checks, and roadmap use captures from the sample orders project. [Scene-by-scene script](docs/en/demo/video-script.md)
 
 [Workflows](docs/en/FLOWS.md) · [Usage and cost](docs/en/observability.md) · [Release notes](CHANGELOG.md) · [Español](README.es.md)
 
 ## Project resources
 
-**Practical user manuals (Spanish):** [Subscription efficiency](docs/guides/subscription-efficiency.md) / [PDF](output/pdf/guia-uso-eficiente-claude-codex.pdf) · [Quality workflows](docs/guides/quality-playbook.md) / [PDF](output/pdf/guia-resultados-calidad-custom-agents.pdf).
+**Practical user manuals:** [Subscription efficiency](docs/en/guides/subscription-efficiency.md) / [PDF (Spanish)](output/pdf/guia-uso-eficiente-claude-codex.pdf) · [Quality workflows](docs/en/guides/quality-playbook.md) / [PDF (Spanish)](output/pdf/guia-resultados-calidad-custom-agents.pdf).
 
 Context efficiency: [selective reads, current source receipts and honest source-size measurements](docs/en/TOKEN-EFFICIENCY.md).
 

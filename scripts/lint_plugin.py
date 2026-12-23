@@ -202,7 +202,7 @@ _DIRS_DE_DOC = ("agents", "commands", "skills", "docs")
 # `docs/examples/` es un proyecto CONSUMIDOR de ejemplo (su ledger, sus comandos de negocio):
 # comprobar sus citas contra NUESTRO árbol no tiene sentido.
 # `docs/knowledge/` es memoria LOCAL no versionada (TOLERANCIA 6): se excluye entera, no solo el journal.
-_DOC_EXCLUIDO = ("docs/roadmap/", "docs/examples/") + PREFIJOS_MEMORIA_LOCAL
+_DOC_EXCLUIDO = ("docs/roadmap/", "docs/examples/", "docs/en/examples/") + PREFIJOS_MEMORIA_LOCAL
 
 
 # --8<-- criterio de consola COMPARTIDO (windows-console T-04/T-05) — REPLICADO LITERAL en

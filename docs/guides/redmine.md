@@ -1,5 +1,7 @@
 # 4. Trabajar con Redmine y con una wiki del equipo
 
+[English](../en/guides/redmine.md) · **Español**
+
 El método del capítulo 2 se mantiene aunque tu organización use Redmine. Cambia el
 lugar donde se muestran las tarjetas y la forma de comunicarse con él. **No tienes
 que cambiar el plugin entero para que un proyecto utilice otra herramienta.**

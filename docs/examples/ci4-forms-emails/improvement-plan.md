@@ -1,5 +1,7 @@
 # 2026-07-08-ci4-forms-emails
 
+[English](../../en/examples/ci4-forms-emails/improvement-plan.md) · **Español**
+
 > App CodeIgniter 4 con 2 formularios y 2 envíos de email — plan de implementación.
 
 | | |

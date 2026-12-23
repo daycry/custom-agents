@@ -11,6 +11,14 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Added
+
+- Toda la documentación publicada está ya en inglés y en español: las fichas de los agentes, las matrices de contratos y de roles, las guías de uso y los ejemplos tienen versión inglesa, y cada página enlaza con el otro idioma.
+
+### Fixed
+
+- El proyecto de ejemplo muestra el coste de tokens correcto de su primera característica (4,1 € y no 2,2 €), la ficha de evaluator lista las cuatro prioridades y la de reviewer incluye la lente de rendimiento.
+
 ## [5.0.0] - 2026-12-23
 
 ### Added — iniciativa `kairos-cliente` (2026-12-16)

@@ -1,5 +1,7 @@
 # Aprovechar Claude y Codex con una suscripción de unos 20 USD
 
+[English](../en/guides/subscription-efficiency.md) · **Español**
+
 Guía práctica para usuarios de custom-agents. Edición: 4 de noviembre de 2026. Los precios y comandos de proveedor se han contrastado con documentación oficial en esa fecha; consulta tu cuenta para conocer disponibilidad, impuestos, cuota y reinicios actuales.
 
 ## 1. Qué conseguirás con este manual

@@ -2,6 +2,8 @@
 
 # 5. Customize without changing core
 
+**English** · [Español](../../reference/customization.md)
+
 ## W-16. Choose the right extension
 
 **Entry:** a new domain criterion, specialist, system or operation is needed.

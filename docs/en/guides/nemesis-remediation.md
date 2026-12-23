@@ -1,5 +1,7 @@
 # Security remediation: views, PDF, CI and optional tools
 
+**English** · [Español](../../guides/nemesis-remediation.md)
+
 This guide covers the November 6, 2026 Nemesis remediation. The confirmed fix prevents Jira and Confluence data from becoming executable HTML. Three additional measures strengthen PDF conversion, GitHub workflows and the optional security-tool installer.
 
 This work does not establish why npm rejected a package. No new package, appeal or knowledge-service change is part of this remediation.

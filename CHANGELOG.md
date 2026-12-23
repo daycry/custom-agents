@@ -11,6 +11,14 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Added
+
+- All published documentation is now in English and Spanish: the agent reference, the contract and role matrices, the usage guides and the examples have an English version, and each page links to the other language.
+
+### Fixed
+
+- The sample project shows the right token cost for its first feature (€4.1, not €2.2), the evaluator page lists all four priorities, and the reviewer page covers the performance lens.
+
 ## [5.0.0] - 2026-12-23
 
 ### Added — `kairos-cliente` initiative (2026-12-16)

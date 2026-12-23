@@ -1,5 +1,7 @@
 # 5. Adapt the product to your people and work
 
+**English** · [Español](../../guides/customization.md)
+
 Different projects can use different tools and specialties without filling the
 plugin with components nobody needs. Start with a concrete need, reuse the smallest
 suitable component and verify it with a real case. This chapter describes choices

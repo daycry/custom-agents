@@ -1,5 +1,7 @@
 # Use less context while keeping verification
 
+**English** · [Español](../TOKEN-EFFICIENCY.md)
+
 The plugin reuses current source navigation, passes canonical artifact paths
 between roles, and loads specialized procedures only when applicable. Models,
 prices, permissions, approvals and quality gates remain unchanged. Shorter source
