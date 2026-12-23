@@ -181,7 +181,7 @@ provee `estado_remoto(registro, cfg)` y `enviar(registro, cfg)` y puede exponer
 `probar_acceso(cfg)`. Devuelve un resultado tipado por `status`, con campos como `recibo`,
 `causa`, `plazo`, `error_code` o `retry_after` según el resultado. `completo` y `terminal`
 cierran el registro (`terminal` con `sin_enviar: motivo` se cuenta en `cerrados_sin_enviar` del informe), `permanente` lo lleva a `dead-letter`, y `pendiente`, `incierto`,
-`transitorio`, `configuracion` y `credencial_rechazada` aplazan o bloquean según la causa. `configuracion` cuenta el registro como no aceptado, con su `causa`; añade `solo_registro: True` si el resto sí puede entregarse, y el drenaje sigue con los demás.
+`transitorio`, `configuracion` y `credencial_rechazada` aplazan o bloquean según la causa. `configuracion` cuenta el registro como no aceptado y guarda su `codigo` (`[a-z_]`, hasta 40 caracteres), nunca el texto de `causa`: `estado()` lo devuelve en `codigo` y tu `estado_episodico` lo traduce a una `causa` propia, o a ninguna si no lo conoce. Añade `solo_registro: True` si el resto sí puede entregarse, y el drenaje sigue con los demás.
 `ausente` permite enviar. Los adaptadores para destinos donde la ausencia es ambigua
 deben comprobar el acceso antes de devolver ese estado.
 

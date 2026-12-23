@@ -1610,8 +1610,8 @@ def _captura_de_sesion(project, runtime):
     proveedor = detector.delegada(project, runtime)
     if proveedor:
         return [linea(INFO, "captura de sesión",
-                      f"{proveedor['aviso']}; el cierre también se guarda aquí y pasa a ser una entrada solo si ese "
-                      "plugin no capturó la sesión")]
+                      f"{proveedor['aviso']}; el cierre también se guarda aquí y pasa a ser una entrada salvo que "
+                      "ese plugin capturara la sesión o tenga su captura apagada")]
     return [linea(INFO, "captura de sesión", f"{habilitado['id']} no captura en esta carpeta (no está en un repositorio "
                   "git): la captura custom-agents") for habilitado in detector.habilitados(project, runtime)]
 

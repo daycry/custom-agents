@@ -602,7 +602,7 @@ def test_doctor_dice_quien_captura_sin_memoria_externa_configurada(proyecto, tmp
     doctor = cargar(SHARED / "doctor.py")
     lineas = json.dumps(doctor.bloque_journal(str(ROOT), str(proyecto)), ensure_ascii=False)
     assert (AVISO in lineas) is activo
-    assert ("solo si" in lineas) is activo   # no promete la entrada: depende de que el otro plugin no la capture
+    assert ("salvo que ese plugin capturara" in lineas) is activo   # no promete la entrada: depende de que el otro plugin no la capture
 
 
 def test_doctor_no_da_por_averiado_un_journal_vacio_si_captura_otro_plugin(proyecto, tmp_path):

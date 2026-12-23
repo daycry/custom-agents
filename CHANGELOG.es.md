@@ -13,7 +13,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ### Añadido
 
-- Con `kairos-mem` instalado, las sesiones dejan de duplicarse cuando este confirma a tiempo que las capturó. `custom-agents` guarda siempre la sesión y descarta su copia solo con esa confirmación, así que no se pierde ninguna si ese plugin está habilitado pero no llegó a ejecutarse. `/doctor` indica quién captura, también sin memoria externa configurada.
+- Con `kairos-mem` instalado, las sesiones dejan de duplicarse cuando este confirma a tiempo que las capturó. `custom-agents` guarda siempre la sesión y descarta su copia con esa confirmación, o si `kairos-mem` está habilitado y tiene la captura apagada; no se pierde ninguna si ese plugin está habilitado pero no llegó a ejecutarse. Si no da tiempo a preguntar al arrancar, la sesión espera como mucho 3 días, y `episodic-sync` cuenta las que no envía, con su motivo. `/doctor` indica quién captura, también sin memoria externa configurada.
 - El cliente MCP envía un User-Agent identificable `custom-agents/<versión>` en lugar de `Python-urllib` y explica sus errores por la causa real (credencial, permiso, proxy, límite o rechazo permanente). Un 422 desconocido no se reintenta.
 - `knowledge-curation.py recertify <id>` da recibo a una entrada aprobada antigua por la vía normal del curador, sin editar el almacén a mano, y `knowledge-sync` nombra ese comando cuando avisa de una entrada sin recibo.
 - El journal de sesión deja de llenarse con sesiones de subagentes, peticiones internas de una app y turnos sin cambios, y una sesión sin iniciativa recibe un resumen determinista de recuentos y nombres de fichero. `journal.py depurar` lista las candidatas sin borrarlas y deja el borrado en manos de `kairos-mem`.
@@ -25,7 +25,8 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ### Corregido
 
-- Con `kairos-mem`, `/doctor` pide enlazar el proyecto antes de iniciar sesión y da la orden exacta `kairos-mem setup`, lee los permisos del servidor y ya no presenta permisos desconocidos como falta de acceso ni los hitos como rotos si la captura de sesiones está apagada. Una salida 64 nombra sus causas probables y la cuota diaria solo detiene las escrituras. `/doctor` no sale a un servidor remoto sin `allow_remote`, la orden de enlace enseña antes la vista previa y las entregas que `kairos-mem` no acepta se cuentan con su causa sin frenar las demás.
+- Con `kairos-mem`, `/doctor` pide enlazar el proyecto antes de iniciar sesión con la orden `kairos-mem setup`, lee los permisos del servidor y ya no presenta permisos desconocidos como falta de acceso ni los hitos como rotos si la captura de sesiones está apagada. Una salida 64 nombra sus causas probables y la cuota diaria solo detiene las escrituras. `/doctor` no sale a un servidor remoto sin `allow_remote`, la orden de enlace enseña antes la vista previa y las entregas que `kairos-mem` no acepta se cuentan con su causa sin frenar las demás.
+- Los remedios de `/doctor` y `episodic-sync` ya no copian texto del repositorio, del servidor ni de `kairos-mem`: los servidores que no coinciden se enseñan como dato, y con una credencial de entorno se pide revisar el enlace en vez de cambiar su destino. Los hitos y documentos no salen si `kairos-mem` está enlazado a otra instancia o a una remota sin `allow_remote`; esperan en la cola con su causa.
 
 ## [4.2.0] - 2026-12-16
 

@@ -13,7 +13,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ### Added
 
-- With `kairos-mem` installed, sessions are no longer duplicated when it confirms in time that it captured them. `custom-agents` always saves the session and discards its copy only with that confirmation, so none is lost if that plugin is enabled but did not run. `/doctor` says who captures, also without an external memory configured.
+- With `kairos-mem` installed, sessions are no longer duplicated when it confirms in time that it captured them. `custom-agents` always saves the session and discards its copy with that confirmation, or if `kairos-mem` is enabled and has capture turned off; none is lost if that plugin is enabled but did not run. When there is no time to ask at startup, the session waits at most 3 days, and `episodic-sync` counts the ones it does not send, with the reason. `/doctor` says who captures, also without an external memory configured.
 - The MCP client sends an identifiable `custom-agents/<version>` User-Agent instead of `Python-urllib`, and explains its errors by their real cause (credential, permission, proxy, limit or permanent rejection). An unknown 422 is not retried.
 - `knowledge-curation.py recertify <id>` gives a receipt to an old approved entry through the curator's normal path, without editing the store by hand, and `knowledge-sync` names that command when it warns about an entry without a receipt.
 - The session journal no longer fills with subagent sessions, an app's internal requests or turns without changes, and a session without an initiative gets a deterministic summary of counts and file names. `journal.py depurar` lists candidates without deleting them and leaves deletion to `kairos-mem`.
@@ -25,7 +25,8 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ### Fixed
 
-- With `kairos-mem`, `/doctor` asks for the project link before the login and gives the exact `kairos-mem setup` command, reads the permissions from the server, and no longer reports unknown permissions as missing access or milestones as broken when session capture is off. An exit code 64 names its likely causes and a daily quota only stops writes. `/doctor` does not contact a remote server without `allow_remote`, the link command shows the preview first, and deliveries that `kairos-mem` does not accept are counted with their cause without holding back the others.
+- With `kairos-mem`, `/doctor` asks for the project link before the login with the `kairos-mem setup` command, reads the permissions from the server, and no longer reports unknown permissions as missing access or milestones as broken when session capture is off. An exit code 64 names its likely causes and a daily quota only stops writes. `/doctor` does not contact a remote server without `allow_remote`, the link command shows the preview first, and deliveries that `kairos-mem` does not accept are counted with their cause without holding back the others.
+- The remedies in `/doctor` and `episodic-sync` no longer copy text from the repository, the server or `kairos-mem`: the servers that do not match are shown as data, and with an environment credential you are asked to review the link instead of changing its destination. Milestones and documents do not leave if `kairos-mem` is linked to another instance, or to a remote one without `allow_remote`; they wait in the queue with their cause.
 
 ## [4.2.0] - 2026-12-16
 

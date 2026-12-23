@@ -984,7 +984,8 @@ def campos_config():
     """Campos que se pueden solicitar sin leer claves ni conectar al servidor."""
     return [
         {"nombre": "base_url", "tipo": "string", "secreto": False, "requerido": False,
-         "ayuda": "Solo para el modo con claves propias (sin kairos-mem). URL base del servicio o URL del endpoint MCP con base_url_is_endpoint=true. "
+         "ayuda": "Instancia de Kairos. Con kairos-mem es opcional: si est\u00e1, solo se env\u00eda a esa instancia, "
+                  "identifica la cola local y ha de coincidir con la del enlace. Con claves propias es obligatoria: URL base del servicio o URL del endpoint MCP con base_url_is_endpoint=true. "
                   "En modo base, un sufijo /mcp o /mcp/ se normaliza a /mcp/. "
                   "Usa una IP privada o localhost para un destino local."},
         {"nombre": "base_url_is_endpoint", "tipo": "boolean", "secreto": False, "predeterminado": False,

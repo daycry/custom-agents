@@ -44,16 +44,20 @@ Después ejecuta `/custom-agents:doctor`. Es de solo lectura y nombra el comando
    |---|---|
    | Claude Code | `claude plugin marketplace add daycry/kairos-mem` y `claude plugin install kairos-mem@kairos-mem` |
    | Codex | `codex plugin marketplace add daycry/kairos-mem` y `codex plugin add kairos-mem@kairos-mem` |
-   | OpenCode, o solo el comando | `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.0.0/daycry-kairos-mem-1.0.0.tgz` y `kairos-mem setup --client opencode` |
+   | OpenCode, o solo el comando | `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.0.0/daycry-kairos-mem-1.0.0.tgz` y el paso 4 con `--client opencode` |
 
    En Codex, **aprueba sus hooks** cuando te lo pida. Hasta entonces kairos-mem no captura nada.
 2. Abre una sesión para que el plugin registre dónde está instalado. custom-agents lo busca en
    `KAIROS_MEM_BIN`, el PATH y `~/.kairos/install.json`, en ese orden.
 3. Inicia sesión desde tu terminal: `kairos-mem login --url <url-de-kairos>`. Para publicar conocimiento o
    enviar hitos, usa `kairos-mem login --url <url-de-kairos> --scope write`. Sin navegador, añade `--device`.
-4. Enlaza el proyecto: `kairos-mem setup --project <id>`. Revisa la vista previa antes de confirmar. Escribe
+4. Desde la raíz del proyecto, enlázalo: `kairos-mem setup --url <url-de-kairos> --project <id>`. Las dos opciones
+   van juntas. La orden solo enseña una vista previa; si es correcta, repítela con `--yes` para aplicarla. En
+   OpenCode añade `--client opencode` a las dos: también registra el plugin en su configuración. Escribe
    `.kairos/project.json`, que no tiene secretos y se puede versionar.
 5. Ejecuta `/custom-agents:setup` y elige un backend `kairos`, con el mismo `project_id` y sin ficheros de clave.
+   Si pones `base_url`, usa la misma URL del enlace. Si Kairos no está en tu equipo ni en tu red privada, activa
+   también `allow_remote`. Sin eso, custom-agents no envía nada y lo deja en la cola.
 6. Compruébalo con `/custom-agents:doctor`.
 
 Si solo tienes el plugin, puede que el comando `kairos-mem` no esté en tu PATH. Pide al asistente «conecta
@@ -62,8 +66,9 @@ Kairos»: la skill del propio plugin guía el proceso.
 ## Pasar de claves `mp_` a kairos-mem
 
 1. Entrega lo pendiente: `episodic-sync.py --backend <id> --root . --status` muestra la cola.
-2. Sigue los pasos 1 a 4 de arriba con el mismo proyecto de Kairos.
-3. En `.claude/knowledge-services/taxonomy.json`, quita `read_key_file` y `write_key_file` del `config` del
+2. Sigue los pasos 1 a 4 de arriba con el mismo proyecto de Kairos. En `--url` va tu `base_url` actual.
+3. Confirma que `kairos-mem status --json` muestra ese `resource` y ese `project_id`. Después, en
+   `.claude/knowledge-services/taxonomy.json`, quita `read_key_file` y `write_key_file` del `config` del
    backend. **Deja `base_url` y `project_id` exactamente como están**: identifican la cola local, y lo que
    siga pendiente se queda en ella.
 4. Ejecuta `/custom-agents:doctor`. Sin ficheros de clave configurados, todas las llamadas pasan por kairos-mem.
@@ -74,8 +79,9 @@ Para volver atrás, restaura los dos campos antes de revocar las claves.
 ## Quién captura las sesiones
 
 custom-agents guarda siempre su entrada del journal en local y pregunta a kairos-mem si capturó esa sesión.
-Solo si lo confirma se descarta nuestra copia. Si no contesta, la entrada se conserva: es mejor un duplicado
-que una sesión perdida. Los hitos de las iniciativas no son sesiones y custom-agents los sigue enviando.
+Descarta nuestra copia si lo confirma, o si kairos-mem está habilitado y tiene la captura apagada
+(`"capture": "off"` en `.kairos/project.json`): entonces esa sesión no queda en ningún sitio. Si no contesta, la
+entrada se conserva: es mejor un duplicado que una sesión perdida. Los hitos de las iniciativas no son sesiones y custom-agents los sigue enviando.
 
 Una sesión que empieza sin kairos-mem y se reanuda con él cuenta como capturada, así que sus turnos anteriores
 no quedan en el journal. Activa kairos-mem entre sesiones, no a mitad de una.
@@ -87,7 +93,8 @@ no quedan en el journal. Activa kairos-mem entre sesiones, no a mitad de una.
 | `/doctor` no encuentra kairos-mem | Abre una sesión con el plugin activado o define `KAIROS_MEM_BIN` |
 | No hay sesión iniciada o ha caducado | `kairos-mem login` |
 | Falta permiso de escritura | `kairos-mem login --scope write` |
-| El proyecto no coincide con el enlace | Compara `.kairos/project.json` con el `project_id` del backend |
+| El proyecto o la instancia no coinciden con el enlace | Compara `.kairos/project.json` con el `project_id` y el `base_url` del backend. No cambies `KAIROS_MEM_RESOURCE` para que coincida: llevaría tu credencial al servidor del enlace |
+| Los hitos se quedan en la cola | `episodic-sync.py --backend <id> --root . --status` dice la causa |
 | Codex no captura sesiones | Aprueba los hooks de kairos-mem |
 
 La [referencia del adaptador de Kairos](../../skills/knowledge-services/references/kairos.md) explica cada

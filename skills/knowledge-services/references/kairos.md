@@ -79,11 +79,13 @@ Sin `read_key_file` ni `write_key_file` en la configuración, todas las llamadas
 |---|---|
 | 0 | Resultado de la herramienta; un `isError` conserva las reglas de estado de `errores.json` |
 | 2, 3, 6 | Se queda en la cola, aplazada con backoff, y el remedio nombra `kairos-mem login` o `kairos-mem login --scope write` |
-| 4 | Configuración: falta el enlace, o el proyecto o la instancia no coinciden con él; no se envió nada. El remedio trae la orden `kairos-mem setup --url … --project …`, que enseña la vista previa; se aplica repitiéndola con `--yes`. Si ya hay un enlace, nombra el servidor y el proyecto actuales y los nuevos |
+| 4 | Configuración: falta el enlace, o el proyecto o la instancia no coinciden con él; no se envió nada. El remedio trae la orden `kairos-mem setup` con marcadores, que enseña la vista previa; se aplica repitiéndola con `--yes`. El detalle enseña, como dato, el servidor y el proyecto del enlace, los configurados y el servidor de la credencial del entorno. Nunca pide cambiar `KAIROS_MEM_RESOURCE`: el enlace puede venir con el repositorio y recibiría la credencial |
 | 5 | Se reintenta respetando `retry_after`. Con `server_code: quota_exceeded` solo se detienen las escrituras; las lecturas siguen |
 | 7 | Dead-letter con `http_status` y `server_code` |
 | 8 | Incierta: se reintenta con el mismo `event_id` y se concilia con `event_status`, nunca se descarta |
 | 64 | Configuración: el sobre sigue en la cola y el mensaje nombra las causas posibles (`.kairos/project.json` roto o solo una de `KAIROS_MEM_TOKEN` y `KAIROS_MEM_RESOURCE`). Si `status` funciona, el rechazo es de esa llamada: el remedio es actualizar, el sobre espera cada vez más y los demás siguen. `/doctor` y `episodic-sync.py --status` cuentan estas entregas con su causa |
+
+Antes de enviar hitos o documentos, el adaptador lee una vez por drenaje `kairos-mem status` sin red. Si el enlace no es la instancia de `base_url`, o es remota sin `allow_remote`, no envía nada: el sobre se queda en la cola con su código de causa. `localhost`, `127.0.0.1` y `[::1]` con el mismo puerto cuentan como la misma instancia. La cola guarda códigos y los textos los pone el plugin: uno que no conoce sale como «causa no reconocida».
 
 Ningún secreto se escribe en el repo, el journal, los logs ni los errores: el stderr de `kairos-mem` no se copia a ninguna salida.
 
