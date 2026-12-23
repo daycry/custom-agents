@@ -169,7 +169,8 @@ def test_linear_assignment_preserves_previous_precision_and_greedy_values():
         text = ''.join(rng.choice(keys) + rng.choice(['=',' = ',':\n','="',"='"]) +
                        rng.choice(values) + rng.choice([' ','\n',';','/']) for _ in range(8))
         expected = previous.sub(lambda match: match['pre'] + redact.REDACTADO, text)
-        assert redact.redactar(text) == expected, repr(text)
+        # La regla sola, sin nombres anidados. `redactar` tapa además el valor del campo que sigue dentro de otro valor.
+        assert redact._redactar_tramos(text, redact._tramos_asignaciones(text), redact.REDACTADO) == expected, repr(text)
 
 
 def test_unterminated_pem_preserves_content_but_later_secret_is_redacted_before_clip():

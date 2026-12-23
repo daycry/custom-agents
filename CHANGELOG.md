@@ -14,7 +14,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 ### Security
 
 - Kairos invitation links and Google client secrets are now hidden before anything is written to the session journal or sent to a memory server. Until now they could end up there in plain text.
-- The session journal now hides the same standalone keys that were already hidden when sending to a memory server: Kairos, Stripe, Hugging Face, npm and Google keys, and any known key inside an encoded link or an escaped line. When a key is joined to more text, such as a second key, the rest is no longer left in plain text, and the same now applies to what is sent to a memory server. Existing journal entries are not rewritten, so check them if you ever pasted one of these keys.
+- The session journal now hides the same standalone keys that were already hidden when sending to a memory server: Kairos, Stripe, Hugging Face, npm and Google keys, and most known keys inside an encoded link or an escaped line. A second key joined to the first one, for example with a hyphen, is hidden too, and the same applies to what is sent to a memory server. Ordinary text after a key may still be visible. Existing journal entries are not rewritten, so check them if you ever pasted one of these keys.
 
 ### Fixed
 
