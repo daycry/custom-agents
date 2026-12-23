@@ -57,7 +57,7 @@ Then run `/custom-agents:doctor`. It is read-only and names the command that fix
    `.kairos/project.json`, which has no secrets and can be committed.
 5. Run `/custom-agents:setup` and choose a `kairos` backend, with the same `project_id` and without key files.
    If you set `base_url`, use the URL of the link. If Kairos is not on your machine or private network, also turn
-   on `allow_remote`. Without that, custom-agents sends nothing and leaves it in the queue.
+   on `allow_remote`. Without that, custom-agents sends nothing: new items stay local.
 6. Check it with `/custom-agents:doctor`.
 
 If only the plugin is installed, the `kairos-mem` command may not be on your PATH. Ask the assistant to
@@ -95,7 +95,7 @@ are not in the journal. Enable kairos-mem between sessions, not in the middle of
 | Not signed in, or the session expired | `kairos-mem login` |
 | Missing write permission | `kairos-mem login --scope write` |
 | The project or the instance does not match the link | Compare `.kairos/project.json` with the `project_id` and `base_url` of the backend. Do not change `KAIROS_MEM_RESOURCE` to make them match: that would take your credential to the linked server |
-| Milestones stay in the queue | `episodic-sync.py --backend <id> --root . --status` gives the cause |
+| Milestones do not reach Kairos | `/custom-agents:doctor` gives the cause. New ones stay local and are retried on the next sync; `episodic-sync.py --backend <id> --root . --status` reports those already in the queue |
 | Sessions are not captured in Codex | Approve the kairos-mem hooks |
 
 The [Kairos adapter reference](../../../skills/knowledge-services/references/kairos.md) (Spanish) explains

@@ -26,7 +26,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 ### Corregido
 
 - Con `kairos-mem`, `/doctor` pide enlazar el proyecto antes de iniciar sesión con la orden `kairos-mem setup`, lee los permisos del servidor y ya no presenta permisos desconocidos como falta de acceso ni los hitos como rotos si la captura de sesiones está apagada. Una salida 64 nombra sus causas probables y la cuota diaria solo detiene las escrituras. `/doctor` no sale a un servidor remoto sin `allow_remote`, la orden de enlace enseña antes la vista previa y las entregas que `kairos-mem` no acepta se cuentan con su causa sin frenar las demás.
-- Los remedios de `/doctor` y `episodic-sync` ya no copian texto del repositorio, del servidor ni de `kairos-mem`: los servidores que no coinciden se enseñan como dato, y con una credencial de entorno se pide revisar el enlace en vez de cambiar su destino. Los hitos y documentos no salen si `kairos-mem` está enlazado a otra instancia o a una remota sin `allow_remote`; esperan en la cola con su causa.
+- Los remedios de `/doctor` y `episodic-sync` ya no copian texto del repositorio, del servidor ni de `kairos-mem`: los servidores que no coinciden se enseñan como dato, y con una credencial de entorno se pide revisar el enlace en vez de cambiar su destino. Los hitos y documentos no salen si `kairos-mem` está enlazado a otra instancia o a una remota sin `allow_remote`; se quedan en local o en la cola, y se reintentan en la siguiente sincronización.
 
 ## [4.2.0] - 2026-12-16
 

@@ -26,7 +26,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 ### Fixed
 
 - With `kairos-mem`, `/doctor` asks for the project link before the login with the `kairos-mem setup` command, reads the permissions from the server, and no longer reports unknown permissions as missing access or milestones as broken when session capture is off. An exit code 64 names its likely causes and a daily quota only stops writes. `/doctor` does not contact a remote server without `allow_remote`, the link command shows the preview first, and deliveries that `kairos-mem` does not accept are counted with their cause without holding back the others.
-- The remedies in `/doctor` and `episodic-sync` no longer copy text from the repository, the server or `kairos-mem`: the servers that do not match are shown as data, and with an environment credential you are asked to review the link instead of changing its destination. Milestones and documents do not leave if `kairos-mem` is linked to another instance, or to a remote one without `allow_remote`; they wait in the queue with their cause.
+- The remedies in `/doctor` and `episodic-sync` no longer copy text from the repository, the server or `kairos-mem`: the servers that do not match are shown as data, and with an environment credential you are asked to review the link instead of changing its destination. Milestones and documents do not leave if `kairos-mem` is linked to another instance, or to a remote one without `allow_remote`; they stay local or in the queue, and are retried on the next sync.
 
 ## [4.2.0] - 2026-12-16
 

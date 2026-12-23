@@ -57,7 +57,7 @@ Después ejecuta `/custom-agents:doctor`. Es de solo lectura y nombra el comando
    `.kairos/project.json`, que no tiene secretos y se puede versionar.
 5. Ejecuta `/custom-agents:setup` y elige un backend `kairos`, con el mismo `project_id` y sin ficheros de clave.
    Si pones `base_url`, usa la misma URL del enlace. Si Kairos no está en tu equipo ni en tu red privada, activa
-   también `allow_remote`. Sin eso, custom-agents no envía nada y lo deja en la cola.
+   también `allow_remote`. Sin eso, custom-agents no envía nada: lo nuevo se queda en local.
 6. Compruébalo con `/custom-agents:doctor`.
 
 Si solo tienes el plugin, puede que el comando `kairos-mem` no esté en tu PATH. Pide al asistente «conecta
@@ -94,7 +94,7 @@ no quedan en el journal. Activa kairos-mem entre sesiones, no a mitad de una.
 | No hay sesión iniciada o ha caducado | `kairos-mem login` |
 | Falta permiso de escritura | `kairos-mem login --scope write` |
 | El proyecto o la instancia no coinciden con el enlace | Compara `.kairos/project.json` con el `project_id` y el `base_url` del backend. No cambies `KAIROS_MEM_RESOURCE` para que coincida: llevaría tu credencial al servidor del enlace |
-| Los hitos se quedan en la cola | `episodic-sync.py --backend <id> --root . --status` dice la causa |
+| Los hitos no llegan a Kairos | `/custom-agents:doctor` dice la causa. Los nuevos se quedan en local y se reintentan en la siguiente sincronización; de los que ya estaban en la cola informa `episodic-sync.py --backend <id> --root . --status` |
 | Codex no captura sesiones | Aprueba los hooks de kairos-mem |
 
 La [referencia del adaptador de Kairos](../../skills/knowledge-services/references/kairos.md) explica cada

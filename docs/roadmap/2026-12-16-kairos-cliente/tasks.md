@@ -47,8 +47,8 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3) | 2 | 5 | 40.0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,6h | 0 / 4,51M |
 | Fase 7 — Llamadas y errores tipados vía `kairos-mem` (C-06, F4) | 3 | 11 | 27.3% | 0 / 15,6h | 0 / 7,8h | 0 / 1,95h | 0 / 5,59M |
 | Fase 8 — Cierre transversal (C-07, parte final) | 2 | 4 | 50.0% | 0 / 13,6h | 0 / 8,7h | 0 / 2,18h | 0 / 6,24M |
-| Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 0 | 3 | 0% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
-| **TOTAL** | **24** | **41** | **58.5%** | **0 / 113h** | **0 / 62,7h** | **0 / 15,7h** | **0 / 44,94M** |
+| Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 1 | 3 | 33.3% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
+| **TOTAL** | **25** | **41** | **61.0%** | **0 / 113h** | **0 / 62,7h** | **0 / 15,7h** | **0 / 44,94M** |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Cimientos transversales (C-07) | 2 | 2 | 100.0% | 0 / 7h | 0 / 4,5h | 0 / 1,12h | 0 / 3,23M |
 
@@ -1527,7 +1527,7 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 
 ## Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa)
 
-**Estado**: en-progreso · **Estimado**: 3h IA · **Real**: — · **Coste est.**: 17 € · **Tokens est.**: 2,15M · **Lentes**: A + B + **C** · **BLOQUEADA por K4 (externa)**
+**Estado**: en-revision · **Estimado**: 3h IA · **Real**: — · **Coste est.**: 17 € · **Tokens est.**: 2,15M · **Lentes**: A + B + **C** · **BLOQUEADA por K4 (externa)**
 
 > Pendiente externo: bloqueada hasta que `kairos-mem` v1.0.0 esté publicado y la imagen del servidor de Kairos fijada por digest; NO bloquea el cierre de las fases 1-8.
 
@@ -1581,7 +1581,8 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 
 - **Descripción**: Delegar turnos, cierre, reinyección y episodios de sesión al detectar `kairos-mem`. Conservar la conducta local cuando falta y mantener el conocimiento curado, los hitos y sus relaciones en custom-agents.
 - **Changelog**: Con kairos-mem instalado, las sesiones dejan de duplicarse cuando este confirma a tiempo que las capturó; si no contesta, se conservan. /doctor indica quién captura.
-- **Estado**: en-progreso
+- **Estado**: completado
+- **Cerrada**: 2026-12-23
 - **Tiempo humano**: est. 3,8h · real —
 - **Tiempo IA (ejec.)**: est. 2,4h · real —
 - **Supervisión**: est. 0,6h (≈25 % IA) · real —
@@ -1649,7 +1650,7 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 
 - **Descripción**: Cuando `kairos-mem` publique su primera versión y la imagen del servidor de Kairos esté fijada por digest, repetir contra ambos reales el contrato de delegación: `version --json`, `status`, `call`, los códigos de salida, caducidad y diagnósticos de 401/403/Cloudflare. Los contratos pasan entonces a vendorizarse desde `kairos-mem` (evolución de T-01, sin rehacerla). Pendientes externos declarados: `kairos-mem` v1.0.0 publicado, digest de la imagen del servidor, valores reales de `contract` y de `expires_at`, y fecha de publicación (la confirma la sesión de `kairos-mem`). Una desviación grande se presupuesta aparte.
 - **Changelog**: Con `kairos-mem`, `/doctor` pide primero el enlace con la orden `kairos-mem setup`, lee los permisos del servidor y nombra las causas de una salida 64; la cuota diaria solo detiene las escrituras.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tiempo humano**: est. 4,8h · real —
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
@@ -1934,4 +1935,49 @@ Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `2473e9d..657da11`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 3 Important, 8 Minor. Por tarea: T-33 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: T-41: fix3 verificado; 0 Critical ni Important, 3 Minor a deuda (T-41)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-41"],"hallazgos":[{"correccion":"deuda a memoria-proveedor: apartar los nombres no validos","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:496,655","gap":"un fichero con nombre no valido en la cola corta ese arranque si las preguntas agotan el tiempo; no se pierde nada (reproducido)","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-41"]},{"correccion":"deuda a memoria-proveedor: comprobar el tipo antes","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:1526,2616","gap":"un runtime que no es texto en un fichero danado manda el sobre a dead-letter o deja el registro sin recuperar (reproducido)","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-41"]},{"correccion":"deuda a memoria-proveedor: comparar la fecha real del registro","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:786,1079","gap":"una sesion recuperada, seguida sin cierre y en un proyecto sin abrir mas de 60 dias pierde sus ultimos turnos al purgar; resto anterior (reproducido)","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-41"]}],"id":"R3:T-41","intento":3,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-41":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"marcada a mano: ordenes que se muestran al usuario y destino de los envios; el selector no la pedia"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"657da11..f9e31ee"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | un fichero con nombre no valido en la cola corta ese arranque si las preguntas agotan el tiempo; no se pierde nada (reproducido) (B) | T-41 | pendiente: deuda a memoria-proveedor: apartar los nombres no validos | agent-kits/shared/journal.py:496,655 |
+| 2 | Minor | un runtime que no es texto en un fichero danado manda el sobre a dead-letter o deja el registro sin recuperar (reproducido) (B) | T-41 | pendiente: deuda a memoria-proveedor: comprobar el tipo antes | agent-kits/shared/journal.py:1526,2616 |
+| 3 | Minor | una sesion recuperada, seguida sin cierre y en un proyecto sin abrir mas de 60 dias pierde sus ultimos turnos al purgar; resto anterior (reproducido) (B) | T-41 | pendiente: deuda a memoria-proveedor: comparar la fecha real del registro | agent-kits/shared/journal.py:786,1079 |
+
+Selección (`review-lens-select`, `657da11..f9e31ee`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-41 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: T-33: fix2 verificado, 0 Critical ni Important; 10 Minor (3 de textos corregidos, 7 a deuda) (T-33)
+
+Pendiente de revisión; sin veredicto.
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-33"],"hallazgos":[{"correccion":"corregir los textos ES y EN","estado":"pendiente","evidencia":"docs/guides/migration-5.0.md:60,97, CHANGELOG.es.md:29","gap":"guias y CHANGELOG dicen que un hito nuevo que no puede salir espera en la cola, y se queda en local (reproducido)","grado":"Minor","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-33"]},{"correccion":"declarado en 496e39e","estado":"pendiente","evidencia":"docs/roadmap/2026-12-16-kairos-cliente/tasks.md","gap":"las ediciones PDF no estaban en Archivos y scope-check salia en rojo","grado":"Minor","id":"H2","origen":["A"],"reclasificado_desde":null,"tareas":["T-33"]},{"correccion":"llevar la frase de commands/doctor.md","estado":"pendiente","evidencia":"docs/README.md:114, README.es.md:281","gap":"cuatro indices y README prometen /doctor sin red o solo local; texto anterior (leido)","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-33"]},{"correccion":"deuda a memoria-proveedor: propagarlo como transitorio","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:2949","gap":"un fallo pasajero de status antes de entregar se cuenta como rechazo y /doctor pide reinstalar; se corrige en un drenaje posterior (reproducido)","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-33"]},{"correccion":"deuda a memoria-proveedor: mismo saneado que la causa","estado":"pendiente","evidencia":"agent-kits/shared/journal.py:1336-1338,1405","gap":"journal.py status muestra intentos y clave de dead-letter sin sanear; previo (reproducido) (CWE-117)","grado":"Minor","id":"H5","origen":["C"],"reclasificado_desde":null,"tareas":["T-33"]},{"correccion":"deuda a memoria-proveedor: comparar la huella del enlace antes de cada escritura","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:2937-2987","gap":"si el enlace cambia a mitad de un drenaje, lo que queda va a la nueva instancia enlazada, si hay sesion en ella (reproducido) (CWE-367)","grado":"Minor","id":"H6","origen":["C"],"reclasificado_desde":null,"tareas":["T-33"]},{"correccion":"deuda a memoria-proveedor: igualdad estricta para enviar","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:561,2954","gap":"la equivalencia de nombres locales tambien autoriza el envio: IPv4 e IPv6 en el mismo puerto pueden ser servicios distintos (reproducido) (CWE-706)","grado":"Minor","id":"H7","origen":["C"],"reclasificado_desde":null,"tareas":["T-33"]},{"correccion":"deuda a memoria-proveedor: comprobar el enlace tambien al consultar","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:1537-1560","gap":"la lectura no comprueba el enlace; previo, solo alcanza una instancia con sesion iniciada (reproducido) (CWE-918)","grado":"Minor","id":"H8","origen":["C"],"reclasificado_desde":null,"tareas":["T-33"]},{"correccion":"deuda a memoria-proveedor: mostrar el servidor como dato","estado":"pendiente","evidencia":"skills/knowledge-services/backends/kairos.py:1334-1348","gap":"las filas de sesion y conexion no nombran el servidor; previo (reproducido) (CWE-451)","grado":"Minor","id":"H9","origen":["C"],"reclasificado_desde":null,"tareas":["T-33"]},{"correccion":"deuda a memoria-proveedor: pasarla por _dato","estado":"pendiente","evidencia":"agent-kits/shared/doctor.py:2659","gap":"la version vista se muestra sin sanear en /doctor; previo (leido) (CWE-150)","grado":"Minor","id":"H10","origen":["C"],"reclasificado_desde":null,"tareas":["T-33"]}],"id":"R3:T-33","intento":3,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-33":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"marcada a mano: ordenes que se muestran al usuario y destino de los envios; el selector no la pedia"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"657da11..f9e31ee"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | guias y CHANGELOG dicen que un hito nuevo que no puede salir espera en la cola, y se queda en local (reproducido) (A) | T-33 | pendiente: corregir los textos ES y EN | docs/guides/migration-5.0.md:60,97, CHANGELOG.es.md:29 |
+| 2 | Minor | las ediciones PDF no estaban en Archivos y scope-check salia en rojo (A) | T-33 | pendiente: declarado en 496e39e | docs/roadmap/2026-12-16-kairos-cliente/tasks.md |
+| 3 | Minor | cuatro indices y README prometen /doctor sin red o solo local; texto anterior (leido) (A) | T-33 | pendiente: llevar la frase de commands/doctor.md | docs/README.md:114, README.es.md:281 |
+| 4 | Minor | un fallo pasajero de status antes de entregar se cuenta como rechazo y /doctor pide reinstalar; se corrige en un drenaje posterior (reproducido) (B) | T-33 | pendiente: deuda a memoria-proveedor: propagarlo como transitorio | skills/knowledge-services/backends/kairos.py:2949 |
+| 5 | Minor | journal.py status muestra intentos y clave de dead-letter sin sanear; previo (reproducido) (CWE-117) (C) | T-33 | pendiente: deuda a memoria-proveedor: mismo saneado que la causa | agent-kits/shared/journal.py:1336-1338,1405 |
+| 6 | Minor | si el enlace cambia a mitad de un drenaje, lo que queda va a la nueva instancia enlazada, si hay sesion en ella (reproducido) (CWE-367) (C) | T-33 | pendiente: deuda a memoria-proveedor: comparar la huella del enlace antes de cada escritura | skills/knowledge-services/backends/kairos.py:2937-2987 |
+| 7 | Minor | la equivalencia de nombres locales tambien autoriza el envio: IPv4 e IPv6 en el mismo puerto pueden ser servicios distintos (reproducido) (CWE-706) (C) | T-33 | pendiente: deuda a memoria-proveedor: igualdad estricta para enviar | skills/knowledge-services/backends/kairos.py:561,2954 |
+| 8 | Minor | la lectura no comprueba el enlace; previo, solo alcanza una instancia con sesion iniciada (reproducido) (CWE-918) (C) | T-33 | pendiente: deuda a memoria-proveedor: comprobar el enlace tambien al consultar | skills/knowledge-services/backends/kairos.py:1537-1560 |
+| 9 | Minor | las filas de sesion y conexion no nombran el servidor; previo (reproducido) (CWE-451) (C) | T-33 | pendiente: deuda a memoria-proveedor: mostrar el servidor como dato | skills/knowledge-services/backends/kairos.py:1334-1348 |
+| 10 | Minor | la version vista se muestra sin sanear en /doctor; previo (leido) (CWE-150) (C) | T-33 | pendiente: deuda a memoria-proveedor: pasarla por _dato | agent-kits/shared/doctor.py:2659 |
+
+Selección (`review-lens-select`, `657da11..f9e31ee`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 10 Minor. Por tarea: T-33 limpia.
 <!-- fin del registro de revisión -->

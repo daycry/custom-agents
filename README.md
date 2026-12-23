@@ -297,7 +297,7 @@ flowchart LR
 | `/plugin-catalog` | Open the shared project console for native sessions/chat, plans and kanban, or export a capability inventory. |
 | `/work-context` | Relevant guides and explicitly selected extensions for the task. |
 | `/work-resume` | Current ledger and selected session history in a bounded read-only dossier. [Selection and limits](docs/en/WORK-RESUME.md). |
-| `/doctor` | Deterministic install diagnosis: tools, plugin/hooks, statusline, `.claude/` configs, work state — ✅/⚠️/❌ verdict with the fix per line, read-only, no network. |
+| `/doctor` | Deterministic install diagnosis: tools, plugin/hooks, statusline, `.claude/` configs, work state — ✅/⚠️/❌ verdict with the fix per line, read-only, no network except for the optional capabilities you turn on. |
 
 Your agents, skills, personas, tool sources and MCP remain in native project/user
 folders. Discovery preserves your files and distinguishes declarations from
