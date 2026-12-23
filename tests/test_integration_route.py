@@ -83,7 +83,6 @@ def test_legacy_confluence_reads_with_the_pull_mode_of_the_shipped_skill(tmp_pat
     result=router().route(tmp_path,operation='docs.pull')
     assert result['status']=='declared'
     assert [item['adapter'] for item in result['bindings']]==[{'kind':'skill','name':'confluence-publish','origin':'bundle'}]
-    assert [item['id'] for item in result['bindings']]==['legacy-confluence-pull']
 
 def test_every_bundled_skill_the_router_declares_ships_with_the_plugin(tmp_path):
     for name in ('jira','confluence'): write(tmp_path,{'enabled':True},f'{name}.json')

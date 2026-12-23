@@ -23,6 +23,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 - Con el fichero de configuración antiguo de Confluence, traer documentos vuelve a apuntar a la herramienta que lo hace, y no a una retirada.
 - Las notas de cambios generadas ya no incluyen tareas canceladas, y una iniciativa con todas sus tareas canceladas no genera sección.
 - La comprobación de alcance y el selector de lentes ya no señalan ficheros que ya están integrados cuando tu rama principal local va por detrás de la copia remota descargada.
+- Arrancar una sesión gasta menos CPU, porque los hooks dejan de compilar los mismos ficheros varias veces: un 44 % menos en un proyecto pequeño y un 24 % menos en uno grande, medido en Windows.
 
 ## [5.0.1] - 2026-12-23
 

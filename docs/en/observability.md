@@ -21,6 +21,11 @@ services in the same interpreter, preserves context order and limits, and forces
 Direct invocation of the previous shell remains available. The timeout is retained
 until its measured validation is complete.
 
+Those services load each other, and every load creates an instance with its own
+state. `code-memo.py` keeps the compiled code in memory, so each file is compiled
+only once per process, and again if it changes. It writes no `.pyc` files.
+`SubagentStop` and the ledger hook do the same.
+
 **Without node.** Every plugin hook is launched with `node hooks/run-hook.mjs`: if `node`
 is not on the PATH, each hook prints «command not found» (exit 127). Work is not blocked,
 but there is no journal, session index, live progress or guards; `/doctor` warns about it

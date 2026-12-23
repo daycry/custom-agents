@@ -27,6 +27,9 @@ def _load(name, filename):
     return module
 
 
+if __name__ == '__main__':                     # own process: the modules below load each other, compile once
+    with contextlib.suppress(Exception):       # partial installation: only slower
+        _load('memo', 'code-memo.py').install()
 try:
     lint_module = _load('lint', 'ledger-lint.py')
     progress_module = _load('progress', 'progress-report.py')

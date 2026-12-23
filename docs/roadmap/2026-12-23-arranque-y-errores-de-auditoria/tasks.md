@@ -26,31 +26,52 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 ## Fase 1 — arranque más ligero y tres errores
 
-**Estado**: en-progreso · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — El arranque de sesión compila cada módulo una sola vez
 
 - **Descripción**: Los hooks cargan módulos por ruta y crean una instancia nueva cada vez, lo que recompila el mismo fichero en cada carga. Se memoriza el código compilado por ruta y contenido dentro del proceso, sin compartir instancias ni escribir ficheros `.pyc`.
 - **Changelog**: El arranque de sesión gasta menos CPU, porque deja de compilar los mismos ficheros varias veces.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
-- **Archivos**: `hooks/`, `agent-kits/shared/`, `interop/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `hooks/`, `agent-kits/shared/`, `interop/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/observability.md`, `docs/en/observability.md` (añadidos al implementar: explican cómo cargan los hooks sus servicios)
 - **Verificación**:
   - `python -m pytest -q tests/test_hook_processes.py` → verde.
   - `python scripts/lint_plugin.py` → sin errores.
 
 **Criterios de aceptación**
 
-- [ ] En un arranque, ningún fichero se compila más de una vez por proceso; una prueba cuenta las compilaciones.
-- [ ] La salida del hook es la misma antes y después, en startup, resume y compact.
-- [ ] Cada carga conserva su propio estado y no se crea ningún `__pycache__` en el proyecto.
-- [ ] La medida de CPU antes y después queda en el ledger, en Windows y con el mismo método.
-- [ ] Funciona igual en Claude Code, Codex y OpenCode, y sin el supervisor de Windows.
-
+- [x] En un arranque, ningún fichero se compila más de una vez por proceso; una prueba cuenta las compilaciones.
+- [x] La salida del hook es la misma antes y después, en startup, resume y compact.
+- [x] Cada carga conserva su propio estado y no se crea ningún `__pycache__` en el proyecto.
+- [x] La medida de CPU antes y después queda en el ledger, en Windows y con el mismo método.
+- [x] Funciona igual en Claude Code, Codex y OpenCode, y sin el supervisor de Windows.
 
 RED: `tests/test_hooks_compile_each_module_once.py` falló con 16 failed, 4 errors: local-read.py se compila 17 veces o mas en startup y resume, y ledger-lint.py se repite en los hooks del ledger · 2026-12-23.
+
+**Evidencia**
+
+- RED `46878cd`: `16 failed, 4 errors`. GREEN: `20 passed` en Windows, y también en verde en Linux con Python 3.14 (`352 passed, 4 skipped` con las pruebas de sesión, alcance, revisión y changelog; dos de `test_session_context.py` fallaron allí porque la copia no era un repositorio git y pasan en uno: `68 passed, 4 skipped`).
+- `agent-kits/shared/code-memo.py` envuelve la compilación del cargador estándar de Python dentro del proceso. Cada cargador sigue leyendo el fichero y haciendo sus comprobaciones; el código se reutiliza solo si los bytes son iguales. No cambia ningún cargador.
+- Lo activa el script del hook (`session-context.py`, `subagent-progress.py` y `ledger-post.py`), no el supervisor de Windows, así que vale igual en POSIX y en los tres runtimes. Sin el módulo, el hook funciona como antes, solo que más lento.
+- Compilaciones de un `SessionStart` en el proyecto pequeño: 81 de 21 ficheros antes; 22 de 22 después (el nuevo es `code-memo.py`).
+- La salida es idéntica con y sin la memoria en startup, resume y compact, y en los otros dos hooks (prueba de regresión). En la medida de CPU se comparó también con la versión anterior: idéntica en los seis casos.
+- `test_hook_network_egress.py` fija el contenido revisado de los hooks: se actualizan los dos hashes y se declara la carga nueva, que no usa la red.
+- La consulta de captura a kairos-mem no cambia.
+- Suites afectadas por las cuatro tareas (89 ficheros), en Windows: `14 failed, 7987 passed, 23 skipped` con la máquina al 100 % y el disco lleno. Tres fallos eran de este cambio y se corrigieron: dos por declarar la carga nueva en `test_hook_network_egress.py` y uno por nombrar una skill retirada en una prueba de T-02. Los otros once eran plazos agotados o falta de disco, y pasan al repetirlos en serie: `131 passed, 1 skipped`, `459 passed` y `9 passed`. Marcadas `serie`: `24 passed`. Pruebas de Node de los hooks: `297 pass, 0 fail, 1 skipped`.
+
+CPU del árbol de procesos por el lanzador real (Job Object de Windows), Python 3.13, mediana de 9 pasadas por versión, intercaladas en orden alterno y con la primera pareja descartada. Proyectos sintéticos, máquina compartida:
+
+| Caso | Antes (mín-máx) | Después (mín-máx) | Cambio |
+|---|---|---|---|
+| SessionStart startup, proyecto pequeño | 2797 ms (2703-3047) | 1578 ms (1484-1750) | -44 % |
+| SessionStart compact, proyecto pequeño | 1844 ms (1672-2031) | 1438 ms (1344-1641) | -22 % |
+| SessionStart startup, proyecto grande | 3375 ms (3031-3578) | 2578 ms (2438-2797) | -24 % |
+| SessionStart compact, proyecto grande | 2875 ms (2641-3156) | 2484 ms (2094-2906) | -14 % |
+| SubagentStop | 1031 ms (906-1156) | 891 ms (844-1016) | -14 % |
+| Hook del ledger tras editar `tasks.md` | 953 ms (938-1141) | 844 ms (703-984) | -11 % |
 
 ### T-02 — La configuración antigua de Confluence apunta a la pieza que existe
 

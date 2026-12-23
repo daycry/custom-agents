@@ -21,6 +21,11 @@ contexto y fuerza `--ia no` durante replay. En Windows sigue usando el superviso
 y su cierre de procesos. La invocación directa del shell anterior permanece
 disponible. El timeout se mantiene hasta completar su validación medida.
 
+Esos servicios se cargan entre sí, y cada carga crea una instancia con su propio
+estado. `code-memo.py` guarda en memoria el código compilado, así que cada fichero
+se compila una sola vez por proceso y vuelve a compilarse si cambia. No escribe
+ficheros `.pyc`. `SubagentStop` y el hook del ledger hacen lo mismo.
+
 **Sin node.** Todos los hooks del plugin se lanzan con `node hooks/run-hook.mjs`: si `node`
 no está en el PATH, cada hook da «command not found» (exit 127). No bloquea el trabajo, pero
 no hay journal, índice de sesión, progreso en vivo ni guardias; `/doctor` lo avisa con su
