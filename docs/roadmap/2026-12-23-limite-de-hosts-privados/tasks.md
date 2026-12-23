@@ -59,6 +59,7 @@ RED: `tests/test_active_tools_reach_only_local_hosts.py` falló con 14 failed: 1
 
 - RED `ba940de`: `python -m pytest -q tests/test_active_tools_reach_only_local_hosts.py` → `14 failed in 159.18s` (Linux, Python 3.11, contenedor sin red).
 - GREEN: la misma orden → `14 passed in 12.75s` en Linux. En Windows, `13 passed` y un rojo de la prueba (una comilla suelta en el nombre de la carpeta de salida, que Git para Windows parte al leer los argumentos); con la carpeta «sal ida», `14 passed in 123.05s`.
+- Tras quitar el bloqueo del navegador (`bbc626a`) y mezclar master (`d0ec08f`), en Windows: `13 passed in 101.23s` (se retira la prueba del navegador) y suites afectadas `442 passed, 1 skipped`.
 - bash 3.2.57 en contenedor sin red: `lib-guardrail.sh` decide igual y sale con 3 al rechazar.
 - Pruebas afectadas en Windows, por tandas: instalador de nemesis, skills por agente, interop, nombres de pruebas y huella de contexto → `325 passed, 1 skipped`; índice del roadmap, vía rápida, racionalización, tamaño de los agentes, desacople y cobertura → `132 passed`. `tests/test_console_encoding.py` no se ejecutó completa: superó el plazo con la máquina cargada.
 - `python scripts/lint_plugin.py` → `11 agentes · 0 errores · 0 avisos`; `python scripts/export-interop.py --check` → `86 ficheros al día`.
