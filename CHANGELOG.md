@@ -11,6 +11,13 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Fixed
+
+- With the old Confluence settings file, bringing documents in points again to the tool that does it, instead of one that was removed.
+- Generated release notes no longer include cancelled tasks, and an initiative whose tasks were all cancelled gets no section.
+- The scope check and the review lens selector no longer flag files that are already merged when your local main branch is behind the remote copy you have downloaded.
+- Starting a session uses less CPU, because the hooks no longer compile the same files several times: 44 % less in a small project and 24 % less in a large one, measured on Windows.
+
 ## [5.0.2] - 2026-12-23
 
 ### Security
@@ -22,10 +29,6 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 - The 5.0.0 migration guide warns that `kairos-mem login` does not work yet with any published version of Kairos, and that you must keep using `mp_` keys until it does.
 - Twelve English guide and reference pages now cover everything their Spanish versions do, and both languages correct the task states, the closing order of an initiative, the module profiles, the release workflow and the Redmine adapter contract.
-- With the old Confluence settings file, bringing documents in points again to the tool that does it, instead of one that was removed.
-- Generated release notes no longer include cancelled tasks, and an initiative whose tasks were all cancelled gets no section.
-- The scope check and the review lens selector no longer flag files that are already merged when your local main branch is behind the remote copy you have downloaded.
-- Starting a session uses less CPU, because the hooks no longer compile the same files several times: 44 % less in a small project and 24 % less in a large one, measured on Windows.
 
 ## [5.0.1] - 2026-12-23
 
