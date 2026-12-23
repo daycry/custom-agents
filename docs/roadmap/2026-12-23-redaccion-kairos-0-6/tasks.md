@@ -87,15 +87,11 @@ RED: `agent-kits/shared/test_redact.py,test_redact_para.py,test_redact_propiedad
 
 Journal, evidencia, panel, exportadores y hooks usan `redactar` o `redactar_para`; no tienen listas propias. `docs/` no enumera los prefijos.
 
-**Límite declarado**
-
-- `redactar` (local) sigue sin reconocer sueltos otros formatos que el envío sí oculta: `mp_` (la clave de Kairos), `sk_live_`, `sk_test_`, `rk_live_`, `hf_`, `npm_` y `AIza`. Ya era así y queda fuera de este encargo.
-
 ### T-02 — La redacción local oculta los mismos secretos sueltos que el envío
 
 - **Descripción**: `redactar` y `redactar_para` comparten la lista de formatos y los límites de token. La local solo se aparta en dos cosas: conserva la palabra `Bearer` y no tapa claves de Stripe más cortas que las reales.
 - **Changelog**: El journal de sesión oculta también las claves sueltas de Kairos, Stripe, Hugging Face, npm y Google, que antes solo se ocultaban al enviarlas a un servidor.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: T-01
@@ -106,10 +102,25 @@ Journal, evidencia, panel, exportadores y hooks usan `redactar` o `redactar_para
 
 **Criterios de aceptación**
 
-- [ ] Una sola lista de formatos y límites para las dos redacciones.
-- [ ] Todo prefijo extraído del comprobador vendorizado sale oculto en las dos: suelto, tras `%23`, tras un salto de línea escapado y como clave JSON; uno nuevo sin cubrir pone la prueba en rojo.
-- [ ] `redactar` conserva los casos `*-short` y `*-word-boundary` del contrato, salvo los tres que ya tapaba.
-- [ ] Redactar dos veces da lo mismo y el coste sigue siendo lineal.
+- [x] Una sola lista de formatos y límites para las dos redacciones.
+- [x] Todo prefijo extraído del comprobador vendorizado sale oculto en las dos: suelto, tras `%23`, tras un salto de línea escapado y como clave JSON; uno nuevo sin cubrir pone la prueba en rojo.
+- [x] `redactar` conserva los casos `*-short` y `*-word-boundary` del contrato, salvo los tres que ya tapaba.
+- [x] Redactar dos veces da lo mismo y el coste sigue siendo lineal.
 
 RED: `agent-kits/shared/test_redact_para.py` falló con 30 failed, 23 passed: en la local pasan sueltos mp_, sk_live_, sk_test_, rk_live_, hf_, npm_, AIza y Bearer de 16 a 19 caracteres, y tras %23 o un salto escapado todos los formatos de la lista antigua · 2026-12-23.
 
+**Evidencia** · 2026-12-23
+
+- Faltaban sueltos en la local: `mp_`, `sk_live_`, `sk_test_`, `rk_live_`, `hf_`, `npm_`, `AIza` y `Bearer` con 16 a 19 caracteres. Los demás (`glpat-`, `gh?_`, `github_pat_`, `xox?-`, `sk-`, `AKIA`) solo se escapaban tras `%23` o un salto de línea escapado.
+- RED: `30 failed, 23 passed`. Los prefijos se extraen de los patrones de la copia vendorizada; con un prefijo inventado, la comprobación lo señala en las dos redacciones.
+- GREEN en Windows: `test_redact.py` y `test_redact_para.py` → `2420 passed`; el resto de pruebas de redacción y las de panel, Jira, exportación de casos, episodios de Kairos, evidencia y seguridad transversal → `1274 passed, 1 skipped`.
+- Pruebas `serie` de coste → `59 passed`.
+- Coste de `redactar` medido con ocho textos de 50.000 a 82.000 caracteres y sus dobles y cuádruples: crece en proporción al tamaño; con prosa pasa de unos 477 a 619 ms en 200.000 caracteres.
+- Rojos del journal vistos en T-01: los tres ficheros completos con `-n 2` dan `268 passed, 11 skipped` en esta rama y lo mismo en `origin/master` (`7b5aff3`). No se reproducen en ninguna de las dos; solo se vieron con 6 procesos.
+
+**Dónde se aparta la local del envío**
+
+- Conserva la palabra `Bearer` y tapa solo la credencial, como ya hacía.
+- No tapa claves de Stripe de 16 a 23 caracteres, más cortas que las reales: el contrato pide conservarlas (`sk-live-short`, `sk-test-short`, `rk-live-short`).
+- De los casos `*-short`, `*-word-boundary` y `openai-31`, solo tapa de más `glpat-short`, `openai-31` y `openai-word-boundary`, que ya tapaba antes.
+- Las entradas del journal ya escritas no se tocan y su formato no cambia.

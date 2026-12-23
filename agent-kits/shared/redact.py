@@ -58,10 +58,6 @@ _SECRETOS_RE = (
     re.compile(r"(?i)(?P<pre>(?P<q>[\"'])(?:" + _CLAVES_SENSIBLES + r")(?P=q)\s*:\s*(?P<q2>[\"']))"
                r"(?P<sec>(?:\\.|(?!(?P=q2))[^\\])+)(?=(?P=q2))"),
 )
-# Invitación de un solo uso de Kairos y secreto de cliente de Google. Los usan las dos redacciones, `redactar` y
-# `redactar_para`, con los límites de `_limite_token`: el secreto puede ir tras `%23` o un `\n` escapado, donde `\b` no casa.
-_INVITACION_Y_GOOGLE = r"kinv_[A-Za-z0-9_-]{43,}|GOCSPX-[A-Za-z0-9_-]{20,}"
-_INVITACION_Y_GOOGLE_RE = re.compile(_INVITACION_Y_GOOGLE)
 _JWT_RACHA_RE = re.compile(r"[A-Za-z0-9_-]+")
 _JWT_INICIO_RE = re.compile(r"\beyJ")
 _JWT_COLA_RE = re.compile(r"(?:\.[A-Za-z0-9_-]{8,}){2}")
@@ -349,9 +345,7 @@ def es_clave_sensible(clave):
 def redactar(texto):
     """Sustituye los secretos evidentes por REDACTADO conservando el prefijo (`token=`, `Bearer `)."""
     texto = _redactar_pem(str(texto))
-    # Antes que los demás prefijos: su cuerpo puede contener uno (`sk-`) y quedaría a medio tapar.
-    texto = _redactar_tramos(texto, _tramos_prefijo(texto, _INVITACION_Y_GOOGLE_RE), REDACTADO)
-    texto = _SECRETOS_RE[0].sub(REDACTADO, texto)
+    texto = _tokens_comunes(texto, REDACTADO, conserva_bearer=True)
     texto = _jwt_para(texto, REDACTADO)
     for pat in _SECRETOS_RE[1:-1]:
         texto = pat.sub(lambda m: m.group("pre") + REDACTADO, texto)
@@ -588,7 +582,8 @@ _BEARER = re.compile(r'Bearer[ \t]+(?:eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[
 _PROVIDER = re.compile(r'(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{16,}|AIza[A-Za-z0-9_-]{30,})')
 _TOKEN_PREFIJO_RE = re.compile(
     r'(?:sk_live_[A-Za-z0-9]{24,}|sk_test_[A-Za-z0-9]{24,}|rk_live_[A-Za-z0-9]{24,}'
-    r'|glpat-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{30,}|npm_[A-Za-z0-9]{36,}|mp_[A-Za-z0-9_-]{43,}|' + _INVITACION_Y_GOOGLE + r')'
+    r'|glpat-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{30,}|npm_[A-Za-z0-9]{36,}|mp_[A-Za-z0-9_-]{43,}|kinv_[A-Za-z0-9_-]{43,}'
+    r'|GOCSPX-[A-Za-z0-9_-]{20,})'
 )
 _CURL_COMMAND = re.compile(r'curl(?:\.exe)?', re.IGNORECASE | re.ASCII)
 _CURL_WRAPPERS = frozenset(('sudo', 'env'))
@@ -773,8 +768,8 @@ def _inicio_argv_curl(arguments):
     return None
 
 
-def _tramos_prefijo(text, pattern=_TOKEN_PREFIJO_RE):
-    for match in pattern.finditer(text):
+def _tramos_prefijo(text):
+    for match in _TOKEN_PREFIJO_RE.finditer(text):
         start, end = match.span()
         after = text[end] if end < len(text) else ''
         if _limite_token(text, start) and not (after.isalnum() or after in ('_', '-')):
@@ -895,15 +890,28 @@ def _redactar_tramos(texto, tramos, marcador):
 _PATRONES_CON_LIMITE = ((_OPENAI, _SK_WORD), (_AWS, _AWS_WORD), (_BEARER, _WORD), (_PROVIDER, _UNICODE_WORD))
 
 
-def _tokens_para(texto, marcador):
+_BEARER_ESQUEMA = re.compile(r'Bearer[ \t]+', re.IGNORECASE | re.ASCII)
+
+
+def _tokens_comunes(texto, marcador, conserva_bearer=False):
+    """Los secretos sueltos con formato conocido. Es la ÚNICA lista: la usan `redactar` y `redactar_para`, con los mismos límites.
+
+    Los prefijos con límite van primero: su cuerpo puede contener otro (`sk-`) y quedaría a medio tapar."""
     texto = _redactar_tramos(texto, _tramos_prefijo(texto), marcador)
     for patron, palabra in _PATRONES_CON_LIMITE:
-        texto = _redactar_tramos(texto, _tramos_patron(texto, patron, palabra), marcador)
+        tramos = _tramos_patron(texto, patron, palabra)
+        if conserva_bearer and patron is _BEARER:
+            tramos = [(_BEARER_ESQUEMA.match(texto, inicio).end(), fin) for inicio, fin in tramos]
+        texto = _redactar_tramos(texto, tramos, marcador)
     texto = _redactar_tramos(texto, _tramos_jwt(texto), marcador)
     texto = _PATRONES_LOCALES[0].sub(lambda _m: marcador, texto)
-    texto = _redactar_tramos(texto, _tramos_patron(texto, _PATRONES_LOCALES[1], _SK_WORD), marcador)
-    texto = _hf_npm_para(texto, marcador)
-    return texto
+    return _hf_npm_para(texto, marcador)
+
+
+def _tokens_para(texto, marcador):
+    """Lo común y, solo en el envío, las claves de Stripe más cortas que las reales."""
+    texto = _tokens_comunes(texto, marcador)
+    return _redactar_tramos(texto, _tramos_patron(texto, _PATRONES_LOCALES[1], _SK_WORD), marcador)
 
 
 _MYSQL_RE = re.compile(r"mysql|mariadb", re.I)

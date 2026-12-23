@@ -14,6 +14,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 ### Security
 
 - Los enlaces de invitación de Kairos y los secretos de cliente de Google se ocultan antes de escribir en el journal de sesión o de enviar algo a un servidor de memoria. Hasta ahora podían quedar allí en claro.
+- El journal de sesión oculta ya las mismas claves sueltas que se ocultaban al enviar a un servidor de memoria: las de Kairos, Stripe, Hugging Face, npm y Google, y cualquier clave conocida dentro de un enlace codificado o de una línea con escapes. Las entradas existentes no se reescriben: revísalas si alguna vez pegaste una de estas claves.
 
 ## [5.0.1] - 2026-12-23
 
