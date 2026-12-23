@@ -77,9 +77,12 @@ def test_la_lista_blanca_de_commit_es_lineal(nombre):
     15 KB de formas costaban 6-14 s (retroceso de `_OPCIONES` y una relectura de `previo` por coincidencia)."""
     orden = HOSTILES_DE_COSTE[nombre]
     assert len(orden) <= 16384
-    inicio = time.process_time()
-    gc._quitar_mensajes_de_commit(orden)
-    assert time.process_time() - inicio < 0.3, nombre
+    medidas = []
+    for _ in range(3):  # la mejor de tres: el ruido de la CPU solo suma
+        inicio = time.process_time()
+        gc._quitar_mensajes_de_commit(orden)
+        medidas.append(time.process_time() - inicio)
+    assert min(medidas) < 0.3, (nombre, medidas)
 
 
 def test_los_comentarios_no_prometen_lo_que_el_guard_no_cumple():
