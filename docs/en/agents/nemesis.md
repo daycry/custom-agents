@@ -30,7 +30,7 @@ The central idea: `nemesis` is the conductor. It calls the skill to read the cod
 
 ### Invariant rules (non-negotiable)
 
-The authorization guardrail is the pillar of the system. The active component (DAST) only fires against local or private hosts: `localhost`, `127.0.0.1`, `::1`, `*.test`, `*.local`, `*.internal`, and private ranges (`10.x`, `172.16-31.x`, `192.168.x`, `169.254.x`, `host.docker.internal`). Any external target is rejected at script level through `lib-guardrail.sh`. Active SQLi exploitation with `sqlmap` requires the user's explicit opt-in on a specific parameter. All evidence that contains secrets is redacted (`first4****last4`). In addition, the agent never installs tools silently and never modifies the code of the audited project: it writes artifacts in `docs/security-scan/`, with the single exception of adding its exact exclusion to the root `.gitignore`.
+The authorization guardrail is the pillar of the system. The active component (DAST) only fires against local or private hosts: `localhost`, `127.0.0.1`, `::1`, `*.test`, `*.local`, `*.internal`, and private ranges (`10.x`, `172.16-31.x`, `192.168.x`, `169.254.x`, `host.docker.internal`). Any external target is rejected at script level through `lib-guardrail.sh` (see [Which targets are accepted](#which-targets-are-accepted)). Active SQLi exploitation with `sqlmap` requires the user's explicit opt-in on a specific parameter. All evidence that contains secrets is redacted (`first4****last4`). In addition, the agent never installs tools silently and never modifies the code of the audited project: it writes artifacts in `docs/security-scan/`, with the single exception of adding its exact exclusion to the root `.gitignore`.
 
 ---
 
@@ -107,6 +107,24 @@ The skill relies on a broad reference library in `skills/cybersecurity/reference
 | `run-external.sh` | Guardrailed wrappers for nuclei, httpx, testssl, nikto, wafw00f, sqlmap (DAST). |
 | `run-static.sh` | Static scanners **without guardrail** (there is no host): `trivy fs` (deps) + `hadolint` (iac). |
 | `catalog.md` | Declarative catalog of the library of installable tools. |
+
+#### Which targets are accepted
+
+`lib-guardrail.sh` decides with an allowlist: it rejects with exit code 3 whatever it does not recognize.
+
+| | Accepted | Rejected |
+|---|---|---|
+| Form | `http(s)://host[:port][/path][?query]`, or a bare `host[:port]` (it becomes `http://`, or `https://` with port 443) | Any other scheme, credentials (`user@host`), paths without a scheme, ranges (`10.0.0.0/8`), any comma (also in the query), spaces, control characters, quotes, backslash, `$`, backtick, braces or non-ASCII characters |
+| Address | IPv4 with four decimal octets in 127/8, 10/8, 172.16/12, 192.168/16 or 169.254/16; `0.0.0.0` (this machine); `::1`, with or without brackets | Any other, `169.254.169.254` (cloud metadata), and the short, octal, hexadecimal or integer forms |
+| Name | `localhost`, `host.docker.internal` and well-formed names in `.test`, `.local`, `.localhost` or `.internal`, with underscores allowed (`mi_app.test`) | Any other, and the metadata names `metadata.google.internal` and `instance-data.ec2.internal` |
+
+**Characters you must encode.** A local URL that worked before is rejected if its path or query has one of those characters. Write it encoded: `ids=1,2` becomes `ids=1%2C2`, `{id}` becomes `%7Bid%7D` and `?$filter=` becomes `?%24filter=`. The rejection message names the character and its code.
+
+The tools receive the URL rebuilt from what was checked, as a single argument.
+
+**Redirects.** `active-scan.sh`, `httpx` and `testssl` do not follow them. `wafw00f`, `nuclei` and `sqlmap` get the option that disables them, and `nikto` keeps the connection to the target. Environment and system proxies are ignored.
+
+**Limits.** DNS is not resolved: a local name that points to a public address passes. A `nuclei` template can have its own host written in it. `nikto` can send the target, as a parameter, a public URL for a remote inclusion test. `nuclei` asks its provider whether there are new versions. Your own `httpx` or `nuclei` configuration in the user folder can change their options.
 
 **Tool library** (all open source, defensive use):
 

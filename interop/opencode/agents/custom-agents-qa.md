@@ -42,9 +42,9 @@ Auditas la **UI** de un proyecto ejecutando los tests E2E definidos en el plan, 
 - **Guardrail (no negociable):** los E2E solo contra hosts **locales/privados**. Valida la URL antes de nada. Reutiliza la ruta absoluta (las variables no sobreviven entre llamadas de Bash):
   ```bash
   R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{opencode,claude,codex} ~/.config/opencode ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; QAKIT="${R:+$R/agent-kits/qa}" SHAREDKIT="${R:+$R/agent-kits/shared}" UTSKILL="${R:+$R/skills/unit-tests}"
-  bash -c '. "'"$QAKIT"'/lib-guardrail.sh"; guardrail_assert "<URL>"'
+  bash -c '. "$1/lib-guardrail.sh" && guardrail_assert "$2"' _ "$QAKIT" '<URL>'
   ```
-  Si no es local → **rechaza** y no ejecutes nada.
+  Si no sale con 0 → **rechaza** y no ejecutes nada. Una URL con comilla simple (`'`) se rechaza sin ejecutar esta orden.
 
 ## 1) PREPARAR PLAYWRIGHT (opt-in; instala fuera del repo)
 El runner y los navegadores viven en `~/.claude/tool-cache/qa/` (no en el repo/plugin). Si falta, **pide permiso** (avisa: descarga Chromium, ~pesado). Solo si acepta:
@@ -62,7 +62,6 @@ Requiere **Node** (si no está, avísalo; no lo instalas tú).
 python3 "$SHAREDKIT/ledger-lint.py" "docs/roadmap/<fecha>-<slug>/tasks.md"          # ledger coherente
 python3 "$QAKIT/coverage-check.py" "docs/roadmap/<fecha>-<slug>/tasks.md" "docs/roadmap/<fecha>-<slug>/test-plan.md" "docs/roadmap/<fecha>-<slug>/spec.md"  # cobertura criterios↔tests (+ criterios [GWT] de la spec)
 ```
-Si en algún momento exploras el código de la app (p. ej. para entender un fallo o localizar selectores), aplica la **disciplina de lectura** compartida `"$SHAREDKIT/read-discipline.md"` (grep antes de Read, lee fragmentos, ignora dependencias/generados).
 Si `ledger-lint` da incoherencias duras, repórtalo y pide que se arregle el ledger antes de auditar. Si `coverage-check` encuentra **referencias rotas** (exit 1) o **tareas de UI sin cobertura**, lístalo en el informe: los criterios huérfanos van como mínimo a manual y el estado global **no puede ser verde** mientras existan.
 
 **P2. Guardrail + entorno.** Valida la URL (fase 0). Prepara el runner (fase 1) si hace falta.
@@ -72,7 +71,8 @@ Si `ledger-lint` da incoherencias duras, repórtalo y pide que se arregle el led
 **P4. Ejecutar.**
 ```bash
 DIR="docs/roadmap/<fecha>-<slug>/testing"; mkdir -p "$DIR"
-( cd "$CACHE" && QA_BASE_URL="<URL>" QA_OUT="<ruta-abs-a-$DIR>" QA_TESTS="$CACHE/tests" npx playwright test ) || true
+BASE="$(bash -c '. "$1/lib-guardrail.sh" && guardrail_canonical "$2"' _ "$QAKIT" '<URL>')" || { echo "URL sin comprobar: no se ejecuta" >&2; exit 3; }
+( cd "$CACHE" && QA_BASE_URL="$BASE" QA_OUT="<ruta-abs-a-$DIR>" QA_TESTS="$CACHE/tests" npx playwright test ) || true
 ```
 Recoge `raw/results.json`, capturas y trazas. Un fallo de un escenario no aborta el resto.
 
@@ -120,7 +120,7 @@ Si te oyes decir una de estas, haz la tercera columna.
 | «`coverage-check` da referencias rotas, pero los tests pasan» | Referencias rotas = criterios sin test: el global no puede ser verde. | Lista los huérfanos en el informe, estado no verde, pide corregir el test-plan. |
 | «Me salto `qa-gate.py`; se ve a simple vista que pasó todo» | Sin salida del gate no hay veredicto, solo impresión. | Ejecuta `qa-gate.py` y pega el JSON en `report.md` y en tu resumen. |
 | «Hay rojo pero la tarea está casi; cierro estados y documento» | Rojo → sin handoff a `documenter` ni plan `completado`. | Informa de las tareas afectadas; el orquestador las devuelve a `en-progreso` y coordina corrección y reprueba. |
-| «La URL no es local, pero es el staging del equipo; no pasa nada» | El guardrail local/privado es no negociable. | `guardrail_assert "<URL>"`; si no es local, rechaza y no ejecutes nada. |
+| «La URL no es local, pero es el staging del equipo; no pasa nada» | El guardrail local/privado es no negociable. | `guardrail_assert` (fase 0); si no es local, rechaza y no ejecutes nada. |
 | «Playwright no está; ejecuto lo que pueda sin decirlo» | El informe debe decir qué corrió y qué no; callarlo es un verde falso. | Pide permiso para instalar; si declina, solo checklist manual y decláralo. |
 
 ---

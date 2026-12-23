@@ -61,7 +61,7 @@ Ejemplos de tono en la entrega:
 ---
 
 ## 0) GUARDRAIL DE AUTORIZACIÓN — INVARIANTE, NO NEGOCIABLE
-- El componente **activo (DAST)** solo se dispara contra hosts **locales/privados**: `localhost`, `127.0.0.1`, `::1`, `*.test`, `*.local`, `*.internal`, `10.x`, `172.16-31.x`, `192.168.x`, `169.254.x`, `host.docker.internal`.
+- El componente **activo (DAST)** solo se dispara contra hosts **locales/privados**: `localhost`, `::1`, `*.test`, `*.local`, `*.localhost`, `*.internal`, `host.docker.internal` o una IPv4 completa en `127.x`, `10.x`, `172.16-31.x`, `192.168.x`, `169.254.x` (nunca los metadatos de nube). La URL va sin credenciales. Un objetivo con comilla simple (`'`), también el de `--sqli`, se rechaza sin ejecutar ninguna orden.
 - Cualquier objetivo externo se **rechaza** (los scripts ya lo imponen vía `lib-guardrail.sh`; nunca lo puentees).
 - `sqlmap` (explotación SQLi activa) **solo** con opt-in explícito del usuario y sobre un parámetro concreto local.
 - Toda **evidencia con secretos** se redacta (`first4****last4`; claves privadas solo la cabecera).
@@ -143,10 +143,10 @@ Calcula `SCAN=$(date +%Y-%m-%d_%H%M)` y `DIR="docs/security-scan/$SCAN"` (créal
 
 **F3. DAST (target vivo)** — solo si hay target local y alcance incluye DAST:
 ```bash
-bash "$NEMKIT/tools/active-scan.sh"  "<TARGET>" "$DIR"     # harness propio (curl)
-bash "$NEMKIT/tools/run-external.sh" "<TARGET>" "$DIR"     # nuclei/httpx/testssl/nikto/wafw00f
+bash "$NEMKIT/tools/active-scan.sh"  '<TARGET>' "$DIR"     # harness propio (curl)
+bash "$NEMKIT/tools/run-external.sh" '<TARGET>' "$DIR"     # nuclei/httpx/testssl/nikto/wafw00f
 # SQLi activo SOLO con opt-in del usuario:
-# bash "$NEMKIT/tools/run-external.sh" "<TARGET>" "$DIR" --sqli "<url-con-parametro>"
+# bash "$NEMKIT/tools/run-external.sh" '<TARGET>' "$DIR" --sqli '<url-con-parametro>'
 ```
 Lee `$DIR/active-scan.json` y `$DIR/raw/*` e interpreta los hallazgos relevantes (calibra falsos positivos de nuclei/nikto).
 

@@ -30,7 +30,7 @@ La idea central: `nemesis` es el director de orquesta. Llama a la skill para lee
 
 ### Reglas invariantes (no negociables)
 
-El guardrail de autorización es el pilar del sistema. El componente activo (DAST) solo se dispara contra hosts locales o privados: `localhost`, `127.0.0.1`, `::1`, `*.test`, `*.local`, `*.internal`, y rangos privados (`10.x`, `172.16-31.x`, `192.168.x`, `169.254.x`, `host.docker.internal`). Cualquier objetivo externo se rechaza a nivel de script vía `lib-guardrail.sh`. La explotación SQLi activa con `sqlmap` requiere opt-in explícito del usuario sobre un parámetro concreto. Toda evidencia con secretos se redacta (`first4****last4`). Además, el agente nunca instala herramientas en silencio ni modifica el código del proyecto auditado: escribe artefactos en `docs/security-scan/`, con la única excepción de añadir su exclusión exacta al `.gitignore` raíz.
+El guardrail de autorización es el pilar del sistema. El componente activo (DAST) solo se dispara contra hosts locales o privados: `localhost`, `127.0.0.1`, `::1`, `*.test`, `*.local`, `*.internal`, y rangos privados (`10.x`, `172.16-31.x`, `192.168.x`, `169.254.x`, `host.docker.internal`). Cualquier objetivo externo se rechaza a nivel de script vía `lib-guardrail.sh` (ver [Qué objetivos se aceptan](#qué-objetivos-se-aceptan)). La explotación SQLi activa con `sqlmap` requiere opt-in explícito del usuario sobre un parámetro concreto. Toda evidencia con secretos se redacta (`first4****last4`). Además, el agente nunca instala herramientas en silencio ni modifica el código del proyecto auditado: escribe artefactos en `docs/security-scan/`, con la única excepción de añadir su exclusión exacta al `.gitignore` raíz.
 
 ---
 
@@ -107,6 +107,24 @@ La skill se apoya en una amplia biblioteca de referencias en `skills/cybersecuri
 | `run-external.sh` | Wrappers guardrailed de nuclei, httpx, testssl, nikto, wafw00f, sqlmap (DAST). |
 | `run-static.sh` | Escáneres estáticos **sin guardrail** (no hay host): `trivy fs` (deps) + `hadolint` (iac). |
 | `catalog.md` | Catálogo declarativo de la biblioteca de herramientas instalables. |
+
+#### Qué objetivos se aceptan
+
+`lib-guardrail.sh` decide por lista blanca: lo que no reconoce se rechaza con código 3.
+
+| | Se acepta | Se rechaza |
+|---|---|---|
+| Forma | `http(s)://host[:puerto][/ruta][?consulta]`, o `host[:puerto]` suelto (se convierte en `http://`, o en `https://` con el puerto 443) | Otro esquema, credenciales (`usuario@host`), rutas sin esquema, rangos (`10.0.0.0/8`), cualquier coma (también en la consulta), espacios, caracteres de control, comillas, barra invertida, `$`, acento grave, llaves o caracteres no ASCII |
+| Dirección | IPv4 de cuatro octetos decimales en 127/8, 10/8, 172.16/12, 192.168/16 o 169.254/16; `0.0.0.0` (el propio equipo); `::1`, con o sin corchetes | Cualquier otra, `169.254.169.254` (metadatos de nube) y las formas abreviadas, octales, hexadecimales o enteras |
+| Nombre | `localhost`, `host.docker.internal` y nombres bien formados en `.test`, `.local`, `.localhost` o `.internal`, con guion bajo admitido (`mi_app.test`) | Cualquier otro, y los nombres de metadatos `metadata.google.internal` e `instance-data.ec2.internal` |
+
+**Caracteres que hay que codificar.** Una URL local que antes valía se rechaza si lleva uno de esos caracteres en la ruta o la consulta. Escríbelo codificado: `ids=1,2` pasa a `ids=1%2C2`, `{id}` a `%7Bid%7D` y `?$filter=` a `?%24filter=`. El mensaje de rechazo dice qué carácter es y su código.
+
+Las herramientas reciben la URL reconstruida con lo que se comprobó, como un único argumento.
+
+**Redirecciones.** `active-scan.sh`, `httpx` y `testssl` no las siguen. `wafw00f`, `nuclei` y `sqlmap` llevan la opción que las desactiva, y `nikto` mantiene la conexión con el objetivo. Los proxies del entorno y del sistema se ignoran.
+
+**Límites.** No se resuelve el DNS: un nombre local que apunte a una dirección pública pasa. Una plantilla de `nuclei` puede llevar escrito un host propio. `nikto` puede enviar al objetivo, como parámetro, una URL pública de prueba de inclusión remota. `nuclei` consulta a su proveedor si hay versiones nuevas. Una configuración propia de `httpx` o `nuclei` en la carpeta del usuario puede cambiar sus opciones.
 
 **Biblioteca de herramientas** (todas open-source, uso defensivo):
 

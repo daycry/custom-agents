@@ -21,8 +21,11 @@ mkdir -p "$OUTDIR"
 OUT="$OUTDIR/active-scan.json"
 
 guardrail_assert "$TARGET"          # refuse non-local targets
+TARGET="$(guardrail_canonical "$TARGET")" || exit 3   # what was checked is what curl gets
 
-CURL=(curl -k -sS --max-time 15 -A "nemesis/1.0 (authorized-local-scan)")
+# Stay on the checked host: no --location (redirects are reported, never followed), -q so a
+# ~/.curlrc cannot enable it, no proxy, and no {a,b}/[1-9] expansion of the URL.
+CURL=(curl -q --globoff --noproxy '*' -k -sS --max-time 15 -A "nemesis/1.0 (authorized-local-scan)")
 BASE="${TARGET%/}"
 
 esc(){ local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//	/ }"; s="${s//$'\r'/}"; s="${s//$'\n'/ }"; printf '%s' "$s"; }

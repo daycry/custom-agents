@@ -37,7 +37,7 @@ QA gives the orchestrator the verdict, the exit codes of the gates and the evide
 ## 3. Requirements and guardrail
 
 - **Node** on the machine. Playwright + Chromium are installed **outside the repo** in `~/.claude/tool-cache/qa/`, with **prior permission** (heavy download) — the same opt-in pattern as `nemesis`.
-- **Guardrail:** E2E tests only run against **local/private** hosts (`localhost`, `127.0.0.1`, `*.test`, private networks). An external URL is rejected.
+- **Guardrail:** E2E tests only run against **local/private** hosts (`localhost`, `127.0.0.1`, `*.test`, private networks). An external URL is rejected, with the same rules as in [`nemesis`](nemesis.md#which-targets-are-accepted), including the characters you must encode. Playwright receives the rebuilt URL, so `localhost:3000` without a scheme also works. The starting URL is checked: during the test, the app can load resources from external hosts or redirect to them, as in a normal browser.
 
 - **Skills without the `Skill` tool:** the agent body gives the paths `skills/unit-tests/SKILL.md` and `skills/to-pdf/SKILL.md` (valid in Claude Code, Codex and OpenCode); `tests/test_agent_tools_skill.py` watches it.
 
