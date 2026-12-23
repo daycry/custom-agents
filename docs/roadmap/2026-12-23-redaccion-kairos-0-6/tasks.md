@@ -124,3 +124,29 @@ RED: `agent-kits/shared/test_redact_para.py` falló con 30 failed, 23 passed: en
 - No tapa claves de Stripe de 16 a 23 caracteres, más cortas que las reales: el contrato pide conservarlas (`sk-live-short`, `sk-test-short`, `rk-live-short`).
 - De los casos `*-short`, `*-word-boundary` y `openai-31`, solo tapa de más `glpat-short`, `openai-31` y `openai-word-boundary`, que ya tapaba antes.
 - Las entradas del journal ya escritas no se tocan y su formato no cambia.
+
+### T-03 — La prueba de integración con el servidor caído admite hitos ya entregados
+
+- **Descripción**: El arnés de delegación comparaba la cola con cero entregas. Si el servidor ya había procesado un hito anterior, daba un rojo falso. Ahora exige que la cola quede como estaba y sin nada descartado.
+- **Changelog**: n/a (herramienta interna de pruebas)
+- **Estado**: borrador
+- **Tipo**: fix
+- **Tiempo IA (ejec.)**: est. 0.5h · real —
+- **Dependencias**: —
+- **Archivos**: `tests/integration/kairos_delegacion.py`, `tests/test_kairos_delegacion_arnes.py`
+- **Verificación**:
+  - `python -m pytest -q tests/test_kairos_delegacion_arnes.py` → verde.
+
+**Criterios de aceptación**
+
+- [x] Con entregas anteriores y la cola intacta, la comprobación pasa.
+- [x] Un sobre entregado, perdido o rechazado durante la caída la pone en rojo.
+
+RED: `tests/test_kairos_delegacion_arnes.py` falló con 1 failed, 3 passed al ejecutar la prueba nueva con el código anterior: la cola intacta con una entrega previa salía en rojo · 2026-12-23.
+
+**Evidencia** · 2026-12-23
+
+- Prueba y arreglo van en el mismo commit (`746cad1`); el rojo se obtuvo restaurando el código anterior con la prueba ya escrita.
+- GREEN en Windows: `tests/test_kairos_delegacion_arnes.py` → `16 passed`.
+- `tests/test_kairos_it_harness.py`: en la primera pasada falló `test_todo_encadena_las_operaciones_y_suma_las_comprobaciones_de_cada_fase`; repetida sola dos veces, pasa. La causa no está demostrada.
+- Contra Kairos 0.6.0 y kairos-mem 1.4.1 reales, con el código 5.0.1 y pausas entre comprobaciones: pasada completa, 15 correctas y esta en rojo; con el arreglo, una pasada parcial de 6 comprobaciones que la incluye, todas correctas.
