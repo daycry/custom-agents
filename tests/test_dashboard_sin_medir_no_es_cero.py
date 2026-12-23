@@ -55,10 +55,16 @@ def test_los_tokens_solo_se_leen_si_son_una_cifra_unica(celda, tokens):
     assert BD.parse_progress_totals(TABLA.format('0 / 1h', '0 / 1h', '0 / 1h', celda))['tokens'] == tokens
 
 
+def test_el_total_es_la_fila_total_del_resumen_y_no_otra_que_la_mencione():
+    texto = TABLA.format('0 / 47h', '1,30 (est.) / 4h', '0 / 1h', '0 / 1k') + (
+        '\n| 3 | Important | el **total** no cuadra | 3 días | 7 |\n')
+    assert BD.parse_progress_totals(texto)['ia'] == (1.3, 4.0)
+
+
 def test_la_desviacion_sale_de_las_horas_que_ensena_la_fila_o_no_sale(tmp_path):
     _iniciativa(tmp_path, '2026-04-01-sin-estimar', '5 / 8h', '3 / —', '1 / 1h', '1k / 2k')
     _, filas = _informe(tmp_path)
-    assert filas['sin-estimar'][:2] == ['4 / 1h', '—'] and filas['TOTAL'][:2] == ['—/—h', '—']
+    assert filas['sin-estimar'][:2] == ['4 / —h', '—'] and filas['TOTAL'][:2] == ['—/—h', '—']
 
 
 def _informe(raiz):

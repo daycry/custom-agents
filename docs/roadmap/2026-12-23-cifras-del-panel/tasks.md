@@ -117,6 +117,9 @@ RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_un_cero_sin_procedencia
 
 RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_la_desviacion_sale_de_las_horas_que_ensena_la_fila_o_no_sale` falló con fix1 (H7): AssertionError: la fila enseña 4 / 1h y una desviación de +0% · 2026-12-23.
 
+
+RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_el_total_es_la_fila_total_del_resumen_y_no_otra_que_la_mencione` falló con fix1: KeyError: 'ia', una fila de revisión con «**total**» suplanta la fila TOTAL · 2026-12-23.
+
 ### T-03 — El índice del roadmap muestra las horas y el coste que existen
 
 - **Descripción**: El generador del índice escribe siempre «No estimado» y «No medido» en las filas nuevas. Pasa a tomar los datos de la evaluación y del ledger, y deja un guion si no existen. Se corrige el texto dañado de una fila y los enlaces a una carpeta no publicada.
