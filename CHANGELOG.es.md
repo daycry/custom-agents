@@ -11,7 +11,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
-### Añadido
+### Added — iniciativa `kairos-cliente` (2026-12-16)
 
 - Con `kairos-mem` instalado, las sesiones dejan de duplicarse cuando este confirma a tiempo que las capturó. `custom-agents` guarda siempre la sesión y descarta su copia con esa confirmación, o si `kairos-mem` está habilitado y tiene la captura apagada; no se pierde ninguna si ese plugin está habilitado pero no llegó a ejecutarse. Si no da tiempo a preguntar al arrancar, la sesión espera como mucho 3 días, y `episodic-sync` cuenta las que no envía, con su motivo. `/doctor` indica quién captura, también sin memoria externa configurada.
 - El cliente MCP envía un User-Agent identificable `custom-agents/<versión>` en lugar de `Python-urllib` y explica sus errores por la causa real (credencial, permiso, proxy, límite o rechazo permanente). Un 422 desconocido no se reintenta.

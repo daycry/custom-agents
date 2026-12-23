@@ -8,7 +8,7 @@ generacion:                # ventana compartida con improvement-plan.md
   horas_ia: 0.1   # estimado a juicio: reloj de la ventana, sin tokens medidos (el meter degradó: sin transcripciones)
   duracion: 7m
   ratio_usado: 716989.5
-estado: en-progreso
+estado: completado
 changelog: Added
 verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige ledger-lint (exit 1 si falta)
 ---
@@ -17,7 +17,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 
 | | |
 |---|---|
-| **Estado** | en-progreso |
+| **Estado** | completado |
 | **Fecha** | 2026-12-16 |
 | **Plan** | [`improvement-plan.md`](./improvement-plan.md) |
 | **Diseño** | n/a |
@@ -47,8 +47,8 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | Fase 6 — Delegación en `kairos-mem` y `--status` (C-05, F3) | 2 | 5 | 40.0% | 0 / 9,8h | 0 / 6,3h | 0 / 1,6h | 0 / 4,51M |
 | Fase 7 — Llamadas y errores tipados vía `kairos-mem` (C-06, F4) | 3 | 11 | 27.3% | 0 / 15,6h | 0 / 7,8h | 0 / 1,95h | 0 / 5,59M |
 | Fase 8 — Cierre transversal (C-07, parte final) | 2 | 4 | 50.0% | 0 / 13,6h | 0 / 8,7h | 0 / 2,18h | 0 / 6,24M |
-| Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 1 | 3 | 33.3% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
-| **TOTAL** | **25** | **41** | **61.0%** | **0 / 113h** | **0 / 62,7h** | **0 / 15,7h** | **0 / 44,94M** |
+| Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa) | 3 | 3 | 100.0% | 0 / 4,8h | 0 / 3h | 0 / 0,75h | 0 / 2,15M |
+| **TOTAL** | **27** | **41** | **65.9%** | **0 / 113h** | **0 / 62,7h** | **0 / 15,7h** | **0 / 44,94M** |
 |------|------------|-------|----------|-----------------------|------------------------|------------------------|-------------------|
 | Fase 1 — Cimientos transversales (C-07) | 2 | 2 | 100.0% | 0 / 7h | 0 / 4,5h | 0 / 1,12h | 0 / 3,23M |
 
@@ -1527,7 +1527,7 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 
 ## Fase 9 — Validación contra `kairos-mem` v1.0.0 publicado (C-08, externa)
 
-**Estado**: en-revision · **Estimado**: 3h IA · **Real**: — · **Coste est.**: 17 € · **Tokens est.**: 2,15M · **Lentes**: A + B + **C** · **BLOQUEADA por K4 (externa)**
+**Estado**: completado · **Estimado**: 3h IA · **Real**: — · **Coste est.**: 17 € · **Tokens est.**: 2,15M · **Lentes**: A + B + **C** · **BLOQUEADA por K4 (externa)**
 
 > Pendiente externo: bloqueada hasta que `kairos-mem` v1.0.0 esté publicado y la imagen del servidor de Kairos fijada por digest; NO bloquea el cierre de las fases 1-8.
 
@@ -1536,7 +1536,8 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 ### T-32 — Mantenimiento del ciclo: ledger, instalador y archivo de evidencia
 
 - **Descripción**: Vigilar el tamaño del ledger (aviso de `ledger-lint.py` cerca de 256 KiB → `ledger-archive.py --apply`), probar el instalador multi-proveedor con las piezas nuevas (junctions en Windows) y archivar la evidencia de las fases cerradas.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-23
 - **Tiempo humano**: est. 4,67h · real —
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
@@ -1550,13 +1551,13 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
   - `python -m pytest -q tests -k install` → en verde
 
 **Criterios de aceptación**
-- [ ] El ledger queda por debajo del aviso de tamaño. — se cumple al archivar en el cierre de la iniciativa (paso de T-31 o del cierre).
+- [x] El ledger queda por debajo del aviso de tamaño. — se cumple al archivar en el cierre de la iniciativa (paso de T-31 o del cierre). Medido el 2026-12-23 contra el tope de lectura de 256 KiB que nombra la descripción; el aviso de 60.000 bytes por tokens de `ledger-lint` sigue saliendo.
 - [x] El instalador despliega las piezas nuevas en los tres runtimes. — la iniciativa no añade piezas (solo modifica `commands/setup.md`, ya traducido); ver «Evidencia final».
 
 **Subtareas**
 - [x] `ledger-archive.py` si procede — no procede hasta cerrar la iniciativa
 - [x] Prueba del instalador
-- [ ] Revisión final de la iniciativa
+- [x] Revisión final de la iniciativa — intento 3 de T-41 y T-33 sobre `657da11..f9e31ee`; miró también el cambio posterior del archivador (`537719c`, `f673052`), sin hallazgos.
 
 **Deuda recibida (revisión intento 2 de la Fase 3, 2026-12-17)**: (1) un CR suelto en el cuerpo hace divergir el gate (modo texto) y `apply` (solo CRLF) en una recertificación; unificar la normalización. (2) El adaptador `kairos` solo acepta la huella normalizada y el curador también la cruda: alinear la aceptación (hoy latente). (3) El frontmatter del candidato de recertificación se compara ya parseado: rechazar claves duplicadas y comentarios, o comparar el texto canónico del frontmatter (CWE-436). Sondas en el scratchpad `kc/f3rev2/probes/`.
 
@@ -1570,8 +1571,7 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 
 **Renombrados (2026-12-17):** los seis ficheros de prueba de T-32 cuyo nombre contaba su historia pasaron a nombres por conducta (`test_kairos_*` y `test_knowledge_curation_recertify_texto_y_separadores.py`) porque `test_test_names_by_behaviour.py` falla con nombres como `t32` o `fix`; los nombres antiguos quedan en `Archivos` solo para que `scope-check` reconozca las bajas.
 
-**Notas**: 2,5 h reservadas por la evaluación (retro de kairos-memory: ledger, instalador por junctions). `spec.md`, `evaluation.md` y el índice del roadmap son de la planificación (2026-12-16), no de esta tarea: se declaran aquí para el cierre. Los 14 criterios de T-04, T-26, T-29 y T-33 que `scope-check` da por alterados los cambió la replanificación que siguió al reparto con kairos-mem decidido por el usuario, con las tareas aún en `borrador` (`d6f44ff`, `2e28260`, `46bf4cf`); la conciliación de T-04 sigue en `_delivery.py`.
-- RED: pruebas de lanzamiento, recertificación, rutas, enlaces, ventana y panel (41/7/33/33/8/6 fallos y scope_mismatch). Detalles en `11bdd97` L1616–1636. Fix5 `8cd5c4e` → `28247c1`.
+**Notas**: 2,5 h reservadas por la evaluación (retro de kairos-memory: ledger, instalador por junctions). Detalle archivado: [execution-history.md](execution-history.md) · SHA-256 `728d127e7029`.
 
 **Evidencia fix6 (2026-12-18):** el test del panel afirma ahora `consumido['status'] == 'accepted'` en vez de `!= 'scope_mismatch'` (pasa; `test_doctor.py` en las suites de T-31, `2284 passed, 38 skipped`). El Minor de `scope_key` sin sal no se toca: `doctor` es de solo lectura y no puede guardar una sal; queda como deuda registrada por el coordinador.
 
@@ -1650,7 +1650,8 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 
 - **Descripción**: Cuando `kairos-mem` publique su primera versión y la imagen del servidor de Kairos esté fijada por digest, repetir contra ambos reales el contrato de delegación: `version --json`, `status`, `call`, los códigos de salida, caducidad y diagnósticos de 401/403/Cloudflare. Los contratos pasan entonces a vendorizarse desde `kairos-mem` (evolución de T-01, sin rehacerla). Pendientes externos declarados: `kairos-mem` v1.0.0 publicado, digest de la imagen del servidor, valores reales de `contract` y de `expires_at`, y fecha de publicación (la confirma la sesión de `kairos-mem`). Una desviación grande se presupuesta aparte.
 - **Changelog**: Con `kairos-mem`, `/doctor` pide primero el enlace con la orden `kairos-mem setup`, lee los permisos del servidor y nombra las causas de una salida 64; la cuota diaria solo detiene las escrituras.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-23
 - **Tiempo humano**: est. 4,8h · real —
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Supervisión**: est. 0,75h (≈25 % IA) · real —
@@ -1664,16 +1665,16 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
   - `python tests/integration/kairos-it.py --fase delegacion` → con `kairos-mem` publicado y variables `KAIROS_IT_*`: la delegación, `status`, la caducidad y los diagnósticos pasan contra los reales
 
 **Criterios de aceptación**
-- [ ] Pendiente externo: validación contra `kairos-mem` publicado y la imagen del servidor fijada por digest (no bloquea el cierre de las demás fases).
-- [ ] Los contratos se vendorizan desde `kairos-mem` con su commit de origen y las diferencias con el doble local quedan corregidas y anotadas en `testing/kairos-mem-validacion.md`.
+- [x] Pendiente externo: validación contra `kairos-mem` publicado y la imagen del servidor fijada por digest (no bloquea el cierre de las demás fases). — Hecha el 2026-12-23 sobre `f9e31ee`: 15 de 16 comprobaciones correctas, 0 fallos y 1 sin comprobar (publicar documentos: la credencial de prueba no tiene `publish`; límite conocido). Digest en el informe.
+- [x] Los contratos se vendorizan desde `kairos-mem` con su commit de origen y las diferencias con el doble local quedan corregidas y anotadas en `testing/kairos-mem-validacion.md`. — Informe: [`testing/kairos-mem-validacion.md`](testing/kairos-mem-validacion.md).
 
 **Subtareas**
-- [ ] Esperar a la primera versión de `kairos-mem` y al digest (externo)
-- [ ] Repetir el contrato de delegación contra los reales
+- [x] Esperar a la primera versión de `kairos-mem` y al digest (externo)
+- [x] Repetir el contrato de delegación contra los reales
 - [x] Vendorizar los contratos desde `kairos-mem`
 - [x] Corregir diferencias con el doble
 
-**Notas**: Alcance tras el reparto de la memoria (2026-12-17): solo detección, `version --json` y `call`; la validación del contrato de memoria es de `memoria-proveedor`. BLOQUEADA externamente: no se implementa en este ciclo. Antes «Validación con Kairos real de F4 (K4)». `roadmap-sync.py --cerrar` exige todas las tareas cerradas, así que al cerrar F1-F8 el orquestador la traslada a una iniciativa propia con una cancelación autorizada y motivo explícito (decisión del usuario). Lente C obligatoria al corregir la delegación. La guía de migración, prevista en `memoria-proveedor` (T-39 cancelada, T-30), se adelanta a la 5.0.0: el usuario pidió README, INSTALL y guía en los dos idiomas para esta versión. Las tres ediciones PDF se regeneran porque el manual enlaza la guía de migración.
+**Notas**: Alcance tras el reparto de la memoria (2026-12-17): solo detección, `version --json` y `call`; la validación del contrato de memoria es de `memoria-proveedor`. Detalle archivado: [execution-history.md](execution-history.md) · SHA-256 `8139a5ea456f`.
 
 - RED: `test_kairos_mem_contrato_cli.py` falló con 23 failed, 27 passed, y `kairos-it.py --fase delegacion` contra kairos-mem 1.0.0 real con 11 FALLO de 15: `la salud no trae la fila «proyecto»` (pedía `login` sin enlace), `KairosMemError` en salida 64 · 2026-12-22
 - RED fix1 (3 Important y 6 Minor de la revisión): `pytest test_kairos_mem_instancia_y_remedios.py test_kairos_mem_contrato_cli.py test_kairos_delegacion_arnes.py` → `34 failed, 63 passed in 146.29s`: la salud consultaba un servidor sin autorizar, el remedio llevaba `--yes`, el informe del 64 no traía `detalle` y el arnés salía con 0 y «OK» · 2026-12-23
@@ -1684,7 +1685,7 @@ RED: tests de marcadores contiguos, tupla secreta, fuzz (c) contiguo, exencion p
 - RED fix2 (remedios con texto ajeno, causa libre en la cola, entrega a otra instancia): 7 ficheros de prueba → `51 failed, 114 passed in 357.22s` · 2026-12-23
 - **Evidencia GREEN fix2** (2026-12-23), RED `1e1297a`: GREEN `a5092b1`: adaptadores, seguridad y arnés → `5 failed, 1578 passed, 5 skipped` (1 fallo propio y 4 dobles por ajustar), corregidos → `312 passed`. Doctor, journal y captura con los textos finales → `1 failed, 740 passed, 13 skipped` (frase esperada, corregida). Los remedios llevan marcadores y los valores van como dato; la cola guarda códigos. Órdenes de la guía ejecutadas contra kairos-mem 1.0.0 con HOME temporal, salvo las que instalan y el consentimiento de `login`.
 
-**Evidencia** (2026-12-22): contrato CLI v1 del tag `kairos-mem--v1.0.0` (`9fce5a3`; origen y sha256 en `PROCEDENCIA.json`). `kairos-it.py --fase delegacion` contra ese CLI y un Kairos local → `OK 15 comprobaciones, 0 fallos, 1 sin comprobar` (publicar documentos: la credencial de prueba no tiene `publish`). RED `ae96225`. Los dos criterios siguen abiertos: falta la imagen del servidor por digest y que qa anote las diferencias en `testing/kairos-mem-validacion.md`.
+**Evidencia** (2026-12-22): contrato CLI v1 del tag `kairos-mem--v1.0.0` (`9fce5a3`; origen y sha256 en `PROCEDENCIA.json`). `kairos-it.py --fase delegacion` contra ese CLI y un Kairos local → `OK 15 comprobaciones, 0 fallos, 1 sin comprobar` (publicar documentos: la credencial de prueba no tiene `publish`). RED `ae96225`. Los dos criterios quedaron cerrados el 2026-12-23 con el digest y el informe de qa en `testing/kairos-mem-validacion.md`.
 
 ## Revisión de dos lentes — intento 1: T-32 - deuda verificada; 0 Critical ni Important; 3 Minor residuales al fix1 (shim con sufijo, corte de lineas en recertify, rutas personales) (T-32)
 
@@ -1820,7 +1821,7 @@ Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 
 ## Revisión de dos lentes — intento 6: T-32 - fix5 corrige el Important del panel y la asercion con punto; 0 Critical ni Important, 2 Minor (asercion debil del alcance y scope_key sin sal) - ultimo intento del ciclo 2 (T-32)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: limpio
 
 <!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
 ```revision-registro
@@ -1958,7 +1959,7 @@ Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 
 ## Revisión de dos lentes — intento 3: T-33: fix2 verificado, 0 Critical ni Important; 10 Minor (3 de textos corregidos, 7 a deuda) (T-33)
 
-Pendiente de revisión; sin veredicto.
+**Veredicto del plugin**: limpio
 
 <!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
 ```revision-registro

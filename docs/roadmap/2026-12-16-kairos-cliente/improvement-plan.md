@@ -19,7 +19,7 @@ generacion:                # ventana compartida con tasks.md
 | | |
 |---|---|
 | **Fecha** | 2026-12-16 |
-| **Estado** | en-progreso |
+| **Estado** | completado |
 | **Tipo** | Nueva Funcionalidad |
 | **Prioridad** | Alta 🟠 |
 | **Solicitante** | usuario del repo (decisión del 2026-12-16) |

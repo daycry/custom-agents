@@ -1,7 +1,7 @@
 ---
 spec: kairos-cliente
 descripcion: Mejoras del plugin como cliente de Kairos (diagnóstico, journal, recertificación, hitos, registro del MCP y credenciales OAuth) sin centralizar nada en el servidor.
-estado: aprobada          # borrador | aprobada | implementada | obsoleta
+estado: implementada          # borrador | aprobada | implementada | obsoleta
 creado: 2026-12-16
 actualizado: 2026-12-16
 autorizacion: decisión del usuario del 2026-12-16 («implementa todo incluyendo el análisis de oauth»); aprueba la spec, no la evaluación ni el plan

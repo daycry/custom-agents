@@ -1137,3 +1137,16 @@ Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 <!-- fin del registro de revisión -->
 
 
+
+## Archivado 2026-12-23 — T-32 · Notas (bytes sin cambios)
+
+SHA-256 del bloque: `728d127e7029e0252b73004a106b6175ca7808ae0d8148a7fedcc11040528ae4`.
+
+**Notas**: 2,5 h reservadas por la evaluación (retro de kairos-memory: ledger, instalador por junctions). `spec.md`, `evaluation.md` y el índice del roadmap son de la planificación (2026-12-16), no de esta tarea: se declaran aquí para el cierre. Los 14 criterios de T-04, T-26, T-29 y T-33 que `scope-check` da por alterados los cambió la replanificación que siguió al reparto con kairos-mem decidido por el usuario, con las tareas aún en `borrador` (`d6f44ff`, `2e28260`, `46bf4cf`); la conciliación de T-04 sigue en `_delivery.py`.
+- RED: pruebas de lanzamiento, recertificación, rutas, enlaces, ventana y panel (41/7/33/33/8/6 fallos y scope_mismatch). Detalles en `11bdd97` L1616–1636. Fix5 `8cd5c4e` → `28247c1`.
+
+## Archivado 2026-12-23 — T-33 · Notas (bytes sin cambios)
+
+SHA-256 del bloque: `8139a5ea456fc5a5cd0d1b32ab334c66dc17daa650d3e003404ecd622eadab86`.
+
+**Notas**: Alcance tras el reparto de la memoria (2026-12-17): solo detección, `version --json` y `call`; la validación del contrato de memoria es de `memoria-proveedor`. El bloqueo externo se levantó el 2026-12-22, con kairos-mem 1.0.0 y Kairos 0.5.0 publicados. Antes «Validación con Kairos real de F4 (K4)». `roadmap-sync.py --cerrar` exige todas las tareas cerradas, así que al cerrar F1-F8 el orquestador la traslada a una iniciativa propia con una cancelación autorizada y motivo explícito (decisión del usuario). Lente C obligatoria al corregir la delegación. La guía de migración, prevista en `memoria-proveedor` (T-39 cancelada, T-30), se adelanta a la 5.0.0: el usuario pidió README, INSTALL y guía en los dos idiomas para esta versión. Las tres ediciones PDF se regeneran porque el manual enlaza la guía de migración.
