@@ -78,6 +78,8 @@ CASOS_19 = {
     "glpat-": "gitlab glpat-AbCdEfGhIjKlMnOpQrSt",
     "hf_": "hugging hf_AbCdEfGhIjKlMnOpQrStUvWxYz01234567",
     "npm_": "registry npm_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789",
+    "kinv_": "enlace https://kairos.example.com/app/invite#kin" + "v_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIj",
+    "GOCSPX-": "google GOC" + "SPX-AbCdEfGhIjKlMnOpQrStUvWx",
     "*_KEY": "SECRET_KEY=Sup3rS3cr3t",
     "*_KEY-stripe": "STRIPE_KEY: Sup3rS3cr3t",
     "*_PASS": "DB_PASS=Sup3rS3cr3t",
