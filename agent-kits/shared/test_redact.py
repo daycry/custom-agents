@@ -34,6 +34,28 @@ def test_redacta_jwt():
     assert redact.REDACTADO in redact.redactar(f"token: {jwt}")
 
 
+# (prefijo, longitud mínima): construidos en ejecución para no dejar un literal con forma de secreto.
+PREFIJOS_CON_MINIMO = [pytest.param("kin" + "v_", 43, id="invitacion"), pytest.param("GOC" + "SPX-", 20, id="google")]
+
+
+@pytest.mark.parametrize("prefijo,minimo", PREFIJOS_CON_MINIMO)
+@pytest.mark.parametrize("antes,despues", [
+    ("antes ", " despues"), ("https://kairos.example.com/app/invite#", "\nsiguiente"), ("(", ")."), ('{"url":"', '"}'),
+    ("next=https%3A%2F%2Fkairos.example.com%2Finvite%23", ""), (r"linea\n", r"\nfin"), ("\x1b[31m", "\x1b[0m"),
+])
+def test_redacta_invitaciones_y_secretos_de_cliente_de_google(prefijo, minimo, antes, despues):
+    # el cuerpo puede contener otro prefijo conocido: se tapa entero, no solo desde ese prefijo
+    for cuerpo in ("F" * minimo, "-_" + "a" * minimo, "FF-sk-" + "F" * minimo):
+        assert redact.redactar(antes + prefijo + cuerpo + despues) == antes + redact.REDACTADO + despues
+
+
+@pytest.mark.parametrize("prefijo,minimo", PREFIJOS_CON_MINIMO)
+def test_conserva_lo_que_no_llega_al_minimo_o_va_pegado_a_otra_palabra(prefijo, minimo):
+    for limpio in (prefijo + "F" * (minimo - 1), "prefix_" + prefijo + "F" * minimo, "x" + prefijo + "F" * minimo,
+                   f"usa {prefijo} como prefijo"):
+        assert redact.redactar(limpio) == limpio
+
+
 def test_redacta_bloque_pem():
     pem = "-----BEGIN PRIVATE KEY-----\nMIIBVQ==\n-----END PRIVATE KEY-----"
     assert redact.redactar(pem) == redact.REDACTADO
@@ -147,7 +169,8 @@ def test_linear_assignment_preserves_previous_precision_and_greedy_values():
         text = ''.join(rng.choice(keys) + rng.choice(['=',' = ',':\n','="',"='"]) +
                        rng.choice(values) + rng.choice([' ','\n',';','/']) for _ in range(8))
         expected = previous.sub(lambda match: match['pre'] + redact.REDACTADO, text)
-        assert redact.redactar(text) == expected, repr(text)
+        # La regla sola, sin nombres anidados. `redactar` tapa además el valor del campo que sigue dentro de otro valor.
+        assert redact._redactar_tramos(text, redact._tramos_asignaciones(text), redact.REDACTADO) == expected, repr(text)
 
 
 def test_unterminated_pem_preserves_content_but_later_secret_is_redacted_before_clip():

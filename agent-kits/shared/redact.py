@@ -49,7 +49,7 @@ _ASIGNACION_FIN_RE = re.compile(r"[\s\"']")
 _ASIGNACION_LETRA_RE = re.compile(r"[A-Za-z]", re.I)
 _ASIGNACION_VARIADA_RE = re.compile(r"[0-9!@#$%^&*]")
 _SECRETOS_RE = (
-    re.compile(r"\b(?:sk-ant-|sk-|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|xox[baprs]-|glpat-|AKIA|ASIA)[A-Za-z0-9_\-]{16,}"),
+    re.compile(r"\b(?P<sec>(?:sk-ant-|sk-|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|xox[baprs]-|glpat-|AKIA|ASIA)[A-Za-z0-9_\-]{16,})"),
     re.compile(r"(?i)(?P<pre>\bbearer\s+)(?P<sec>[A-Za-z0-9._~+/=\-]{20,})"),
     # `Authorization: Basic <base64>` (cabecera HTTP, tambien como par JSON o con `Proxy-`): panel-redesign T-42
     re.compile(r"(?i)(?P<pre>\bauthorization[\"']?\s*[:=]\s*[\"']?basic\s+)(?P<sec>[A-Za-z0-9+/=_\-]{6,})"),
@@ -58,17 +58,25 @@ _SECRETOS_RE = (
     re.compile(r"(?i)(?P<pre>(?P<q>[\"'])(?:" + _CLAVES_SENSIBLES + r")(?P=q)\s*:\s*(?P<q2>[\"']))"
                r"(?P<sec>(?:\\.|(?!(?P=q2))[^\\])+)(?=(?P=q2))"),
 )
+# Solo el prefijo: el secreto llega hasta el final de su racha (`_tramos_anchos`).
+_ANCHO_RE = re.compile(r"(?:sk-|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|xox[baprs]-|glpat-|AKIA|ASIA)(?=[A-Za-z0-9_\-]{16})")
+# Como las de `_SECRETOS_RE`, sin consumir la credencial: puede acabar en otra cabecera (`Bearer x=Bearer y`).
+_CABECERAS_LOCALES_RE = (
+    re.compile(r"(?i)\bbearer\s+(?=(?P<sec>[A-Za-z0-9._~+/=\-]{20,}))"),
+    re.compile(r"(?i)\bauthorization[\"']?\s*[:=]\s*[\"']?basic\s+(?=(?P<sec>[A-Za-z0-9+/=_\-]{6,}))"),
+    _SECRETOS_RE[3],
+)
 _JWT_RACHA_RE = re.compile(r"[A-Za-z0-9_-]+")
 _JWT_INICIO_RE = re.compile(r"\beyJ")
 _JWT_COLA_RE = re.compile(r"(?:\.[A-Za-z0-9_-]{8,}){2}")
 
 
-def _jwt_para(texto, marcador):
-    """Redacta JWT sin reexaminar la cola para cada prefijo de una misma racha."""
+def _tramos_jwt_con_borde(texto):
+    """Tramos de los JWT tras una frontera de palabra, sin reexaminar la cola para cada prefijo de una misma racha."""
     if "eyJ" not in texto:
-        return texto
+        return
 
-    partes, posicion = [], 0
+    posicion = 0
     for racha in _JWT_RACHA_RE.finditer(texto):
         fin = racha.end()
         if racha.start() < posicion or not texto.startswith(".", fin):
@@ -80,10 +88,8 @@ def _jwt_para(texto, marcador):
             continue
         cola = _JWT_COLA_RE.match(texto, fin)
         if cola is not None:
-            partes.extend((texto[posicion:inicio.start()], marcador))
+            yield inicio.start(), cola.end()
             posicion = cola.end()
-    partes.append(texto[posicion:])
-    return "".join(partes)
 
 
 def _redactar_pem(texto):
@@ -106,14 +112,17 @@ def _redactar_pem(texto):
     return "".join(partes)
 
 
-def _redactar_asignaciones(texto):
-    """Preserve the original >=8, letter and diverse-character classification.
+def _tramos_asignaciones(texto, anidadas=False):
+    """Spans of the values. Preserve the original >=8, letter and diverse-character classification.
+
+    With `anidadas`, keep looking for names inside a value: without spaces, it may hold the name of
+    the next field (`api_key: x\\npassword: y`), whose own value starts after it.
 
     Cache each whitespace/quote-delimited value's end and last qualifying
     characters. Repeated sensitive prefixes inside a failed candidate reuse
     that scan instead of rescanning the remaining suffix quadratically.
     """
-    partes, cursor, posicion = [], 0, 0
+    posicion = 0
     token_fin = -1
     ultima_letra = ultimo_variado = -1
     while True:
@@ -130,12 +139,10 @@ def _redactar_asignaciones(texto):
             for match in _ASIGNACION_VARIADA_RE.finditer(texto, inicio, token_fin):
                 ultimo_variado = match.start()
         if token_fin - inicio >= 8 and ultima_letra >= inicio and ultimo_variado >= inicio:
-            partes.extend((texto[cursor:prefijo.start()], prefijo.group(), REDACTADO))
-            cursor = posicion = token_fin
+            yield inicio, token_fin
+            posicion = inicio if anidadas else token_fin
         else:
             posicion = inicio
-    partes.append(texto[cursor:])
-    return "".join(partes)
 
 
 # Credenciales como argumento de un comando conocido (T-42 fix1 C-1, fix2 2-2/2-3, fix3 3-1): `curl -u|-U|
@@ -320,20 +327,12 @@ def _trocear(texto, base, profundidad, cambios, heredado=(frozenset(), frozenset
         _trocear(interior, base + a, profundidad + 1, cambios, contexto)
 
 
-def _redactar_argumentos(texto):
+def _tramos_argumentos(texto):
     cambios = []
     _trocear(texto, 0, 0, cambios)
     if "'" in texto or '"' in texto:  # fix4 C4-1: segunda pasada ciega a las comillas, unida a la primera
         _trocear(texto, 0, 0, cambios, trozo=_TROZO_LITERAL_RE)
-    partes, cursor = [], 0
-    for inicio, fin in sorted(cambios):
-        if inicio < cursor:  # solapa con lo ya tapado (comando y comando anidado): una sola marca
-            cursor = max(cursor, fin)
-            continue
-        partes.extend((texto[cursor:inicio], REDACTADO))
-        cursor = fin
-    partes.append(texto[cursor:])
-    return "".join(partes)
+    return cambios
 
 
 def es_clave_sensible(clave):
@@ -342,16 +341,121 @@ def es_clave_sensible(clave):
     return isinstance(clave, str) and _CLAVE_SENSIBLE_RE.fullmatch(clave) is not None
 
 
+def _es_palabra_corriente(credencial):
+    """True para una credencial corta que solo lleva minúsculas: «bearer responsibilities»."""
+    credencial = credencial.rstrip(".")
+    return len(credencial) < 20 and credencial.isalpha() and credencial.islower()
+
+
+class _Vista:
+    """Un texto al que se le aplican reglas una tras otra sin perder qué caracteres del ORIGINAL siguen a la vista.
+
+    Sirve para repetir el orden exacto de la 5.0.1 y sumar lo que ocultaba a lo que ocultan las reglas de ahora."""
+
+    def __init__(self, texto):
+        self.texto = texto
+        self.largo = len(texto)
+        self.piezas = [(0, 0, len(texto))]      # (posición en `self.texto`, posición en el original, caracteres)
+        self.retoques = []                      # (inicio, fin, texto) del original que cambia sin ocultar nada
+        self.mudos = []                         # tramos del original que se ocultan sin marcador
+
+    def _original(self, posicion):
+        k = bisect_left(self.piezas, (posicion + 1,)) - 1
+        if k < 0:
+            return 0
+        en_vista, en_original, largo = self.piezas[k]
+        return en_original + min(posicion - en_vista, largo)
+
+    def sustituir(self, tramos, marcador):
+        self.cambiar([(inicio, fin, marcador) for inicio, fin in sorted(tramos)], marcador)
+
+    def cambiar(self, cambios, marcador):
+        """`(inicio, fin, texto nuevo)` en orden. Es visible lo que queda entre dos cambios; un marcador no es del original."""
+        if not cambios:
+            return
+        partes, piezas, cursor, escrito, k = [], [], 0, 0, 0
+        for inicio, fin, nuevo in (*cambios, (len(self.texto), len(self.texto), None)):
+            if inicio < cursor:                  # solapa con lo ya tapado: una sola marca
+                cursor = max(cursor, fin)
+                continue
+            while k < len(self.piezas) and self.piezas[k][0] < inicio:
+                en_vista, en_original, largo = self.piezas[k]
+                desde, hasta = max(cursor, en_vista), min(inicio, en_vista + largo)
+                if desde < hasta:
+                    piezas.append((escrito + desde - cursor, en_original + desde - en_vista, hasta - desde))
+                if en_vista + largo > inicio:
+                    break
+                k += 1
+            partes.append(self.texto[cursor:inicio])
+            escrito += inicio - cursor
+            if nuevo is not None:
+                if nuevo != marcador or inicio == fin:
+                    (self.retoques if nuevo else self.mudos).append((self._original(inicio), self._original(fin), nuevo))
+                partes.append(nuevo)
+                escrito += len(nuevo)
+            cursor = max(cursor, fin)
+        self.texto, self.piezas = "".join(partes), piezas
+
+    def ocultos(self):
+        """Los tramos del original que ya no están a la vista."""
+        cursor = 0
+        a_la_vista = [(en_original, en_original + largo) for _, en_original, largo in self.piezas]
+        for inicio, fin in merge(a_la_vista, sorted(r[:2] for r in self.retoques), [(self.largo, self.largo)]):
+            if inicio > cursor:
+                yield cursor, inicio
+            cursor = max(cursor, fin)
+
+
+def _tramos_sec(patron):
+    return lambda texto: [m.span("sec") for m in patron.finditer(texto)]
+
+
+# El orden de la 5.0.1, regla a regla. NO se toca: es lo que garantiza que `redactar` no oculta menos que ella.
+_REGLAS_5_0_1 = (_tramos_sec(_SECRETOS_RE[0]), _tramos_jwt_con_borde, _tramos_sec(_SECRETOS_RE[1]), _tramos_sec(_SECRETOS_RE[2]),
+                 _tramos_argumentos, _tramos_asignaciones, _tramos_sec(_SECRETOS_RE[3]))
+_PASADAS_LOCALES = 8
+
+
+def _sin_barra_de_comilla(texto, tramos):
+    r"""Un tramo que acaba en la barra de `\"` la deja fuera: sin ella, el JSON que lo contiene deja de ser válido."""
+    for inicio, fin in tramos:
+        if texto[fin:fin + 1] in ('"', "'") and texto[fin - 1] == "\\":
+            fin -= (fin - _inicio_barras(texto, fin)) % 2
+        if inicio < fin:
+            yield inicio, fin
+
+
+def _pasada_local(texto):
+    """Une lo que ocultaba la 5.0.1 con lo que ocultan las reglas de ahora, que deciden todas sobre el mismo texto.
+
+    La unión garantiza que no se oculta menos que antes. Las reglas de ahora no se ven unas a otras los marcadores, que llevan un
+    espacio y cortarían un valor. Los bloques PEM van antes: ya llevan espacios, y tras `-----END …-----` empieza otro secreto."""
+    texto = _redactar_pem(texto)
+    anterior = _Vista(texto)
+    for regla in _REGLAS_5_0_1:
+        anterior.sustituir(regla(anterior.texto), REDACTADO)
+    tramos = _tramos_comunes(texto, borde_derecho=False)
+    tramos.extend(m.span("sec") for m in _cabeceras_bearer(texto) if not _es_palabra_corriente(m["sec"]))
+    tramos.extend(_tramos_jwt_con_borde(texto))
+    for patron in _CABECERAS_LOCALES_RE:
+        tramos.extend(m.span("sec") for m in patron.finditer(texto))
+    tramos.extend(_tramos_argumentos(texto))
+    tramos.extend(_tramos_asignaciones(texto, anidadas=True))
+    tramos = [*_sin_barra_de_comilla(texto, _unir_tramos(tramos)), *anterior.ocultos()]
+    return _redactar_tramos(texto, _unir_tramos(tramos), REDACTADO)
+
+
 def redactar(texto):
-    """Sustituye los secretos evidentes por REDACTADO conservando el prefijo (`token=`, `Bearer `)."""
-    texto = _redactar_pem(str(texto))
-    texto = _SECRETOS_RE[0].sub(REDACTADO, texto)
-    texto = _jwt_para(texto, REDACTADO)
-    for pat in _SECRETOS_RE[1:-1]:
-        texto = pat.sub(lambda m: m.group("pre") + REDACTADO, texto)
-    texto = _redactar_argumentos(texto)
-    texto = _redactar_asignaciones(texto)
-    texto = _SECRETOS_RE[-1].sub(lambda m: m.group("pre") + REDACTADO, texto)
+    """Sustituye los secretos evidentes por REDACTADO conservando el prefijo (`token=`, `Bearer `).
+
+    Repite la pasada hasta que el texto no cambia: un secreto unido a otro puede reconocerse solo cuando el primero ya es un
+    marcador, y así una segunda llamada da lo mismo que la primera."""
+    texto = str(texto)
+    for _ in range(_PASADAS_LOCALES):
+        nuevo = _pasada_local(texto)
+        if nuevo == texto:
+            break
+        texto = nuevo
     return texto
 
 
@@ -578,12 +682,18 @@ _PEM_FIN_PARA_RE = re.compile(r"-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----")
 # Formatos y límites de token del contrato de privacidad del servidor.
 _OPENAI = re.compile(r'sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{32,}(?![A-Za-z0-9_-])')
 _AWS = re.compile(r'AKIA[A-Z0-9]{16}(?![A-Z0-9])')
-_BEARER = re.compile(r'Bearer[ \t]+(?:eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|[A-Za-z0-9._~+/=-]{16,})',re.IGNORECASE | re.ASCII)
+_BEARER = re.compile(r'Bearer[ \t]+(?=(?P<sec>eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|[A-Za-z0-9._~+/=-]{16,}))',
+                     re.IGNORECASE | re.ASCII)
+# La de la 5.0.1, que consume la credencial.
+_BEARER_5_0_1 = re.compile(r'Bearer[ \t]+(?:eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|[A-Za-z0-9._~+/=-]{16,})',
+                           re.IGNORECASE | re.ASCII)
 _PROVIDER = re.compile(r'(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{16,}|AIza[A-Za-z0-9_-]{30,})')
-_TOKEN_PREFIJO_RE = re.compile(
-    r'(?:sk_live_[A-Za-z0-9]{24,}|sk_test_[A-Za-z0-9]{24,}|rk_live_[A-Za-z0-9]{24,}'
-    r'|glpat-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{30,}|npm_[A-Za-z0-9]{36,}|mp_[A-Za-z0-9_-]{43,})'
+_PREFIJOS_5_0_1 = (
+    r'sk_live_[A-Za-z0-9]{24,}|sk_test_[A-Za-z0-9]{24,}|rk_live_[A-Za-z0-9]{24,}'
+    r'|glpat-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{30,}|npm_[A-Za-z0-9]{36,}|mp_[A-Za-z0-9_-]{43,}'
 )
+_TOKEN_PREFIJO_5_0_1_RE = re.compile('(?:' + _PREFIJOS_5_0_1 + ')')
+_TOKEN_PREFIJO_RE = re.compile('(?:' + _PREFIJOS_5_0_1 + r'|kinv_[A-Za-z0-9_-]{43,}|GOCSPX-[A-Za-z0-9_-]{20,})')
 _CURL_COMMAND = re.compile(r'curl(?:\.exe)?', re.IGNORECASE | re.ASCII)
 _CURL_WRAPPERS = frozenset(('sudo', 'env'))
 _CURL_LONG = r'--(?:proxy-)?user'
@@ -626,10 +736,9 @@ _AWS_WORD = re.compile(r'[A-Z0-9]')
 _SK_WORD = re.compile(r'[A-Za-z0-9_-]')
 _COMILLAS = frozenset(('"', "'"))
 _HEX_CHARS = frozenset('0123456789abcdefABCDEF')
-_PATRONES_LOCALES = (
-    _SECRETOS_RE[0],
-    re.compile(r"(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}"),
-)
+_STRIPE_CORTA_RE = re.compile(r"(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}")
+# Las cuatro familias de Stripe con la longitud real de una clave, siga lo que siga (`-`, `_`, una letra no ASCII).
+_STRIPE_RE = re.compile(r"(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{24,}")
 # También cubre prefijos locales más cortos o pegados a un sufijo.
 _HF_NPM_RE = re.compile(r"(?:hf|npm)_([A-Za-z0-9]{30,})")
 _ESQUEMA_DSN = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+.-")
@@ -767,10 +876,11 @@ def _inicio_argv_curl(arguments):
     return None
 
 
-def _tramos_prefijo(text):
-    for match in _TOKEN_PREFIJO_RE.finditer(text):
+def _tramos_prefijo(text, borde_derecho=True, patron=None):
+    """Con `borde_derecho`, como el contrato: si sigue una letra, `_` o `-`, no es un token."""
+    for match in (patron or _TOKEN_PREFIJO_RE).finditer(text):
         start, end = match.span()
-        after = text[end] if end < len(text) else ''
+        after = text[end] if borde_derecho and end < len(text) else ''
         if _limite_token(text, start) and not (after.isalnum() or after in ('_', '-')):
             yield start, end
 
@@ -876,9 +986,13 @@ _JWT_PREFIJO_RE = re.compile("eyJ")
 
 
 def _redactar_tramos(texto, tramos, marcador):
+    return _aplicar_cambios(texto, ((inicio, fin, marcador) for inicio, fin in tramos))
+
+
+def _aplicar_cambios(texto, cambios):
     partes, cursor = [], 0
-    for inicio, fin in tramos:
-        partes.extend((texto[cursor:inicio], marcador))
+    for inicio, fin, nuevo in cambios:
+        partes.extend((texto[cursor:inicio], nuevo))
         cursor = fin
     if not partes:
         return texto
@@ -886,18 +1000,69 @@ def _redactar_tramos(texto, tramos, marcador):
     return "".join(partes)
 
 
-_PATRONES_CON_LIMITE = ((_OPENAI, _SK_WORD), (_AWS, _AWS_WORD), (_BEARER, _WORD), (_PROVIDER, _UNICODE_WORD))
+_PATRONES_CON_LIMITE = ((_OPENAI, _SK_WORD), (_AWS, _AWS_WORD), (_PROVIDER, _UNICODE_WORD))
+_COLA_SOSPECHOSA = 16
 
 
-def _tokens_para(texto, marcador):
-    texto = _redactar_tramos(texto, _tramos_prefijo(texto), marcador)
+def _unir_tramos(tramos):
+    """Los tramos ordenados, con los que se solapan o se tocan fundidos en uno: un solo marcador para cada trozo oculto."""
+    unidos = []
+    for inicio, fin in sorted(map(tuple, tramos)):
+        if unidos and inicio <= unidos[-1][1]:
+            unidos[-1][1] = max(unidos[-1][1], fin)
+        else:
+            unidos.append([inicio, fin])
+    return unidos
+
+
+def _tramos_anchos(texto):
+    """Prefijos inequívocos con 16 o más caracteres detrás: el tramo es la racha entera, aunque lleve otro secreto unido.
+
+    `sk-` no vale tras un escape (`\\n`, `%23`): ahí solo cuenta con la longitud del contrato, o taparía rutas como `\\ask-…`."""
+    hasta = 0
+    for m in _ANCHO_RE.finditer(texto):
+        inicio = m.start()
+        if inicio < hasta or not (inicio == 0 or not _es_palabra(texto[inicio - 1])
+                                  or (m[0] != "sk-" and _limite_token(texto, inicio))):
+            continue
+        hasta = _JWT_RACHA_RE.match(texto, m.end()).end()
+        yield inicio, hasta
+
+
+def _cabeceras_bearer(texto):
+    return (m for m in _BEARER.finditer(texto) if _limite_token(texto, m.start(), word=_WORD))
+
+
+def _tramos_comunes(texto, borde_derecho=True):
+    """Los secretos sueltos con formato conocido. Es la ÚNICA lista: la usan `redactar` y `redactar_para`.
+
+    Los límites son los mismos salvo uno: el contrato deja en claro un token seguido de una letra no ASCII, y la local
+    lo tapa igual (`borde_derecho=False`).
+
+    Un patrón puede acabar antes que su racha de `[A-Za-z0-9_-]` (`ghp_…_ghp_…`, `AKIA…-<clave secreta>`). Si lo que queda tiene
+    longitud de secreto, el tramo sigue hasta el final: no se sabe qué es, y el prefijo de un segundo secreto ya no se reconoce."""
+    tramos = list(_tramos_prefijo(texto, borde_derecho))
     for patron, palabra in _PATRONES_CON_LIMITE:
-        texto = _redactar_tramos(texto, _tramos_patron(texto, patron, palabra), marcador)
-    texto = _redactar_tramos(texto, _tramos_jwt(texto), marcador)
-    texto = _PATRONES_LOCALES[0].sub(lambda _m: marcador, texto)
-    texto = _redactar_tramos(texto, _tramos_patron(texto, _PATRONES_LOCALES[1], _SK_WORD), marcador)
-    texto = _hf_npm_para(texto, marcador)
-    return texto
+        tramos.extend(_tramos_patron(texto, patron, palabra))
+    tramos.extend(_tramos_patron(texto, _STRIPE_RE, _SK_WORD))
+    tramos.extend(_tramos_jwt(texto))
+    tramos.extend(_tramos_anchos(texto))
+    tramos.extend(_tramos_hf_npm(texto))
+    extendidos, fin_racha = [], 0
+    for inicio, fin in _unir_tramos(tramos):
+        if fin >= fin_racha:                    # la misma racha no se vuelve a recorrer para cada uno de sus secretos
+            cola = _JWT_RACHA_RE.match(texto, fin)
+            fin_racha = cola.end() if cola else fin
+        extendidos.append((inicio, fin_racha if fin_racha - fin >= _COLA_SOSPECHOSA else fin))
+    return _unir_tramos(extendidos)
+
+
+def _tramos_tokens_para(texto):
+    """Lo común y, solo en el envío, `Bearer` con su credencial y las claves de Stripe más cortas que las reales."""
+    tramos = _tramos_comunes(texto)
+    tramos.extend((m.start(), m.end("sec")) for m in _cabeceras_bearer(texto))
+    tramos.extend(_tramos_patron(texto, _STRIPE_CORTA_RE, _SK_WORD))
+    return _unir_tramos(tramos)
 
 
 _MYSQL_RE = re.compile(r"mysql|mariadb", re.I)
@@ -1964,9 +2129,10 @@ def _comilla_cierra(texto, comilla, sin_cierre):
     return cierra
 
 
-def _asignaciones_para(texto, marcador):
-    """Sustituye por el marcador cada valor de una asignación sensible."""
-    partes, posicion = [], 0
+def _cambios_asignaciones(texto, marcador):
+    """`(inicio, fin, texto nuevo)` de cada valor de una asignación sensible, que pasa a ser el marcador, y de los espacios
+    Unicode de su cabecera, que pasan a ser ASCII."""
+    cambios, posicion = [], 0
     lineas = _LineasYaml(texto)
     zona = None   # `(inicio, fin)` del último valor sustituido: la zona donde puede haber cabeceras ajenas
     faltan, sin_cierre = {}, set()      # sustituciones de comando y comillas sin cierre ya vistas: cada una se busca una vez
@@ -1990,7 +2156,7 @@ def _asignaciones_para(texto, marcador):
         if isinstance(operador, tuple):
             # Resto de un `value="..."` con una comilla prematura: todo hasta el final de los atributos es el valor.
             if operador[1] > max(inicio, posicion) and not _es_valor_seguro(texto[max(inicio, posicion):operador[1]], marcador):
-                partes.extend((texto[posicion:max(inicio, posicion)], marcador))
+                cambios.append((max(inicio, posicion), operador[1], marcador))
                 posicion = operador[1]
                 zona = (inicio_entrada, posicion)
             continue
@@ -2013,7 +2179,7 @@ def _asignaciones_para(texto, marcador):
             es_pass = nombre_normalizado.lower().endswith("_pass")
             if (fin > inicio and valor.strip(_ASCII_SPACE) and not _es_valor_seguro(valor, marcador)
                     and not (es_pass and valor.lower() in ("true", "false"))):
-                partes.extend((texto[posicion:inicio], marcador))
+                cambios.append((inicio, fin, marcador))
                 posicion = fin
             continue
         separador = texto[hasta_nombre:inicio].rstrip()
@@ -2038,12 +2204,11 @@ def _asignaciones_para(texto, marcador):
                 hueco_mixto = True
                 cabecera_envio = cabecera[:ancho_ascii]
         if cabecera_envio != cabecera and not reabierta:
-            partes.extend((texto[posicion:hasta_nombre], cabecera_envio))
+            cambios.append((hasta_nombre, fin_cabecera, cabecera_envio))
             posicion = fin_cabecera
         if secuencia:
             # La pasada de secuencias ya trató los valores de sus elementos.
             if secuencia[2] is not None:
-                partes.append(texto[posicion:secuencia[2]])
                 posicion = max(posicion, secuencia[2])
             continue
         if separador.endswith('":') and _es_null_json(texto, desde_nombre, inicio, marcador):
@@ -2068,7 +2233,7 @@ def _asignaciones_para(texto, marcador):
             if esquema and esquema[0].strip().lower() in _comprobador()._LINE_SCHEMES:
                 corte = _FIN_LINEA_RE.search(texto, esquema.end())
                 fin = corte.start() if corte else len(texto)
-                partes.extend((texto[posicion:max(inicio, posicion)], marcador))
+                cambios.append((max(inicio, posicion), fin, marcador))
                 posicion = fin
                 zona = (inicio_entrada, fin)
                 continue
@@ -2087,7 +2252,7 @@ def _asignaciones_para(texto, marcador):
                 except RedaccionInvalida:
                     if hueco_mixto and texto[inicio:inicio + 1] in ("", "\r", "\n", ",", "}", "]", ")", ";", "&"):
                         # Una comilla final tras el relleno cierra el contexto, no abre otro valor.
-                        partes.extend((texto[posicion:comilla.start()], marcador))
+                        cambios.append((comilla.start(), comilla.start(), marcador))
                         posicion = comilla.start()
                         continue
                     if not separador.endswith("=>"):
@@ -2121,17 +2286,21 @@ def _asignaciones_para(texto, marcador):
         desde_valor = max(inicio, posicion)
         if fin <= desde_valor or _es_valor_seguro(texto[inicio:fin], marcador):
             continue
-        partes.extend((texto[posicion:desde_valor], marcador))
+        cambios.append((desde_valor, fin, marcador))
         posicion = fin
         if comilla and not barras and not operador and separador.strip() == "=":
             cierre = fin + (3 if inicio == comilla.end() + 2 else 1)
             siguiente = texto[cierre:cierre + 1]
             if siguiente and (siguiente.isalnum() or siguiente in "_\"'$"):
-                partes.append(texto[fin:cierre])
                 posicion = _comprobador()._shell_word_end(texto, cierre)
+                cambios.append((cierre, posicion, ""))
         zona = (inicio_entrada, posicion)
-    partes.append(texto[posicion:])
-    return "".join(partes)
+    return cambios
+
+
+def _asignaciones_para(texto, marcador):
+    """Sustituye por el marcador cada valor de una asignación sensible."""
+    return _aplicar_cambios(texto, _cambios_asignaciones(texto, marcador))
 
 
 ENTROPY_FRACTION = 0.84
@@ -2244,12 +2413,12 @@ _REFERENCIA_PROPIA_RE = re.compile(
 )
 
 
-def _entropia_para(texto, marcador):
-    """Candidatas de alta entropía junto a una palabra de secreto → marcador. El contexto se mira en la
+def _tramos_entropia_junto_a_nombre(texto, marcador):
+    """Candidatas de alta entropía junto a una palabra de secreto. El contexto se mira en la
     SALIDA ya escrita, no en la entrada: así una segunda pasada ve lo mismo y la redacción es idempotente
     (si se mirara la entrada, al cambiar una candidata larga por el marcador, más corto, otra palabra de
     secreto entraría en la ventana de la candidata siguiente)."""
-    partes, posicion, cola = [], 0, ""
+    posicion, cola = 0, ""
     referencias = (m for m in _REFERENCIA_PROPIA_RE.finditer(texto) if m.group("referencia") is not None)
     referencia = next(referencias, None)
     for m in _ENTROPIA_CANDIDATA_RE.finditer(texto):
@@ -2260,11 +2429,13 @@ def _entropia_para(texto, marcador):
         antes = (cola + texto[max(posicion, m.start() - _ENTROPIA_VENTANA):m.start()])[-_ENTROPIA_VENTANA:]
         ventana = antes[antes.rfind("\n") + 1:].replace(marcador, " ")      # el marcador no es una palabra de contexto
         if _ENTROPIA_CONTEXTO_RE.search(ventana) and _parece_clave(m.group()):
-            partes.extend((texto[posicion:m.start()], marcador))
+            yield m.span()
             cola = (antes + marcador)[-_ENTROPIA_VENTANA:]
             posicion = m.end()
-    partes.append(texto[posicion:])
-    return "".join(partes)
+
+
+def _entropia_para(texto, marcador):
+    return _redactar_tramos(texto, _tramos_entropia_junto_a_nombre(texto, marcador), marcador)
 
 
 def _validar_marcador(marcador):
@@ -2272,21 +2443,20 @@ def _validar_marcador(marcador):
         raise ValueError("el marcador debe ser una cadena no vacía")
 
 
-def _hf_npm_para(texto, marcador):
-    def sustituir(m):
+def _tramos_hf_npm(texto):
+    for m in _HF_NPM_RE.finditer(texto):
         cuerpo = m.group(1)
         clave = any(c.isdigit() for c in cuerpo) or (any(c.isupper() for c in cuerpo) and any(c.islower() for c in cuerpo))
-        return marcador if clave else m.group(0)
-    return _redactar_tramos(texto, (m.span() for m in _HF_NPM_RE.finditer(texto)
-                                             if _limite_token(texto, m.start()) and sustituir(m) == marcador), marcador)
+        if clave and _limite_token(texto, m.start()):
+            yield m.span()
 
 
 def _es_palabra(caracter):
     return caracter.isalnum() or caracter == "_"
 
 
-def _dsn_para(texto, marcador):
-    """DSN con credenciales (`esquema://usuario:clave@host…`) → marcador entero, en tiempo LINEAL.
+def _tramos_dsn(texto):
+    """Tramos de los DSN con credenciales (`esquema://usuario:clave@host…`), en tiempo LINEAL.
 
     Casa lo mismo que privacy.py:24 (`\\b[A-Za-z][A-Za-z0-9+.-]*://[^\\s/@"'<>]*:[^\\s/@"'<>]*@[^\\s"'<>]+`),
     pero esa expresión es cuadrática: en `a.a.a.…` reintenta el esquema desde cada `\\b` hasta el final, y
@@ -2298,7 +2468,7 @@ def _dsn_para(texto, marcador):
         acaba en `@` y contiene `:`, sin retroceso;
       - host: `[^\\s"'<>]+` tras la `@`; solo se recorre si casa, y lo sustituido ya no se vuelve a mirar.
     Cada carácter se visita un número acotado de veces."""
-    partes, posicion, cursor = [], 0, 0
+    posicion = cursor = 0
     while True:
         separador = texto.find("://", cursor)
         if separador < 0:
@@ -2317,10 +2487,114 @@ def _dsn_para(texto, marcador):
         host = _DSN_HOST_RE.match(texto, arroba + 1)
         if host is None:
             continue
-        partes.extend((texto[posicion:inicio], marcador))
+        yield inicio, host.end()
         posicion = cursor = host.end()
-    partes.append(texto[posicion:])
-    return "".join(partes)
+
+
+def _bearer_consumido(texto):
+    return _tramos_patron(texto, _BEARER_5_0_1, _WORD)
+
+
+# El orden de la 5.0.1 en el envío, regla a regla. NO se toca: `_sueltos_para` suma lo que ocultaba.
+_REGLAS_5_0_1_PARA = (
+    lambda texto: _tramos_prefijo(texto, patron=_TOKEN_PREFIJO_5_0_1_RE), lambda texto: _tramos_patron(texto, _OPENAI, _SK_WORD),
+    lambda texto: _tramos_patron(texto, _AWS, _AWS_WORD), _bearer_consumido, lambda texto: _tramos_patron(texto, _PROVIDER, _UNICODE_WORD),
+    _tramos_jwt, _tramos_sec(_SECRETOS_RE[0]), lambda texto: _tramos_patron(texto, _STRIPE_CORTA_RE, _SK_WORD), _tramos_hf_npm, _tramos_dsn,
+)
+
+
+def _reglas_de_entropia(marcador):
+    def sola(texto):
+        candidato = texto.strip()
+        if _ENTROPIA_SOLA_RE.fullmatch(candidato) and _parece_clave(candidato):
+            inicio = texto.index(candidato)
+            yield inicio, inicio + len(candidato)
+
+    return _tramos_entropia, sola, lambda texto: _tramos_entropia_junto_a_nombre(texto, marcador)
+
+
+def _sueltos_para(texto, marcador):
+    """Tokens, DSN y valores de asignaciones: lo que ocultaba el orden de la 5.0.1 más lo que ocultan las reglas de ahora.
+
+    En la 5.0.1 un valor que empezaba por un token se daba por redactado y su cola (`TOKEN=hf_…,resto`) quedaba en claro. Las
+    reglas de ahora cambian antes cada token por un carácter de uso privado que no está en el texto: para la regla de asignaciones
+    es un valor cualquiera. Lo que la 5.0.1 rechazaba se sigue rechazando."""
+    anterior = _Vista(texto)
+    for regla in _REGLAS_5_0_1_PARA:
+        anterior.sustituir(regla(anterior.texto), marcador)
+    anterior.cambiar(_cambios_asignaciones(anterior.texto, marcador), marcador)
+    for regla in _reglas_de_entropia(marcador):
+        anterior.sustituir(regla(anterior.texto), marcador)
+    actual = _Vista(texto)
+    usados = set(texto)
+    hueco = next((c for c in map(chr, range(0xE000, 0xF900)) if c not in usados), marcador)
+    actual.sustituir(_tramos_tokens_para(texto), hueco)
+    actual.sustituir(_tramos_dsn(actual.texto), hueco)
+    try:
+        actual.cambiar(_cambios_asignaciones(actual.texto, marcador), marcador)
+    except RedaccionInvalida:
+        pass                # un token tras una comilla sin cerrar (`token="ghp_…`): lo resuelve `anterior`, que ya ve el marcador
+    de_antes, de_ahora = list(anterior.ocultos()), list(actual.ocultos())
+    if de_ahora != de_antes:
+        de_ahora = _menos(_sin_partir_marcas(texto, de_ahora, marcador), _cabeceras_a_la_vista(anterior))
+    ocultos = _unir_tramos([*de_antes, *de_ahora])
+    return _aplicar_cambios(texto, _con_retoques(ocultos, (anterior, actual), marcador))
+
+
+_FINAL_DE_NOMBRE_RE = re.compile(r"[A-Za-z]{1,24}\Z")
+
+
+def _cabeceras_a_la_vista(vista):
+    """Los nombres de secreto que la 5.0.1 dejaba a la vista, con su separador. Si un token unido a ellos los tapara, ni la pasada
+    siguiente ni el comprobador del servidor sabrían que lo que sigue es un valor."""
+    texto, cabeceras = vista.texto, []
+    for comienzo, inicio, desde, hasta, _ in _nombres_con_formas_para(texto):
+        if _nombre_sensible(texto, comienzo, desde, hasta) is not None:
+            nombre = texto[desde:hasta]     # solo su palabra final: delante puede haber otro token
+            palabra = _NOMBRE_SECRETO_RE.search(nombre) or _FINAL_DE_NOMBRE_RE.search(nombre)
+            cabeceras.append((vista._original(desde + (palabra.start() if palabra else 0)), vista._original(inicio)))
+    return _unir_tramos(cabeceras)
+
+
+def _menos(tramos, salvados):
+    """`tramos` sin los trozos que están en `salvados`; los dos, en orden y sin solapes."""
+    k = 0
+    for inicio, fin in tramos:
+        while k < len(salvados) and salvados[k][1] <= inicio:
+            k += 1
+        j = k
+        while j < len(salvados) and salvados[j][0] < fin:
+            if inicio < salvados[j][0]:
+                yield inicio, salvados[j][0]
+            inicio = max(inicio, salvados[j][1])
+            j += 1
+        if inicio < fin:
+            yield inicio, fin
+
+
+def _sin_partir_marcas(texto, tramos, marcador):
+    """Un tramo que acaba dentro de un marcador previo se queda antes de él: su resto (`]`) haría pasar por redactado lo que sigue."""
+    marcas = [m.span() for m in re.finditer(r"\[(?:REDACTADO|REDACTED|PRIVADO|PRIVATE)\]|" + re.escape(marcador), texto)]
+    for inicio, fin in tramos:
+        k = bisect_left(marcas, (fin,)) - 1
+        if k >= 0 and fin < marcas[k][1]:
+            fin = marcas[k][0]
+        if inicio < fin:
+            yield inicio, fin
+
+
+def _con_retoques(ocultos, vistas, marcador):
+    """Los tramos ocultos con su marcador (los `mudos`, sin él) y, entre ellos, los retoques que caen en lo visible."""
+    mudos = {m[:2] for vista in vistas for m in vista.mudos}
+    cambios = [(inicio, fin, "" if (inicio, fin) in mudos else marcador) for inicio, fin in ocultos]
+    k = 0
+    for retoque in sorted({r for vista in vistas for r in vista.retoques}):
+        while k < len(ocultos) and ocultos[k][1] < retoque[0]:
+            k += 1
+        if k == len(ocultos) or retoque[1] < ocultos[k][0] or retoque[0] < retoque[1] and retoque[1] == ocultos[k][0]:
+            cambios.append(retoque)
+    cambios.sort()
+    return cambios
 
 
 def _crudo_para(texto, marcador):
@@ -2329,13 +2603,10 @@ def _crudo_para(texto, marcador):
     texto = _bloques_yaml_para(texto, marcador)
     texto = _pem_para(texto, marcador)
     texto = _argumentos_para(texto, marcador)
-    texto = _dsn_para(_tokens_para(texto, marcador), marcador)
-    texto = _asignaciones_para(texto, marcador)
-    texto = _redactar_tramos(texto, _tramos_entropia(texto), marcador)
-    candidato = texto.strip()
-    if _ENTROPIA_SOLA_RE.fullmatch(candidato) and _parece_clave(candidato):
-        return texto.replace(candidato, marcador, 1)
-    return _entropia_para(texto, marcador)
+    texto = _sueltos_para(texto, marcador)
+    for regla in _reglas_de_entropia(marcador):
+        texto = _redactar_tramos(texto, regla(texto), marcador)
+    return texto
 
 
 def _validar_entrada(texto, marcador):
@@ -2527,7 +2798,11 @@ def _pasada_para(texto, marcador, anidamiento):
     if recorrido.cambiado:
         texto = json.dumps(limpio, ensure_ascii=False, separators=(",", ":"))
     if any(m in texto for m in (marcador, "[REDACTADO]", "[REDACTED]", "[PRIVADO]", "[PRIVATE]")):
-        return texto
+        try:
+            crudo = _crudo_para(_privados_para(texto, marcador), marcador)
+        except RedaccionInvalida:
+            return texto
+        return crudo if _decodificar_json(crudo) is not None else texto
     if recorrido.cambiado:
         try:
             if _crudo_para(_privados_para(texto, marcador), marcador) == texto:
@@ -2739,7 +3014,7 @@ def _visitar(valor, recorrido, profundidad, anidamiento):
 def _redactar_clave(clave, marcador, anidamiento):
     if not isinstance(clave, str):
         return clave
-    if _tokens_para(clave, marcador) != clave:
+    if _tramos_tokens_para(clave):
         return marcador
     return _texto_para(clave, marcador, anidamiento)
 

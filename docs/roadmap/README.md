@@ -6,6 +6,7 @@ Estados: borrador · en-progreso · en-revision · completado · cancelado (spec
 
 | Fecha | Iniciativa | Tiempo | Coste | Artefactos |
 |-------|-----------|--------|-------|-----------|
+| 2026-12-23 | redaccion-kairos-0-6 — redaccion-kairos-0-6 (vía rápida) · estado: cerrada | No estimado | No medido | [tasks](2026-12-23-redaccion-kairos-0-6/tasks.md) |
 | 2026-12-23 | limite-de-hosts-privados — limite-de-hosts-privados (vía rápida) · estado: cerrada | No estimado | No medido | [tasks](2026-12-23-limite-de-hosts-privados/tasks.md) |
 | 2026-12-16 | kairos-cliente — Kairos desde el plugin: cliente robusto, journal útil y credenciales OAuth · estado: cerrada | No estimado | No medido | [spec](2026-12-16-kairos-cliente/spec.md) · [eval](2026-12-16-kairos-cliente/evaluation.md) · [plan](2026-12-16-kairos-cliente/improvement-plan.md) · [tasks](2026-12-16-kairos-cliente/tasks.md) · [retro](2026-12-16-kairos-cliente/retro.md) |
 | 2026-12-14 | guardrail-rama-del-worktree — guardrail-rama-del-worktree (vía rápida) · estado: cerrada | No estimado | No medido | [tasks](2026-12-14-guardrail-rama-del-worktree/tasks.md) |

@@ -52,10 +52,10 @@ def _sha256_lf(ruta):
 
 def test_oraculo_vendorizado_entero_con_commit_y_sha256():
     assert SERVIDOR["origen"] == "repo knowledge-graphs, `server/memory_platform/privacy.py`"
-    assert SERVIDOR["commit"] == "deb9f625e3303c51928a7f080d926df6776c3d20"
-    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "610fae7"
-    assert SERVIDOR["sha256_bytes_origen"] == "3e5a56892b23f2c58ebda733227b665c6bd72861dfa0d6f632820a68260dad80"
-    assert SERVIDOR["sha256"] == "0afc3866f5b19fdac00a520a3116ea3e2cc7dcc49f16932f5ca70db4de7d9d4c"
+    assert SERVIDOR["commit"] == "f55b4f36d7b658f3e87ec1260d977815ef0266f1"
+    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "4a36ab5"
+    assert SERVIDOR["sha256_bytes_origen"] == "94dd81a335acb55bd3edac2e7d831d4bd7fe121be83ed93251eac84a8310443c"
+    assert SERVIDOR["sha256"] == "c79e3c6e69ba16678507ab93e98a05f7ef2bac6f9e0642a5f8128f498fd3ca7d"
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", SERVIDOR["fecha"])
     assert _sha256_lf(_COPIA_ORACULO) == SERVIDOR["sha256"]
     assert {"has_sensitive", "_assignments", "_assignment_names", "_jwt_spans", "_sanitize_text"} <= set(vars(ORACULO))
@@ -72,20 +72,20 @@ def test_copias_del_cliente_y_del_contrato_con_sha256():
     copias = SERVIDOR["copias_adicionales"]
     assert set(copias) == {"privacy-client-copy.mjs", _CONTRATO.name}
     for nombre, sha256 in {
-        "privacy-client-copy.mjs": "fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b",
-        _CONTRATO.name: "9facd459a11a442ee58c4b03d8726bde8ae35df589c44d4e43f520a66ebf0ea5",
+        "privacy-client-copy.mjs": "02aaf9f8e3220c0a913108153803fbbadcb2264e56393d0c2ef16d4eeae4292a",
+        _CONTRATO.name: "207735411ef9f24e6df337b7854c7e9ba0a4eced2dd9c49561fc8fba8f8f934b",
     }.items():
         assert _sha256_lf(FIXTURES / nombre) == copias[nombre]["sha256"] == sha256
         assert copias[nombre]["sha256_bytes_origen"] == sha256
     assert _CONTRATO_PRIVACIDAD["schema"] == "kairos/redaction-cases/v2"
-    assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"]) == 1241
-    assert copias[_CONTRATO.name]["commit"] == "deb9f625e3303c51928a7f080d926df6776c3d20"
-    assert copias[_CONTRATO.name]["ultimo_cambio_del_fichero"] == "610fae7"
-    assert "1241 casos" in copias[_CONTRATO.name]["nota"] and "21 `payload_cases`" in copias[_CONTRATO.name]["nota"]
+    assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"]) == 1251
+    assert copias[_CONTRATO.name]["commit"] == "f55b4f36d7b658f3e87ec1260d977815ef0266f1"
+    assert copias[_CONTRATO.name]["ultimo_cambio_del_fichero"] == "4a36ab5"
+    assert "1251 casos" in copias[_CONTRATO.name]["nota"] and "21 `payload_cases`" in copias[_CONTRATO.name]["nota"]
 
 
 # ---- `client_pending`: el corpus marca 415 casos que Kairos aún no cumplía en su propio cliente ----------------------
-# Hay 1170 salidas conformes y 5 errores previstos.
+# Hay 1180 salidas conformes y 5 errores previstos.
 # Se comprueban aparte las 52 sobre-redacciones autorizadas y los 14 de `<private>` SIN CERRAR (bloque sin cerrar, etiqueta cortada, bloque abierto dentro de
 # un secreto...): la semántica de kairos-mem (descartar hasta el final y ocultar lo posterior) no es de este cliente, que FALLA
 # CERRADO: un `<private>` sin cerrar en la ENTRADA lanza `RedaccionInvalida("bloque_privado")` antes de redactar nada, también
@@ -1288,11 +1288,126 @@ def test_mp_claves_por_forma_y_longitud_sin_depender_de_un_digito():
     sin_digito = string.ascii_letters + "_-"
     for prefijo, alfabeto, largo in (("mp_", sin_digito, 64), ("mp_", string.ascii_letters + string.digits + "_-", 64),
                                      ("hf_", string.ascii_letters, 34), ("npm_", string.ascii_letters, 36),
-                                     ("npm_", string.ascii_letters + string.digits, 36)):
+                                     ("npm_", string.ascii_letters + string.digits, 36),
+                                     ("kinv_", sin_digito, 43), ("GOCSPX-", sin_digito, 28)):
         for _ in range(300):
             clave = _token(prefijo, alfabeto, largo, azar)
             salida = redact.redactar_para(f"usa {clave} aqui", MARCA)
             assert clave[len(prefijo):] not in salida and salida == f"usa {MARCA} aqui", (clave, salida)
+
+
+# ---- invitaciones de Kairos y secretos de cliente de Google (contrato 0.6.0): en `redactar_para` y en `redactar` -----
+_IDS_KAIROS_0_6 = ["kinv", "kinv-invitation-link", "kinv-invitation-link-markdown", "kinv-invitation-link-json",
+                   "kinv-json-key", "kinv-invitation-link-percent-encoded", "kinv-short", "kinv-word-boundary",
+                   "google-client-secret", "google-client-secret-short"]
+
+
+@pytest.mark.parametrize("caso_id", _IDS_KAIROS_0_6)
+def test_invitaciones_y_secretos_de_google_salen_como_pide_el_contrato_en_las_dos_redacciones(caso_id):
+    caso = _CASOS_CONTRATO[caso_id]
+    assert redact.redactar_para(caso["input"], MARCA) == caso["expect"].replace("[REDACTED]", MARCA)
+    assert redact.redactar(caso["input"]) == caso["expect"].replace("[REDACTED]", redact.REDACTADO)
+
+
+@pytest.mark.parametrize("prefijo,minimo", [("kin" + "v_", 43), ("GOC" + "SPX-", 20)])
+def test_estructura_sin_invitaciones_ni_secretos_de_google_en_valores_ni_claves(prefijo, minimo):
+    secreto, corto = prefijo + "F" * minimo, prefijo + "F" * (minimo - 1)
+    limpio = redact.redactar_estructura_para({"nota": f"usa {secreto} aqui", secreto: [secreto], "corto": corto}, MARCA)
+    assert limpio == {"nota": f"usa {MARCA} aqui", MARCA: [MARCA], "corto": corto}
+
+
+# ---- la redacción local oculta los mismos secretos sueltos que el envío ------------------------------------------
+# Los prefijos salen de la copia vendorizada del comprobador: si una copia nueva trae uno que `redact.py` no cubre, esto falla.
+try:
+    from re import _parser as _analizador
+except ImportError:                             # Python < 3.11
+    import sre_parse as _analizador
+
+
+def _ejemplos_minimos(nodos):
+    """Los textos más cortos que casan con un patrón ya analizado: una variante por alternativa, letra de prefijo y trozo opcional."""
+    salida = [""]
+    for operacion, dato in nodos:
+        nombre = str(operacion)
+        if nombre == "LITERAL":
+            trozos = [chr(dato)]
+        elif nombre == "IN":
+            trozos = [chr(valor) if str(tipo) == "LITERAL" else chr(valor[0]) for tipo, valor in dato]
+        elif nombre == "BRANCH":
+            trozos = [texto for rama in dato[1] for texto in _ejemplos_minimos(rama)]
+        elif nombre == "SUBPATTERN":
+            trozos = _ejemplos_minimos(dato[-1])
+        elif nombre in ("MAX_REPEAT", "MIN_REPEAT"):
+            minimo, maximo, cuerpo = dato
+            unidades = _ejemplos_minimos(cuerpo)
+            trozos = [""] + unidades if (minimo, maximo) == (0, 1) else [unidades[0] * max(minimo, 1)]
+        elif nombre == "ASSERT_NOT":
+            continue
+        else:
+            raise AssertionError(f"el patrón vendorizado usa {nombre}: amplía este generador")
+        salida = [antes + trozo for antes in salida for trozo in trozos]
+    return salida
+
+
+def _secretos_de(patrones):
+    return [texto for patron in patrones for texto in _ejemplos_minimos(_analizador.parse(patron.pattern, patron.flags))]
+
+
+_PATRONES_DEL_SERVIDOR = [ORACULO._TOKEN_PREFIX] + [patron for patron, _ in ORACULO._TOKEN_PATTERNS]
+_CONTEXTOS = {"suelto": "{}", "en-frase": "usa {} aqui", "tras-%23": "https://a.example.com/x%23{}",
+              "tras-salto-escapado": r"linea\n{}\nfin", "clave-json": '{{"{}": 1}}'}
+
+
+def _sin_ocultar(secretos):
+    """(redacción, contexto, secreto) de lo que no sale oculto, o cambia al redactar otra vez."""
+    fallos = []
+    for secreto in secretos:
+        esquema = re.match(r"(?i)bearer[ \t]+", secreto)      # la redacción local conserva la palabra `Bearer`
+        cuerpo = secreto[esquema.end():] if esquema else secreto
+        for contexto, plantilla in _CONTEXTOS.items():
+            for nombre, redactar in (("local", redact.redactar), ("envio", lambda t: redact.redactar_para(t, MARCA))):
+                salida = redactar(plantilla.format(secreto))
+                if cuerpo in salida or redactar(salida) != salida:
+                    fallos.append((nombre, contexto, secreto[:14]))
+    return fallos
+
+
+def test_todo_prefijo_del_comprobador_vendorizado_sale_oculto_en_las_dos_redacciones():
+    secretos = _secretos_de(_PATRONES_DEL_SERVIDOR)
+    for conocido in ("mp_", "sk_live_", "sk_test_", "rk_live_", "glpat-", "hf_", "npm_", "AIza", "ghp_", "ghr_", "github_pat_",
+                     "xoxb-", "xoxs-", "sk-proj-", "AKIA", "kinv_", "GOCSPX-", "Bearer "):
+        assert any(secreto.startswith(conocido) for secreto in secretos), conocido
+    assert all(oraculo_detecta(secreto) for secreto in secretos)
+    assert not _sin_ocultar(secretos)
+
+
+def test_un_prefijo_nuevo_sin_cubrir_se_detecta_como_fuga_en_las_dos_redacciones():
+    nuevos = _secretos_de([re.compile(r"(?:zznuevo_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,})")])
+    assert {(nombre, secreto[:8]) for nombre, _, secreto in _sin_ocultar(nuevos)} == {("local", "zznuevo_"), ("envio", "zznuevo_")}
+
+
+@pytest.mark.parametrize("separador", _CONTRATO_PRIVACIDAD["token_boundaries"]["separators"])
+def test_la_redaccion_local_respeta_las_fronteras_de_token_del_contrato(separador):
+    for prefijo, fragmentos in _CONTRATO_PRIVACIDAD["token_boundaries"]["tokens"]:
+        if prefijo:                             # asignaciones (`password=`): la redacción local tiene su propia regla
+            continue
+        secreto = "".join(fragmentos)
+        salida = redact.redactar("log" + separador + secreto)
+        assert secreto.split()[-1] not in salida and redact.redactar(salida) == salida, salida
+
+
+_IDS_LIMITE = [caso_id for caso_id in _CASOS_CONTRATO if re.search(r"-(?:short|word-boundary|31)$", caso_id)]
+
+
+# Lista CERRADA: `redactar` ya tapaba estos formatos desde 16 caracteres; el envío también los tapa (`_SOBRE_REDACCION`).
+_LOCAL_MAS_CORTOS = {"glpat-short", "openai-31", "openai-word-boundary"}
+
+
+@pytest.mark.parametrize("caso_id", _IDS_LIMITE)
+def test_la_redaccion_local_no_tapa_de_mas_en_los_limites_del_contrato(caso_id):
+    caso = _CASOS_CONTRATO[caso_id]
+    salida = redact.redactar(caso["input"])
+    assert all(fragmento in salida for fragmento in caso["must_keep"]) == (caso_id not in _LOCAL_MAS_CORTOS), salida
 
 
 @pytest.mark.parametrize("texto", ["mp_utils", "import mp_config_loader", "hf_hub_download(repo)",
