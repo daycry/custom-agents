@@ -491,7 +491,10 @@ def evaluar(ruta, minimo, changed_only, base_ref, runner, root_arg=None):
             detalle["ficheros"] = []
             pct = None
         else:
-            base, av = resolver_base(groot, base_ref)
+            try:
+                base, av = resolver_base(groot, base_ref)
+            except RuntimeError as e:            # nunca exit 1: significaría «por debajo del mínimo»
+                return {"ok": False, "exit": 2, "stack": stack, "aviso": f"no se puede calcular el diff: {e}"}
             if av:
                 avisos.append(av)
             detalle["base"] = base

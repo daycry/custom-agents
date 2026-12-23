@@ -26,7 +26,7 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 ## Fase 1 — arranque más ligero y tres errores
 
-**Estado**: en-progreso · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — El arranque de sesión compila cada módulo una sola vez
 
@@ -155,7 +155,7 @@ RED: `test_cancelada_es_lo_que_el_linter_da_por_cancelado (fix1)` falló con _ca
 
 - **Descripción**: `scope-check.py` y `review-lens-select.py` toman como base el `master` local. Si está atrasado respecto al remoto ya descargado, señalan ficheros que no son del cambio.
 - **Changelog**: La comprobación de alcance ya no señala ficheros ajenos cuando la copia local de la rama principal está atrasada.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: —
@@ -194,6 +194,8 @@ RED: `test_no_work_branch_can_be_the_base_whoever_follows_it (fix1)` falló con 
 
 
 RED: `test_sin_historia_comun_sale_con_2_y_no_con_el_codigo_de_cobertura_baja (fix1)` falló con coverage-gate sale con 1 y una traza al no poder calcular la base · 2026-12-24.
+
+- RED `b4bead5`: `1 failed`. GREEN con `skills/unit-tests/scripts/test_coverage_gate.py` → `32 passed`. Si la rama no comparte historia con la principal, la puerta de cobertura sale con 2 y pide `--base`; antes salía con 1, que significa «por debajo del mínimo».
 
 ## Revisión de dos lentes — intento 1: T-01, T-02, T-03 y T-04 (T-01, T-02, T-03, T-04)
 
