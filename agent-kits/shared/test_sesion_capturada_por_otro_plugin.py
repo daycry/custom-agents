@@ -4,6 +4,7 @@ Los hooks de turno y cierre guardan siempre; la pregunta se hace al convertir lo
 encolar y enviar el episodio. Sin respuesta clara se conserva la nuestra: duplicar es mejor que perder."""
 
 import ast
+import calendar
 import json
 import os
 import shutil
@@ -79,10 +80,26 @@ def activar(runtime, tmp_path, raiz):
 
 
 def huerfana(raiz, sid=SID):
-    """Turno registrado hace tres días y sin cierre."""
+    """Turno registrado hace dos días y sin cierre."""
     turno(raiz, sid)
-    antes = time.time() - 3 * 86400
+    antes = time.time() - 2 * 86400
     os.utime(log(raiz, sid), (antes, antes))
+
+
+def envejecer(raiz, segundos, *sesiones):
+    """Retrasa la hora de los sobres y los registros que siguen en espera: como si el reloj avanzara."""
+    for ruta in (raiz / ".claude/journal/outbox").glob("*.json"):
+        sobre = json.loads(ruta.read_text(encoding="utf-8"))
+        if not sesiones or sobre["session_id"] in sesiones:
+            cerrada = calendar.timegm(time.strptime(sobre["captured_at"], "%Y-%m-%dT%H:%M:%SZ")) - segundos
+            sobre["captured_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(cerrada))
+            info = ruta.stat()
+            ruta.write_text(json.dumps(sobre), encoding="utf-8")
+            os.utime(ruta, (info.st_mtime, info.st_mtime))
+    for ruta in (raiz / ".claude").glob("session-prompts-*.log"):
+        if not sesiones or ruta.name in {f"session-prompts-{sid}.log" for sid in sesiones}:
+            hora = ruta.stat().st_mtime - segundos
+            os.utime(ruta, (hora, hora))
 
 
 # --- no se pierde ninguna sesión que el otro plugin no capturó ---
@@ -215,7 +232,8 @@ def test_si_no_contesta_a_tiempo_se_conserva_la_sesion_y_no_se_repite_la_pregunt
 
 @con_node
 @pytest.mark.parametrize("donde,entradas", [("repositorio", 0), ("enlace", 0), ("fuera", 1)])
-def test_la_captura_apagada_en_el_otro_plugin_solo_vale_donde_podria_capturar(proyecto, cli, donde, entradas):
+def test_la_captura_apagada_en_el_otro_plugin_solo_vale_donde_podria_capturar(proyecto, tmp_path, cli, donde, entradas):
+    habilitar(tmp_path / ".claude")
     if donde != "repositorio":
         (proyecto / ".git").rmdir()
     if donde == "enlace":
@@ -226,6 +244,43 @@ def test_la_captura_apagada_en_el_otro_plugin_solo_vale_donde_podria_capturar(pr
     reproducir(proyecto)
     assert len(hooks.entradas_journal(proyecto)) == entradas
     assert not log(proyecto).exists()
+
+
+@pytest.mark.parametrize("camino", ["cierre", "huerfana"])
+@pytest.mark.parametrize("cierra,arranca,entradas", [
+    ("claude", "claude", 0), ("claude", "codex", 0), ("codex", "claude", 1), (None, "claude", 1)])
+def test_la_captura_apagada_solo_vale_si_el_plugin_esta_habilitado_en_el_runtime_de_la_sesion(
+        proyecto, tmp_path, monkeypatch, otro_plugin, camino, cierra, arranca, entradas):
+    habilitar(tmp_path / ".claude")   # solo en Claude Code
+    otro_plugin(0.1, capturada=None, captura=False)
+    if cierra:
+        monkeypatch.setenv("CUSTOM_AGENTS_RUNTIME", cierra)
+    else:
+        monkeypatch.delenv("CUSTOM_AGENTS_RUNTIME")   # un registro anterior no dice qué runtime lo escribió
+    pendientes(proyecto, camino, SID)
+    monkeypatch.setenv("CUSTOM_AGENTS_RUNTIME", arranca)
+    reproducir(proyecto, con_recover=True)
+    assert len(hooks.entradas_journal(proyecto)) == entradas
+
+
+def test_un_enlace_con_la_captura_apagada_no_descarta_nada_sin_el_plugin_habilitado(proyecto, otro_plugin):
+    escribir(proyecto / ".kairos/project.json", {"schema": 1, "capture": "off"})   # puede traerlo el repositorio
+    otro_plugin(0.1, capturada=None, captura=False)
+    pendientes(proyecto, "cierre", SID)
+    reproducir(proyecto)
+    assert len(hooks.entradas_journal(proyecto)) == 1
+
+
+@pytest.mark.parametrize("respuesta", [{}, {"capturada": True}, {"captura": False}, [], "si", 1, True],
+                         ids=["vacia", "sin_captura", "sin_capturada", "lista", "texto", "numero", "booleano"])
+def test_una_respuesta_que_no_se_entiende_conserva_la_sesion(proyecto, tmp_path, monkeypatch, respuesta):
+    habilitar(tmp_path / ".claude")
+    monkeypatch.setitem(sys.modules, "consulta_de_sesionkairos",
+                        SimpleNamespace(estado_de_sesion=lambda *a, **k: respuesta))
+    pendientes(proyecto, "cierre", SID)
+    resumen = reproducir(proyecto)
+    assert len(hooks.entradas_journal(proyecto)) == 1
+    assert not resumen["errores"] and not hooks.outbox_pendientes(proyecto, "dead-letter")
 
 
 @con_node
@@ -279,8 +334,8 @@ class OtroPlugin:
 
 @pytest.fixture
 def otro_plugin(monkeypatch):
-    def instalar(tarda, capturada=True):
-        otro = OtroPlugin(tarda, {"capturada": capturada, "captura": True})
+    def instalar(tarda, capturada=True, captura=True):
+        otro = OtroPlugin(tarda, {"capturada": capturada, "captura": captura})
         monkeypatch.setattr(time, "monotonic", lambda: otro.ahora)
         monkeypatch.setitem(sys.modules, "consulta_de_sesionkairos", otro)
         return otro
@@ -322,12 +377,74 @@ def test_sin_dos_segundos_por_delante_la_sesion_espera_al_proximo_arranque(proye
     primero = reproducir(proyecto, budget_ms=300, max_n=3, con_recover=True)
     assert otro.plazos == [4.0, 2.5]
     assert primero["descartadas"] == 2 and sin_convertir(proyecto, camino) == 1
-    # Ni error, ni intento gastado, ni espera, ni aviso: solo queda para después.
-    assert not primero["errores"] and not primero["reintentados"] and not primero["en_backoff"] and not primero["avisos"]
+    # Ni error, ni intento gastado, ni espera propia: queda para después, y el arranque lo dice.
+    assert not primero["errores"] and not primero["reintentados"] and not primero["en_backoff"]
+    aviso, = primero["avisos"]
+    assert aviso.startswith("1 sesión(es) ") and "3 días" in aviso
     assert not hooks.entradas_journal(proyecto)
     assert not list((proyecto / ".claude/journal").rglob("*.intentos"))
     segundo = reproducir(proyecto, budget_ms=300, max_n=3, con_recover=True)
     assert segundo["descartadas"] == 1 and sin_convertir(proyecto, camino) == 0
+    assert not segundo["avisos"]
+
+
+@CAMINOS
+def test_una_sesion_cerrada_hace_mas_de_tres_dias_no_espera_y_se_guarda_sin_preguntar(proyecto, otro_plugin, camino):
+    otro = otro_plugin(3)
+    pendientes(proyecto, camino, "una", "dos", "tres")
+    envejecer(proyecto, 4 * 86400, "dos", "tres")
+    for _ in range(2):   # en una de las dos pasadas hay tiempo para preguntar por una de ellas
+        reproducir(proyecto, budget_ms=300, max_n=3, con_recover=True)
+    assert len(otro.plazos) == 2 and not sin_convertir(proyecto, camino)
+    assert len(hooks.entradas_journal(proyecto)) == 1
+
+
+@CAMINOS
+def test_con_dos_cierres_por_arranque_la_espera_no_crece_sin_fin_ni_se_pierde_ninguna(proyecto, otro_plugin, camino):
+    otro_plugin(3)   # cada pregunta gasta el tiempo de la siguiente: solo cabe una por arranque
+    journal = cargar(SHARED / "journal.py")
+    journal._git = lambda *a, **k: None
+    prompt, final = cargar(SHARED / "journal-prompt.py"), cargar(SHARED / "journal-capture.py")
+    en_espera, descartadas = [], 0
+    for arranque in range(40):
+        for n in "ab":
+            sid = f"s{arranque:02}{n}"
+            prompt.capture(str(proyecto), {"session_id": sid, "prompt": "Consultar el estado del plan"})
+            if camino == "cierre":
+                final.capture_end(str(proyecto), hooks.session_end(proyecto, sid))
+        envejecer(proyecto, 8 * 3600)   # tres arranques al día
+        resumen = journal.replay(str(proyecto), ia="no", budget_ms=300, max_n=3, con_recover=True)
+        descartadas += resumen.get("descartadas", 0)
+        en_espera.append(sin_convertir(proyecto, camino))
+    assert max(en_espera) <= 2 * (3 * 3 + 1)   # lo que llega en tres días, más el último arranque
+    assert max(en_espera[-10:]) <= max(en_espera[:30])
+    assert descartadas + len(hooks.entradas_journal(proyecto)) + en_espera[-1] == 80
+
+
+# --- el registro de una sesión pendiente no se borra por antigüedad ---
+
+@pytest.mark.parametrize("pendiente", ["huerfana", "en_la_cola"])
+def test_el_registro_antiguo_de_una_sesion_pendiente_no_se_borra(proyecto, pendiente):
+    turno(proyecto, "vieja")
+    if pendiente == "en_la_cola":
+        cierre(proyecto, "vieja")
+    envejecer(proyecto, 60 * 86400)
+    reproducir(proyecto, max_n=0)   # ni la convierte ni la recupera
+    turno(proyecto, "otra")
+    assert log(proyecto, "vieja").exists()
+    reproducir(proyecto, con_recover=True)
+    assert [e["session_id"] for e in cargar(SHARED / "journal.py").entradas(str(proyecto))] == ["vieja"]
+
+
+def test_el_registro_antiguo_de_una_sesion_con_entrada_se_borra_al_arrancar(proyecto):
+    turno(proyecto, "vieja")
+    cierre(proyecto, "vieja")
+    reproducir(proyecto)
+    turno(proyecto, "vieja")   # se reanudó y no volvió a cerrarse
+    envejecer(proyecto, 60 * 86400)
+    assert log(proyecto, "vieja").exists()
+    reproducir(proyecto)
+    assert not log(proyecto, "vieja").exists()
 
 
 @CAMINOS
@@ -356,7 +473,8 @@ def test_recover_con_presupuesto_tambien_tiene_plazo_propio_para_preguntar(proye
     otro = otro_plugin(1.5)
     pendientes(proyecto, "huerfana", "una", "dos", "tres")
     resumen = cargar(SHARED / "journal.py").recover(str(proyecto), budget_ms=300)
-    assert otro.plazos == [4.0, 2.5] and resumen["descartadas"] == 2 and not resumen["avisos"]
+    assert otro.plazos == [4.0, 2.5] and resumen["descartadas"] == 2
+    assert [aviso.split()[0] for aviso in resumen["avisos"]] == ["1"]
 
 
 def test_un_arranque_simultaneo_no_espera_a_que_termine_la_consulta(proyecto, monkeypatch):
@@ -421,6 +539,41 @@ def test_el_informe_de_episodios_da_el_motivo_del_descarte(kairos, cfg, cli):
     assert motivo["accion"] == "descartar" and "kairos-mem" in motivo["motivo"]
 
 
+def test_un_resumen_escrito_a_mano_que_no_se_envia_se_cuenta_con_su_motivo(
+        kairos, cfg, proyecto, tmp_path, otro_plugin, monkeypatch, capsys):
+    otro_plugin(0.1)
+    escribir(tmp_path / "mio.json", {"resumen": "Lo escribo yo"})
+    cargar(SHARED / "journal.py").main(
+        ["write", "--root", str(proyecto), "--session-id", SID, "--enrich", str(tmp_path / "mio.json")])
+    assert len(hooks.entradas_journal(proyecto)) == 1
+    capsys.readouterr()
+    sync = cargar(ROOT / "skills/knowledge-services/scripts/episodic-sync.py")
+    episodios = list(sync._sesiones(proyecto, cargar(SHARED / "journal.py")))
+    adaptador = SimpleNamespace(capturar=kairos.capturar)
+    assert sync._sincronizar(kairos.capturar, adaptador, cfg, episodios, str) == 0
+    salida = capsys.readouterr().out
+    assert "1 sesión(es) sin enviar: sesión capturada por kairos-mem" in salida
+
+
+def test_una_sesion_ya_encolada_que_no_se_envia_se_cuenta_con_su_motivo(
+        kairos, cfg, otro_plugin, monkeypatch, capsys):
+    encolada = {"id": "demo"}
+    otro_plugin(0.1, capturada=False)
+    datos = json.loads((DATOS / "ledger_hitos/journal.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    assert kairos.capturar([datos], cfg)["encolados"], encolada
+    otro_plugin(0.1)
+    otro = cargar(ROOT / "skills/knowledge-services/backends/kairos.py")
+    envios = simular_envios(otro, monkeypatch)
+    monkeypatch.setattr(otro, "_estado_episodico", lambda *a: {"status": "ausente"})
+    monkeypatch.setattr(time, "monotonic", time.perf_counter)
+    informe = otro.drenar_episodios(cfg)
+    assert not envios.call_count and informe["cerrados_sin_enviar"] == {"sesión capturada por kairos-mem": 1}
+    sync = cargar(ROOT / "skills/knowledge-services/scripts/episodic-sync.py")
+    adaptador = SimpleNamespace(drenar_episodios=lambda cfg: informe)
+    sync._sincronizar(lambda episodios, cfg: {"ok": True}, adaptador, cfg, [], str)
+    assert "1 sesión(es) sin enviar: sesión capturada por kairos-mem" in capsys.readouterr().out
+
+
 # --- limpieza de lo guardado ---
 
 @pytest.mark.parametrize("journal_apagado", [False, True], ids=["antiguos", "sin_journal"])
@@ -431,6 +584,7 @@ def test_los_registros_antiguos_se_purgan_con_el_plugin_habilitado(proyecto, tmp
     if journal_apagado:
         escribir(proyecto / ".claude/dev.json", {"sesion": {"journal": False}})
     else:
+        log(proyecto, "vieja").write_text("{}\n", encoding="utf-8")   # sin turnos no hay nada que recuperar
         antes = time.time() - 60 * 86400
         os.utime(log(proyecto, "vieja"), (antes, antes))
     turno(proyecto, "otra")
