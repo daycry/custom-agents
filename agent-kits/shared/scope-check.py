@@ -280,56 +280,72 @@ def motivo_sin_repo(path):
     return "esto no es un repositorio git"
 
 
-# --8<-- base del diff (rama principal más reciente) — REPLICADO LITERAL en agent-kits/shared/scope-check.py y
-# skills/adversarial-review/scripts/review-lens-select.py: las dos puertas miran el MISMO diff.
+# --8<-- base del diff (rama principal más reciente) — REPLICADO LITERAL en agent-kits/shared/scope-check.py,
+# skills/adversarial-review/scripts/review-lens-select.py y skills/unit-tests/scripts/coverage-gate.py: las
+# tres puertas miran el MISMO diff.
 # DECLARADO en agent-kits/shared/copias.json (ADR-016): no lo edites en una sola.
 def base_rama_principal(root):
-    """(commit, descripción) del merge-base MÁS RECIENTE de HEAD con la rama principal, o None si no existe.
+    """(commit, descripción, aviso o None) del merge-base MÁS RECIENTE de HEAD con la rama principal, o None
+    si no hay rama principal.
 
-    Candidatas: la rama principal local y la remota a la que sigue (sin seguimiento, `origin/<rama>`), tal
-    como estén ya descargadas: aquí nunca se usa la red. Una copia local atrasada señalaba como ajenos
-    ficheros ya integrados; una local con commits sin subir sigue mandando si la rama partió de ella. Si la
-    rama contiene dos copias que han divergido, ninguna base es más reciente: manda la remota, porque los
+    Candidatas: la rama principal local y UNA copia remota, tal como estén ya descargadas (nunca la red):
+    la que sigue la local, solo si su rama en el remoto es exactamente `main` o `master`; sin seguimiento,
+    `origin/<rama>`. Cualquier otro seguimiento se descarta con aviso y vale la local: si una rama de trabajo
+    pasara por principal (`origin/wip/main`), el diff saldría vacío y las puertas, apagadas (CWE-693). Límite:
+    los demás remotos no se miran; con un fork atrasado hay que pasar `--base`.
+    Si HEAD contiene dos copias que han divergido, ninguna base es más reciente: manda la remota, porque los
     commits locales sin subir irían en la misma PR y sus ficheros deben contar."""
     def lee(*args):
         r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8",
                            errors="replace")
         return r.stdout.strip() if r.returncode == 0 else ""
 
-    def existe(ref):
-        return bool(lee("rev-parse", "--verify", "--quiet", ref + "^{commit}"))
+    def commit(ref):
+        # Se compara el nombre listado: donde el disco no distingue mayúsculas, `rev-parse` abre `Main` por `main`.
+        for linea in lee("for-each-ref", "--format=%(objectname) %(refname)", ref).splitlines():
+            sha, _, nombre = linea.partition(" ")
+            if nombre == ref:
+                return sha
+        return ""
 
-    refs = []
-    for rama in MAIN_BRANCHES:                       # la local decide qué nombre es la principal
-        if existe(f"refs/heads/{rama}"):
-            sigue = lee("for-each-ref", "--format=%(upstream)", f"refs/heads/{rama}")
-            if not (sigue.startswith("refs/remotes/") and sigue.rsplit("/", 1)[-1] in MAIN_BRANCHES):
-                sigue = f"refs/remotes/origin/{rama}"
-            refs = [f"refs/heads/{rama}", sigue]
-            break
+    aviso, principales = None, tuple(f"refs/heads/{rama}" for rama in MAIN_BRANCHES)
+    rama = next((r for r in MAIN_BRANCHES if commit(f"refs/heads/{r}")), None)   # la local decide el nombre
+    if rama:
+        refs = [f"refs/heads/{rama}"]
+        en_remoto = lee("config", "--get-all", f"branch.{rama}.merge")
+        sigue = lee("for-each-ref", "--format=%(upstream)", refs[0])
+        if not en_remoto:
+            refs.append(f"refs/remotes/origin/{rama}")
+        elif en_remoto in principales and sigue.startswith("refs/remotes/"):
+            refs.append(sigue)
+        elif en_remoto not in principales or sigue:      # vacío: el remoto seguido ya no existe
+            otra = (sigue or en_remoto.split()[0]).split("/", 2)[-1]
+            aviso = (f"la rama principal local «{rama}» sigue a «{otra}», que no es la rama principal de un "
+                     f"remoto: se ignora y vale la copia local. Corrige el seguimiento o pasa `--base <ref>`")
     else:
-        refs = [f"refs/remotes/origin/{rama}" for rama in MAIN_BRANCHES
-                if existe(f"refs/remotes/origin/{rama}")][:1]
+        refs = [ref for ref in (f"refs/remotes/origin/{r}" for r in MAIN_BRANCHES) if commit(ref)][:1]
     if not refs:
         return None
-    bases = [(ref.split("/", 2)[2], lee("merge-base", ref, "HEAD")) for ref in refs if existe(ref)]
-    bases = [par for par in bases if par[1]]         # sin historia común con HEAD no hay base
+    copias = [(ref.split("/", 2)[2], commit(ref)) for ref in refs]
+    bases = [(nombre, lee("merge-base", sha, "HEAD")) for nombre, sha in copias if sha]
+    bases = [par for par in bases if par[1]]             # sin historia común con HEAD no hay base
     if not bases:
-        raise RuntimeError(f"HEAD no comparte historia con la rama principal ({refs[0].split('/', 2)[2]}) "
+        raise RuntimeError(f"HEAD no comparte historia con la rama principal ({copias[0][0]}) "
                            f"— pasa `--base <ref>`")
     nota, (nombre, base) = "", bases[0]
     if len(bases) == 2 and bases[1][1] != base:
         comun = lee("merge-base", base, bases[1][1])
-        if comun != bases[1][1]:                     # la remota no es anterior a la local
+        if comun != bases[1][1]:                         # la remota no es anterior a la local
             if comun != base:
                 nota = f"; {nombre} y {bases[1][0]} han divergido"
             nombre, base = bases[1]
-    return base, f"merge-base {nombre}…HEAD ({base[:8]}{nota})"
+    return base, f"merge-base {nombre}…HEAD ({base[:8]}{nota})", aviso
 # --8<-- fin base del diff (rama principal más reciente)
 
 
-def resolver_base(root, base):
-    """Devuelve (ref, descripción) o lanza RuntimeError con mensaje claro."""
+def resolver_base(root, base, avisos=None):
+    """Devuelve (ref, descripción) o lanza RuntimeError con mensaje claro. Si `avisos` es una lista, añade ahí
+    el del seguimiento descartado de la rama principal."""
     if base:
         git(root, "rev-parse", "--verify", "--quiet", base + "^{commit}")
         return base, f"--base {base}"
@@ -338,7 +354,9 @@ def resolver_base(root, base):
         return "HEAD", f"HEAD (rama principal «{actual}»: solo cambios sin comitear)"
     principal = base_rama_principal(root)
     if principal:
-        return principal
+        if principal[2] and avisos is not None:
+            avisos.append(principal[2])
+        return principal[:2]
     raise RuntimeError(
         f"no hay base clara: la rama «{actual}» no es main/master y no existe ninguna de las dos "
         f"en el repo — pasa `--base <ref>` (p. ej. el commit desde el que partió la rama).")
@@ -948,7 +966,8 @@ def validar_seleccion_commit(root, snapshot):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("iniciativa", help="carpeta docs/roadmap/<fecha>-<slug>")
-    ap.add_argument("--base", default=None, help="ref base del diff (default: merge-base con main/master)")
+    ap.add_argument("--base", default=None, help="ref base del diff (por defecto, el merge-base más reciente con main/master: la copia local y la "
+                         "remota que sigue, o la de origin, ya descargadas; con otros remotos, pásala)")
     ap.add_argument("--warn-only", action="store_true", help="siempre exit 0 (solo informa)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
@@ -970,7 +989,8 @@ def main():
     tasks_rel = os.path.relpath(os.path.realpath(tasks), root).replace("\\", "/")
     slug = os.path.basename(carpeta)
     try:
-        base, base_desc = resolver_base(root, args.base)
+        avisos_base = []
+        base, base_desc = resolver_base(root, args.base, avisos_base)
         cambiados = ficheros_cambiados(root, base)
     except RuntimeError as e:
         print(f"scope-check: {e}", file=sys.stderr)
@@ -984,6 +1004,7 @@ def main():
         print(f"scope-check: {e}", file=sys.stderr)
         return 2
     excluir, avisos, excluir_usuario = leer_excluir(root)
+    avisos = avisos_base + avisos
     en, fuera, excl, sin_tocar, quien = clasificar(cambiados, patrones, tasks_rel, root,
                                                    excluir, excluir_usuario)
     avisos += avisos_de_exclusion(cambiados, fuera, quien, excluir_usuario)

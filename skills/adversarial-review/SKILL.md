@@ -40,7 +40,7 @@ R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT"
 
 En ambos modos el diff es `git diff <base>...HEAD` ∪ cambios sin comitear (PR remoto: `<headRefOid>`, sin cambios
 locales). Sin git → revisa los ficheros que el usuario indique y dilo (la puerta de alcance no aplica). Sin `--base`, los dos scripts parten del
-merge-base más reciente entre la rama principal local y su remota ya descargada; no descargan nada.
+merge-base más reciente entre la rama principal local y la remota que sigue (o la de `origin`), ya descargadas; con otros remotos, pasa `--base`.
 
 ## Proceso
 

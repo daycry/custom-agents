@@ -83,10 +83,14 @@ CHANGELOG_FIELD_PATTERN = \
     r"^[^\S\n]*-[^\S\n]*\*\*Changelog\*\*[^\S\n]*:[^\S\n]*(?P<txt>.*)$"
 RE_CAMPO_CHANGELOG = re.compile(CHANGELOG_FIELD_PATTERN, re.M | re.I)
 RE_CAMPO_DESC = re.compile(r"^[^\S\n]*-[^\S\n]*\*\*Descripci[oó]n\*\*[^\S\n]*:[^\S\n]*(.*)$", re.M)
-RE_CAMPO_ESTADO = re.compile(r"^[^\S\n]*-[^\S\n]*\*\*Estado\*\*[^\S\n]*:[^\S\n]*(.*)$", re.M)
-# Cancelada = la primera palabra del estado, con o sin emoji delante o motivo detrás. `ledger-lint.py` ya
-# rechaza el motivo pegado al estado; aquí se tolera para no publicar algo que no se hizo.
-RE_CANCELADA = re.compile(r"\W*cancelad[oa]\b", re.I)
+RE_CAMPO_ESTADO = re.compile(r"^[^\S\n]*-[^\S\n]*\*\*Estado\*\*[^\S\n]*:[^\S\n]*(.+)$", re.M)
+# --8<-- norm_estado — REPLICADO LITERAL en agent-kits/shared/ledger-lint.py y
+# skills/changelog-sync/scripts/changelog-sync.py (su paquete viaja sin este kit); declarado en copias.json.
+# Quita emojis y decoración al comparar estados: "completado ✅" → "completado"
+def norm_estado(s):
+    s = re.sub(r"[\s_]+", "-", s.strip().lower())   # "En Progreso" → "en-progreso"
+    return re.sub(r"[^a-z\-]", "", s).strip("-")    # "en-progreso 🚧" → "en-progreso"
+# --8<-- fin norm_estado
 RE_CAMPO_ARCH = re.compile(r"^[^\S\n]*-[^\S\n]*\*\*Archivos\*\*[^\S\n]*:[^\S\n]*(.*)$", re.M)
 # Cualquier `## ` cierra el bloque de la tarea — MISMO criterio que `ledger-lint.py` (`close_task()`
 # en `^##\s`). Sin esto, todo lo que va tras la última `### T-XX` (`## Notas de cierre`, `## Resumen
@@ -499,7 +503,7 @@ def tareas(text):
             b = b[:fin.start()]
         estado = RE_CAMPO_ESTADO.search(b)
         out.append({"id": m.group(1), "titulo": m.group(2).strip(),
-                    "cancelada": bool(estado and RE_CANCELADA.match(estado.group(1))),
+                    "cancelada": bool(estado) and norm_estado(estado.group(1)) == "cancelado",
                     "desc": campo_con_continuacion(b, RE_CAMPO_DESC) or "",
                     "changelog": campo_con_continuacion(b, RE_CAMPO_CHANGELOG, "txt"),
                     "archivos": archivos_clave(campo_con_continuacion(b, RE_CAMPO_ARCH) or "")})

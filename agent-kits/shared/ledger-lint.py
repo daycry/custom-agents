@@ -80,10 +80,13 @@ ESTADOS = {"borrador", "en-progreso", "en-revision", "completado", "cancelado"}
 TOPE_LECTURA_BYTES = 256 * 1024
 UMBRAL_TAMANO_BYTES = 60_000           # freno de tokens; configurable con --umbral-bytes
 VERIFICACION_MAX = 2000                # caracteres de `Verificación` antes de avisar / recortar
-# quita emojis/decoración al comparar estados: "completado ✅" → "completado"
+# --8<-- norm_estado — REPLICADO LITERAL en agent-kits/shared/ledger-lint.py y
+# skills/changelog-sync/scripts/changelog-sync.py (su paquete viaja sin este kit); declarado en copias.json.
+# Quita emojis y decoración al comparar estados: "completado ✅" → "completado"
 def norm_estado(s):
     s = re.sub(r"[\s_]+", "-", s.strip().lower())   # "En Progreso" → "en-progreso"
     return re.sub(r"[^a-z\-]", "", s).strip("-")    # "en-progreso 🚧" → "en-progreso"
+# --8<-- fin norm_estado
 
 
 # `- **Verificación**: …` · `- **Verificación** (ejecutada … — salida: …): …` (paréntesis con un nivel de

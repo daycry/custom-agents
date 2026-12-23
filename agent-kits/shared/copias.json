@@ -229,21 +229,45 @@
     {
       "id": "base_rama_principal",
       "mecanismo": "D",
-      "que_es": "Merge-base mas reciente de HEAD con la rama principal (local o su remota ya descargada, sin red): la puerta de alcance y el selector de lentes tienen que mirar el mismo diff, y la skill puede instalarse sin este kit.",
+      "que_es": "Merge-base mas reciente de HEAD con la rama principal (local o su remota ya descargada, sin red): la puerta de alcance, el selector de lentes y la de cobertura tienen que mirar el mismo diff, y las skills pueden instalarse sin este kit.",
       "canonico": "agent-kits/shared/scope-check.py",
       "copias": [
         {
           "ruta": "agent-kits/shared/scope-check.py",
-          "inicio": "# --8<-- base del diff (rama principal más reciente) — REPLICADO LITERAL en agent-kits/shared/scope-check.py y",
+          "inicio": "# --8<-- base del diff (rama principal más reciente) — REPLICADO LITERAL en agent-kits/shared/scope-check.py,",
           "fin": "# --8<-- fin base del diff (rama principal más reciente)"
         },
         {
           "ruta": "skills/adversarial-review/scripts/review-lens-select.py",
-          "inicio": "# --8<-- base del diff (rama principal más reciente) — REPLICADO LITERAL en agent-kits/shared/scope-check.py y",
+          "inicio": "# --8<-- base del diff (rama principal más reciente) — REPLICADO LITERAL en agent-kits/shared/scope-check.py,",
+          "fin": "# --8<-- fin base del diff (rama principal más reciente)"
+        },
+        {
+          "ruta": "skills/unit-tests/scripts/coverage-gate.py",
+          "inicio": "# --8<-- base del diff (rama principal más reciente) — REPLICADO LITERAL en agent-kits/shared/scope-check.py,",
           "fin": "# --8<-- fin base del diff (rama principal más reciente)"
         }
       ],
-      "guardarrail_previo": "tests/test_diff_base_uses_the_newest_main_branch.py ejecuta los dos scripts sobre el mismo repo y exige la misma base"
+      "guardarrail_previo": "tests/test_diff_base_uses_the_newest_main_branch.py exige la misma base a los tres scripts sobre el mismo repo"
+    },
+    {
+      "id": "norm_estado",
+      "mecanismo": "D",
+      "que_es": "Normalizacion del estado de una tarea: el generador del CHANGELOG da por cancelada exactamente la que el linter da por cancelada.",
+      "canonico": "agent-kits/shared/ledger-lint.py",
+      "copias": [
+        {
+          "ruta": "agent-kits/shared/ledger-lint.py",
+          "inicio": "# --8<-- norm_estado — REPLICADO LITERAL en agent-kits/shared/ledger-lint.py y",
+          "fin": "# --8<-- fin norm_estado"
+        },
+        {
+          "ruta": "skills/changelog-sync/scripts/changelog-sync.py",
+          "inicio": "# --8<-- norm_estado — REPLICADO LITERAL en agent-kits/shared/ledger-lint.py y",
+          "fin": "# --8<-- fin norm_estado"
+        }
+      ],
+      "guardarrail_previo": "ninguno (changelog-sync tenia una expresion propia)"
     },
     {
       "id": "piezas_del_repo",

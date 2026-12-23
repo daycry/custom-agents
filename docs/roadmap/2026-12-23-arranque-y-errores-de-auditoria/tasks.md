@@ -73,6 +73,24 @@ CPU del árbol de procesos por el lanzador real (Job Object de Windows), Python 
 | SubagentStop | 1031 ms (906-1156) | 891 ms (844-1016) | -14 % |
 | Hook del ledger tras editar `tasks.md` | 953 ms (938-1141) | 844 ms (703-984) | -11 % |
 
+Proyectos de la medida, los dos sintéticos:
+
+- **Pequeño**: `dev.json` con `subagentes: true`, una iniciativa en progreso con tres tareas (1,1 KB de `tasks.md`) y el corpus fijo de memoria de `tests/fixtures/knowledge-corpus`, con 29 fichas.
+- **Grande**: una copia de este repositorio, con 77 ledgers (5,3 MB) y 92 fichas de memoria generadas de unos 2,5 KB.
+
+El porcentaje depende del proyecto: la revisión midió −33 % en otro pequeño y −28 % en uno grande. Por eso la nota de cambios da el rango de estas medidas, entre un 24 % y un 44 %.
+
+Salidas de la verificación, en fix1:
+
+```text
+$ python scripts/lint_plugin.py
+lint_plugin: 11 agentes · 0 errores · 0 avisos
+$ python -m pytest -q tests/test_hook_processes.py
+20 passed in 43.16s
+$ python scripts/export-interop.py --check
+export-interop --check: 86 ficheros al día
+```
+
 ### T-02 — La configuración antigua de Confluence apunta a la pieza que existe
 
 - **Descripción**: Con `.claude/confluence.json` activo, el router declara la skill `confluence-pull`, retirada hace tiempo. La lectura es el modo pull de `confluence-publish`.
@@ -107,7 +125,7 @@ RED: `tests/test_integration_route.py::test_every_bundled_skill_the_router_decla
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 0.5h · real —
 - **Dependencias**: —
-- **Archivos**: `skills/changelog-sync/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `skills/changelog-sync/`, `agent-kits/shared/ledger-lint.py` y `agent-kits/shared/copias.json` (añadidos en fix1: la normalización del estado es una copia declarada de la del linter), `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
 - **Verificación**:
   - `python -m pytest -q skills/changelog-sync` → verde.
 
@@ -122,11 +140,16 @@ RED: `skills/changelog-sync/scripts/test_changelog_sync.py` falló con 6 failed,
 
 - RED `5cf78f1`: `6 failed, 85 passed`. GREEN con `python -m pytest -q skills/changelog-sync` → `91 passed`.
 - Las canceladas tampoco deciden la categoría de la sección ni cuentan como deuda de resúmenes. Pedir con `--only` una iniciativa cerrada con todo cancelado sale con 0 y no escribe nada.
-- `cancelado (motivo)` también se omite, aunque `ledger-lint.py` rechaza esa forma.
 - En este repo hay 34 tareas canceladas en ledgers cerrados. Las entradas ya publicadas del CHANGELOG no se reescriben.
 
 
 RED: `test_cancelada_es_lo_que_el_linter_da_por_cancelado (fix1)` falló con _cancelado_ no se omite y ~~cancelado~~ completado sí (5 rojas) · 2026-12-24.
+
+**Evidencia de fix1**
+
+- El estado se lee con la función del linter, copiada y declarada en `copias.json`. Una prueba compara 19 formas de escribir el estado con lo que lee `ledger-lint.py`.
+- `_cancelado_` se omite. `~~cancelado~~ completado`, `cancelado (la cubre T-01)` y `cancelada` no: el linter no los da por cancelados, y rechaza esos valores.
+- GREEN: dentro de los `367 passed, 4 skipped` de T-04.
 
 ### T-04 — La comprobación de alcance usa el master más reciente
 
@@ -136,7 +159,7 @@ RED: `test_cancelada_es_lo_que_el_linter_da_por_cancelado (fix1)` falló con _ca
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: —
-- **Archivos**: `agent-kits/shared/scope-check.py`, `skills/adversarial-review/scripts/review-lens-select.py`, `agent-kits/shared/`, `skills/adversarial-review/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `agent-kits/shared/scope-check.py`, `skills/adversarial-review/scripts/review-lens-select.py`, `agent-kits/shared/`, `skills/adversarial-review/`, `skills/unit-tests/scripts/coverage-gate.py` (añadido en fix1: la revisión pide que calcule la misma base), `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_scope_check.py skills/adversarial-review` → verde.
 
@@ -151,15 +174,23 @@ RED: `tests/test_diff_base_uses_the_newest_main_branch.py` falló con 6 failed, 
 **Evidencia**
 
 - RED `9a079fa`: `6 failed, 5 passed`. GREEN: `167 passed, 2 skipped, 27 subtests passed` con la prueba nueva, las de `scope-check`, `adversarial-review`, `coverage-check`, selección de commits y copias declaradas.
-- Regla: se comparan el merge-base de `HEAD` con la rama principal local y con la remota a la que sigue (sin seguimiento, `origin/<rama>`). Gana el más reciente, y la base mostrada dice de qué copia sale.
+- Regla: se comparan el merge-base de `HEAD` con la rama principal local y con la remota a la que sigue, si su rama en el remoto es exactamente `main` o `master` (sin seguimiento, `origin/<rama>`). Gana el más reciente, y la base mostrada dice de qué copia sale.
 - Divergencia: si la rama partió de una de las dos copias, la base es esa. Si contiene las dos, ninguna base es más reciente y manda la remota: los ficheros de los commits locales sin subir cuentan como cambiados, porque irían en la misma PR. La descripción lo avisa.
 - Si falta una de las dos copias, vale la otra. Sin ninguna, todo sigue como antes: `scope-check` sale con 2 y `review-lens-select` avisa.
 - Con la rama principal puesta, la base sigue siendo `HEAD`, como antes: solo cuentan los cambios sin comitear.
-- Sin red: las pruebas borran la carpeta que hace de remoto antes de ejecutar los scripts, y estos solo usan `rev-parse`, `for-each-ref` y `merge-base`.
-- La función está repetida en los dos scripts, porque la skill puede instalarse sin el kit. Está declarada en `copias.json` y `tests/test_copias_declaradas.py` exige que las dos copias sean iguales.
+- Sin red: las pruebas borran la carpeta que hace de remoto antes de ejecutar los scripts, y la función solo usa `config`, `for-each-ref` y `merge-base`.
+- La función está repetida en los tres scripts (desde fix1, también en la puerta de cobertura), porque las skills pueden instalarse sin el kit. Está declarada en `copias.json` y `tests/test_copias_declaradas.py` exige que las copias sean iguales.
 
 
 RED: `test_no_work_branch_can_be_the_base_whoever_follows_it (fix1)` falló con la base es la propia rama de trabajo y el diff sale vacío; coverage-gate elige otra base (43 rojas) · 2026-12-24.
+
+**Evidencia de fix1**
+
+- RED `5251e55`: `48 failed, 154 passed, 4 skipped`, 43 de esta tarea y 5 de T-03. GREEN con las suites de base del diff, `changelog-sync`, `unit-tests`, `adversarial-review`, `scope-check` y copias declaradas: `367 passed, 4 skipped`.
+- Propiedad probada: 13 nombres de rama de trabajo (`wip/main`, `main-2`, `Main`, `origin/main`, `refs/heads/main`…), en `origin`, en otro remoto y en local (`.`), seguidas o no por la rama principal, con `main` y con `master`. En las tres puertas la base es siempre el commit de la rama principal, nunca el de la rama de trabajo.
+- Un seguimiento que no es la rama principal de un remoto se descarta, vale la copia local y las tres puertas avisan. Si la rama principal seguida no está descargada, vale la local sin aviso.
+- Además de lo señalado: en Windows, una rama de trabajo llamada `Main` se tomaba por `main` y dejaba el diff vacío. Ahora se compara el nombre exacto que lista git.
+- Límite, dicho en la nota de cambios y en la ayuda de los tres scripts: no se miran otros remotos. Con un fork atrasado hay que pasar `--base`.
 
 ## Revisión de dos lentes — intento 1: T-01, T-02, T-03 y T-04 (T-01, T-02, T-03, T-04)
 
