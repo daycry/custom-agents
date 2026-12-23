@@ -9,7 +9,7 @@
 **Disparador:** el equipo necesita otro criterio, rol, sistema externo o herramienta.
 **Comando de contexto:** `/work-context`; catálogo opcional con `/plugin-catalog`.
 **Actores:** responsable de dominio y equipo técnico; planner registra la selección
-en las tareas que la usan. **Lectores:** `project-pieces.py` y capability-route.
+en las tareas que la usan. **Lectores:** `project-pieces.py` y `capability-route.py`.
 
 | Necesidad | Pieza apropiada | Ubicación/dueño | Comprobación antes de usar |
 |---|---|---|---|
@@ -84,8 +84,8 @@ restricciones efectivas. El modelo elegido no concede herramientas ni permisos.
 
 ## Añadir una skill de proyecto
 
-El ejemplo Redmine del manual se acompaña de
-`docs/examples/integrations/project-redmine/SKILL.md`. Se copia a la raíz de
+El ejemplo Redmine del manual se acompaña de una
+[skill de referencia](../examples/integrations/project-redmine/SKILL.md). Se copia a la raíz de
 skills del runtime: `.claude/skills/`, `.agents/skills/` para Codex o la carpeta
 admitida por OpenCode. No se coloca en la caché de custom-agents.
 
@@ -237,8 +237,7 @@ en `Procedencia de extensiones`. El brief revalida la selección antes de usarla
 
 Si existe `.claude/pieces.json`, el inventario compara sus hashes y declara
 propiedad/modificación, sin adoptar ni sobrescribir archivos. No es un ejecutor
-de extensiones. Los procesos de adopción/generación cancelados anteriormente no
-se reactivan por instalar este diseño modular.
+de extensiones.
 
 Versiona los contratos, ejemplos y pruebas del proyecto. Mantén estado operativo
 y credenciales fuera del repositorio. Al retirar una extensión, comprueba qué

@@ -85,8 +85,8 @@ acotados y sin volcar conversaciones ni configuración privada completa.
 
 ## Migrar al contrato modular
 
-El usuario ha permitido cambios de versión mayor. Este manual no promete que
-cualquier configuración histórica funcione sin revisión. El contrato explícito
+Una versión mayor puede obligar a revisar la configuración anterior; este manual no
+promete que cualquier configuración histórica funcione sin cambios. El contrato explícito
 es `.claude/integrations.json`, versión 1, con bindings por función.
 
 Antes de cambiar, guarda una copia privada de preferencias y mapas. Identifica
@@ -98,7 +98,7 @@ no se ignora para usar una configuración antigua sin avisar.
 Solo en ausencia del archivo nuevo se reconocen los opt-ins locales Jira y
 Confluence con `enabled` booleano. Esa lectura se conserva como transición
 explícita, sin migración automática. Los archivos de otro proyecto o HOME no se
-usan como sustitutos. Los scripts Jira requieren la raíz del proyecto; ya no
+usan como sustitutos. Los scripts Jira requieren la raíz del proyecto; no
 heredan el opt-in de un directorio padre.
 
 Los paquetes portable modificados no se regeneran encima: exporta a otro destino,
@@ -109,7 +109,7 @@ eludir un conflicto de migración.
 
 ## Mantener el manual y el PDF
 
-Los capítulos Markdown son la fuente de la edición de entrega. Al cambiar un
+Los capítulos Markdown son la fuente de la edición de entrega. El PDF se publica en español. Al cambiar un
 workflow se actualizan pasos, dueños, comandos, skills, tools, configuraciones,
 eventos y errores en ambos idiomas. Los ejemplos deben seguir pasando la validación
 del router y las pruebas del adaptador correspondiente. El PDF se regenera desde

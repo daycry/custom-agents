@@ -36,7 +36,7 @@ del runtime. Invocar un nombre inexistente no se resuelve inventando un agente.
 
 El catálogo versionado está en `agent-kits/shared/modules.json`. El núcleo agrupa
 las capacidades del ciclo de desarrollo y calidad. Jira, Confluence, auditoría
-especializada, PDF, training, catálogo y capacidades de contenido/aplicación tienen
+especializada, PDF, training, catálogo, contenido, voz y planificación de relaciones tienen
 módulos propios. `memory-integrations` distribuye el marco `knowledge-services`, incluye
 Kairos y admite adaptadores propios para proyecciones opcionales. El journal, el Curator
 y la consulta de memoria local pertenecen al ciclo común. Graphify es
@@ -46,9 +46,12 @@ Las dependencias de módulos se resuelven de forma determinista.
 | Perfil | Selección inicial | Uso orientativo |
 |---|---|---|
 | `core` | Núcleo | Ciclo de producto y desarrollo local |
-| `developer` | Núcleo, seguridad especializada y aplicación/datos | Equipo que necesita esas especialidades |
+| `developer` | Núcleo y seguridad especializada | Equipo que necesita esa especialidad |
 | `research` | Núcleo, contenido y su dependencia de voz | Investigación y producción de contenido |
 | `full` | Todos los módulos del bundle | Biblioteca completa bajo demanda |
+
+El catálogo declara también un módulo `application-data`, incluido en `developer` y `full`,
+que ahora mismo no contiene skills: las guías de backend, frontend y stack están en el núcleo.
 
 Un perfil no identifica un proveedor externo. Se puede elegir `core` con el módulo
 `jira`, o trabajar con `core` y un adaptador Redmine del proyecto. El catálogo del
@@ -72,6 +75,7 @@ La disponibilidad real de una skill o tool se contrasta en la sesión.
 | `implementer` | Código y verificaciones de implementación | Revisión independiente ni QA final |
 | `reviewer` | Hallazgos de revisión con evidencia | Corrección del código revisado |
 | `qa` | Ejecución de pruebas y veredicto de gate | Aprobación de negocio o cierre remoto |
+| `ci-triage` | Diagnóstico de resultados de CI contradictorios y reproducción mínima | Corrección del código ni relanzamiento de trabajos con coste |
 | `documenter` | Documentación mantenible del producto | Publicación externa sin permiso |
 | `knowledge-curator` | Juicio sobre conocimiento candidato | Aprobación automática por un productor |
 | `nemesis` | Auditoría especializada, cuando está disponible y se solicita | Revisión ordinaria ni QA funcional |
@@ -111,7 +115,6 @@ real, si aporta algo más que envolver otra herramienta, si se puede probar y qu
 la mantendrá. Las particularidades de una organización pertenecen normalmente al
 proyecto. Una capacidad reusable, estable y justificada puede optar al catálogo.
 
-No se han incorporado en bloque las propuestas pendientes. Tampoco se exige que
-el plugin conozca cada proveedor: un proyecto puede añadir su adaptador sin esperar
+El plugin no necesita conocer cada proveedor: un proyecto puede añadir su adaptador sin esperar
 una nueva versión del core. Esta separación es modularidad con puertos y adaptadores;
 no presupone que todo el producto deba modelarse mediante DDD.

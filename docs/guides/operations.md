@@ -128,7 +128,9 @@ No pegues contraseñas, claves ni conversaciones privadas completas.
 
 Para problemas repetidos de código, `debug-root-cause` organiza reproducción,
 aislamiento, prueba de la causa y corrección. Para configuración, empieza por
-`/doctor`. Para memoria y servicios, continúa con el capítulo 7.
+`/doctor`. En memoria, `knowledge-curator` decide qué conocimiento se aprueba y el
+administrador de cada servicio opcional se ocupa de su conexión y recuperación;
+continúa con el [capítulo 7](memory.md).
 
 ## Glosario para consultar durante el uso
 
@@ -162,4 +164,5 @@ aislamiento, prueba de la causa y corrección. Para configuración, empieza por
 | Opt-in | Capacidad que solo se activa si se elige expresamente |
 
 Los procedimientos avanzados de empaquetado, migración y diagnóstico permanecen
-en la [referencia de operación](../reference/operations.md).
+en la [referencia de operación](../reference/operations.md). El
+[capítulo del dashboard](dashboard.md) explica la consola local y cómo recuperarla.
