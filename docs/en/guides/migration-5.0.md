@@ -13,6 +13,11 @@ local, and an existing Kairos configuration with `mp_` keys keeps working.
 | You use Kairos with `mp_` keys | Update. Move to kairos-mem [when it suits you](#move-from-mp_-keys-to-kairos-mem) |
 | You want to start using Kairos | Update and [connect a project](#connect-a-project-with-kairos-mem) |
 
+> **Signing in with kairos-mem does not work yet** (23 December 2026). No published version of Kairos, 0.6.0
+> included, accepts `kairos-mem login` so far. The local memory of kairos-mem does work. To connect to Kairos
+> today, use [`mp_` keys](../../../skills/knowledge-services/references/kairos.md); if you already use them,
+> **do not remove** `read_key_file` or `write_key_file` yet.
+
 ## Update
 
 - **Claude Code:** `/plugin marketplace update daycry`, `/plugin update custom-agents@daycry` and
@@ -92,7 +97,7 @@ are not in the journal. Enable kairos-mem between sessions, not in the middle of
 | Symptom | Fix |
 |---|---|
 | `/doctor` does not find kairos-mem | Open a session with the plugin enabled, or set `KAIROS_MEM_BIN` |
-| Not signed in, or the session expired | `kairos-mem login` |
+| Not signed in, or the session expired | `kairos-mem login`, once [your Kairos accepts it](#migrating-to-500) |
 | Missing write permission | `kairos-mem login --scope write` |
 | The project or the instance does not match the link | Compare `.kairos/project.json` with the `project_id` and `base_url` of the backend. Do not change `KAIROS_MEM_RESOURCE` to make them match: that would take your credential to the linked server |
 | Milestones do not reach Kairos | `/custom-agents:doctor` gives the cause. New ones stay local and are retried on the next sync; `episodic-sync.py --backend <id> --root . --status` reports those already in the queue |
