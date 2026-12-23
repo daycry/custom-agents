@@ -11,6 +11,10 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Security
+
+- Active security scans and end-to-end tests can no longer be pointed at a public server with an address that only looks local, such as `10.example.com` or `http://example.com/@localhost`. Only complete private addresses and well-formed local names are accepted, cloud metadata addresses are refused, and `http://[::1]:8080/` now works. Scans no longer follow redirects to other hosts, and the end-to-end browser only connects to local ones, so pages that load resources from a CDN will show those requests as failed.
+
 ## [5.0.0] - 2026-12-23
 
 ### Added — `kairos-cliente` initiative (2026-12-16)

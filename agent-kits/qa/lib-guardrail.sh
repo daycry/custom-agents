@@ -6,30 +6,117 @@
 # guardrail_assert "<url>" antes de lanzar Playwright.
 # ============================================================================
 
-guardrail_host_of(){  # extrae el host en minúsculas de una url o host suelto
-  printf '%s' "$1" \
-    | sed -E 's#^[a-zA-Z][a-zA-Z0-9+.-]*://##; s#^[^@]*@##; s#[/?#].*$##; s#:[0-9]+$##' \
-    | tr 'A-Z' 'a-z'
+# >>> decisión (idéntica en agent-kits/nemesis/tools y agent-kits/qa; lo comprueba
+# tests/test_active_tools_reach_only_local_hosts.py). Lista blanca: lo que no se reconoce se
+# rechaza. Sin rangos [a-z] (dependen del idioma) ni sintaxis posterior a bash 3.2 (macOS).
+#   Forma:  http(s)://host[:puerto][/ruta][?consulta][#ancla], o host[:puerto] suelto. Sin
+#           credenciales, espacios, comillas, comas ni otro carácter fuera del juego de una URL.
+#   Host:   IPv4 de cuatro octetos decimales en 127/8, 10/8, 172.16/12, 192.168/16 o 169.254/16;
+#           0.0.0.0 (este equipo); ::1; localhost; host.docker.internal; *.test, *.local,
+#           *.localhost, *.internal. Nunca los metadatos de nube (169.254.169.254 y sus nombres).
+#   Límite: no resuelve DNS; un nombre local que apunte a una dirección pública pasa.
+_guardrail_ipv4_allowed(){  # $1 = solo dígitos y puntos
+  local resto="$1." octeto n=0
+  while [ -n "$resto" ]; do
+    octeto="${resto%%.*}"; resto="${resto#*.}"; n=$((n + 1))
+    case "$octeto" in
+      [0123456789]|[123456789][0123456789]|1[0123456789][0123456789]) ;;
+      2[01234][0123456789]|25[012345]) ;;
+      *) return 1 ;;
+    esac
+  done
+  [ "$n" -eq 4 ] || return 1
+  case "$1" in
+    169.254.169.254) return 1 ;;
+    0.0.0.0|127.*|10.*|192.168.*|169.254.*) return 0 ;;
+    172.1[6789].*|172.2[0123456789].*|172.3[01].*) return 0 ;;
+  esac
+  return 1
 }
 
-guardrail_host_allowed(){  # 0 si el host es local/privado
-  local host; host="$(guardrail_host_of "$1")"
-  case "$host" in
-    localhost|127.0.0.1|::1|0.0.0.0)            return 0 ;;
-    host.docker.internal)                        return 0 ;;
-    *.test|*.local|*.localhost|*.internal)       return 0 ;;
-    127.*|10.*)                                  return 0 ;;
-    192.168.*)                                   return 0 ;;
-    172.1[6-9].*|172.2[0-9].*|172.3[0-1].*)      return 0 ;;
-    169.254.*)                                   return 0 ;;
-    *)                                           return 1 ;;
+_guardrail_name_allowed(){  # $1 = nombre en minúsculas
+  local resto="$1." etiqueta
+  [ "${#1}" -le 253 ] || return 1
+  while [ -n "$resto" ]; do
+    etiqueta="${resto%%.*}"; resto="${resto#*.}"
+    case "$etiqueta" in ''|-*|*-|*[!abcdefghijklmnopqrstuvwxyz0123456789-]*) return 1 ;; esac
+    [ "${#etiqueta}" -le 63 ] || return 1
+  done
+  case "$1" in
+    metadata.google.internal|instance-data.ec2.internal) return 1 ;;
+    localhost|*.test|*.local|*.localhost|*.internal) return 0 ;;
   esac
+  return 1
 }
+
+_guardrail_parse(){  # 0 si es local; deja _GR_SCHEME, _GR_HOST, _GR_AUTH y _GR_TAIL
+  local seguros='].ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_~:/?#@!&()*+;=%[-'
+  local autoridad resto host puerto=''
+  _GR_SCHEME=''; _GR_HOST=''; _GR_AUTH=''; _GR_TAIL=''
+  case "$1" in ''|*[!$seguros]*) return 1 ;; esac
+  case "$1" in
+    [Hh][Tt][Tt][Pp]://*)     _GR_SCHEME=http;  resto="${1#*://}" ;;
+    [Hh][Tt][Tt][Pp][Ss]://*) _GR_SCHEME=https; resto="${1#*://}" ;;
+    *[/?#]*) return 1 ;;                       # sin esquema solo vale host[:puerto]
+    ::1) resto='[::1]' ;;
+    *) resto="$1" ;;
+  esac
+  autoridad="${resto%%[/?#]*}"
+  _GR_TAIL="${resto#"$autoridad"}"
+  case "$autoridad" in
+    '[::1]')            host='::1' ;;
+    '[::1]:'*)          host='::1'; puerto="${autoridad#'[::1]:'}"; [ -n "$puerto" ] || return 1 ;;
+    *[][@]*|*:*:*|*:)   return 1 ;;
+    *:*)                host="${autoridad%%:*}"; puerto="${autoridad#*:}" ;;
+    *)                  host="$autoridad" ;;
+  esac
+  case "$puerto" in
+    '') ;;
+    0*|*[!0123456789]*|??????*) return 1 ;;
+    *) [ "$puerto" -le 65535 ] || return 1 ;;
+  esac
+  case "$host" in
+    *[ABCDEFGHIJKLMNOPQRSTUVWXYZ]*)
+      host="$(printf '%s' "$host" | tr 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' 'abcdefghijklmnopqrstuvwxyz')" ;;
+  esac
+  case "$host" in
+    ::1) _GR_AUTH='[::1]' ;;
+    *[!0123456789.]*) _guardrail_name_allowed "$host" || return 1; _GR_AUTH="$host" ;;
+    *)                _guardrail_ipv4_allowed "$host" || return 1; _GR_AUTH="$host" ;;
+  esac
+  _GR_HOST="$host"
+  _GR_AUTH="$_GR_AUTH${puerto:+:$puerto}"
+}
+
+guardrail_host_allowed(){ _guardrail_parse "$1"; }       # 0 si el objetivo es local/privado
+
+guardrail_host_of(){       # host comprobado; vacío y 1 si se rechaza
+  _guardrail_parse "$1" && printf '%s' "$_GR_HOST"
+}
+
+guardrail_authority_of(){  # host[:puerto] comprobado, para herramientas que no reciben una URL
+  _guardrail_parse "$1" && printf '%s' "$_GR_AUTH"
+}
+
+guardrail_canonical(){     # la URL que se pasa a las herramientas: reconstruida de lo comprobado
+  _guardrail_parse "$1" || return 1
+  local cola="${_GR_TAIL%%#*}"                 # el ancla nunca se envía
+  case "$cola" in /*) ;; *) cola="/$cola" ;; esac
+  if [ -z "$_GR_SCHEME" ]; then                # host suelto: http, o https con el puerto 443
+    case "$_GR_AUTH" in *:443) _GR_SCHEME=https ;; *) _GR_SCHEME=http ;; esac
+  fi
+  printf '%s' "$_GR_SCHEME://$_GR_AUTH$cola"
+}
+
+_guardrail_visible(){      # el objetivo rechazado, sin caracteres de control
+  printf '%s' "$1" | tr '\001-\037\177' '?'
+}
+# <<< decisión
 
 guardrail_assert(){  # exit 3 salvo que el objetivo sea local/privado
   if ! guardrail_host_allowed "$1"; then
-    echo "GUARDRAIL: '$1' NO es un objetivo local/privado — E2E rechazado." >&2
-    echo "Permitidos: localhost, 127.0.0.1, ::1, *.test/*.local/*.internal, 10.x, 172.16-31.x, 192.168.x, 169.254.x, host.docker.internal." >&2
+    echo "GUARDRAIL: '$(_guardrail_visible "$1")' NO es un objetivo local/privado — E2E rechazado." >&2
+    echo "Permitidos: http(s)://host[:puerto][/ruta] o host[:puerto] suelto, sin credenciales; host = localhost, *.localhost, *.test, *.local, *.internal, host.docker.internal, ::1, 0.0.0.0 o una IPv4 completa en 127/8, 10/8, 172.16/12, 192.168/16, 169.254/16 (nunca los metadatos de nube)." >&2
     echo "qa solo prueba entornos tuyos y autorizados." >&2
     exit 3
   fi

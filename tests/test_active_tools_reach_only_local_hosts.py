@@ -217,7 +217,7 @@ def escanear(script, args, tmp_path):
 @con_bash
 def test_external_tools_receive_the_checked_target_as_one_argument_and_do_not_follow_redirects(tmp_path):
     objetivo = "https://miapp.test:8443/a?b=1&c=@example.com;d"
-    r, llamadas = escanear("run-external.sh", [objetivo, "sal'ida", "--sqli", "http://localhost/?id=1&x=2"], tmp_path)
+    r, llamadas = escanear("run-external.sh", [objetivo, "sal ida", "--sqli", "http://localhost/?id=1&x=2"], tmp_path)
     assert r.returncode == 0, r.stderr
     por_nombre = dict(llamadas)
     assert set(por_nombre) == set(HERRAMIENTAS) - {"curl"}
@@ -284,7 +284,7 @@ def test_browser_only_connects_directly_to_local_hosts(tmp_path):
     def proxy(base):
         r = subprocess.run([NODE, "--input-type=module", "-e",
                             "import c from './playwright.config.mjs'; console.log(JSON.stringify(c.use.proxy ?? null))"],
-                           cwd=tmp_path, env=dict(os.environ, QA_BASE_URL=base), capture_output=True, text=True,
+                           cwd=tmp_path, env=dict(os.environ, QA_BASE_URL=base), capture_output=True, text=True, encoding="utf-8",
                            timeout=60)
         assert r.returncode == 0, r.stderr
         return json.loads(r.stdout)
