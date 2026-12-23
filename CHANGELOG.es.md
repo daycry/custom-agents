@@ -11,6 +11,8 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+## [5.0.0] - 2026-12-23
+
 ### Added — iniciativa `kairos-cliente` (2026-12-16)
 
 - Con `kairos-mem` instalado, las sesiones dejan de duplicarse cuando este confirma a tiempo que las capturó. `custom-agents` guarda siempre la sesión y descarta su copia con esa confirmación, o si `kairos-mem` está habilitado y tiene la captura apagada; no se pierde ninguna si ese plugin está habilitado pero no llegó a ejecutarse. Si no da tiempo a preguntar al arrancar, la sesión espera como mucho 3 días, y `episodic-sync` cuenta las que no envía, con su motivo. `/doctor` indica quién captura, también sin memoria externa configurada.
@@ -1590,6 +1592,7 @@ Adopción de las mejores prácticas de las colecciones top de agentes (coleccion
 
 Versiones anteriores a la introducción de este changelog: bundle con los agentes `nemesis`, `evaluator`, `planner`, `pdfy` y `qa`, y las skills compartidas `cybersecurity` y `to-pdf`. Empaquetado como plugin + marketplace.
 
+[5.0.0]: https://github.com/daycry/custom-agents/releases/tag/v5.0.0
 [4.2.0]: https://github.com/daycry/custom-agents/releases/tag/v4.2.0
 [4.1.0]: https://github.com/daycry/custom-agents/releases/tag/v4.1.0
 [4.0.0]: https://github.com/daycry/custom-agents/releases/tag/v4.0.0
