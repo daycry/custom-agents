@@ -35,7 +35,7 @@ QA entrega al orquestador el veredicto, los exits de las puertas y las rutas de 
 ## 3. Requisitos y guardrail
 
 - **Node** en la máquina. Playwright + Chromium se instalan **fuera del repo** en `~/.claude/tool-cache/qa/`, con **permiso previo** (descarga pesada) — mismo patrón opt-in que `nemesis`.
-- **Guardrail:** los E2E solo contra hosts **locales/privados** (`localhost`, `127.0.0.1`, `*.test`, redes privadas). Una URL externa se rechaza, con las mismas reglas que en [`nemesis`](nemesis.md#qué-objetivos-se-aceptan). Durante la ejecución el navegador solo conecta con hosts locales: una redirección o un recurso externo (por ejemplo, de una CDN) falla con `ERR_PROXY_CONNECTION_FAILED`. Quedan fuera de ese límite el DNS, que no se comprueba, WebRTC, y las redirecciones de la petición directa `request`, que se evitan con `maxRedirects: 0`.
+- **Guardrail:** los E2E solo contra hosts **locales/privados** (`localhost`, `127.0.0.1`, `*.test`, redes privadas). Una URL externa se rechaza, con las mismas reglas que en [`nemesis`](nemesis.md#qué-objetivos-se-aceptan). Se comprueba la URL de partida: durante la prueba, la app puede cargar recursos o redirigir a hosts externos, como en un navegador normal.
 
 - **Skills sin la herramienta `Skill`:** el cuerpo del agente da la ruta `skills/unit-tests/SKILL.md` y `skills/to-pdf/SKILL.md` (vale en Claude Code, Codex y OpenCode); `tests/test_agent_tools_skill.py` lo vigila.
 

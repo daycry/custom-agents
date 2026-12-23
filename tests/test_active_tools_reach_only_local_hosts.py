@@ -1,4 +1,4 @@
-"""nemesis y qa solo envían tráfico a hosts locales o privados.
+"""nemesis y qa solo aceptan como objetivo hosts locales o privados.
 
 `lib-guardrail.sh` (una copia por kit) decide por lista blanca y falla cerrado, y lo que comprueba es lo
 mismo que reciben las herramientas. Ninguna prueba genera tráfico ni resuelve nombres: los escáneres se
@@ -25,7 +25,6 @@ TOOLS = ROOT / "agent-kits/nemesis/tools"
 _NATIVE_PATH = os.pathsep.join(p for p in os.environ.get("PATH", "").split(os.pathsep)
                                if "system32" not in p.lower() and "windowsapps" not in p.lower())
 BASH = shutil.which("bash", path=_NATIVE_PATH)
-NODE = shutil.which("node")
 con_bash = pytest.mark.skipif(BASH is None, reason="sin bash en PATH")
 
 LOCALES = [
@@ -267,36 +266,3 @@ def test_own_scanner_never_leaves_the_checked_host(tmp_path):
         assert not {"-L", "--location", "--location-trusted"} & set(args)
         urls = [a for a in args if re.match(r"(?i)https?://", a)]
         assert urls and all(anfitrion(u) == "localhost" for u in urls), args
-
-
-# ------------------------------------------------------------------ navegador ----
-
-@pytest.mark.skipif(NODE is None, reason="sin node en PATH")
-def test_browser_only_connects_directly_to_local_hosts(tmp_path):
-    """Todo lo que no es local sale por un proxy que no existe: redirecciones y recursos incluidos."""
-    modulo = tmp_path / "node_modules/@playwright/test"
-    modulo.mkdir(parents=True)
-    (modulo / "package.json").write_text('{"name":"@playwright/test","type":"module","exports":"./index.mjs"}',
-                                         encoding="utf-8")
-    (modulo / "index.mjs").write_text("export const defineConfig = c => c;\n", encoding="utf-8")
-    shutil.copy(ROOT / "agent-kits/qa/runner/playwright.config.mjs", tmp_path)
-
-    def proxy(base):
-        r = subprocess.run([NODE, "--input-type=module", "-e",
-                            "import c from './playwright.config.mjs'; console.log(JSON.stringify(c.use.proxy ?? null))"],
-                           cwd=tmp_path, env=dict(os.environ, QA_BASE_URL=base), capture_output=True, text=True, encoding="utf-8",
-                           timeout=60)
-        assert r.returncode == 0, r.stderr
-        return json.loads(r.stdout)
-
-    comun = proxy("http://localhost:8080")
-    assert comun and comun["server"] == "http://127.0.0.1:9"
-    reglas = comun["bypass"].split(",")
-    assert reglas[0] == "<-loopback>"                                 # quita la excepción implícita de 169.254/16
-    assert set(reglas[1:]) == {"localhost", ".localhost", ".test", ".local", ".internal", "[::1]", "127.0.0.0/8",
-                               "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"}
-    assert proxy("http://10.0.0.5:81/x")["bypass"].split(",")[-1] == "10.0.0.5"
-    assert proxy("http://0.0.0.0:81/")["bypass"].split(",")[-1] == "0.0.0.0"
-    for ajeno in ("", "no es una url", "https://example.com", "http://10.example.com", "http://8.8.8.8",
-                  "http://169.254.169.254", "http://172.32.0.1"):
-        assert proxy(ajeno) == comun, ajeno

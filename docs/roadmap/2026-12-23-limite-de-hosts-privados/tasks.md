@@ -30,15 +30,15 @@ test-plan: n/a (sin UI)   # scripts de shell y configuración, con pruebas de co
 
 **Estado**: en-revision · **Estimado**: 3h IA · **Real**: — · **Lentes**: A + B + **C** (límite de seguridad)
 
-### T-01 — Los escáneres y el navegador solo alcanzan hosts locales o privados
+### T-01 — Los escáneres y las pruebas E2E solo aceptan hosts locales o privados
 
-- **Descripción**: `lib-guardrail.sh` decide por lista blanca (forma de la URL, IPv4 completa en los rangos privados, `::1` y nombres locales bien formados) y devuelve la URL reconstruida con lo comprobado, que es la que reciben las herramientas como un único argumento. Los escáneres no siguen redirecciones y el navegador de qa no conecta con hosts externos.
-- **Changelog**: Los escaneos activos y las pruebas de extremo a extremo ya no aceptan direcciones públicas que solo parecen locales, no siguen redirecciones a otros hosts y admiten `http://[::1]`.
+- **Descripción**: `lib-guardrail.sh` decide por lista blanca (forma de la URL, IPv4 completa en los rangos privados, `::1` y nombres locales bien formados) y devuelve la URL reconstruida con lo comprobado, que es la que reciben las herramientas como un único argumento. Los escáneres no siguen redirecciones a otros hosts.
+- **Changelog**: Los escaneos activos y las pruebas de extremo a extremo ya no aceptan direcciones públicas que solo parecen locales y admiten `http://[::1]`; los escaneos no siguen redirecciones a otros hosts.
 - **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Dependencias**: —
-- **Archivos**: `agent-kits/nemesis/tools/lib-guardrail.sh`, `agent-kits/qa/lib-guardrail.sh`, `agent-kits/nemesis/tools/run-external.sh`, `agent-kits/nemesis/tools/active-scan.sh`, `agent-kits/qa/runner/playwright.config.mjs`, `tests/test_active_tools_reach_only_local_hosts.py`, `agents/nemesis.md`, `agents/qa.md`, `docs/agents/nemesis.md`, `docs/agents/qa.md`, `agent-kits/qa/README.md`, `agent-kits/qa/references/e2e-evidence.md`, `interop/` (generado), `docs/roadmap/README.md` (fila de la iniciativa), `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `agent-kits/nemesis/tools/lib-guardrail.sh`, `agent-kits/qa/lib-guardrail.sh`, `agent-kits/nemesis/tools/run-external.sh`, `agent-kits/nemesis/tools/active-scan.sh`, `tests/test_active_tools_reach_only_local_hosts.py`, `agents/nemesis.md`, `agents/qa.md`, `docs/agents/nemesis.md`, `docs/agents/qa.md`, `agent-kits/qa/README.md`, `interop/` (generado), `docs/roadmap/README.md` (fila de la iniciativa), `CHANGELOG.md`, `CHANGELOG.es.md`
 - **Verificación**:
   - `python -m pytest -q tests/test_active_tools_reach_only_local_hosts.py` → verde.
   - `python scripts/lint_plugin.py` → sin errores.
@@ -60,11 +60,10 @@ RED: `tests/test_active_tools_reach_only_local_hosts.py` falló con 14 failed: 1
 - RED `ba940de`: `python -m pytest -q tests/test_active_tools_reach_only_local_hosts.py` → `14 failed in 159.18s` (Linux, Python 3.11, contenedor sin red).
 - GREEN: la misma orden → `14 passed in 12.75s` en Linux. En Windows, `13 passed` y un rojo de la prueba (una comilla suelta en el nombre de la carpeta de salida, que Git para Windows parte al leer los argumentos); con la carpeta «sal ida», `14 passed in 123.05s`.
 - bash 3.2.57 en contenedor sin red: `lib-guardrail.sh` decide igual y sale con 3 al rechazar.
-- Chromium real con la configuración de qa y un servidor local: la página y la petición directa funcionan; la redirección externa, la imagen externa y `169.254.169.254` dan `ERR_PROXY_CONNECTION_FAILED`.
 - Pruebas afectadas en Windows, por tandas: instalador de nemesis, skills por agente, interop, nombres de pruebas y huella de contexto → `325 passed, 1 skipped`; índice del roadmap, vía rápida, racionalización, tamaño de los agentes, desacople y cobertura → `132 passed`. `tests/test_console_encoding.py` no se ejecutó completa: superó el plazo con la máquina cargada.
 - `python scripts/lint_plugin.py` → `11 agentes · 0 errores · 0 avisos`; `python scripts/export-interop.py --check` → `86 ficheros al día`.
 
-**Redirecciones por herramienta** (opciones contrastadas con el código de la versión fijada en `tools-lock.json`)
+**Redirecciones por herramienta** (opciones contrastadas con el código o la ayuda de cada herramienta; en httpx y testssl, con copias que pueden no ser la versión fijada)
 
 | Herramienta | Antes | Ahora |
 |---|---|---|
@@ -75,7 +74,9 @@ RED: `tests/test_active_tools_reach_only_local_hosts.py` falló con 14 failed: 1
 | nuclei | Las seguía si la plantilla lo pedía | `-disable-redirects`, y `-no-interactsh` para no usar servidores públicos de rebote |
 | nikto | Las pide siempre al mismo host | Igual, y sin consulta de versión (`-nocheck`) |
 | sqlmap | Las seguía por `--batch` | `--ignore-redirects`, y `--answers "refresh intent=N"` para las que hace la página |
-| Playwright | Seguía cualquiera | Lo que no es local sale por un proxy inexistente (`use.proxy`) |
+| Playwright | Sigue cualquiera | Igual (ver la decisión del usuario) |
+
+**Decisión del usuario** (2026-12-23): el bloqueo de hosts externos en el navegador de qa, que incluía `624ebca`, se quita de esta corrección. Una app que usa una CDN, mapas o un inicio de sesión externo fallaría en las pruebas. qa sigue comprobando la URL de partida con el límite nuevo.
 
 **Decisiones fuera del encargo literal**
 
@@ -89,5 +90,4 @@ RED: `tests/test_active_tools_reach_only_local_hosts.py` falló con 14 failed: 1
 - `169.254.170.2` (credenciales de contenedor de AWS) sigue admitida, como el resto de 169.254/16.
 - Una plantilla de nuclei puede llevar escrito un host propio, y nuclei consulta a su proveedor si hay versiones nuevas. La configuración de httpx o nuclei en la carpeta del usuario puede cambiar sus opciones.
 - nikto puede enviar al objetivo, como parámetro, una URL pública de prueba de inclusión remota; el objetivo podría pedirla.
-- La petición directa `request` de Playwright sigue redirecciones sin pasar por el límite: el agente usa `maxRedirects: 0`. WebRTC tampoco pasa por el proxy.
-- Una app que carga recursos de una CDN los verá fallar en las pruebas de qa. No hay excepción configurable.
+- Durante una prueba E2E, la app puede cargar recursos o redirigir a hosts externos, como en un navegador normal: qa solo comprueba la URL de partida.

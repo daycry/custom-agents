@@ -127,14 +127,6 @@ una imagen de referencia (baseline) aprobada.
 - Ninguna variable de entorno sustituye al guardrail de host: los E2E corren
   solo contra hosts locales o privados, con cuentas de prueba.
 
-## Límite de red
-
-El navegador solo conecta con hosts locales o privados (`use.proxy` en `playwright.config.mjs`).
-
-- `ERR_PROXY_CONNECTION_FAILED` significa que la app redirige o pide un recurso a un host externo, por ejemplo una CDN. Anótalo en el informe con la URL. No quites el límite.
-- La petición directa `request` sigue redirecciones por su cuenta: usa `maxRedirects: 0`.
-- En los `API-xx`, `curl -q --noproxy '*'` y sin `-L`.
-
 ## Fuentes
 
 - Playwright — Best practices (localizadores de cara al usuario, aserciones web-first, aislamiento): https://playwright.dev/docs/best-practices · consultada 2026-10-14.

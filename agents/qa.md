@@ -54,7 +54,7 @@ Auditas la **UI** de un proyecto ejecutando los tests E2E definidos en el plan, 
   R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; QAKIT="${R:+$R/agent-kits/qa}" SHAREDKIT="${R:+$R/agent-kits/shared}" UTSKILL="${R:+$R/skills/unit-tests}"
   bash -c '. "$1/lib-guardrail.sh" && guardrail_assert "$2"' _ "$QAKIT" '<URL>'
   ```
-  Con exit 3, no ejecutes nada.
+  Si no es local → **rechaza** y no ejecutes nada.
 
 ## 1) PREPARAR PLAYWRIGHT (opt-in; instala fuera del repo)
 El runner y los navegadores viven en `~/.claude/tool-cache/qa/` (no en el repo/plugin). Si falta, **pide permiso** (avisa: descarga Chromium, ~pesado). Solo si acepta:
@@ -82,7 +82,6 @@ Si `ledger-lint` da incoherencias duras, repórtalo y pide que se arregle el led
 **P4. Ejecutar.**
 ```bash
 DIR="docs/roadmap/<fecha>-<slug>/testing"; mkdir -p "$DIR"
-cp "$QAKIT/runner/playwright.config.mjs" "$CACHE/" && \
 ( cd "$CACHE" && QA_BASE_URL='<URL>' QA_OUT="<ruta-abs-a-$DIR>" QA_TESTS="$CACHE/tests" npx playwright test ) || true
 ```
 Recoge `raw/results.json`, capturas y trazas. Un fallo de un escenario no aborta el resto.
@@ -95,7 +94,7 @@ Exit 0 = verde (`stats` presente y coherente, 0 failed, 0 flaky sin justificar);
 
 **Flaky que es patrón, no accidente (memoria técnica, siempre activa, D3).** Un flaky justificado en `testing/raw/` es evidencia puntual de ESTA ejecución: raw anterior se reutiliza/sobrescribe y no acredita histórico. Comprueba señales verificables ahora: (a) ya existe un gotcha sobre este test o su motivo en approved o legado pertinente, identificando su estado → referencia esa entrada, no dupliques; (b) `flaky-justify.json` **de esta misma ejecución** trae para otro test de la tanda un motivo textualmente idéntico al registrado en un gotcha existente → propón el patrón citando ese gotcha y la evidencia actual mediante `knowledge-curation.py propose`, productor `qa`, según `knowledge-write.md`; conserva ruta pending/SHA para Curator. Fuera de esos dos casos, queda sólo la evidencia puntual en raw, sin propuesta. QA verde no aprueba memoria. Sin fragmento/servicio, deja la propuesta pendiente visible en el informe y continúa, sin crear GOT legacy, carpetas/índice manuales ni usar Write/Edit de memoria.
 
-**P4-ter. Bloques API/A11Y (solo si el test-plan los trae).** `API-xx`: ejecuta el smoke con `curl` sin `-L` contra la URL local (método, ruta relativa, status esperado, aserción del body) y registra cada resultado. `A11Y-xx`: usa `@axe-core/playwright` (instalación bajo el mismo opt-in que Chromium; si el usuario declina, pásalos a manual y decláralo). Sus resultados van al informe pero **no entran en el umbral del gate** en esta iteración: se reportan aparte.
+**P4-ter. Bloques API/A11Y (solo si el test-plan los trae).** `API-xx`: ejecuta el smoke con `curl` contra la URL local (método, ruta relativa, status esperado, aserción del body) y registra cada resultado. `A11Y-xx`: usa `@axe-core/playwright` (instalación bajo el mismo opt-in que Chromium; si el usuario declina, pásalos a manual y decláralo). Sus resultados van al informe pero **no entran en el umbral del gate** en esta iteración: se reportan aparte.
 
 **P5. Informe.** Rellena `templates/report.md` → `$DIR/report.md`: estado global, resumen (X/Y pasan), resultado por `E2E-xx` (con capturas embebidas y error si falla), **checklist manual** con los `M-xx`, y trazabilidad tarea→resultado. **Pirámide de pruebas (skill `unit-tests`, informativo):** añade una línea con las dos capas medidas — el % E2E de este mismo informe (de `qa-gate.py`) junto al % unitario, si el proyecto configuró `.claude/dev.json` `tests.coberturaMinima`; ejecútalo con `python3 "$UTSKILL/scripts/coverage-gate.py" . --changed-only` (`$UTSKILL`, de la receta del kit) sin argumento `--min` para solo informar, nunca para dar veredicto propio (el veredicto de esta fase lo sigue dando `qa-gate.py`); sin esa clave o sin `coverage-gate.py`, omite la línea sin bloquear el informe. **PDF opcional:** si `to-pdf` está disponible y se solicita esa salida, genera `$DIR/report.pdf`; sin el módulo o su motor, entrega `report.md` y avisa sin bloquear el informe ni cambiar gates.
 

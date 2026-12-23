@@ -13,7 +13,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ### Security
 
-- Los escaneos de seguridad activos y las pruebas de extremo a extremo ya no pueden dirigirse a un servidor público con una dirección que solo parece local, como `10.example.com` o `http://example.com/@localhost`. Solo se aceptan direcciones privadas completas y nombres locales bien formados, se rechazan las direcciones de metadatos de nube y `http://[::1]:8080/` ya funciona. Los escaneos dejan de seguir redirecciones a otros hosts y el navegador de las pruebas solo conecta con hosts locales, así que las páginas que cargan recursos de una CDN mostrarán esas peticiones como fallidas.
+- Los escaneos de seguridad activos y las pruebas de extremo a extremo ya no pueden dirigirse a un servidor público con una dirección que solo parece local, como `10.example.com` o `http://example.com/@localhost`. Solo se aceptan direcciones privadas completas y nombres locales bien formados, se rechazan las direcciones de metadatos de nube y `http://[::1]:8080/` ya funciona. Los escaneos dejan de seguir redirecciones a otros hosts.
 
 ## [5.0.0] - 2026-12-23
 
