@@ -27,7 +27,7 @@ test-plan: n/a (sin UI)   # biblioteca de redacción, con pruebas de comportamie
 
 ## Fase 1 — redacción al día con Kairos 0.6.0
 
-**Estado**: en-revision · **Estimado**: 2h IA · **Real**: — · **Lentes**: A + B + **C** (redacción de secretos)
+**Estado**: en-progreso · **Estimado**: 2h IA · **Real**: — · **Lentes**: A + B + **C** (redacción de secretos)
 
 ### T-01 — Las invitaciones de Kairos y los secretos de cliente de Google se ocultan en toda la redacción
 
@@ -91,7 +91,7 @@ Journal, evidencia, panel, exportadores y hooks usan `redactar` o `redactar_para
 
 - **Descripción**: `redactar` y `redactar_para` comparten la lista de formatos y los límites de token. Cada redacción decide sus tramos sobre el texto original, de modo que un marcador no deja a la vista la cola de otro secreto. Las diferencias entre las dos se declaran más abajo.
 - **Changelog**: El journal de sesión oculta también las claves sueltas de Kairos, Stripe, Hugging Face, npm y Google, que antes solo se ocultaban al enviarlas a un servidor.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: T-01
@@ -203,4 +203,29 @@ RED: `tests/test_kairos_delegacion_arnes.py` falló con 1 failed, 3 passed al ej
 
 Selección (`review-lens-select`, `origin/master...ce5b9dc`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 3 Important, 5 Minor. Por tarea: T-01 limpia, T-02 con hallazgos, T-03 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: los hallazgos del intento 1 quedan cerrados, con dos regresiones nuevas y un texto que promete de mas (3 Important, 6 Minor) (T-01, T-02, T-03)
+
+**Veredicto del plugin**: gaps (T-02)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02","T-03"],"hallazgos":[{"correccion":"fix2: seguir buscando nombres dentro del tramo ya asignado; el generador incluye varias asignaciones","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:109-136,354","gap":"regresión en la local: el valor de la primera asignación llega hasta el primer espacio e incluye el nombre del campo siguiente; el valor de ese segundo campo queda en claro. Ocurre con YAML o .env dentro de un JSON escapado (CWE-532)","grado":"Important","id":"H1","origen":["B","C"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix2: extender cada racha una sola vez; prueba de coste con esa entrada","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:940-943","gap":"regresión: coste cuadrático en las dos redacciones cuando muchos tokens de AWS caen en la misma racha; la 5.0.1 era lineal (CWE-407)","grado":"Important","id":"H2","origen":["D","B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix2: acotar la frase en los dos idiomas a lo que hace el código","estado":"pendiente","evidencia":"CHANGELOG.es.md:17, CHANGELOG.md:17","gap":"la frase nueva de los dos CHANGELOG promete que todo lo unido a una clave queda oculto; solo se cumple con 16 o más caracteres unidos por letras, cifras, guion o guion bajo","grado":"Important","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix2: el nombre del campo sigue contando para la asignación","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:905-917,940-943","gap":"regresión en el envío: un nombre de campo pegado al token con guion o guion bajo se tapa con él y su valor queda en claro (CWE-201)","grado":"Minor","id":"H4","origen":["C"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix2: ninguna cola que ocultaba la 5.0.1 queda visible","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:2377-2391","gap":"regresión en el envío: tras un token seguido de un bloque PEM o de un marcador previo, la cola del valor queda visible (CWE-201)","grado":"Minor","id":"H5","origen":["B","C"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix2: el tramo no incluye la barra que escapa la comilla final","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:127-134","gap":"regresión en la local: se tapa la barra que escapa una comilla y el JSON serializado deja de ser válido","grado":"Minor","id":"H6","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix2: la extensión de la racha no parte un JWT","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:940-943","gap":"una segunda pasada de la local puede cambiar el resultado: un JWT unido a un token de AWS tras un carácter no ASCII solo se tapa en la segunda","grado":"Minor","id":"H7","origen":["B","C"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix2: completar la lista","estado":"pendiente","evidencia":"docs/roadmap/2026-12-23-redaccion-kairos-0-6/tasks.md:128","gap":"la lista de diferencias entre la local y el envío no dice que en un campo con nombre la local puede dejar el valor entero, ni que deja una clave sk- corta tras un salto escapado","grado":"Minor","id":"H8","origen":["A"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"se consulta con Kairos: el comportamiento viene del contrato","estado":"deuda","evidencia":"agent-kits/shared/redact.py (_bloques_yaml_para) y el comprobador vendorizado","gap":"un token de Google unido a un bloque PEM sin cierre dentro de un bloque YAML ya no se rechaza y deja visible el cuerpo; el comprobador 0.6 consume el inicio del PEM como parte del token, y con mp_ ya ocurría (CWE-201)","grado":"Minor","id":"H9","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R2:T-01,T-02,T-03","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"hallazgos"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"con-hallazgos","T-03":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"el diff cambia el filtro de secretos; el selector no la marcó y se lanzó por decisión del ledger"},"D":{"marcada":true,"motivo":"posible regex en bucle en redact.py"},"rango":"origin/master...38f9442"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | regresión en la local: el valor de la primera asignación llega hasta el primer espacio e incluye el nombre del campo siguiente; el valor de ese segundo campo queda en claro. Ocurre con YAML o .env dentro de un JSON escapado (CWE-532) (B, C) | T-02 | pendiente: fix2: seguir buscando nombres dentro del tramo ya asignado; el generador incluye varias asignaciones | agent-kits/shared/redact.py:109-136,354 |
+| 2 | Important | regresión: coste cuadrático en las dos redacciones cuando muchos tokens de AWS caen en la misma racha; la 5.0.1 era lineal (CWE-407) (D, B) | T-02 | pendiente: fix2: extender cada racha una sola vez; prueba de coste con esa entrada | agent-kits/shared/redact.py:940-943 |
+| 3 | Important | la frase nueva de los dos CHANGELOG promete que todo lo unido a una clave queda oculto; solo se cumple con 16 o más caracteres unidos por letras, cifras, guion o guion bajo (A) | T-02 | pendiente: fix2: acotar la frase en los dos idiomas a lo que hace el código | CHANGELOG.es.md:17, CHANGELOG.md:17 |
+| 4 | Minor | regresión en el envío: un nombre de campo pegado al token con guion o guion bajo se tapa con él y su valor queda en claro (CWE-201) (C) | T-02 | pendiente: fix2: el nombre del campo sigue contando para la asignación | agent-kits/shared/redact.py:905-917,940-943 |
+| 5 | Minor | regresión en el envío: tras un token seguido de un bloque PEM o de un marcador previo, la cola del valor queda visible (CWE-201) (B, C) | T-02 | pendiente: fix2: ninguna cola que ocultaba la 5.0.1 queda visible | agent-kits/shared/redact.py:2377-2391 |
+| 6 | Minor | regresión en la local: se tapa la barra que escapa una comilla y el JSON serializado deja de ser válido (B) | T-02 | pendiente: fix2: el tramo no incluye la barra que escapa la comilla final | agent-kits/shared/redact.py:127-134 |
+| 7 | Minor | una segunda pasada de la local puede cambiar el resultado: un JWT unido a un token de AWS tras un carácter no ASCII solo se tapa en la segunda (B, C) | T-02 | pendiente: fix2: la extensión de la racha no parte un JWT | agent-kits/shared/redact.py:940-943 |
+| 8 | Minor | la lista de diferencias entre la local y el envío no dice que en un campo con nombre la local puede dejar el valor entero, ni que deja una clave sk- corta tras un salto escapado (A) | T-02 | pendiente: fix2: completar la lista | docs/roadmap/2026-12-23-redaccion-kairos-0-6/tasks.md:128 |
+| 9 | Minor | un token de Google unido a un bloque PEM sin cierre dentro de un bloque YAML ya no se rechaza y deja visible el cuerpo; el comprobador 0.6 consume el inicio del PEM como parte del token, y con mp_ ya ocurría (CWE-201) (C) | T-01 | deuda aceptada: se consulta con Kairos: el comportamiento viene del contrato | agent-kits/shared/redact.py (_bloques_yaml_para) y el comprobador vendorizado |
+
+Selección (`review-lens-select`, `origin/master...38f9442`): C marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D con hallazgos. Resultado: 0 Critical, 3 Important, 6 Minor. Por tarea: T-01 limpia, T-02 con hallazgos, T-03 limpia.
 <!-- fin del registro de revisión -->
