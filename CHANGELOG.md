@@ -11,6 +11,12 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Fixed
+
+- The roadmap index shows the estimated hours and cost when they exist, instead of always saying there are none.
+- Roadmap metrics no longer treat what was never measured as zero, and the panel drops a cost comparison that mixed two different things.
+- The panel and the console no longer count cancelled tasks or resolved review findings as pending, and show closed initiatives as closed.
+
 ## [5.0.2] - 2026-12-23
 
 ### Security
@@ -18,14 +24,8 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 - Kairos invitation links and Google client secrets are now hidden before anything is written to the session journal or sent to a memory server. Until now they could end up there in plain text.
 - The session journal now hides the same standalone keys that were already hidden when sending to a memory server: Kairos, Stripe, Hugging Face, npm and Google keys, and most known keys inside an encoded link or an escaped line. A second key joined to the first one, for example with a hyphen, is hidden too, and the same applies to what is sent to a memory server. Ordinary text after a key may still be visible. Existing journal entries are not rewritten, so check them if you ever pasted one of these keys.
 
-### Changed
-
-- The roadmap index shows the estimated hours and cost when they exist, instead of always saying there are none.
-
 ### Fixed
 
-- Roadmap metrics no longer treat what was never measured as zero, and the panel drops a cost comparison that mixed two different things.
-- The panel and the console no longer count cancelled tasks or resolved review findings as pending, and show closed initiatives as closed.
 - The 5.0.0 migration guide warns that `kairos-mem login` does not work yet with any published version of Kairos, and that you must keep using `mp_` keys until it does.
 - Twelve English guide and reference pages now cover everything their Spanish versions do, and both languages correct the task states, the closing order of an initiative, the module profiles, the release workflow and the Redmine adapter contract.
 

@@ -11,6 +11,12 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Fixed
+
+- El índice del roadmap muestra las horas y el coste estimados cuando existen, en lugar de decir siempre que no los hay.
+- Las métricas del roadmap ya no toman por cero lo que no se ha medido, y el panel retira una comparación de coste que mezclaba dos cosas distintas.
+- El panel y la consola dejan de contar como pendientes las tareas canceladas y los hallazgos de revisión ya resueltos, y muestran como cerradas las iniciativas cerradas.
+
 ## [5.0.2] - 2026-12-23
 
 ### Security
@@ -18,14 +24,8 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 - Los enlaces de invitación de Kairos y los secretos de cliente de Google se ocultan antes de escribir en el journal de sesión o de enviar algo a un servidor de memoria. Hasta ahora podían quedar allí en claro.
 - El journal de sesión oculta ya las mismas claves sueltas que se ocultaban al enviar a un servidor de memoria: las de Kairos, Stripe, Hugging Face, npm y Google, y la mayoría de las claves conocidas dentro de un enlace codificado o de una línea con escapes. Una segunda clave unida a la primera, por ejemplo con un guion, también se oculta, y lo mismo vale para lo que se envía a un servidor de memoria. El texto corriente que siga a una clave puede quedar a la vista. Las entradas existentes no se reescriben: revísalas si alguna vez pegaste una de estas claves.
 
-### Changed
-
-- El índice del roadmap muestra las horas y el coste estimados cuando existen, en lugar de decir siempre que no los hay.
-
 ### Fixed
 
-- Las métricas del roadmap ya no toman por cero lo que no se ha medido, y el panel retira una comparación de coste que mezclaba dos cosas distintas.
-- El panel y la consola dejan de contar como pendientes las tareas canceladas y los hallazgos de revisión ya resueltos, y muestran como cerradas las iniciativas cerradas.
 - La guía de migración a la 5.0.0 avisa de que `kairos-mem login` aún no funciona con ninguna versión publicada de Kairos y de que, mientras tanto, hay que seguir con las claves `mp_`.
 - Doce páginas de guías y referencia en inglés recogen ya todo lo que explican sus versiones en español, y los dos idiomas corrigen los estados de las tareas, el orden de cierre de una iniciativa, los perfiles de módulos, el workflow de release y el contrato del adaptador de Redmine.
 
