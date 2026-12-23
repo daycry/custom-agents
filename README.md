@@ -16,7 +16,7 @@ Custom Agents brings the same workflow to Claude Code, Codex, and OpenCode.
 | Codex | `npx @daycry/custom-agents install -p codex` |
 | OpenCode | `npx @daycry/custom-agents install -p opencode` |
 
-Use `npx @daycry/custom-agents install` to choose a runtime. npm gets each release after staging approval. See the [installation guide](docs/en/INSTALL.md) for prerequisites and other installation options.
+Use `npx @daycry/custom-agents install` to choose a runtime. npm gets each release after staging approval and can be behind; if so, [install from the GitHub release](docs/en/INSTALL.md#option-0--the-npx-installer-claude-code-codex-and-opencode). See the [installation guide](docs/en/INSTALL.md) for prerequisites and other installation options, and [Migrating to 5.0.0](docs/en/guides/migration-5.0.md) if you are updating.
 
 ### See the workflow in 60 seconds
 

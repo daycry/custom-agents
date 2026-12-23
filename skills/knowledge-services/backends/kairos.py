@@ -99,8 +99,9 @@ def _informar_plazo_documental(resultado, *, campo="detalle"):
 
 
 # --- kairos-mem: detección y negociación del contrato (CLI v1 de kairos-mem) ---
-# Todo lo que va a Kairos lo hace kairos-mem. No hay modo heredado ni claves `mp_`, y el adaptador no lee
-# credenciales: del install.json solo toma la ruta del binario.
+# Sin ficheros de clave en la configuración, todo lo que va a Kairos lo hace kairos-mem y el adaptador no lee
+# credenciales: del install.json solo toma la ruta del binario. Con `read_key_file` o `write_key_file` sigue el
+# modo con claves `mp_` (ver `_modo_mem`).
 _RE_VERSION = re.compile(r"[0-9]{1,4}(?:\.[0-9]{1,4}){0,3}(?:[-+][0-9A-Za-z.-]{1,32})?")
 _RE_CONTRATO = re.compile(r"[0-9]{1,3}")
 _MEM_CLI = "1"

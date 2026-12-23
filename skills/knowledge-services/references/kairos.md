@@ -63,7 +63,7 @@ memoria Markdown y los hooks siguen leyendo y escribiendo sus fuentes locales.
 
 ## Detectar `kairos-mem`
 
-Todo lo que va hacia Kairos pasa por `kairos-mem` (plugin aparte, v1.0.0); este adaptador no guarda credenciales ni existe un modo heredado con clave `mp_`. Lo localiza en este orden y se queda con el primero que existe: `KAIROS_MEM_BIN` (si está fijada y no existe, no se mira lo demás), `kairos-mem` en el PATH y el `bin` de `~/.kairos/install.json` (solo la ruta). Un `.mjs`, `.cjs` o `.js` se lanza con Node y sin shell.
+Sin `read_key_file` ni `write_key_file` en la configuración, todo lo que va hacia Kairos pasa por `kairos-mem` (plugin aparte, v1.0.0) y este adaptador no guarda credenciales. Con esos ficheros de clave se usa el cliente MCP propio, como se describe arriba; ese modo se mantiene por compatibilidad. Para cambiar, consulta [Migrar a la 5.0.0](../../../docs/guides/migration-5.0.md). Lo localiza en este orden y se queda con el primero que existe: `KAIROS_MEM_BIN` (si está fijada y no existe, no se mira lo demás), `kairos-mem` en el PATH y el `bin` de `~/.kairos/install.json` (solo la ruta). Un `.mjs`, `.cjs` o `.js` se lanza con Node y sin shell.
 
 Después ejecuta `kairos-mem version --json`: exige `contracts.cli` igual a `"1"` (si no, error con el remedio de actualizar `kairos-mem`) y expone `contracts.memory`. Sin `memory` compatible, la memoria de sesión queda no disponible con un aviso y el resto del adaptador sigue. Si `kairos-mem` no está, el error dice «instala kairos-mem» con el comando.
 

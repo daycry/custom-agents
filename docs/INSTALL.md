@@ -59,6 +59,17 @@ npx @daycry/custom-agents status                           # qué hay instalado 
 npx @daycry/custom-agents uninstall -p opencode            # borra lo que instaló, y solo eso
 ```
 
+**Si npm va por detrás.** El registro de npm puede tardar en recibir una versión: compruébalo con
+`npm view @daycry/custom-agents version`. La [release de GitHub](https://github.com/daycry/custom-agents/releases)
+trae el mismo paquete, y el instalador funciona igual desde ella:
+
+```bash
+npx --yes https://github.com/daycry/custom-agents/releases/download/v5.0.0/daycry-custom-agents-5.0.0.tgz install -p codex
+npx --yes https://github.com/daycry/custom-agents/releases/download/v5.0.0/daycry-custom-agents-5.0.0.tgz install -p opencode
+```
+
+Para otra versión, cambia el número en las dos partes de la dirección.
+
 Es idempotente, **fusiona** tu configuración JSON en vez de pisarla y deja un manifiesto con la
 lista exacta de ficheros escritos, para que `uninstall` no toque nada más. Hay uno por modo, porque
 en `project` los dos escriben en `<proyecto>/.claude`: `.custom-agents-install.plugin.json` (modo
