@@ -13,7 +13,7 @@ Iniciativa: [`tasks.md`](../tasks.md), tarea T-33.
 | Contrato de la CLI | `contracts/cli/v1` de `https://github.com/daycry/kairos-mem` en ese commit: 21 ficheros copiados, con su sha256 en [`PROCEDENCIA.json`](../../../../skills/knowledge-services/scripts/fixtures/kairos_mem_cli_v1/PROCEDENCIA.json) |
 | Servidor | Kairos 0.5.0, en local, con un proyecto de prueba |
 
-Imágenes del servidor, anotadas en la pasada anterior del mismo día (commit `657da11`):
+Imágenes del servidor, las mismas en todas las pasadas del 2026-12-23 (comprobadas con `docker inspect`):
 
 - `ghcr.io/daycry/kairos:0.5.0-api@sha256:bbdce63ea26283a0f255175971fc2e207dfdb380fd9e77e7d942ab1c58f99759`
 - `ghcr.io/daycry/kairos:0.5.0-mcp@sha256:8721af4a37a949981394d37e2df669f25a74a27370e970d62daa8975315e22cf`
@@ -60,6 +60,22 @@ El arnés usa hogar, estado y proyecto temporales. Lee la credencial de un fiche
 | 16 | La credencial no aparece en salidas ni ficheros | OK |
 
 La CI de Linux sobre el mismo commit terminó en verde (run 51269665755): 20.296 pruebas correctas en la tanda principal y 106 en la tanda en serie. No incluye esta fase, que necesita un servidor y una credencial.
+
+## Pasada con kairos-mem 1.3.0
+
+La 1.3.0 se publicó el 2026-12-23 y es la versión que instalarán los usuarios. La fase se ejecutó ese día una vez en cada idioma, con el mismo servidor y el mismo adaptador que con la 1.0.0.
+
+- **Versión:** tag `kairos-mem--v1.3.0`, commit `998b1a1876fc50c2a59ddf4abdcb560544cf09d2`.
+- **Contratos:** entre los dos tags solo cambian los README de `contracts/`. Los esquemas, los ejemplos y `exit-codes.json` son iguales, así que las copias del repositorio siguen siendo las de la 1.0.0.
+
+| `KAIROS_MEM_LANG` | Llamadas a kairos-mem en ese idioma | Resultado | Salida | Nonce |
+|---|---|---|---|---|
+| `es` | 65 | 15 correctas, 0 fallos, 1 sin comprobar | 3 | `21eb405dc93547aaa2f7b215b6c6afa7` |
+| `en` | 65 | 15 correctas, 0 fallos, 1 sin comprobar | 3 | `77444cba2679483ab7920650e800e966` |
+
+La comprobación pendiente es la misma que con la 1.0.0: `documento_curado`. Los eventos de prueba se retiraron con una lápida; el arnés cuenta como fallo cualquier resto.
+
+El arnés borraba `KAIROS_MEM_LANG` antes de llamar a kairos-mem. Se corrigió para estas pasadas, y una sonda anotó el idioma que recibió cada proceso.
 
 ## Diferencias con el doble local y su corrección
 

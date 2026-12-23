@@ -404,7 +404,7 @@ def fase_delegacion(arnes, nonce):
     def decir(texto):
         print(" ".join(texto.replace(clave, "[REDACTADO]").split()), flush=True)
 
-    propias = ("KAIROS_IT_ALLOW_REMOTE", "KAIROS_IT_DEBUG", "KAIROS_IT_WORKER")
+    propias = ("KAIROS_IT_ALLOW_REMOTE", "KAIROS_IT_DEBUG", "KAIROS_IT_WORKER", "KAIROS_MEM_LANG")
     aislado = {nombre: None for nombre in os.environ if nombre.startswith("KAIROS_") and nombre not in propias}
     aislado.update(dict.fromkeys(CREDENCIAL))
     with tempfile.TemporaryDirectory(prefix="kairos-it-", ignore_cleanup_errors=True) as temporal:
