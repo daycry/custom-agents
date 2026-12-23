@@ -86,25 +86,29 @@ RED: `tests/test_panel_cuenta_solo_el_trabajo_pendiente.py::test_la_consola_colo
 
 - **Descripción**: El generador del índice escribe siempre «No estimado» y «No medido» en las filas nuevas. Pasa a tomar los datos de la evaluación y del ledger, y deja un guion si no existen. Se corrige el texto dañado de una fila y los enlaces a una carpeta no publicada.
 - **Changelog**: El índice del roadmap muestra las horas y el coste estimados cuando existen, en lugar de decir siempre que no los hay.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: —
-- **Archivos**: `agent-kits/shared/roadmap-sync.py`, `agent-kits/shared/`, `docs/roadmap/README.md`, `tests/`
+- **Archivos**: `agent-kits/shared/roadmap-sync.py`, `agent-kits/shared/`, `docs/roadmap/README.md`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_roadmap_sync.py` → verde.
 
 **Criterios de aceptación**
 
-- [ ] Una iniciativa con evaluación muestra su cifra; una sin ella, un guion.
-- [ ] Sincronizar dos veces no cambia el fichero, y las filas escritas a mano se conservan.
-- [ ] El índice de este repositorio no contiene texto dañado ni enlaces a rutas no publicadas.
+- [x] Una iniciativa con evaluación muestra su cifra; una sin ella, un guion.
+- [x] Sincronizar dos veces no cambia el fichero, y las filas escritas a mano se conservan.
+- [x] El índice de este repositorio no contiene texto dañado ni enlaces a rutas no publicadas.
 
 RED: `agent-kits/shared/test_roadmap_sync.py::test_la_fila_nueva_muestra_las_cifras_de_la_evaluacion_y_repetir_no_la_cambia` falló con AssertionError: la fila nueva dice «No estimado | No medido» con una evaluación de 144 h y 7.646 € · 2026-12-23.
 
-
 RED: `tests/test_roadmap_index.py::test_los_enlaces_del_indice_llevan_a_ficheros_publicados` falló con AssertionError: 4 enlaces del índice a docs/knowledge, que no está publicada · 2026-12-23.
-
 
 RED: `tests/test_roadmap_index.py::test_el_indice_no_tiene_caracteres_perdidos_por_una_codificacion_equivocada` falló con AssertionError: línea 31, «session-visibility ? sesiones» y «correcci?n» · 2026-12-23.
 
+**Verificación ejecutada (2026-12-23)**:
+
+- `python -m pytest -q agent-kits/shared/test_roadmap_sync.py tests/test_roadmap_index.py` → `168 passed, 8 skipped`.
+- `python agent-kits/shared/roadmap-sync.py docs/roadmap` dos veces → `0 desfase(s)` en ambas y el índice idéntico byte a byte.
+
+**Nota**: las filas que el generador había escrito con «No estimado» y «No medido» toman ya sus cifras. Las redactadas a mano conservan su texto. Los enlaces a `docs/knowledge/`, que no se publica, quedan como texto. `Archivos` incluye además el CHANGELOG en los dos idiomas.

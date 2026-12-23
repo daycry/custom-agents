@@ -20,7 +20,8 @@ artefactos, con la tabla de transiciones de `agent-kits/dev-cycle/references/pha
   Evaluación | Plan |`: la que enlaza a su carpeta en una columna de enlaces (o, si ninguna, la que la nombra en
   la celda de identidad sin ser de otra); marca `· estado: <etiqueta>` en la celda de identidad (solo el
   valor de la marca: el texto del autor se conserva) o, si la tabla tiene columna `Estado`, esa celda; y
-  enlaces a los artefactos que existen. Si falta, la añade; con dos filas candidatas avisa y no escribe;
+  enlaces a los artefactos que existen. Si falta, la añade con el tiempo y el coste estimados de la evaluación (o las
+  horas del ledger; «—» si no existen) y ya no vuelve a tocar esas dos celdas; con dos filas candidatas avisa y no escribe;
   el índice no se crea.
 
 Proyectos con otros formatos (T-43): una celda `Estado` descriptiva del índice («spec `implementada` · plan
@@ -603,7 +604,44 @@ def _fila_editada(linea, viejas, nuevas):
     return linea
 
 
-def _celda_nueva(nombre, plan, columna, disp, i):
+_HORAS = re.compile(r"\d[\d.,]*(?=\s*h\b)")
+_IMPORTE = re.compile(r"([~≈]?)\s*(\d[\d.,]*)\s*(?:€|EUR\b)")
+
+
+def _lector_evaluacion():
+    """`roadmap-dashboard` es el dueño de las etiquetas de la evaluación y de la tabla de progreso: aquí no se repite
+    su lector. None si el bundle está incompleto (la fila lleva guiones, nunca una cifra inventada)."""
+    ruta = Path(__file__).resolve().parents[2] / "skills" / "roadmap-dashboard" / "scripts" / "build_dashboard.py"
+    try:
+        spec = importlib.util.spec_from_file_location("roadmap_sync_dashboard", ruta)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        return modulo
+    except Exception:  # noqa: BLE001 - bundle incompleto
+        return None
+
+
+def _cifras(plan):
+    """(tiempo, coste) estimados para una fila NUEVA: los de `evaluation.md` y, si no trae horas, las humanas
+    estimadas del total del ledger. Lo que no existe es «—». Las filas que ya están en el índice no se tocan."""
+    docs = plan.get("docs") or {}
+    lector = _lector_evaluacion() if docs.get("evaluacion") or docs.get("ledger") else None
+    if lector is None:
+        return "—", "—"
+    rec = {}
+    if docs.get("evaluacion"):
+        lector._scan_leer_eval(rec, docs["evaluacion"]["text"])
+    horas, importe = _HORAS.search(rec.get("esfuerzo") or ""), _IMPORTE.search(rec.get("coste") or "")
+    tiempo = horas.group(0) if horas else None
+    if tiempo is None and docs.get("ledger"):
+        est = ((lector.parse_progress_totals(docs["ledger"]["text"]) or {}).get("humanas") or (None, None))[1]
+        tiempo = f"{est:g}".replace(".", ",") if est else None
+    aprox = (importe.group(1) + " ").lstrip() if importe else ""
+    return (f"{tiempo} h (estimado)" if tiempo else "—",
+            f"{aprox}{importe.group(2)} € (estimado)" if importe else "—")
+
+
+def _celda_nueva(nombre, plan, columna, disp, i, cifras):
     """Celda `i` de una fila nueva en un índice con columnas propias (formato con Slug/Estado)."""
     if i == 0:
         return nombre[:10]
@@ -616,8 +654,8 @@ def _celda_nueva(nombre, plan, columna, disp, i):
         enlaces = [(f, label) for f, label in plan["enlaces"] if fichero is None or f == fichero]
         return " · ".join(f"[{label}]({nombre}/{f})" for f, label in enlaces) or "—"
     if "coste" in columna or "cost" in columna:
-        return "No estimado"
-    return "No medido" if "tiempo" in columna or "horas" in columna else "—"
+        return cifras[1]
+    return cifras[0] if "tiempo" in columna or "horas" in columna else "—"
 
 
 def editar_indice(text, planes):
@@ -667,13 +705,14 @@ def editar_indice(text, planes):
             problemas.append(f"{nombre}: {len(propias)} filas la nombran {donde}; no se escribe")
             continue
         if not propias:
+            cifras = _cifras(plan)
             if vigente:
                 titulo = plan["titulo"] or nombre[11:]
                 celdas = [nombre[:10], f"{nombre[11:]} — {titulo}{MARCA}{plan['etiqueta']}"]
-                celdas += ["No estimado", "No medido"][:max(columnas - 3, 0)] + ["—"] * max(columnas - 5, 0)
+                celdas += list(cifras)[:max(columnas - 3, 0)] + ["—"] * max(columnas - 5, 0)
                 celdas.append(" · ".join(f"[{label}]({nombre}/{f})" for f, label in plan["enlaces"]))
             else:
-                celdas = [_celda_nueva(nombre, plan, col, disp, n) for n, col in enumerate(disp["nombres"])]
+                celdas = [_celda_nueva(nombre, plan, col, disp, n, cifras) for n, col in enumerate(disp["nombres"])]
             nuevas.append(_fila(celdas))
             cambios.append({"iniciativa": nombre, "tipo": "indice", "artefacto": "README.md",
                             "de": "sin fila", "a": plan["etiqueta"]})
