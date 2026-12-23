@@ -63,11 +63,26 @@ def test_no_da_por_sanas_las_capacidades_de_otra_instancia(kairos, doble, tmp_pa
 
 @pytest.mark.parametrize("base_url,resource", [
     (LOCAL + "/", LOCAL), (LOCAL + "/mcp/", LOCAL), ("HTTP://127.0.0.1:8080", LOCAL),
-    ("http://localhost:80", "http://localhost")])
+    ("http://localhost:80", "http://localhost"), ("http://localhost:8080", LOCAL), ("http://[::1]:8080", LOCAL),
+    ("http://[::1]:8080", "http://localhost:8080")])
 def test_dos_formas_de_la_misma_url_son_la_misma_instancia(kairos, doble, tmp_path, base_url, resource):
     doble({"status": _status(resource=resource)})
     salud = kairos.health(_cfg(tmp_path, base_url=base_url))
     assert _fila(salud, "instancia") is None and salud["estado"] == "sano"
+
+
+@pytest.mark.parametrize("base_url", ["http://localhost:8081", "https://localhost:8080", "http://127.0.0.2:8080"])
+def test_otro_puerto_esquema_o_direccion_es_otra_instancia(kairos, doble, tmp_path, base_url):
+    doble({"status": _status()})
+    assert _fila(kairos.health(_cfg(tmp_path, base_url=base_url)), "instancia")["estado"] == "degradado"
+
+
+@pytest.mark.parametrize("base_url", ["http://127.0.0.1:9999/mp_" + "a" * 40, "http://127.0.0.1:9999/$(orden)"])
+def test_una_url_configurada_que_no_se_puede_repetir_no_se_muestra(kairos, doble, tmp_path, base_url):
+    doble({"status": _status()})
+    salud = kairos.health(_cfg(tmp_path, base_url=base_url))
+    assert _fila(salud, "instancia")["estado"] == "degradado"
+    assert "mp_" not in str(salud) and "$(" not in str(salud) and "que no se muestra" in str(salud)
 
 
 @pytest.mark.parametrize("extra,valida", [
@@ -116,28 +131,56 @@ def _orden(texto):
     return re.search(r"`kairos-mem (setup [^`]+)`", texto)[1]
 
 
+ORDEN = "setup --url <URL de Kairos> --project <proyecto>"
+
+
 def test_el_remedio_ensena_primero_la_vista_previa(kairos, doble, tmp_path):
     doble({"status": _status(resource=None, project_id=None, logged_in=False)})
-    remedio = _remedio_de_enlace(kairos.health(_cfg(tmp_path, base_url=LOCAL)))
-    assert _orden(remedio) == f"setup --url {LOCAL} --project {PROYECTO}"
-    assert "vista previa" in remedio and remedio.index("vista previa") < remedio.index("`--yes`")
+    fila = _fila(kairos.health(_cfg(tmp_path, base_url=LOCAL)), "proyecto")
+    remedio = fila["remedio"]
+    assert _orden(remedio) == ORDEN and remedio.startswith("Ejecuta")
+    assert remedio.index("vista previa") < remedio.index("`--yes`") < remedio.index("`kairos-mem login`")
+    assert LOCAL in fila["detalle"] and PROYECTO in fila["detalle"]      # los valores se ven, pero como dato
 
 
-@pytest.mark.parametrize("extra", [{"base_url": REMOTA}, {"base_url": "http://kairos.example.com", "allow_remote": True}])
-def test_el_remedio_no_propone_una_url_que_la_configuracion_no_admite(kairos, doble, tmp_path, extra):
-    doble({"status": _status(resource=None, project_id=None, logged_in=False)})
-    remedio = _remedio_de_enlace(kairos.health(_cfg(tmp_path, **extra)))
-    assert "kairos.example.com" not in remedio and "<URL de Kairos>" in remedio
-
-
-def test_con_un_enlace_previo_el_remedio_nombra_el_actual_y_el_nuevo(kairos, doble, tmp_path):
+def test_con_un_enlace_previo_se_nombran_el_actual_y_el_pedido_como_dato(kairos, doble, tmp_path):
     doble({"status": _status(**OTRO), "call:search": error_cli("resource_mismatch", 4)})
     cfg = _cfg(tmp_path, base_url=LOCAL)
-    causa = kairos._cliente_kairos_mem(cfg).call_tool("search", {})["causa"]
-    for texto in (_remedio_de_enlace(kairos.health(cfg)), causa):
+    fila = _fila(kairos.health(cfg), "proyecto")
+    fallo = kairos._cliente_kairos_mem(cfg).call_tool("search", {})
+    for texto, remedio in ((fila["detalle"], fila["remedio"]), (fallo["causa"], fallo["remedio"])):
         for dato in (OTRO["resource"], OTRO["project_id"], LOCAL, PROYECTO):
-            assert dato in texto
-        assert "--yes" not in _orden(texto)
+            assert dato in texto and dato not in remedio
+        assert "`.kairos/project.json`" in remedio and _orden(remedio) == ORDEN
+
+
+@pytest.mark.parametrize("camino", ["salud", "llamada"])
+def test_con_una_credencial_de_entorno_se_revisa_el_enlace_y_nunca_la_variable(
+        kairos, doble, tmp_path, monkeypatch, camino):
+    """El enlace puede venir con el repositorio: llevar la credencial a su servidor sería entregarla."""
+    monkeypatch.setenv("KAIROS_MEM_TOKEN", "mk_" + "a" * 40)
+    monkeypatch.setenv("KAIROS_MEM_RESOURCE", "http://127.0.0.1:7777")
+    no_coincide = error_cli("resource_mismatch", 4)
+    doble({"status": no_coincide, "*": no_coincide})
+    lanzar = kairos._lanzar_con_plazo
+
+    def sin_credencial_contesta(orden, entrada, env, plazo):
+        if "status" in orden and "KAIROS_MEM_TOKEN" not in env and "KAIROS_MEM_RESOURCE" not in env:
+            return 0, json.dumps({**STATUS, **OTRO, "logged_in": False}).encode()
+        return lanzar(orden, entrada, env, plazo)
+
+    monkeypatch.setattr(kairos, "_lanzar_con_plazo", sin_credencial_contesta)
+    cfg = _cfg(tmp_path, base_url=LOCAL)
+    if camino == "salud":
+        fila = kairos.health(cfg)["capacidades"][0]
+        dato, remedio = fila["detalle"], fila["remedio"]
+        assert len(dato) <= 200
+    else:
+        fallo = kairos._cliente_kairos_mem(cfg).call_tool("search", {})
+        dato, remedio = fallo["causa"], fallo["remedio"]
+    assert OTRO["resource"] in dato and "http://127.0.0.1:7777" in dato
+    assert "KAIROS_MEM_RESOURCE" not in remedio and "mk_" not in dato + remedio
+    assert "`.kairos/project.json`" in remedio
 
 
 @pytest.mark.parametrize("enlace", [{"project_id": "mp_" + "a" * 40}, {"resource": "http://127.0.0.1:9999/mp_" + "a" * 40}])
@@ -161,7 +204,8 @@ def test_la_orden_del_remedio_ensena_y_no_aplica_nada_en_el_programa_real(kairos
     remedio = _remedio_de_enlace(kairos.health(_cfg(raiz, base_url=LOCAL)))
 
     def ejecutar(*mas):
-        hecho = subprocess.run([NODE, str(binario), *shlex.split(_orden(remedio)), *mas], cwd=raiz, timeout=60,
+        orden = _orden(remedio).replace("<URL de Kairos>", LOCAL).replace("<proyecto>", PROYECTO)
+        hecho = subprocess.run([NODE, str(binario), *shlex.split(orden), *mas], cwd=raiz, timeout=60,
                                stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8")
         assert hecho.returncode == 0, hecho.stdout
         return json.loads(hecho.stdout)
@@ -208,10 +252,11 @@ def test_una_llamada_que_kairos_mem_no_acepta_se_explica_y_no_corta_las_demas(ka
     assert "actualiza" in informe["detalle"].lower() and "KAIROS_MEM_TOKEN" not in informe["detalle"]
     assert "status --json" not in informe["detalle"]        # `status` no falla: no enseñaría nada
     estado = kairos.estado_episodico(cfg)
-    assert estado["rechazadas"] == 2 and estado["causa"] == informe["detalle"]
+    assert estado["rechazadas"] == 2 and informe["detalle"].startswith(estado["causa"])
     assert (_cola(kairos, cfg)["outbox"], _cola(kairos, cfg)["dead-letter"]) == (2, 0)
     fila = _fila(kairos.health(cfg), "entrega")
-    assert fila["estado"] == "degradado" and "2" in fila["detalle"] and fila["remedio"] == estado["causa"]
+    assert fila["estado"] == "degradado" and "2" in fila["detalle"] and estado["causa"] in fila["detalle"]
+    assert fila["remedio"].startswith("Actualiza")
 
 
 def test_un_entorno_mal_configurado_nombra_sus_causas_y_conserva_el_sobre(kairos, doble, tmp_path):
@@ -252,6 +297,44 @@ def test_el_acceso_documental_tambien_da_la_causa(kairos, doble, tmp_path):
     doble({"status": error_cli("usage", 64), "*": error_cli("usage", 64)})
     acceso = kairos.probar_acceso(_cfg(tmp_path))
     assert acceso["status"] == "configuracion" and "KAIROS_MEM_TOKEN" in acceso["causa"]
+
+
+# --- la entrega solo sale a la instancia configurada y autorizada ---
+
+@pytest.mark.parametrize("resource,extra,codigo", [
+    ("http://127.0.0.1:9999", {"base_url": LOCAL}, "instancia_distinta"),
+    (REMOTA, {}, "instancia_no_autorizada"),
+    (REMOTA, {"base_url": REMOTA}, "instancia_no_autorizada"),
+    (None, {}, "resource_mismatch"),
+])
+def test_un_hito_no_sale_a_una_instancia_que_la_configuracion_no_pide_o_no_autoriza(
+        kairos, doble, tmp_path, resource, extra, codigo):
+    registro = doble({"status": _status(resource=resource), "*": error_cli("transient", 5)})
+    cfg = _cfg(tmp_path, hitos=True, **extra)
+    informe = _drenar(kairos, cfg)
+    assert not [llamada for llamada in llamadas(registro) if llamada["argv"][0] == "call"]
+    assert not any(_en_linea(registro)) and len(_en_linea(registro)) == 1      # se mira una vez por drenaje
+    assert informe["motivo"] == "configuracion"
+    assert (_cola(kairos, cfg)["outbox"], _cola(kairos, cfg)["dead-letter"]) == (2, 0)
+    assert kairos.estado_episodico(cfg)["codigo"] == codigo
+    politica = kairos.politica_captura(cfg)
+    assert politica["permitida"] is False and politica["conciliar"] is True      # así queda contada
+    with pytest.raises(ValueError):
+        kairos._cliente_escritura(cfg)
+
+
+@pytest.mark.parametrize("resource,extra", [
+    (LOCAL, {}), (LOCAL, {"base_url": "http://localhost:8080/mcp/"}), (REMOTA, {"allow_remote": True})])
+def test_un_hito_sale_a_la_instancia_configurada_y_autorizada(kairos, doble, tmp_path, resource, extra):
+    registro = doble({"status": _status(resource=resource), "*": error_cli("transient", 5)})
+    _drenar(kairos, _cfg(tmp_path, hitos=True, **extra))
+    assert _intentados(registro) and len(_en_linea(registro)) == 1
+
+
+def test_la_configuracion_no_puede_dar_por_comprobada_la_instancia(kairos, doble, tmp_path):
+    registro = doble({"status": _status(resource=REMOTA)})
+    _drenar(kairos, _cfg(tmp_path, hitos=True, _enlace=True, _enlace_comprobado=True))
+    assert not [llamada for llamada in llamadas(registro) if llamada["argv"][0] == "call"]
 
 
 @pytest.mark.parametrize("politica", [

@@ -222,7 +222,7 @@ def test_la_salud_avisa_si_el_project_id_de_status_no_es_el_configurado(kairos, 
         doble({"status": {"exit": 0, "stdout": {**STATUS, "project_id": otro}}})
         salud = kairos.health(_cfg(tmp_path))
         fila = _fila(salud, "proyecto")
-        assert fila["estado"] == "degradado" and "kairos-mem setup" in fila["remedio"] and PROYECTO in fila["remedio"]
+        assert fila["estado"] == "degradado" and "kairos-mem setup" in fila["remedio"] and PROYECTO in fila["detalle"]
         assert salud["estado"] != "sano"
 
 

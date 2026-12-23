@@ -124,16 +124,19 @@ def test_sin_enlace_la_salud_pide_enlazar_antes_de_iniciar_sesion(kairos, doble,
     doble({"status": {"exit": 0, "stdout": SIN_ENLACE}})
     salud = kairos.health(_cfg(tmp_path, base_url=f"{URL}/mcp/", allow_remote=True))
     remedio = _remedio(salud, "proyecto")
-    assert f"`kairos-mem setup --url {URL} --project {PROYECTO}`" in remedio
+    assert "`kairos-mem setup --url <URL de Kairos> --project <proyecto>`" in remedio and URL not in remedio
+    assert URL in _fila(salud, "proyecto")["detalle"]
     assert remedio.index("setup") < remedio.index("kairos-mem login")
     assert _fila(salud, "sesión") is None and salud["estado"] == "degradado"
 
 
 @pytest.mark.parametrize("base_url", [None, "https://kairos.example.com/$(orden)", "https://kairos.example.com/`orden`"])
-def test_el_remedio_nunca_copia_a_la_orden_una_url_que_no_sea_literal(kairos, doble, tmp_path, base_url):
+def test_una_url_que_no_es_literal_no_aparece_en_la_salud(kairos, doble, tmp_path, base_url):
     doble({"status": {"exit": 0, "stdout": SIN_ENLACE}})
     cfg = _cfg(tmp_path) if base_url is None else _cfg(tmp_path, base_url=base_url, allow_remote=True)
-    assert f"--url <URL de Kairos> --project {PROYECTO}" in _remedio(kairos.health(cfg), "proyecto")
+    salud = kairos.health(cfg)
+    assert "--url <URL de Kairos> --project <proyecto>" in _remedio(salud, "proyecto")
+    assert "orden" not in json.dumps(salud["capacidades"])
 
 
 def test_con_enlace_y_sin_sesion_la_salud_pide_iniciar_sesion(kairos, doble, tmp_path):
