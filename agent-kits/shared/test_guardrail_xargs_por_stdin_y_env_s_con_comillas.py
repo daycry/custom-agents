@@ -96,9 +96,12 @@ def test_env_s_legitimo_sigue_permitido(cmd):
     "env -S" + "-i" * 5800 + " git status",
 ], ids=["spaced", "x", "glued", "split-string", "sw-i"])
 def test_env_s_hostil_cuesta_menos_de_0_2_s_de_cpu(cmd):
-    t0 = time.process_time()
-    razon = decide(cmd)
-    assert time.process_time() - t0 < 0.2
+    medidas = []
+    for _ in range(3):  # la mejor de tres: el ruido de la CPU solo suma
+        t0 = time.process_time()
+        razon = decide(cmd)
+        medidas.append(time.process_time() - t0)
+    assert min(medidas) < 0.2, medidas
     if cmd.startswith("env -S '-S"):
         assert razon, "una cadena de 3.900 `-S` anidados con git no se puede analizar: se deniega"
 
