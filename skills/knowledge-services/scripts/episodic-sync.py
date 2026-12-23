@@ -292,11 +292,16 @@ def _sincronizar(capturar, adaptador, cfg, episodios, sanear):
         return 0
 
     resultado = capturar(episodios, cfg)
+    sin_enviar = dict(resultado.get("sin_enviar") or {})
     if callable(drenar):
         informe = drenar(cfg)
         if informe.get("motivo") or informe.get("detalle"):
             detalle = informe.get("detalle") or informe.get("remedio") or informe["motivo"]
             print(f"episodic-sync: entrega aplazada ({sanear(detalle)})", file=sys.stderr)
+        for motivo, veces in (informe.get("cerrados_sin_enviar") or {}).items():
+            sin_enviar[motivo] = sin_enviar.get(motivo, 0) + veces
+    for motivo, veces in sin_enviar.items():
+        print(f"episodic-sync: {veces} sesión(es) sin enviar: {sanear(motivo)}")
     fallos = resultado.get("fallos", [])
     print(f"episodic-sync: {len(resultado.get('encolados', []))} episodios preparados · "
           f"{len(fallos)} fallos de preparación")

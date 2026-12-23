@@ -393,10 +393,10 @@ def test_una_sesion_cerrada_hace_mas_de_tres_dias_no_espera_y_se_guarda_sin_preg
     otro = otro_plugin(3)
     pendientes(proyecto, camino, "una", "dos", "tres")
     envejecer(proyecto, 4 * 86400, "dos", "tres")
-    for _ in range(2):   # en una de las dos pasadas hay tiempo para preguntar por una de ellas
+    for _ in range(2):   # en cada pasada solo hay tiempo para una pregunta
         reproducir(proyecto, budget_ms=300, max_n=3, con_recover=True)
-    assert len(otro.plazos) == 2 and not sin_convertir(proyecto, camino)
-    assert len(hooks.entradas_journal(proyecto)) == 1
+    assert not sin_convertir(proyecto, camino)
+    assert len(hooks.entradas_journal(proyecto)) == 3 - len(otro.plazos) >= 1   # lo no preguntado se guarda
 
 
 @CAMINOS
@@ -509,7 +509,7 @@ def simular_envios(kairos, monkeypatch):
     cliente = Mock(spec=kairos.ClienteKairosMem)
     cliente.call_tool.side_effect = lambda nombre, argumentos, write: {"result": {"structuredContent": {
         **{clave: argumentos["event"][clave] for clave in ("event_id", "item_id", "version")}, "status": "accepted"}}}
-    monkeypatch.setattr(kairos, "_cliente_escritura", lambda cfg: (cliente, None))
+    monkeypatch.setattr(kairos, "_cliente_escritura", lambda cfg, **_: (cliente, "huella"))
     return cliente.call_tool
 
 

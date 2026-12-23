@@ -69,6 +69,12 @@ def es_de_subagente(payload):
     return isinstance(agente, str) and bool(agente.strip())
 
 
+def runtime_actual():
+    """El runtime que ejecuta este hook (lo fija el lanzador), o None si no se sabe."""
+    runtime = os.environ.get("CUSTOM_AGENTS_RUNTIME")
+    return runtime if runtime in RUNTIMES else None
+
+
 def proyecto_con_plugin(root):
     """¿Hay rastro del plugin en el proyecto? Solo entonces se escribe la bitácora (T-fix1)."""
     return any(os.path.exists(os.path.join(root, *p)) for p in
@@ -298,6 +304,8 @@ def _capture_end(root, payload, construido=None):
         "plugin_version": _plugin_version(),
         "sequence": sequence,
     }
+    if runtime := runtime_actual():
+        envelope["runtime"] = runtime
     iniciativa = _marcador_abierto_al_capturar(root)
     if iniciativa:
         envelope["iniciativa"] = iniciativa
@@ -403,6 +411,7 @@ def _sid_seguro(session_id):
 def log_path(root, session_id):
     return os.path.join(root, LOG_DIR_REL, f"{LOG_PREFIX}{_sid_seguro(session_id)}.log")
 
+RUNTIMES = ("claude", "codex", "opencode")
 SCHEMA_ACEPTADOS = _schema_aceptados(SCHEMA_VERSION)
 
 

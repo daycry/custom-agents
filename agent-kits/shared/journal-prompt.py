@@ -154,7 +154,7 @@ PAYLOAD_MAX_BYTES = 32 * 1024 * 1024   # 32 MiB: un turno mayor no es texto de u
 REDACCION_TOPE = 1024 * 1024      # caracteres como mucho en la ventana que se redacta (tiempo acotado)
 REDACCION_MARGEN = 16 * 1024    # más que cualquier secreto de una pieza (una clave PEM RSA 4096 ronda 3,3 KiB)
 LOG_GITIGNORE = "session-prompts-*"       # log y su `.lock`; se siembra en `.claude/.gitignore` del consumidor (revisión F4, Lente C gap 2)
-CLAVES_REGISTRO = ("ts", "id", "decisiones", "pendientes", "transcript")   # lo ÚNICO que un registro lleva al disco (T-13)
+CLAVES_REGISTRO = ("ts", "id", "decisiones", "pendientes", "transcript", "runtime")   # lo ÚNICO que un registro lleva al disco (T-13)
 
 
 def _transcripts_permitidos_root():
@@ -281,10 +281,21 @@ def _rotar(path):
         pass
 
 
-def _purgar_logs(dirpath, excepto=None, ahora=None, todos=False):
-    """Borra los `session-prompts-*.log`/`.lock` con más de LOG_RETENCION_DIAS (mtime), salvo `excepto`. Con
-    `todos`, también los recientes: sin journal (`sesion.journal: false`) nadie consume el estado de la captura y el
-    opt-out no puede dejar en disco el texto de un log heredado (fix1 de T-13, CWE-359). Nunca lanza."""
+def _con_turnos(path):
+    """¿Guarda el log algún turno, propio o de una versión anterior? Si no se puede leer, se supone que sí."""
+    try:
+        data = JIO.read(path)
+    except (OSError, ValueError):
+        return True
+    return data is not None and (b'"id":' in data or b'"prompt":' in data)
+
+
+def _purgar_logs(dirpath, excepto=None, ahora=None, todos=False, resueltos=()):
+    """Borra los `session-prompts-*.log`/`.lock` con más de LOG_RETENCION_DIAS (mtime), salvo `excepto`. Un log con
+    turnos solo se borra si está en `resueltos` (nombres de fichero): puede ser lo único que queda de una sesión que
+    espera su entrada, y solo `replay` sabe cuáles la tienen. Con `todos` se borran también los recientes: sin
+    journal (`sesion.journal: false`) nadie consume el estado de la captura y el opt-out no puede dejar en disco el
+    texto de un log heredado (fix1 de T-13, CWE-359). Nunca lanza."""
     ahora = ahora or time.time()
     try:
         if not JIO.directory(dirpath):return
@@ -301,7 +312,10 @@ def _purgar_logs(dirpath, excepto=None, ahora=None, todos=False):
             JIO.IO.dirs(os.path.dirname(os.path.abspath(p)))
             JIO.IO.file(p)
             if todos or ahora - os.stat(p).st_mtime > LOG_RETENCION_DIAS * 86400:
-                os.remove(p)
+                registro = p.removesuffix(".lock")
+                if (todos or os.path.basename(registro) in resueltos or not os.path.lexists(registro)
+                        or not _con_turnos(registro)):
+                    os.remove(p)
         except (OSError, ValueError):
             pass
 
@@ -398,6 +412,8 @@ def capture(root, payload):
     tp = payload.get("transcript_path")
     seguro = tp if isinstance(tp, str) and len(tp) <= ENVELOPE_STR_MAX and _transcript_seguro(tp, sid) else None
     rec = registro_de_turno(_texto_capturable(prompt), transcript=seguro)
+    if runtime := _politica.runtime_actual():
+        rec["runtime"] = runtime
     with _cerrojo(path):
         with _abrir_log(path) as fh:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")

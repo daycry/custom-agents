@@ -230,18 +230,21 @@ class Consultas:
 
     def __init__(self, root):
         self._root = os.path.abspath(root)
-        self._motivos, self._mudos, self._declarados = {}, set(), None
+        self._respuestas, self._mudos, self._declarados = {}, set(), None
 
-    def motivo(self, session_id, instante, plazo_s):
-        """Por qué se descarta la sesión, o None si se conserva. `instante` es un momento suyo en RFC 3339."""
+    def motivo(self, session_id, instante, plazo_s, runtime=None):
+        """Por qué se descarta la sesión, o None si se conserva.
+
+        `instante` es un momento suyo en RFC 3339 y `runtime`, el que la ejecutó (None si no se sabe)."""
         if not isinstance(session_id, str) or not _SESION.fullmatch(session_id):
             return None
-        if session_id not in self._motivos:
+        if session_id not in self._respuestas:
             instante = instante if isinstance(instante, str) and INSTANTE.fullmatch(instante) else None
             fin = monotonic() + plazo_s
-            respuestas = (self._preguntar(proveedor, session_id, instante, fin) for proveedor in self._con_consulta())
-            self._motivos[session_id] = next(filter(None, respuestas), None)
-        return self._motivos[session_id]
+            self._respuestas[session_id] = [(proveedor, self._preguntar(proveedor, session_id, instante, fin))
+                                            for proveedor in self._con_consulta()]
+        return next(filter(None, (self._descarte(proveedor, estado, runtime)
+                                  for proveedor, estado in self._respuestas[session_id])), None)
 
     def queda_a_quien_preguntar(self):
         """False si no hay ningún plugin declarado o ninguno ha respondido."""
@@ -264,14 +267,21 @@ class Consultas:
                 self._root, session_id, instante, plazo_s=plazo_s)
         except Exception:  # noqa: BLE001 — la consulta es de otra capa: si falla, la sesión se conserva
             estado = None
+        if not isinstance(estado, dict) or not {"capturada", "captura"} <= estado.keys():
+            self._mudos.add(nombre)   # una respuesta incompleta es no saberlo
+            return None
+        return estado
+
+    def _descarte(self, proveedor, estado, runtime):
         if estado is None:
-            self._mudos.add(nombre)
             return None
         if estado["capturada"] is True:
-            return f"sesión capturada por {nombre}"
-        # Con la captura apagada en el otro plugin no captura nadie, pero solo donde él podría capturar.
-        if estado["captura"] is False and _captura_en(self._root, proveedor):
-            return f"captura de sesión apagada en {nombre}"
+            return f"sesión capturada por {proveedor['id']}"
+        # Con la captura apagada en el otro plugin no captura nadie, pero solo donde él podría capturar: su fichero
+        # de enlace puede venir con el repositorio aunque aquí nadie lo tenga instalado.
+        if (estado["captura"] is False and runtime and _captura_en(self._root, proveedor)
+                and proveedor in habilitados(self._root, runtime)):
+            return f"captura de sesión apagada en {proveedor['id']}"
         return None
 
 

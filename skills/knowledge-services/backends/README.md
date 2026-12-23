@@ -25,7 +25,8 @@ y, antes de convertirla en una entrada o de enviarla, pregunta al plugin si ya l
 
 El módulo de `consulta` ofrece `estado_de_sesion(raiz, session_id, instante, *, plazo_s)`. Devuelve
 `{"capturada": True | False | None, "captura": bool}` o `None` si no hay respuesta fiable dentro del plazo. Solo
-`capturada: True` descarta la sesión, o `captura: False` donde el plugin podría capturar. Se ejecuta en el arranque de
+`capturada: True` descarta la sesión, o `captura: False` si el plugin podría capturarla: está habilitado en el runtime que
+la ejecutó y el proyecto cumple su condición. Una respuesta sin las dos claves vale como `None`. Se ejecuta en el arranque de
 sesión: no puede usar la red y conviene que cargue poco. Sin `consulta`, o si el fichero no se entiende, no se descarta
 nada.
 
@@ -112,7 +113,7 @@ publica ni aprueba conocimiento. La tabla siguiente define su forma y los contro
 | `consultar` | `(cfg, consulta) -> {"aciertos": [...], "descartados": int, "motivo": str}` | el router de `knowledge-find.py --intent` (T-07, CA-12) | **es lo que hace ENRUTABLE a un backend**: un adaptador sin `consultar` puede publicar pero nunca servir una consulta. `consulta` = `{"intent", "texto", "limit", "area", "tipo", "claves", "iniciativa"}`; devuelve `aciertos` (lista), `descartados` (int, lo que se descartó fail-closed) y `motivo` (str); cada acierto tiene que traer `id`, `estado`, `evidencia` y `ruta` canónica (el núcleo descarta, fail-closed, el que no las traiga) y `motivo` NO VACÍO con 0 aciertos significa «no pude servir» → el núcleo degrada a local con ese motivo a la vista (nunca lanza, igual que `health`) |
 | `proponer_config` | `(taxonomy, cfg) -> dict` | `knowledge-sync.py --propose-config` | el adaptador sabe proponer su propia configuración a partir de la taxonomía del proyecto |
 | `estado_grupo` | `(cfg, consultar_servidor=False) -> {"estado", "origen", "aviso"}` | `knowledge-sync.py --avisos-grupo [--consultar-servidor]` (`/setup`, CA-15) | avisa, ANTES de la primera sincronización, si el destino ya trae contenido de otro origen. Sin respuesta, `no_verificado`. Nunca bloquea (exit 0) |
-| `capturar` | `(episodios, cfg) -> {"ok": bool, "encolados": [...], "fallos": [...]}` | `episodic-sync.py` | prepara episodios locales autorizados para el destino. Un encolado confirma preparación, y la conciliación determina el estado de entrega. |
+| `capturar` | `(episodios, cfg) -> {"ok": bool, "encolados": [...], "fallos": [...], "sin_enviar": {motivo: n}}` | `episodic-sync.py` | prepara episodios locales autorizados para el destino. `sin_enviar` (opcional) cuenta las sesiones que no se envían, con su motivo, y el CLI lo dice. Un encolado confirma preparación, y la conciliación determina el estado de entrega. |
 | `politica_captura` | `(cfg) -> {"permitida": bool, "detalle": str o None, "conciliar": bool}` | `episodic-sync.py` | decide si se preparan episodios nuevos y si cabe conciliar la cola cuando se deniega la captura |
 | `drenar_episodios` | `(cfg, *, solo_conciliar=False) -> dict` | `episodic-sync.py` | procesa la cola episódica o solo concilia entregas previas |
 
@@ -179,7 +180,7 @@ su cola y separa los destinos o canales que requieran entregas independientes. E
 provee `estado_remoto(registro, cfg)` y `enviar(registro, cfg)` y puede exponer
 `probar_acceso(cfg)`. Devuelve un resultado tipado por `status`, con campos como `recibo`,
 `causa`, `plazo`, `error_code` o `retry_after` según el resultado. `completo` y `terminal`
-cierran el registro, `permanente` lo lleva a `dead-letter`, y `pendiente`, `incierto`,
+cierran el registro (`terminal` con `sin_enviar: motivo` se cuenta en `cerrados_sin_enviar` del informe), `permanente` lo lleva a `dead-letter`, y `pendiente`, `incierto`,
 `transitorio`, `configuracion` y `credencial_rechazada` aplazan o bloquean según la causa. `configuracion` cuenta el registro como no aceptado, con su `causa`; añade `solo_registro: True` si el resto sí puede entregarse, y el drenaje sigue con los demás.
 `ausente` permite enviar. Los adaptadores para destinos donde la ausencia es ambigua
 deben comprobar el acceso antes de devolver ese estado.

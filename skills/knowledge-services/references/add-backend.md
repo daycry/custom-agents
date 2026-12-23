@@ -91,7 +91,7 @@ capacidad con estado, detalle y remedio. El README del contrato describe tambié
 episodios neutros y la configuración más `_root`. `config.journal` controla las sesiones y
 `config.hitos` los hitos. Omitir cualquiera de esas claves incluye su fuente. Devuelve
 `{"ok": bool, "encolados": [...], "fallos": [...]}`, con identidades preparadas y diagnósticos
-de preparación, respectivamente. El CLI solo cuenta los elementos de cada lista. Ante
+de preparación, respectivamente. Si no envías una sesión a propósito, cuéntala en `sin_enviar: {motivo: n}`. El CLI solo cuenta los elementos de cada lista. Ante
 claves omitidas, usa `true` para `ok` y listas vacías para `encolados` y `fallos`.
 El fixture `memoria_local_backend/memoria_local.py` muestra la captura en un destino local.
 Si tu memoria tiene además un plugin que captura sesiones por su cuenta, decláralo con su módulo de

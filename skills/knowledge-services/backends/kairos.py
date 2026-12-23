@@ -2697,7 +2697,7 @@ def capturar(episodios, cfg):
     proyecto = cfg.get("project_id")
     _validar_proyecto(proyecto)
     cola = _cola_episodica(Path(cfg.get("_root", ".")).resolve(), cfg)
-    encolados, fallos, lote = [], [], {}
+    encolados, fallos, lote, sin_enviar = [], [], {}, {}
     preparada = False
     motor = _motor_entrega()
     for posicion, episodio in enumerate(episodios):
@@ -2721,7 +2721,8 @@ def capturar(episodios, cfg):
                 continue
             for campo in _campos_identidad_episodica(episodio, sesion):
                 _identificador_episodico(episodio[campo], f"/{campo}")
-            if sesion and _capturada_fuera(episodio.get("session_id"), episodio.get("fecha"), cfg):
+            if sesion and (motivo := _capturada_fuera(episodio.get("session_id"), episodio.get("fecha"), cfg)):
+                sin_enviar[motivo] = sin_enviar.get(motivo, 0) + 1
                 continue
             event_id = identidad
             contenido = episodio.get("resumen") if sesion else _contenido_hito(episodio)
@@ -2740,7 +2741,7 @@ def capturar(episodios, cfg):
             fallos.append(_fallo_episodico(cola, event_id, posicion, fallo))
     if lote:
         motor.encolar_lote(cola, lote.items())
-    return {"ok": not fallos, "encolados": encolados, "fallos": fallos}
+    return {"ok": not fallos, "encolados": encolados, "fallos": fallos, "sin_enviar": sin_enviar}
 
 
 def motivo_episodio(episodio, cfg):
@@ -3167,9 +3168,10 @@ def enviar(registro, cfg):
     except ValueError as error:
         return {"status": "permanente", "causa": str(error)}
     if episodico:
-        if (evento.get("event_type") == "summary"
-                and _capturada_fuera(evento.get("session_id"), evento.get("occurred_at"), cfg)):
-            return {"status": "terminal", "error_code": "session_captured_elsewhere"}
+        motivo = (_capturada_fuera(evento.get("session_id"), evento.get("occurred_at"), cfg)
+                  if evento.get("event_type") == "summary" else None)
+        if motivo:
+            return {"status": "terminal", "error_code": "session_captured_elsewhere", "sin_enviar": motivo}
         resultado = _enviar_sobre(cliente, cfg, cuerpo, mensaje)
         if "error" in resultado:
             return _fallo_documental(resultado, "remember", escritura=True)

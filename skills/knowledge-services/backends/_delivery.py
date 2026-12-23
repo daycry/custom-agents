@@ -656,6 +656,9 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice,
     if status in ("completo", "terminal"):
         manifiesto = {campo: resultado[campo] for campo in ("status", "recibo", "error_code") if campo in resultado}
         outbox.completar(item, manifiesto)
+        if resultado.get("sin_enviar"):
+            motivo, cerrados = _causa_segura(resultado["sin_enviar"]), informe.setdefault("cerrados_sin_enviar", {})
+            cerrados[motivo] = cerrados.get(motivo, 0) + 1
     elif status == "permanente":
         intentos = outbox._leer_sidecar(item["path"] + outbox.INTENTOS_SUFFIX)["intentos"]
         causa = _causa_segura(resultado.get("causa", "Fallo permanente de entrega"))
@@ -712,6 +715,8 @@ def drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos, *,
     credencial nueva pueda conciliarlo enseguida.
     probar_acceso(cfg) es opcional: devuelve completo para confirmar el
     acceso al proyecto y consume una llamada del presupuesto.
+    Un registro que el consumidor da por terminado sin enviarlo (`sin_enviar`, con el motivo) se cuenta en
+    `cerrados_sin_enviar` del informe.
     Con solo_conciliar se actualiza el estado remoto sin enviar registros ausentes.
     """
     cola = Path(cola).absolute()
