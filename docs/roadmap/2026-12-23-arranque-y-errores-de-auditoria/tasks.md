@@ -192,6 +192,9 @@ RED: `test_no_work_branch_can_be_the_base_whoever_follows_it (fix1)` falló con 
 - Además de lo señalado: en Windows, una rama de trabajo llamada `Main` se tomaba por `main` y dejaba el diff vacío. Ahora se compara el nombre exacto que lista git.
 - Límite, dicho en la nota de cambios y en la ayuda de los tres scripts: no se miran otros remotos. Con un fork atrasado hay que pasar `--base`.
 
+
+RED: `test_sin_historia_comun_sale_con_2_y_no_con_el_codigo_de_cobertura_baja (fix1)` falló con coverage-gate sale con 1 y una traza al no poder calcular la base · 2026-12-24.
+
 ## Revisión de dos lentes — intento 1: T-01, T-02, T-03 y T-04 (T-01, T-02, T-03, T-04)
 
 **Veredicto del plugin**: gaps (T-04)
