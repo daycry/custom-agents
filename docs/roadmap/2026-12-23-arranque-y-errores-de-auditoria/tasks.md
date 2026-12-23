@@ -79,7 +79,7 @@ RED: `tests/test_integration_route.py::test_every_bundled_skill_the_router_decla
 
 - **Descripción**: `changelog-sync` no lee el estado de cada tarea y publica como novedad las canceladas de una iniciativa cerrada.
 - **Changelog**: Las notas de cambios ya no incluyen tareas canceladas.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 0.5h · real —
 - **Dependencias**: —
@@ -91,6 +91,9 @@ RED: `tests/test_integration_route.py::test_every_bundled_skill_the_router_decla
 
 - [ ] Una tarea cancelada no genera línea en ninguno de los dos idiomas.
 - [ ] Una iniciativa cerrada con todas sus tareas canceladas no genera sección.
+
+
+RED: `skills/changelog-sync/scripts/test_changelog_sync.py` falló con 6 failed, 85 passed: la tarea cancelada sale en los dos idiomas, decide la categoria y cuenta como deuda, y la iniciativa con todo cancelado queda pendiente · 2026-12-23.
 
 ### T-04 — La comprobación de alcance usa el master más reciente
 
