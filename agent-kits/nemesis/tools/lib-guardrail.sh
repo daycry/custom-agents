@@ -15,8 +15,10 @@
 #           credenciales, espacios, comillas, comas ni otro carácter fuera del juego de una URL.
 #   Host:   IPv4 de cuatro octetos decimales en 127/8, 10/8, 172.16/12, 192.168/16 o 169.254/16;
 #           0.0.0.0 (este equipo); ::1; localhost; host.docker.internal; *.test, *.local,
-#           *.localhost, *.internal. Nunca los metadatos de nube (169.254.169.254 y sus nombres).
+#           *.localhost, *.internal (con guion bajo admitido). Nunca los metadatos de nube (169.254.169.254 y sus nombres).
 #   Límite: no resuelve DNS; un nombre local que apunte a una dirección pública pasa.
+_GR_SEGUROS='].ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_~:/?#@!&()*+;=%[-'
+
 _guardrail_ipv4_allowed(){  # $1 = solo dígitos y puntos
   local resto="$1." octeto n=0
   while [ -n "$resto" ]; do
@@ -41,7 +43,7 @@ _guardrail_name_allowed(){  # $1 = nombre en minúsculas
   [ "${#1}" -le 253 ] || return 1
   while [ -n "$resto" ]; do
     etiqueta="${resto%%.*}"; resto="${resto#*.}"
-    case "$etiqueta" in ''|-*|*-|*[!abcdefghijklmnopqrstuvwxyz0123456789-]*) return 1 ;; esac
+    case "$etiqueta" in ''|-*|*-|*[!abcdefghijklmnopqrstuvwxyz0123456789_-]*) return 1 ;; esac
     [ "${#etiqueta}" -le 63 ] || return 1
   done
   case "$1" in
@@ -52,10 +54,9 @@ _guardrail_name_allowed(){  # $1 = nombre en minúsculas
 }
 
 _guardrail_parse(){  # 0 si es local; deja _GR_SCHEME, _GR_HOST, _GR_AUTH y _GR_TAIL
-  local seguros='].ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_~:/?#@!&()*+;=%[-'
   local autoridad resto host puerto=''
   _GR_SCHEME=''; _GR_HOST=''; _GR_AUTH=''; _GR_TAIL=''
-  case "$1" in ''|*[!$seguros]*) return 1 ;; esac
+  case "$1" in ''|*[!$_GR_SEGUROS]*) return 1 ;; esac
   case "$1" in
     [Hh][Tt][Tt][Pp]://*)     _GR_SCHEME=http;  resto="${1#*://}" ;;
     [Hh][Tt][Tt][Pp][Ss]://*) _GR_SCHEME=https; resto="${1#*://}" ;;
@@ -113,9 +114,27 @@ guardrail_canonical(){     # la URL que se pasa a las herramientas: reconstruida
 _guardrail_visible(){      # el objetivo rechazado, sin caracteres de control
   printf '%s' "$1" | tr '\001-\037\177' '?'
 }
+
+_guardrail_bad_char(){     # 0 si hay un carácter no admitido: deja _GR_CHAR y _GR_CODE (vacío si no es ASCII)
+  local previo codigo
+  _GR_CHAR=''; _GR_CODE=''
+  case "$1" in *[!$_GR_SEGUROS]*) ;; *) return 1 ;; esac
+  previo="${1%%[!$_GR_SEGUROS]*}"
+  _GR_CHAR="${1:${#previo}:1}"
+  codigo="$(printf '%d' "'$_GR_CHAR" 2>/dev/null)" || codigo=0
+  if [ "$codigo" -gt 0 ] && [ "$codigo" -lt 128 ]; then _GR_CODE="$(printf '%%%02X' "$codigo")"; fi
+  return 0
+}
 # <<< decisión
 
 guardrail_assert(){  # exit 3 unless target is a permitted local/private host
+  local cual='a non-ASCII character'
+  if _guardrail_bad_char "$1"; then
+    [ -z "$_GR_CODE" ] || cual="the character '$(_guardrail_visible "$_GR_CHAR")'"
+    echo "GUARDRAIL: '$(_guardrail_visible "$1")' refused: $cual is not accepted in a target. The host was not evaluated." >&2
+    echo "In the path or query write it percent-encoded: ${_GR_CODE:-each of its UTF-8 bytes as %XX}. Examples: , -> %2C   { -> %7B   \$ -> %24" >&2
+    exit 3
+  fi
   if ! guardrail_host_allowed "$1"; then
     echo "GUARDRAIL: '$(_guardrail_visible "$1")' is NOT a local/private target — active scanning refused." >&2
     echo "Permitted: http(s)://host[:port][/path] or bare host[:port], without credentials; host = localhost, *.localhost, *.test, *.local, *.internal, host.docker.internal, ::1, 0.0.0.0, or a dotted IPv4 in 127/8, 10/8, 172.16/12, 192.168/16, 169.254/16 (never cloud metadata)." >&2

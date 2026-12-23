@@ -29,6 +29,9 @@ TARGET="$(guardrail_canonical "$TARGET")" || exit 3
 AUTHORITY="$(guardrail_authority_of "$TARGET")" || exit 3
 # A proxy from the environment would be a third-party host.
 unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
+# Without those variables Python tools read the system proxy (Windows registry, macOS settings);
+# '*' disables every proxy.
+export NO_PROXY='*' no_proxy='*'
 # Git for Windows: do not rewrite URL arguments as paths.
 export MSYS2_ARG_CONV_EXCL='http'
 
