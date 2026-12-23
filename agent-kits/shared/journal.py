@@ -186,6 +186,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 
 # Consola Windows (cp1252) o tuberías: reconfigurar ANTES de leer o imprimir nada (GOT-005).
 for _s in (sys.stdin, sys.stdout, sys.stderr):
@@ -457,29 +458,47 @@ def _contar_resultado_reencolar(ob, resumen, resultado, clave, causa_txt):
     resumen["errores"].append({"event_id": clave, "causa": causa_txt})
 
 
-CONSULTA_PLAZO_S = 5.0   # tope de una pregunta a otro plugin; bajo presupuesto, lo que quede de él si es menos
+CONSULTA_PLAZO_S = 5.0    # tope de cada pregunta a otro plugin, a demanda
+CONSULTA_TOTAL_S = 4.0    # con presupuesto (arranque de sesión): tope de todas las preguntas, aparte de él
+CONSULTA_MINIMO_S = 2.0   # con menos no se empieza otra: arrancar el programa del plugin ya cuesta más de 1 s
 
 
-def _preguntador(root, deadline=None):
-    """`preguntar(session_id, instante)` para una ejecución: motivo por el que otro plugin ya tiene la sesión, o None.
+def _preguntador(root, con_tope=False):
+    """Las preguntas de una ejecución a los otros plugins: `motivo`, `reloj` y `hay_tiempo`.
 
-    Con motivo borra también el log de la sesión. No carga ni lanza nada hasta la primera pregunta."""
-    consultas = []
+    `motivo(session_id, instante)` dice por qué otro plugin ya tiene la sesión, o None; con motivo borra también su log.
+    No carga ni lanza nada hasta la primera pregunta. Las preguntas tienen plazo propio: 5 s cada una a demanda; con
+    `con_tope` (los arranques), 4 s entre todas. `reloj()` descuenta ese tiempo: es el que miden los presupuestos de
+    `replay` y `recover`."""
+    estado = {"consultas": None, "gastado": 0.0}
 
-    def preguntar(session_id, instante):
+    def reloj():
+        return time.monotonic() - estado["gastado"]
+
+    def hay_tiempo():
+        """False si falta a quién preguntar pero no queda tiempo: esa sesión espera al próximo arranque."""
+        consultas = estado["consultas"]
+        return (not con_tope or not consultas or CONSULTA_TOTAL_S - estado["gastado"] >= CONSULTA_MINIMO_S
+                or not consultas.queda_a_quien_preguntar())
+
+    def motivo(session_id, instante):
         if not session_id:
             return None
-        if not consultas:
-            detector = _load_module("journal_captura_delegada", "captura-delegada.py")
-            consultas.append(detector and detector.Consultas(root))
-        plazo_s = CONSULTA_PLAZO_S if deadline is None else min(CONSULTA_PLAZO_S, deadline - time.monotonic())
-        motivo = consultas[0] and consultas[0].motivo(session_id, instante, plazo_s)
-        if motivo:
+        inicio = time.monotonic()
+        try:
+            if estado["consultas"] is None:
+                detector = _load_module("journal_captura_delegada", "captura-delegada.py")
+                estado["consultas"] = detector.Consultas(root) if detector else False
+            plazo_s = CONSULTA_TOTAL_S - estado["gastado"] if con_tope else CONSULTA_PLAZO_S
+            texto = estado["consultas"] and estado["consultas"].motivo(session_id, instante, plazo_s)
+        finally:
+            estado["gastado"] += time.monotonic() - inicio
+        if texto:
             with contextlib.suppress(OSError, ValueError):
                 _reescribir_log(log_path(root, session_id), lambda _data: b"")
-        return motivo or None
+        return texto or None
 
-    return preguntar
+    return types.SimpleNamespace(motivo=motivo, reloj=reloj, hay_tiempo=hay_tiempo)
 
 
 def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=False, reintentar_ahora=False,
@@ -487,7 +506,8 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
     """Reclama y materializa envelopes pendientes de la outbox (`outbox/` → `processing/` →
     `done/`|`dead-letter/`), reutilizando `escribir_sesion` (git, log de prompts, resumen IA
     opt-in) SIN duplicar esa lógica (CA-05: nunca inventa contenido). `budget_ms`/`max_n` acotan el
-    trabajo (los usa `SessionStart`, T-05); sin ellos, drena toda la cola pendiente («a demanda»).
+    trabajo (los usa `SessionStart`, T-05), sin contar lo que se tarda en preguntar a otro plugin
+    (`_preguntador`); sin ellos, drena toda la cola pendiente («a demanda»).
     `ia`: `"auto"` (por defecto: se apaga sola si `budget_ms` < BUDGET_MS_AJUSTADO) o `"no"` (nunca
     resumen IA, cualquiera que sea el presupuesto — gap 14 de la revisión). `reintentar_dead_letter`
     (gap 26 de la revisión intento 2): antes de drenar, devuelve TODO `dead-letter/` a `outbox/`
@@ -569,13 +589,15 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
             with contextlib.suppress(Exception):
                 resumen["liberados_backoff"] = ob.reintentar_ahora(dir_)
         _reencolar_capturas_pendientes(root, ob, dir_, resumen, inicio=inicio, budget_ms=budget_ms, max_n=max_n)   # T-39
-        preguntar = _preguntador(root, None if budget_ms is None else inicio + budget_ms / 1000.0)
+        preguntar = _preguntador(root, con_tope=budget_ms is not None)
         procesados = 0
         while True:
             if max_n is not None and procesados >= max_n:
                 break
-            if budget_ms is not None and (time.monotonic() - inicio) * 1000 >= budget_ms:
+            if budget_ms is not None and (preguntar.reloj() - inicio) * 1000 >= budget_ms:
                 break
+            if not preguntar.hay_tiempo():
+                break                                # el sobre sigue en la cola tal cual, sin gastar un intento
             barrido_errores = []
             try:
                 item = ob.reclamar(dir_, errores=barrido_errores)
@@ -665,8 +687,7 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
                 sub = {"recuperadas": 0, "avisos": [], "candidatas": 0}
                 deadline = None
                 if budget_ms is not None:
-                    restante_ms = max(0.0, budget_ms - (time.monotonic() - inicio) * 1000)
-                    deadline = time.monotonic() + restante_ms / 1000.0
+                    deadline = max(preguntar.reloj(), inicio + budget_ms / 1000.0)
                 # gap 83: `max_n` es COMPARTIDO entre el drenaje de la outbox y `recover` — lo que
                 # ya consumió el drenaje (`procesados`) se descuenta del tope que le queda a
                 # `recover` en esta misma pasada; antes `recover` recibía el `max_n` COMPLETO otra
@@ -971,10 +992,10 @@ def _mtime_utc_iso(path):
 
 
 def _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dry_run, deadline,
-                  max_n, git_timeout, ob, dir_, preguntar=None):
+                  max_n, git_timeout, ob, dir_, preguntar):
     """Núcleo de `recover` (gaps 65-69/79/80 de la revisión tramo 2), compartido por `recover()` a
     demanda y por `replay(con_recover=True)` (mismo cerrojo/presupuesto que drena la outbox). `deadline`
-    (`time.monotonic()`, o `None` sin tope) y `max_n` acotan el trabajo de ESTA pasada — antes
+    (según `preguntar.reloj()`, o `None` sin tope) y `max_n` acotan el trabajo de ESTA pasada — antes
     `recover` no tenía ni presupuesto ni `--max` y podía tardar segundos con cientos de huérfanas
     (gap 65); `git_timeout` es el mismo timeout ACOTADO que usa `replay` bajo presupuesto, no el
     `GIT_TIMEOUT` de 5 s fijo. El índice de `session_id` ya capturados se construye UNA vez (gap 80)."""
@@ -1000,7 +1021,7 @@ def _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dr
             JIO.IO.file(log_path_)
         except (OSError, ValueError):
             continue
-        if not dry_run and (deadline is None or time.monotonic() < deadline):
+        if not dry_run and (deadline is None or preguntar.reloj() < deadline):
             # T-13: un log anterior a la captura mínima guarda el texto de los turnos; se convierte en su sitio
             # (mismo mtime) y solo tras confirmar el reemplazo desaparece el texto. Un fallo lo deja intacto.
             try:
@@ -1052,9 +1073,11 @@ def _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dr
         if max_n is not None and recuperados_n >= max_n:
             saltadas_por_presupuesto += 1
             continue                                        # gap 65: tope de esta pasada, el resto queda para la próxima
-        if deadline is not None and time.monotonic() >= deadline:
+        if deadline is not None and preguntar.reloj() >= deadline:
             saltadas_por_presupuesto += 1
             continue                                        # gap 65: presupuesto agotado, el resto queda para la próxima
+        if not preguntar.hay_tiempo():
+            continue                                        # sin avisar: se pregunta por ella en el próximo arranque
         try:
             captured_at = _mtime_utc_iso(log_path_)          # gap 67: fecha/derivados del CIERRE, no de "ahora"
             if captured_at is None:
@@ -1063,7 +1086,7 @@ def _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dr
                 # (mismo camino que sin `captured_at`), pero se avisa para que no pase inadvertido.
                 # gap 90 (seguridad): `sid` saneado, ver nota de más arriba.
                 resumen["avisos"].append(f"{_sid_seguro(sid)}: mtime del log fuera de rango de cordura; usando la fecha de hoy")
-            motivo = preguntar and preguntar(sid, captured_at)
+            motivo = preguntar.motivo(sid, captured_at)
             if motivo:
                 _contar_descarte(resumen, sid, motivo)
                 capturados.add(sid)
@@ -1165,7 +1188,7 @@ def recover(root, ventana_min=None, current_session_id=None, session_id=None, dr
     ob = _outbox_mod()
     if dry_run:
         _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dry_run=True,
-                      deadline=None, max_n=None, git_timeout=GIT_TIMEOUT, ob=ob, dir_=dir_)
+                      deadline=None, max_n=None, git_timeout=GIT_TIMEOUT, ob=ob, dir_=dir_, preguntar=None)
         return resumen
     if current_session_id == "":
         resumen["avisos"].append("recover: --current-session-id vacío, se omite (guarda de sesión viva)")
@@ -1187,7 +1210,7 @@ def recover(root, ventana_min=None, current_session_id=None, session_id=None, dr
         max_n_efectivo = max_n if max_n else None                            # gap 91: 0 = sin tope
         _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dry_run=False,
                       deadline=deadline, max_n=max_n_efectivo, git_timeout=git_timeout, ob=ob, dir_=dir_,
-                      preguntar=_preguntador(root, deadline))
+                      preguntar=_preguntador(root, con_tope=bool(budget_ms)))
     return resumen
 
 
@@ -2494,7 +2517,7 @@ def escribir_sesion(root, session_id, reason=None, transcript=None, fuente="hook
     Devuelve (ruta | None, entrada)."""
     if entrada is None and enrich is None and proyecto_con_plugin(root):
         instante = captured_at or _mtime_utc_iso(log_path(root, session_id)) if session_id else None
-        motivo = (preguntar or _preguntador(root))(session_id, instante)
+        motivo = (preguntar or _preguntador(root)).motivo(session_id, instante)
         if motivo:
             return None, {"session_id": session_id, "descartada": motivo}
     e = entrada if entrada is not None else draft(root, session_id, transcript, reason, enrich,

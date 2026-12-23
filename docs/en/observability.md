@@ -5,7 +5,7 @@
 The turn and close hooks always save the session, also with `kairos-mem` installed. Duplicates are resolved later, when the journal entry is created or the session is sent to external memory: `custom-agents` asks `kairos-mem` about that session (`kairos-mem status --session-id`, no network) and discards it only if the answer is that it was already captured.
 It also discards it if `kairos-mem` has capture turned off in a project where it could capture, that is, inside a git repository or with `.kairos/project.json` at the root.
 With any other answer, or if it does not reply in time, is not installed or is an earlier version, the session is kept: a duplicate is better than a loss.
-It asks at most once per session and run, only when something is pending and within the `replay` budget (300 ms by default at startup). If Node takes longer to start on your machine, raise `sesion.journal.replay.budgetMs` in `.claude/dev.json` (up to 5000) to avoid duplicates.
+It asks at most once per session and run, only when something is pending and `kairos-mem` is installed. At startup there are 4 s for all the questions, apart from the `replay` budget: each one usually takes one to two seconds, and that is the delay it adds. When less than 2 s remain, the other sessions wait in the queue for the next startup. On demand (`journal.py replay` or `recover`), each question has 5 s and there is no overall limit.
 A session started without `kairos-mem` and resumed with it counts as captured: the turns before the resume are discarded with it.
 
 Having `kairos-mem` enabled in the current runtime and profile only changes what is shown: the journal summary is not repeated at startup and `/doctor` says who captures.

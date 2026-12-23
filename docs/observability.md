@@ -5,7 +5,7 @@
 Los hooks de turno y de cierre guardan siempre la sesión, también con `kairos-mem` instalado. La duplicidad se resuelve después, al crear la entrada del journal o al enviar la sesión a la memoria externa: `custom-agents` pregunta a `kairos-mem` por esa sesión (`kairos-mem status --session-id`, sin red) y la descarta solo si responde que ya la capturó.
 También la descarta si `kairos-mem` tiene la captura apagada en un proyecto donde podría capturar, es decir, dentro de un repositorio git o con `.kairos/project.json` en la raíz.
 Con cualquier otra respuesta, o si no contesta a tiempo, no está instalado o es una versión anterior, la sesión se conserva: duplicar es mejor que perder.
-Hace como máximo una pregunta por sesión y ejecución, solo si hay algo pendiente y dentro del presupuesto de `replay` (300 ms por defecto en el arranque). Si tu equipo tarda más en arrancar Node, sube `sesion.journal.replay.budgetMs` en `.claude/dev.json` (hasta 5000) para evitar duplicados.
+Hace como máximo una pregunta por sesión y ejecución, solo si hay algo pendiente y `kairos-mem` está instalado. En el arranque hay 4 s para todas las preguntas, aparte del presupuesto de `replay`: cada una suele costar entre uno y dos segundos, y ese es el retraso que añade. Si quedan menos de 2 s, las sesiones restantes esperan en la cola al arranque siguiente. A demanda (`journal.py replay` o `recover`), cada pregunta tiene 5 s y no hay límite total.
 Una sesión empezada sin `kairos-mem` y reanudada con él cuenta como capturada: los turnos anteriores a la reanudación se descartan con ella.
 
 Que `kairos-mem` esté habilitado en el perfil y runtime actuales solo cambia lo que se muestra: al arrancar no se repite el resumen del journal y `/doctor` indica quién captura.

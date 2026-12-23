@@ -243,6 +243,10 @@ class Consultas:
             self._motivos[session_id] = next(filter(None, respuestas), None)
         return self._motivos[session_id]
 
+    def queda_a_quien_preguntar(self):
+        """False si no hay ningún plugin declarado o ninguno ha respondido."""
+        return any(proveedor["id"] not in self._mudos for proveedor in self._con_consulta())
+
     def _con_consulta(self):
         if self._declarados is None:
             try:
