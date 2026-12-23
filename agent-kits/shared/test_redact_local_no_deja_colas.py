@@ -5,7 +5,7 @@ python -m pytest -q agent-kits/shared/test_redact_local_no_deja_colas.py
 Con un generador de semilla fija, para cada texto:
 (a) todo carácter secreto que ocultaba la 5.0.1 sigue oculto. La referencia es `fixtures/redact-referencia-66f4c31.py`: su
     `redactar` y las reglas que usa son las de la 5.0.1 (lo que cambió después en `redact.py` es solo del envío);
-(b) todo lo que oculta `redactar_para` lo oculta `redactar`, salvo la lista cerrada `EXCEPCIONES`;
+(b) todo lo que oculta `redactar_para` lo oculta `redactar`, salvo la lista cerrada de `_exento`;
 (c) redactar dos veces da lo mismo que una.
 Los secretos se construyen en ejecución y se comparan por ventanas de su cuerpo aleatorio, no por el texto entero: así se ve
 también el trozo que queda en claro.
@@ -14,6 +14,7 @@ import importlib.util
 import json
 import os
 import random
+import re
 import string
 import sys
 
@@ -52,17 +53,19 @@ FORMATOS = [
 ]
 SEPARADORES = ["_", "-", "", "&", ",", ":", "/", " ", "\n", "%23", r"\n", ".", ";", "é", "&code=4/0", "="]
 CLAVES = ["password", "client_secret", "API_TOKEN", "clave", "DB_PASSWORD", "api_key"]
-CONTEXTOS = [
-    lambda c, t: t, lambda c, t: f"usa {t} aqui", lambda c, t: f"{c}={t}", lambda c, t: f"{c}: {t}", lambda c, t: f'{c}="{t}"',
-    lambda c, t: '{"%s": "%s"}' % (c, t), lambda c, t: '{"nota": "%s"}' % t, lambda c, t: '{"%s": 1}' % t,
-    lambda c, t: f"curl -u user:{t} https://a.example.com", lambda c, t: f"curl -u {t} https://a.example.com",
-    lambda c, t: f"curl --user 'user:{t}' https://a.example.com", lambda c, t: f"curl -d '{c}={t}' https://a.example.com",
-    lambda c, t: f"mysql -uroot -p{t} base", lambda c, t: f"X-Api-Key: {t}", lambda c, t: f"Authorization: {t}",
-    lambda c, t: f"Authorization: Bearer {t}", lambda c, t: f"https://a.example.com/x?{c}={t}&y=1", lambda c, t: f"https://a.example.com/x%23{t}",
-    lambda c, t: rf"linea\n{t}\nfin",
+CONTEXTOS_SUELTOS = [
+    lambda c, t: t, lambda c, t: f"usa {t} aqui", lambda c, t: '{"nota": "%s"}' % t,
+    lambda c, t: f"curl -u user:{t} https://a.example.com", lambda c, t: f"curl -U '{t}' https://a.example.com",
+    lambda c, t: f"curl --user 'user:{t}' https://a.example.com", lambda c, t: f"mysql -uroot -p{t} base",
+    lambda c, t: f"https://a.example.com/x%23{t}", lambda c, t: rf"linea\n{t}\nfin",
 ]
-# Lista CERRADA de lo que el envío tapa y la local no: claves de Stripe más cortas que las reales (`sk-live-short` del contrato).
-EXCEPCIONES = {"stripe-corta"}
+# Aquí el envío decide por el NOMBRE del campo (o por ser una clave JSON) y tapa también lo que no tiene forma de secreto.
+CONTEXTOS_CON_NOMBRE = [
+    lambda c, t: f"{c}={t}", lambda c, t: f"{c}: {t}", lambda c, t: f'{c}="{t}"', lambda c, t: '{"%s": "%s"}' % (c, t),
+    lambda c, t: '{"%s": 1}' % t, lambda c, t: f"curl -d '{c}={t}' https://a.example.com", lambda c, t: f"X-Api-Key: {t}",
+    lambda c, t: f"Authorization: {t}", lambda c, t: f"Authorization: Bearer {t}", lambda c, t: f"https://a.example.com/x?{c}={t}&y=1",
+]
+CONTEXTOS = CONTEXTOS_SUELTOS + CONTEXTOS_CON_NOMBRE
 
 
 def _cuerpo(azar, alfabeto, largo):
@@ -74,24 +77,40 @@ def _cuerpo(azar, alfabeto, largo):
 
 
 def generar(azar):
-    """`(texto, cuerpos, motivos)`: uno o dos secretos unidos por un separador, con una cola corta o larga, en un contexto."""
-    texto, cuerpos, motivos = "", [], set()
+    """`(texto, piezas, con_nombre)`: uno o dos secretos unidos por un separador, con una cola corta o larga, en un contexto.
+    Cada pieza es `(prefijo, cuerpo)`; la cola no tiene prefijo."""
+    texto, piezas = "", []
     for k in range(azar.choice((1, 2, 2))):
         prefijo, alfabeto, minimo, maximo = azar.choice(FORMATOS)
         cuerpo = _cuerpo(azar, alfabeto, azar.randint(minimo, maximo))
-        if prefijo[2:] in ("_live_", "_test_") and len(cuerpo) < 24:
-            motivos.add("stripe-corta")
         texto += (azar.choice(SEPARADORES) if k else "") + prefijo + cuerpo
-        cuerpos.append(cuerpo)
+        piezas.append((prefijo, cuerpo))
     if azar.random() < 0.5:
         cola = _cuerpo(azar, ALNUM, azar.choice((5, 8, 12, 40)))
         texto += azar.choice(SEPARADORES) + cola
-        cuerpos.append(cola)
-    return azar.choice(CONTEXTOS)(azar.choice(CLAVES), texto), cuerpos, motivos
+        piezas.append(("", cola))
+    contexto = azar.choice(CONTEXTOS)
+    return contexto(azar.choice(CLAVES), texto), piezas, contexto in CONTEXTOS_CON_NOMBRE
 
 
-def _visibles(salida, cuerpos):
-    return {(k, i) for k, cuerpo in enumerate(cuerpos) for i in range(len(cuerpo) - VENTANA + 1) if cuerpo[i:i + VENTANA] in salida}
+def _visibles(salida, piezas):
+    return {(k, i) for k, (_, cuerpo) in enumerate(piezas) for i in range(len(cuerpo) - VENTANA + 1) if cuerpo[i:i + VENTANA] in salida}
+
+
+def _exento(texto, pieza, con_nombre):
+    """Lista CERRADA de lo que el envío puede tapar y la local no:
+    1. una clave de Stripe más corta que las reales (`sk-live-short` y sus hermanas del contrato);
+    2. dentro de un campo con nombre, lo que por sí solo no tiene forma de secreto: una cola, o un prefijo pegado a otra palabra
+       (`*-word-boundary` del contrato). El envío tapa el valor entero por el nombre; la local tiene su propia regla de nombres,
+       y (a) vigila que no pierda nada."""
+    prefijo, cuerpo = pieza
+    inicio = texto.index(prefijo + cuerpo)
+    stripe = re.search(r"[sr]k_(?:live|test)_([A-Za-z0-9]*)\Z", texto[:inicio + len(prefijo)])
+    if stripe and len(stripe[1]) + len(re.match(r"[A-Za-z0-9]*", texto[inicio + len(prefijo):])[0]) < 24:
+        return True
+    antes = texto[:inicio]
+    pegado = bool(antes) and (antes[-1].isalnum() or antes[-1] in "_-") and not antes.endswith(("%23", r"\n"))
+    return con_nombre and (not prefijo or pegado)
 
 
 @pytest.fixture(scope="module")
@@ -101,24 +120,23 @@ def casos():
 
 
 def test_a_lo_que_ocultaba_la_5_0_1_sigue_oculto(casos):
-    fugas = [(texto, redact.redactar(texto)) for texto, cuerpos, _ in casos
-             if _visibles(redact.redactar(texto), cuerpos) - _visibles(referencia.redactar(texto), cuerpos)]
+    fugas = [(texto, redact.redactar(texto)) for texto, piezas, _ in casos
+             if _visibles(redact.redactar(texto), piezas) - _visibles(referencia.redactar(texto), piezas)]
     assert not fugas, (len(fugas), fugas[:4])
 
 
 def test_b_lo_que_oculta_el_envio_lo_oculta_la_local(casos):
     fugas, comparados = [], 0
-    for texto, cuerpos, motivos in casos:
-        if motivos & EXCEPCIONES:
-            continue
+    for texto, piezas, con_nombre in casos:
         try:
             envio = redact.redactar_para(texto, MARCA)
         except redact.RedaccionInvalida:
             continue
         comparados += 1
-        if _visibles(redact.redactar(texto), cuerpos) - _visibles(envio, cuerpos):
+        de_mas = _visibles(redact.redactar(texto), piezas) - _visibles(envio, piezas)
+        if any(not _exento(texto, piezas[k], con_nombre) for k, _ in de_mas):
             fugas.append((texto, redact.redactar(texto), envio))
-    assert comparados > TAMANO // 2
+    assert comparados > TAMANO * 0.9
     assert not fugas, (len(fugas), fugas[:4])
 
 
@@ -165,6 +183,12 @@ def test_bearer_corto_solo_se_tapa_si_no_es_una_palabra_corriente(texto, tapado)
 def test_el_envio_no_deja_en_claro_lo_unido_a_un_token():
     for texto in (f"{_GH}{C36}_{_GH}{C36}", f"{_AK}-{C40}", f"{_HF}-{_MP}", f"{_AK}{_MP}"):
         assert redact.redactar_para(texto, MARCA) == MARCA
+
+
+@pytest.mark.parametrize("cola", [",otra1234567", r"\nb89zGfArUS1n", "/resto99", ""])
+def test_el_envio_tapa_el_valor_entero_aunque_empiece_por_un_token(cola):
+    for nombre, token in (("API_TOKEN", _HF), ("password", _GH + C36), ("client_secret", _MP)):
+        assert redact.redactar_para(f"{nombre}={token}{cola}", MARCA) == f"{nombre}={MARCA}"
 
 
 def test_el_generador_es_determinista_y_variado(casos):
