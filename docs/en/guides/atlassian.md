@@ -1,278 +1,309 @@
-# 3. Working with Jira and Confluence while retaining project control
+# 3. Working with Jira and Confluence while keeping control of the project
 
 **English** · [Español](../../guides/atlassian.md)
 
-Jira helps organize issues on a board. Confluence shares documentation in pages.
-They are different products: enabling one does not automatically configure the
-other. custom-agents maintains the project’s authoritative local records and can
-mirror agreed information through a project integration and an available connector.
-The examples below describe an illustrative workflow, not a publication to a real account.
+Jira organizes work as issues on a board. Confluence shares documents as pages.
+They are two separate Atlassian products: you can use one, both or neither. Having
+access to Jira does not mean you have access to Confluence.
+
+custom-agents can prepare and maintain a view of the work in these tools when the
+project configures it and the session has a compatible connector. The project's own
+documents and checks are still required. In this chapter, keys such as `AREA-101`
+are made-up examples.
 
 ## W-08. Prepare Atlassian for a team
 
-### Decisions the team needs to make
+### What you need to decide
 
-Before configuring anything, agree on which Jira project should receive issues,
-who may create or edit them, how they should be grouped, and which Confluence
-space should receive approved instructions. An administrator checks accounts and
-permissions; a department lead decides the collaboration policy.
+Before connecting anything, answer these questions with the team. Which Jira project
+will receive the issues? Who can see and change them? Where will the instructions live
+in Confluence? Who authorizes publications? A Jira project is a workspace for issues;
+a Confluence space groups documentation pages.
 
 ```text
-We use Jira for portal tasks and Confluence for instructions.
-Help us choose the destination and whether issues should represent tasks
-or phases. Show a pilot proposal before publishing the plan.
+We want to use Jira to track the portal tasks and Confluence for its
+instructions. Help me choose among the destinations my account can see.
+Show me a trial operation before publishing the whole plan.
 ```
 
 ```mermaid
 flowchart TD
-    A[Team chooses collaboration policy] --> B[Administrator checks account]
-    B --> C[Verify destinations and permissions]
+    A[Team chooses where to collaborate] --> B[Administrator connects the account]
+    B --> C[Check destinations and permissions]
     C --> D[Save project preferences]
-    D --> E[Review an explicit pilot]
-    E --> F{Expected result confirmed?}
+    D --> E[Review a pilot operation]
+    E --> F{Is the result as expected?}
+    F -->|Yes| G[Ready for the agreed use]
     F -->|No| C
-    F -->|Yes| G[Ready for agreed use]
 ```
 
-1. **Validate the account and environment.** The administrator sets up the supported
-   connector. Credentials stay with their owner; they are not pasted into a work
-   request, project document or example configuration.
-2. **Select functions separately.** `/setup` and the project configuration identify
-   whether the team needs task tracking, document publication or both. Installed
-   skills are not proof that their service operations are available in a session.
-3. **Resolve real destinations.** The connector lists accessible projects or spaces.
-   Select the correct one by its verified identifier and name; do not invent an ID
-   because a similar-looking project appeared in an example.
-4. **Agree on grouping and responsibility.** Choose task or phase issues, the initial
-   assignee policy and the document destination. Accounts and permissions must be
-   valid in the external system. A local domain persona is not an assignee account.
-5. **Save preferences for this project.** The administrator checks the schema and
-   selected adapter. Examples show a possible configuration shape, not an implicit
-   grant of access to every service in the account.
-6. **Run a bounded pilot.** Read the destination, preview one issue or page and
-   execute the authorized operation. Verify its returned link and actual content.
-   A successful read is not evidence of a successful write.
-7. **Report readiness.** Explain what was tested and what is still pending. The
-   department can use the confirmed functions without assuming the rest are ready.
+### Steps the preparation should follow
 
-**Components:** `/setup` coordinates project preferences; `jira-sync` adapts task
-tracking; `confluence-publish` (with its pull mode) adapts document operations.
-Their official connector tools must exist and have the required permissions in
-the current runtime. Integration bindings select purpose, adapter, events and
-capabilities. They neither create credentials nor authorize effects on their own.
+1. The administrator authorizes the connector in the environment the team will use.
+   The account and its credentials belong to that environment. Do not paste them into
+   a request or save them in the handbook's examples.
+2. The `/setup` command records which functions you want to use. Task tracking and
+   document publication are chosen separately.
+3. The adapter lists the destinations that are really accessible. Choose the project
+   or space by its name and check that it belongs to the right department. Do not reuse
+   an example key as if it were a valid identifier.
+4. The team decides how issues are organized, who they are assigned to at first and
+   where the pages go. The next section explains "per task" and "per phase". A domain
+   persona defined in the project is not an account you can assign issues to.
+5. The project preferences are saved. The diagnostic checks that they are well formed;
+   that does not yet show that the account can write.
+6. A pilot operation is prepared: one issue or one page, clearly labeled as a test, in
+   the agreed destination. Review what will be created and with which account.
+7. Once it has been authorized and run, check the link to the result. If it appears
+   where you expected and with the right content, the team can accept that
+   configuration for its intended use.
+
+### Components involved
+
+`/setup` coordinates the preparation. `jira-sync` is the skill that adapts the plan to
+Jira; `confluence-publish` publishes documentation and, in its pull mode, brings changes
+back. The connector's actual tools must exist and have the necessary permissions. Their
+names and availability can vary with the installed integration.
+
+The final answer should distinguish "preferences saved", "read checked" and "pilot write
+checked". If access is missing, ask the administrator for the specific permission; the
+assistant must not try to grant it to itself.
 
 ## Choose one issue per task or one issue per phase
 
-The choice describes what a card on the board represents. It preserves the
-acceptance criteria for each underlying task.
+This choice affects what the team sees on the board. It does not reduce the criteria each
+task must meet in the local record.
 
-**Per task** is useful for separate responsibilities, priorities and detailed
-progress. Our portal might have AREA-101 Permissions, AREA-102 Record decision,
-AREA-103 Experience and AREA-104 Verification/documentation.
+**One issue per task** makes it easier to have different owners, individual priorities and
+detailed tracking. For the portal you might have `AREA-101 Permissions`, `AREA-102 Record
+decision`, `AREA-103 Screen` and `AREA-104 Verification`. Each issue represents its task.
 
-**Per phase** provides a shorter board. Foundation might contain T-01 and T-02;
-Delivery might contain later tasks. The phase issue must explain that internal
-breakdown. It is not complete merely because its first task finishes.
+**One issue per phase** gives a more condensed board. You might have "Foundation", "Use"
+and "Delivery". The "Foundation" issue contains or references T-01 and T-02. It is not
+finished when only T-01 is complete: the phase is judged on all the tasks that belong to it.
 
-| Team question | Per task | Per phase |
+| Question from the owner | Per task | Per phase |
 |---|---|---|
-| Do tasks need separate owners? | Usually clearer | Detail must remain in the phase description |
-| Is the board becoming too crowded? | More issues | Fewer issues with an explicit breakdown |
-| Where are criteria retained? | Each issue and the local register | Phase description and the local task register |
-| What if one task is unfinished? | Its issue remains pending | The phase stays open until all its conditions are met |
+| Do I need to assign each part to a different person? | Usually clearer | You must explain how that detail is kept |
+| Do I want an executive view with few issues? | There will be more issues | Groups the work without removing the plan's tasks |
+| Where do I see the full criteria? | In the local task and its external reference | In the local tasks and the phase breakdown |
+| What happens if one part is pending? | Its issue stays pending | The phase stays open until its conditions are met |
 
-You may choose different policies for different projects. Changing a grouping
-policy after issues exist needs a preview and reconciliation plan; it does not
-permit creating a new duplicate set because the original mapping is inconvenient.
+You can say "I prefer one issue per task because the owners change" or "I prefer one per
+phase for management, keeping the local breakdown". If issues have already been published,
+changing this decision means reconciling the existing ones. Deleting the map to start over
+can create duplicates and break the relationship with the plan.
 
-## W-09. Create the plan’s issues in Jira
+## W-09. Create the plan's issues in Jira
 
-### What needs to be ready
+### What must be ready
 
-Use an approved plan, a selected Jira destination, the agreed grouping policy,
-working connector access and authorization covering the proposed creation. The
-planner prepares the local task breakdown; `jira-sync` adapts it to actual board
-fields and operations.
+You need an approved local plan, the chosen destination, an account with permissions and a
+decision about tasks or phases. The planner prepares the work; the `jira-sync` skill adapts
+it to the board through the available tools.
 
 ```text
-Prepare Jira publication of the portal plan in the chosen project.
-Use one issue per task. Before creating, show what will be created,
-what already exists and what cannot be mapped yet.
+Prepare the publication of the portal plan in the chosen Jira project.
+Use one issue per task. Before creating anything, show me how many issues
+there will be, their titles, the assignment and any parent item.
 ```
 
 ```mermaid
 flowchart TD
-    A[Approved plan and destination] --> B[Read fields and existing issues]
-    B --> C[Preview the proposed changes]
-    C --> D[Check batch authorization]
-    D --> E[Create only missing issues]
-    E --> F[Retain confirmed keys and links]
-    F --> G[Explain completed and pending results]
+    A[Approved plan and chosen destination] --> B[Read fields and existing issues]
+    B --> C[Show the creation proposal]
+    C --> D[Check authorization for the batch]
+    D --> E[Create only what is missing]
+    E --> F[Save confirmed keys and links]
+    F --> G[Summary of created and pending]
 ```
 
-1. The adapter reads the approved structure and actual Jira issue types, fields,
-   existing issues and any required parent relationships. It checks the chosen
-   project rather than accepting a guessed identifier.
-2. The preview lists each intended issue, its summary, description, type and
-   available assignment mapping. For a phase issue, include its tasks and criteria.
-   The owner reviews the batch and unresolved mappings.
-3. Existing local-to-remote links are checked. A real issue corresponding to T-02
-   is reused instead of duplicated. A title match alone is weaker than an established
-   reference and may require reconciliation.
-4. Only covered, valid operations execute. A required field or missing permission
-   leaves the affected item pending with a reason; the adapter does not fabricate a
-   value just to produce a successful response.
-5. Confirmed issue keys and links are retained in the project’s mapping. If only
-   three of four creations succeed, the summary identifies those three and the
-   unresolved one. It does not claim that the entire batch is published.
-6. If a response is lost, consult the actual board before retrying. A timeout does
-   not prove that Jira did not create the issue. Reconciliation prevents duplicates.
+### What happens with the portal example
 
-**Check the result:** a readable created/reused/pending list with actual links,
-matching descriptions and the agreed parent structure. For our example, check
-that each real issue corresponds to the intended portal task and project.
+The adapter reads T-01 to T-04 and looks up the issue types and fields the Jira project
+requires. Some projects use epics or subtasks; others have different structures. A **parent
+item** is an issue that groups others. The integration must check which relationships the
+project allows instead of assuming they are universal.
 
-## W-10. Understand comments and state changes
+The preview shows four issues, their titles and their assignment. If the team wants to group
+them under an existing epic, the adapter checks which one it is and whether the relationship
+is allowed. If Jira requires a field that is missing, it is resolved before creating anything.
 
-### Different moments represent different evidence
+Once the batch is authorized, the adapter checks the map of earlier publications. That map
+remembers which issue corresponds to each task or phase. An issue with the same title is not
+enough to prove that link, and may need reconciliation. The missing issues are created and
+the identifiers confirmed by Jira are saved. When work resumes, the system can recognize
+those issues and avoid creating them again.
 
-An implementation comment explains a code change. A review comment reports findings.
-A QA comment reports checks. The coordinator closes only after combining the
-required evidence. The project adapter can mirror these events when configured.
+### What you should receive, and what to do with a partial result
 
-The following state names are illustrative. Your Jira workflow may use different
-names or fewer columns; the adapter discovers the transitions actually available.
+Ask for separate lists of new, already existing, failed and uncertain issues, with links
+where they are confirmed. Open one and check its title, project, content and owner. "I have
+prepared the JSON" does not mean "I have created the issues".
+
+Imagine that Jira confirms three issues and the fourth is interrupted by a timeout: the
+waiting time ends before the result is known. Do not repeat all four. Keep the three that
+were confirmed and find out whether the fourth was created. If that cannot be shown, it
+stays pending reconciliation. You can ask: "Check the result of the fourth one before
+sending it again".
+
+## W-10. Understand comments and status changes
+
+### What each moment represents
+
+An issue tells the story of the work. The implementation comment explains what changed; the
+review comment, what was found; the QA comment, what was tested. None of them should be
+published twice because a conversation was resumed.
+
+Column names depend on your Jira. In this handbook "In progress" and "Done" are working
+goals, not identifiers that work in every project. The adapter checks which status changes
+are allowed for that issue.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Pending
-    Pending --> InProgress: Start the task
-    InProgress --> Review: Implementation prepared
-    Review --> InProgress: Confirmed gaps
-    Review --> Checks: Review satisfied
-    Checks --> InProgress: Check failed
-    Checks --> Closure: Required checks pass
+    Pending --> InProgress: The task starts
+    InProgress --> Review: Implementation ready
+    Review --> InProgress: Confirmed problems
+    Review --> Testing: Review satisfied
+    Testing --> InProgress: Test failed
+    Testing --> Closure: Tests pass and the coordinator closes
     Closure --> [*]
 ```
 
-1. **Start.** The coordinator starts T-02. If supported and authorized, the adapter
-   requests the actual transition representing work in progress.
-2. **Implementation.** `implementer` adds recording of the decision reason. A comment
-   says what changed, what evidence exists and what remains. It does not yet claim
-   acceptance: “Decision saving added; review and QA pending.”
-3. **Review.** `adversarial-review` coordinates `reviewer` lenses. They find an empty
-   reason still accepted. One signed review event records the attempt, findings
-   and evidence. The issue can return to correction when its workflow permits it.
-4. **Correction.** The implementer fixes that behavior and records the next attempt.
-   The previous finding and its resolution remain visible; history is not rewritten
-   to imply that the first implementation was already correct.
-5. **QA.** `qa` executes the required permission, reason and duplicate-decision cases.
-   A failure returns the task to correction. An environment that cannot run a
-   required check remains explicitly unverified.
-6. **Closure.** The coordinator checks criteria, review and QA. Only then can the
-   adapter request a real closing transition if authorized and available. For a
-   phase issue, every underlying condition must be met. If no suitable transition
-   exists, explain the limitation and pending manual action.
+This diagram explains the method. **It does not promise that your board has those six
+columns.** Review and testing can be shown through comments, with fewer statuses. What is
+kept is the condition for considering the work finished.
 
-### What a useful comment contains
+### An example from start to finish
 
-This is an example of structure, not an actual external publication:
+1. T-02 starts. The implementer announces it; the adapter can request whichever status your
+   workflow uses for work in progress.
+2. Saving the decision is implemented. The comment explains the changes and the checks that
+   were run, with a link to the evidence. The issue does not move to Done just because the
+   implementer has finished their part.
+3. The review finds that a rejection without a reason is accepted. A comment for that attempt
+   is added and the issue is reopened or kept open as needed.
+4. The problem is fixed and the next attempt is recorded. The history keeps the earlier
+   problem and its resolution; it is not deleted to look as if it never existed.
+5. QA runs the cases and adds its result. If a case fails, the work goes back to correction.
+   If they pass, QA hands the evidence to the coordinator.
+6. The coordinator verifies the required checks and can request that the issue be closed. If
+   the Jira workflow does not allow that transition, the limitation is explained and the
+   external update stays pending.
+
+### What the comments contain
+
+An illustrative comment, not a real publication:
 
 ```text
 [custom-agents · qa] Verification of T-02
 
-Checked that one request cannot receive a second decision and
-that rejecting without a reason is explained and remains pending.
-Result: required cases passed; evidence is in the verification report.
-Closure requires the coordinator’s criteria/review/QA check.
+A resolved request does not accept another decision,
+and a rejection requires an explanation.
+Result: satisfactory in the cases listed in the report.
+Evidence: the initiative's test report.
+Closing is up to the coordinator, once review and QA are complete.
 ```
 
-The role signature explains the source of the update. It does not create a separate
-Jira account for every agent. The connector’s account remains the real external
-author. Assignees and mentions must resolve to valid identities in your organization.
-`adversarial-review` owns its review comments per attempt; QA reports verification;
-the coordinator mirrors start, progress and closure through configured events.
+The signature shows which role contributed the comment. The account that appears as the
+author in Jira is the connector's account; no new human identity is created for each agent.
+Mentions and assignments must use real identities from your system, with the corresponding
+permissions.
 
-### Time records and unconfirmed operations
+`adversarial-review` coordinates the review comments for each attempt; `qa` provides the
+verification result; the coordinator reflects the closure. The Jira adapter translates these
+moments into concrete operations. Internal records prevent an already confirmed event from
+being published again.
 
-If the project enables recorded time and measurement, explain its source. A
-measured implementation interval, reported supervision and estimated effort are
-different kinds of information. Do not convert a missing measurement into an
-asserted worklog or present an estimate as hours actually spent.
+### Hours and operations that could not be confirmed
 
-An operation without confirmation is uncertain, not automatically failed. Query
-its real result and reconcile it before a retry. Preserve the receipt or unresolved
-state so the next person can understand what happened.
+If time logging is enabled, it is calculated from the project's configuration and
+measurements. Implementation and review are kept separate and the working-day rules apply. A
+terminal's running time or an estimate does not become actual hours without explaining where
+it came from.
 
-## W-11. Publish operating instructions in Confluence
+A comment sent just before an interruption may exist even if its confirmation never arrived.
+The adapter must look for it before repeating it. If it cannot be checked, ask for the result
+to be reconciled. "Pending" does not always mean "it did not happen".
 
-### Publish documentation that the team has prepared
+## W-11. Publish the instructions in Confluence
 
-At phase closure, the department may need a usable guide. `documenter` prepares
-the local content and `confluence-publish` adapts it to the selected destination.
-Publishing a page does not approve the underlying implementation.
+### When to publish
+
+When a phase closes, the team can share the documentation that is ready. The documenter
+maintains the instructions; `confluence-publish` adapts them for publication. The integration
+does not replace reviewing what is about to be shared.
 
 ```text
-Prepare publication of the portal instructions in the agreed space.
-Show which pages would be created or updated and what remains uncertain.
+Prepare the publication of the portal instructions in the agreed space.
+Show me which pages will be created or updated and which documents
+will be left out.
 ```
 
 ```mermaid
 flowchart TD
-    A[Prepared phase documents] --> B[Select pages and destination]
-    B --> C[Compare existing publications]
+    A[Phase documents ready] --> B[Choose pages and destination]
+    B --> C[Compare with what is published]
     C --> D[Review changes and authorization]
     D --> E[Create or update pages]
-    E --> F[Check links and remaining work]
+    E --> F[Check links and pending items]
 ```
 
-The adapter reads the real space, page hierarchy and existing mapping. A possible
-structure has a portal landing page followed by use, permissions and daily operation.
-It checks existing pages to avoid creating a new sibling tree on every run.
+The adapter reads the chosen space and root page. It prepares a readable tree, for example
+"Request portal" with pages for use, permissions and operation. It reads the existing pages
+to keep their identity when updating and to detect changes made by other people.
 
-Review the proposed tree and differences. Internal evidence or unrelated files
-are not automatically public because they are in the repository. Authorize the
-applicable publication scope, then confirm actual page identifiers, versions,
-links and content. The manifest permits a later bounded update.
+The preview must say which documents are included and which are left out. Test reports with
+screenshots, and other material excluded by the policy, are not published just because they
+are inside the project. If you want to widen the scope, decide it explicitly and check what
+the connector supports.
 
-If a remote page changed since the previous synchronization, retain the conflict
-and compare versions. The adapter does not overwrite it simply to clear an error.
-A correct summary can report one updated page and one pending conflict or permission.
+After the authorized publication, the confirmed identifiers and versions are saved. Ask for
+the links and open the pages: check titles, hierarchy, text and any images that could be
+published. If someone has edited a page since the last synchronization, it is not overwritten
+to get rid of the conflict; the changes are compared.
 
-## W-12. Bring a Confluence edit back into local documents
+A correct answer might be: "Use and Permissions were updated. Operation is pending because it
+conflicts with a remote edit". That pending item needs a decision, not a general claim that
+"Confluence is synchronized".
 
-### A normal collaboration case
+## W-12. Bring a Confluence change into the local files
 
-A department lead edits the user guide directly in Confluence. The project needs
-to review that change and keep its local documents current. The pull mode of `confluence-publish`
-uses the shared manifest to identify linked pages and documents.
+### An everyday case
+
+A manager improves the user instructions directly in Confluence. The local project still has
+the previous version. The pull mode of `confluence-publish` lets you review the difference and
+bring it in.
 
 ```text
-Review Confluence changes to the portal guide and compare them with
-our documents. Before updating local files, explain differences and conflicts.
+Review the portal changes in Confluence and compare them with our documents.
+Before updating the local files, explain the conflicts and what you would keep.
 ```
 
 ```mermaid
 flowchart TD
-    A[Read linked pages] --> B[Compare local documents]
-    B --> C{Conflicting edits?}
-    C -->|Yes| D[Choose a resolution]
-    C -->|No| E[Prepare local update]
+    A[Read linked pages] --> B[Compare with local documents]
+    B --> C{Are there incompatible changes?}
+    C -->|Yes| D[Choose how to resolve them]
+    C -->|No| E[Prepare the local update]
     D --> E
     E --> F[Apply authorized changes and review]
 ```
 
-First validate the relationship between remote pages and local paths. A search
-result is not automatically part of the project. Compare available versions and
-show the proposal; a conflict requires an explicit resolution rather than choosing
-one side silently.
+First, the relationship between the remote page and the local document is checked. A page that
+appears in a search is not imported as if it were part of the project. Then the available
+versions are compared and a proposal is prepared.
 
-Local frontmatter and ownership metadata retain their contract. A failed receipt,
-changed page or ambiguous path remains pending. At the end, explain updated files,
-omitted changes and conflicts. A text update that changes product behavior may
-need its own implementation plan and verification rather than being accepted as
-an editorial correction.
+If only Confluence changed, the improvement can be brought in after the agreed review. If the
+local file changed too, the conflict is shown. You can ask to keep one paragraph, bring in
+another and review the combined result. The update must respect the local metadata the project
+uses.
 
-Administrators can consult the [advanced Atlassian reference](../reference/atlassian.md)
-for configuration, event, mapping and provider-tool contracts. Every example needs
-verification against the selected real account and current runtime.
+At the end, the coordinator summarizes updated files, skipped changes and pending conflicts.
+Downloading the document does not prove that a program feature has been implemented; the plan
+and its checks still follow their own path. If the edited text changes what the product must
+do, treat it as a scope change, not as an editorial correction.
+
+For configuration files, events, idempotency and tool contracts, see the
+[Atlassian technical reference](../reference/atlassian.md).

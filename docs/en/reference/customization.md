@@ -1,160 +1,236 @@
-> Advanced reference. Start with the [plain-language handbook](../CUSTOMIZATION.md). This chapter preserves implementation contracts and configuration details.
+> Advanced reference. Start with the [step-by-step handbook](../CUSTOMIZATION.md). This chapter keeps the implementation and configuration contracts.
 
-# 5. Customize without changing core
+# 5. Customize the product without modifying the core
 
 **English** · [Español](../../reference/customization.md)
 
-## W-16. Choose the right extension
+## W-16. Decide where an extension lives
 
-**Entry:** a new domain criterion, specialist, system or operation is needed.
-**Commands:** work-context; optional plugin-catalog. **Owners:** domain lead and
-technical team; planner records selected references in tasks. **Readers:** project-pieces
-and capability-route, without executing project code.
+**Trigger:** the team needs another criterion, role, external system or tool.
+**Context command:** `/work-context`; optional catalog with `/plugin-catalog`.
+**Actors:** domain owner and technical team; the planner records the selection in the tasks
+that use it. **Readers:** `project-pieces.py` and `capability-route.py`.
 
-| Need | Piece | Owner/location | Required check |
+| Need | Suitable piece | Location/owner | Check before using it |
 |---|---|---|---|
-| Billing/legal/business criteria | Short persona | Project | Task type and brief limits |
-| Specialist objective/tools | Agent | Project runtime | Actual ID, instructions and allowed tools |
-| Reusable method | Skill | Project/user/bundle module | Triggers, references and positive/negative cases |
-| User-started sequence | Command | Supported runtime | Inputs, decisions, outputs, handoffs |
-| Permanent principle | Instructions/constitution | Project | Native scope/precedence |
-| Programmatic operation | Tool/script | Project/runtime | Schema, exit codes, permission and tests |
-| Service access | MCP/connector | Runtime/administrator | Trust, authentication and actual operations |
-| Provider participation in core | Adapter plus binding | Project | Events, capabilities, destination and receipts |
+| Billing, legal or business criteria | Short persona | Project | Task type and brief limits |
+| Specialist with its own objective and tools | Agent | Project runtime | Actual ID, contract and allowed tools |
+| Method reused by several roles | Skill | Project, user or bundle module | Triggers, references and positive/negative cases |
+| Sequence started by the user | Command | Runtime that supports custom commands | Inputs, decisions, outputs and handoffs |
+| Permanent project rule | Instructions/constitution | Project | Native scope and precedence, without duplicating manuals |
+| Programmatic operation | Tool or script with a contract | Project/runtime | Schema, exit codes, permissions and tests |
+| Access to a service | MCP server or connector | Runtime/administrator | Trust, authentication, permissions and actual operations |
+| Using a provider in the cycle | Adapter + binding | Project | Capabilities/events, destination, receipts and reconciliation |
 
-Do not add an agent just to wrap a skill, or confuse an MCP declaration with a workflow.
-Extensions complement existing lifecycle owners rather than replacing their gates.
+Do not add an agent just to wrap a skill, or a skill just to list available tools. An MCP
+configuration is not a workflow. A persona is not a user account. Extensions complement the
+core's owners.
 
-## Domain personas and team members
+## Domain personas and people on the team
 
-A domain persona can live in `.claude/personas/billing.md`, a plugin convention,
-with short rules for currency, taxes, rounding, billing period and audit examples.
-Label the task with `Tipo: billing`. The brief prefers the project persona, then
-the catalog; absent personas yield a warning and ordinary operation. The profile
-does not create a native agent or impersonate a real person.
+**Domain personas** are short profiles of criteria. For billing:
 
-Human team members have real service/runtime accounts. Administrators invite them
-using provider mechanisms. Agree who approves scope, who publishes and who owns
-tasks. The plugin does not create those identities. Assignment can notify a person,
-so preview and authorize it as an external effect.
-
-## Project agents, skills, commands and rules
-
-A Claude project agent can be a Markdown file under `.claude/agents/` with a unique
-name such as project-billing-reviewer, description, minimal read tools and selected
-model. Its body requires file/line/business-case evidence, forbids editing and
-publication and leaves QA to its owner. Codex has TOML agents/role configuration;
-OpenCode has its native Markdown/configuration surfaces. Do not copy fields across
-runtimes as if their loaders were interchangeable.
-
-A minimal standalone Codex declaration recognized by the inventory uses name,
-description and developer_instructions. Inventory recognition does not certify the
-runtime's effective loading or restrictions. A model choice grants no tools or permission.
-[Exact locations and inventory contracts](../PROJECT-EXTENSIONS.md).
-
-Copy the project-redmine reference skill from docs/examples/integrations into the
-runtime's skill root, rather than the plugin cache. A professional skill has a
-unique name, useful triggers, scope, inputs, steps, limits, errors and demand-loaded
-references. Deterministic parsing/calculation/verdicts belong to tested scripts.
-External dependencies and explicit degradation must be described.
-
-Test missing configuration, read-only permission, wrong project, unavailable state,
-partial batch and timeout-after-create. The supplied skill is a starting contract,
-not a tested transport implementation.
-
-Project commands coordinate existing owners and retain one publisher per effect.
-Claude uses its commands directory, OpenCode its supported command surfaces.
-The inventory does not invent a Codex project-command loader; use supported native
-capabilities such as an invocable skill. Permanent rules belong to project native
-instructions and an optional constitution, without pasting the entire handbook
-into every prompt or relaxing mandatory authorization/review/QA.
-
-## W-17. Add a tool or MCP server
-
-**Owner:** project administrator/developer. **Inventory commands:** work-context,
-doctor and runtime-native MCP management. **Skills:** delivery-practices plus the
-business adapter. **Tools:** declared server, then the operations actually discovered.
-
-| Step | Action | Evidence |
-|---|---|---|
-| 1 | Define the missing operation | Input, output, effect and bounded need |
-| 2 | Assess official/maintained connectors | Ownership, license, maintenance, compatibility |
-| 3 | Choose scope and authentication | Correct account/project; secure credentials |
-| 4 | Declare server in the runtime | Valid configuration, not connection proof |
-| 5 | Connect and authorize natively | Session's actual operation list |
-| 6 | Pilot a bounded read | Expected destination and failure handling |
-| 7 | Add adapter/binding for lifecycle use | Capabilities match what was verified |
-| 8 | Preview/authorize one pilot write | Actual receipt and reconciliation |
-| 9 | Revalidate after version/permission changes | No inference from stale inventory |
-
-A local script does not become a native tool by existing in an arbitrary directory.
-The inventory never imports scripts, executes exports or installs dependencies to
-discover tools. OpenCode custom tool sources and Claude/Codex MCP tools follow their
-own runtime contracts.
-
-Examples use a nonfunctional `.invalid` endpoint and need an approved real destination:
-
-```json
-{"mcpServers":{"corporate-wiki":{"type":"http","url":"https://wiki.example.invalid/mcp"}}}
+```markdown
+# Billing persona
+Check currency, taxes, rounding and billing period.
+Require examples of corrections and a preserved audit trail.
+Do not decide tax policy on your own or replace the department lead.
 ```
 
-The JSON above is Claude project `.mcp.json`. A Codex configuration block is:
+It is saved in `.claude/personas/billing.md`, the plugin's own convention, and the task is
+labeled with `- **Tipo**: billing`. The brief prefers the project's persona, then the catalog's;
+if there is none, it warns and continues. Creating this profile does not install native agents.
+Do not copy a real person's private file to simulate their identity.
+
+**People on the team** are real users with accounts, roles and permissions in the runtime and
+the services. The administrator invites them through the provider's mechanisms. The team agrees
+who approves scope, who can publish and who is responsible for each task. The plugin does not
+create those identities. Assigning an issue to someone may notify them: that effect is previewed
+and authorized.
+
+## Add a project agent
+
+In Claude Code, an example of a read-only specialist:
+
+```markdown
+---
+name: project-billing-reviewer
+description: Reviews billing and rounding rules; use it when reviewing changes to amounts.
+tools: Read, Grep, Glob
+model: sonnet
+---
+Review only the scope you receive. Return findings with file, line,
+business case and evidence. Do not edit code, approve QA or publish.
+```
+
+Location: `.claude/agents/project-billing-reviewer.md`. In Codex, you declare a TOML agent in
+`.codex/agents/` or a role in its configuration; OpenCode uses its own agent format in
+`.opencode/agents/` or the corresponding configuration. Do not copy frontmatter from one runtime
+to another as if its fields were universal. See
+[folders, formats and inventory](../PROJECT-EXTENSIONS.md).
+
+Minimal example of the standalone format recognized by the Codex reader:
+
+```toml
+name = "project-billing-reviewer"
+description = "Reviews amounts and rounding with evidence from the project."
+developer_instructions = "Review the scope you receive; return cited findings. Do not publish or change statuses."
+```
+
+The inventory recognizing the file does not certify that the runtime supports every field or
+option of the installed version. Check the native agent and its effective restrictions. The chosen
+model grants no tools or permissions.
+
+## Add a project skill
+
+The handbook's Redmine example comes with a
+[reference skill](../examples/integrations/project-redmine/SKILL.md). Copy it to the runtime's
+skills root: `.claude/skills/`, `.agents/skills/` for Codex or the folder supported by OpenCode. Do
+not put it in the custom-agents cache.
+
+A professional skill contains a unique name, a description with triggers, an objective, inputs,
+steps, limits, errors and references loaded on demand. The instructions say what the capability
+does; calculation, parsing and deterministic verdicts belong in tested scripts. If it depends on an
+external tool, it declares that dependency and its explicit degradation.
+
+For `project-redmine`, the minimum cases include missing configuration, read-only permissions, wrong
+project, nonexistent transition, a partial batch and a timeout after creating. The example provided
+is an initial contract to adapt, not a transport implementation that can be declared tested without
+those trials.
+
+## Add commands and rules
+
+A project command can coordinate the skill above to publish a plan, but it must keep a single owner
+per operation. In Claude, commands live in `.claude/commands/`; in OpenCode, in its command
+folder/configuration. Codex does not get project commands just because you create that same folder:
+it uses the native capabilities supported by the installed version, for example an invocable skill.
+The plugin's inventory does not invent a command loader.
+
+Permanent rules go in the project's native instructions and, for product principles, in
+`docs/CONSTITUTION.md` if you choose to use it. Avoid pasting the whole handbook into the
+instructions file: link the detail and load what is relevant. A local instruction must not relax
+review, authorization or gates that the project has set as mandatory.
+
+## W-17. Add a tool or an MCP server
+
+**Main actor:** project administrator or developer.
+**Inventory commands:** `/work-context`, `/doctor`; native MCP commands depend on the runtime.
+**Skill:** `delivery-practices` to review delivery and permission limits; the project's adapter for
+business operations.
+
+| Step | Action | Evidence needed |
+|---|---|---|
+| 1 | Define the missing operation | Example of input, output and effect; not "connect everything" |
+| 2 | Look for an official or maintained connector and review its contract | Owner, license, maintenance and compatibility |
+| 3 | Choose scope and authentication | Correct account and project; secrets in a secure store |
+| 4 | Declare the server in the runtime | Valid config; not yet proof of a connection |
+| 5 | Connect/authorize with the runtime's mechanisms | Session and list of available operations |
+| 6 | Run a bounded trial read | Result from the expected destination and error handling |
+| 7 | Add an adapter and binding if it takes part in the cycle | Capabilities/events match what was tested |
+| 8 | Preview a pilot write and authorize it | Confirmed receipt and tested reconciliation |
+| 9 | Repeat the tests when the version/permissions change | Availability is not deduced from an old inventory |
+
+A local script does not become a native tool by being in just any folder. OpenCode recognizes custom
+tool sources; Claude and Codex expose tools according to their runtime/MCP contracts. The extensions
+reader does not import scripts, run exports or install packages to discover what they contain.
+
+### Example MCP declarations
+
+These endpoints use `.invalid`: they are safe examples that must be replaced with the actual,
+approved endpoint. They are not installable servers or verified connections.
+
+Claude Code, project `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "corporate-wiki": {
+      "type": "http",
+      "url": "https://wiki.example.invalid/mcp"
+    }
+  }
+}
+```
+
+Codex, MCP configuration block:
 
 ```toml
 [mcp_servers.corporate_wiki]
 url = "https://wiki.example.invalid/mcp"
 ```
 
-An OpenCode server-per-key example is:
+OpenCode, example of the format with one `mcp` block per server:
 
 ```json
-{"mcp":{"corporate-wiki":{"type":"remote","url":"https://wiki.example.invalid/mcp","enabled":true}}}
+{
+  "mcp": {
+    "corporate-wiki": {
+      "type": "remote",
+      "url": "https://wiki.example.invalid/mcp",
+      "enabled": true
+    }
+  }
+}
 ```
 
-Use the installed version's schema. The inventory also recognizes OpenCode V2
-surfaces such as mcp.servers without claiming native precedence. Official sources:
-[Claude MCP](https://code.claude.com/docs/en/mcp), [Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli),
-[OpenCode MCP](https://opencode.ai/docs/mcp-servers/). Authentication/trust remain native.
+Use the schema of the installed version. The inventory also recognizes OpenCode V2 surfaces such as
+`mcp.servers`; recognizing both does not establish a native precedence. Do not change the format just
+to get rid of an inventory warning.
 
-Direct tool bindings use kind=tool, origin=session and an actual tool name. They
-still require schema, purpose, destination, authorization and receipt checks.
-For a multistep provider workflow, a skill adapter usually makes the contract clearer.
+Official configuration sources: [Claude Code MCP](https://code.claude.com/docs/en/mcp),
+[Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) and
+[OpenCode MCP](https://opencode.ai/docs/mcp-servers/). Each runtime keeps its own authentication,
+trust policy and effective permissions.
+
+## Direct binding to a tool
+
+A binding can use `adapter: {"kind":"tool","name":"actual-name","origin":"session"}`. It is suitable
+only if the workflow can check the contract of that operation: schema, purpose, destination,
+authorizations and receipts. A discovered name does not prove that a tool covers all of a provider's
+capabilities. For a process with several steps, a skill adapter is usually clearer.
 
 ## Profiles and selective delivery
 
-Read-only logical selection:
+Logical view, without installing or writing configuration:
 
 ```powershell
+node --input-type=module -e "import {resolveSelection} from './install/modules.mjs'; console.log(JSON.stringify(resolveSelection({profile:'core',include:['jira']}),null,2))"
 python agent-kits/shared/module-selection.py --profile core --with jira
 ```
 
-Portable skills export/check from the plugin checkout:
+Portable skills export, from the plugin checkout:
 
 ```powershell
-python scripts/export-skills.py --profile core --with jira --out dist/team-skills --format all
-python scripts/export-skills.py --check dist/team-skills
+python scripts/export-skills.py --profile core --with jira --out dist/area-skills --format all
+python scripts/export-skills.py --check dist/area-skills
 ```
 
-Claude copy plan:
+Claude copy delivery, with the explicit limitations of that mode:
 
 ```powershell
 node install/install.mjs install -p claude-code --mode copy --profile core --with jira --dir <project> --dry-run
 ```
 
-After review, run without dry-run. Copy mode does not register plugin hooks,
-statusline or namespace. Existing foreign/modified targets are rejected before
-copying. Profile changes retire only unchanged owned files; reinstall without
-flags preserves the selection. Native plugins remain complete. Unsupported partial
-native/OpenCode installer requests fail before registration/writes; choose the
-complete bundle or portable skills as appropriate. Portable skills are not the full cycle.
+After reviewing the plan, run it without `--dry-run`. Copy mode does not by itself register hooks,
+statusline or the plugin namespace. Destinations with foreign or modified files are rejected before
+copying; profile changes remove only intact own files. The selection is kept when you reinstall
+without flags.
 
-## Conflicts and ownership
+Native plugins are complete bundles. An incompatible partial request is rejected before registering or
+writing; the shared cache is not customized. The OpenCode installer does not support partial selection;
+use the complete bundle or the portable skills package, depending on what you need. A portable package
+is not equivalent to the complete installed cycle.
 
-Use unique project names. Inventory preserves source IDs and duplicate warnings,
-without universal runtime precedence. Planner records Extensiones and Procedencia
-de extensiones; the brief revalidates references. A pieces.json inventory can compare
-hash ownership/modification, but never adopts/executes/overwrites pieces.
+## Conflicts, selection and maintenance
 
-Version project contracts, examples and tests. Keep secrets and runtime state out
-of Git. Before retiring an extension, check task references and provide an explicit
-alternative/warning. Previously cancelled adoption/generation work stays cancelled.
+Use your own names, such as `project-redmine`, to avoid collisions. The reader keeps sources and IDs and
+shows duplicates; it does not decide a universal precedence between runtimes. The planner records
+extension IDs in `Extensiones` and their source in `Procedencia de extensiones`. The brief revalidates the
+selection before using it.
+
+If `.claude/pieces.json` exists, the inventory compares its hashes and declares ownership/modification,
+without adopting or overwriting files. It is not an extension runner.
+
+Version the project's contracts, examples and tests. Keep operational state and credentials out of the
+repository. When retiring an extension, check which tasks reference it and leave an alternative or a
+warning; do not silently replace its name with another capability that behaves differently.

@@ -1,6 +1,6 @@
 # Categorías y plantillas: aportar conocimiento con un formato común
 
-[English](../en/guides/knowledge-categories.md)
+[English](../en/guides/knowledge-categories.md) · **Español**
 
 Una categoría organiza información que el proyecto quiere conservar. Puede ser
 una decisión, un procedimiento, un problema resuelto, un acta o una FAQ. Cada
@@ -22,7 +22,8 @@ Pide al asistente:
 La skill `knowledge-category-template` propone la plantilla y el bloque que
 añadiría a `.claude/knowledge-services/taxonomy.json`. Puedes elegir otra carpeta
 o pedir cambios en el formato. El asistente utiliza `category-template.py` para
-preparar una vista previa y aplicarla ligada al hash observado.
+preparar una vista previa y aplicarla ligada al hash de los archivos observados. Si algo
+cambió entretanto, hace falta una vista previa nueva.
 
 ```mermaid
 flowchart LR
@@ -49,15 +50,23 @@ Por ejemplo:
 ```
 
 Este es un elemento de `categories`, no una taxonomía completa para reemplazar
-la existente. `inbox` contiene originales; `folder` identifica la carpeta bajo
-`docs/knowledge/approved/` después de la curación. `template` apunta a un Markdown
-del proyecto, fuera del plugin. Los contratos anteriores sin estos campos siguen
-funcionando.
+la existente. Los contratos anteriores sin los campos opcionales siguen funcionando.
 
-Una plantilla puede tener las claves del frontmatter y las secciones vacías.
+| Propiedad | Para qué sirve |
+|---|---|
+| `key`, `min_evidence` | Nombre de la categoría y evidencia mínima para aprobar una ficha. |
+| `folder` | Carpeta bajo `docs/knowledge/approved/` donde se guardan las fichas tras la curación. |
+| `inbox` | Carpeta del proyecto con los documentos originales, separada de candidatos y aprobados. |
+| `template` | Plantilla Markdown del proyecto, fuera del plugin. |
+| `allowed_producers` | `human`, `agent` o ambos. |
+| `required_metadata` | Campos del frontmatter que deben contener texto o listas de cadenas no vacías. |
+| `required_sections` | Encabezados que deben tener contenido, escritos sin los `#`. |
+| `routing` | A qué servicios externos puede llegar la categoría y cómo. |
+
+Las rutas no pueden salir del proyecto. Una plantilla puede tener vacías las claves del
+frontmatter y las secciones, pero debe incluir `category` con la clave de su categoría.
 Antes de proponer una ficha se completan evidencia, fuentes y etiquetas
-`clave:valor`. Los campos obligatorios deben contener texto o listas de cadenas
-no vacías. Las secciones se reconocen por encabezados Markdown `#` a `######`;
+`clave:valor`. Las secciones se reconocen por encabezados Markdown `#` a `######`;
 encabezados dentro de código o comentarios no satisfacen el contrato.
 
 La plantilla no ejecuta código ni controla el asistente. Su archivo y las reglas
@@ -65,6 +74,9 @@ de validación tienen funciones diferentes: borrar la plantilla afecta a futuras
 redacciones, no elimina fichas históricas aprobadas. Para cambiar una plantilla
 existente mediante la skill, utiliza un archivo de revisión nuevo y cambia su
 referencia. La herramienta conserva archivos diferentes que ya existan.
+
+Cambiar el contrato afecta a las aprobaciones nuevas. Antes de hacerlo más estricto,
+revisa los candidatos que sigan pendientes.
 
 ## W-29. Añadir actas y revisar la carpeta
 
@@ -82,6 +94,10 @@ meetings y dime qué falta». Consulta [INTEROP](../INTEROP.md) para la invocaci
 El informe distingue documentos válidos, errores de formato, conflictos de
 origen e inventarios incompletos. Conserva originales y muestra los campos o
 secciones que necesitan atención. No activa ningún servicio externo ni un proceso de ingesta.
+
+Cada revisión lee hasta 128 elementos de la carpeta, con cuatro niveles de subcarpetas,
+256 KiB por documento y 2 MiB en total. Se ignoran `README.md` y los nombres que empiezan
+por punto. Si se supera un límite, el inventario figura como incompleto y no se puede proponer.
 
 Si pides proponer las entradas válidas, el comando utiliza `--propose` junto al
 hash de la revisión. Los candidatos quedan en `docs/knowledge/candidates/pending/`,
@@ -135,8 +151,8 @@ excluye y `summary` utiliza el resumen. Una categoría nueva tiene routing vací
 hasta elegir destinos existentes; el backend también necesita estar habilitado.
 Configurar, proponer, aprobar, exportar e indexar son estados separados.
 
-El comando no ejecuta esos pasos externos. La primera versión de esta capacidad
-no amplía los metadatos enviados a un servicio externo ni modifica sus recibos de publicación.
+El comando no ejecuta esos pasos externos. Tampoco amplía los metadatos enviados a un
+servicio externo ni modifica sus recibos de publicación.
 
 ## Resolver una configuración parcial
 

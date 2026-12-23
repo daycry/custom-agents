@@ -2,334 +2,388 @@
 
 **English** · [Español](../../guides/core-workflows.md)
 
-Core organizes work without requiring Jira, Redmine or a wiki. Our portal example
-continues here. Every initiative has its own records and verifiable tasks. Commands
-start or consult the process in the supported runtime; they are not a substitute
-for understanding and agreeing on the goal.
+The core is the part that organizes the work even when nothing is connected to Jira,
+Redmine or a wiki. In this chapter we follow the internal request portal. You can start
+each workflow with a request in plain language; the commands shown are shortcuts for
+people who already have them available in their environment.
 
-## W-01. Prepare a project for work
+## W-01. Prepare the project to start working
 
-### When to use it and what you need
+### When you need it and what you must have
 
-Use this workflow when a team first starts in a project. You need an administrator
-or technical contact, the right project folder, an installed plugin or supported
-copy, and someone who can decide the team’s working rules. Installation and accounts
-must already be prepared by their respective owners.
+Use this workflow when a team is going to work in a project for the first time. You need
+access to the workspace and someone who can decide its rules: what to measure, how work
+will be reviewed and whether external tools will be used. The relevant administrator must
+already have prepared the installation and the accounts.
 
 You can ask:
 
 ```text
-Prepare this project for our team. We want to organize work locally,
-use tests before changes and share documentation only when we agree.
-Explain the available options and check what still needs setup.
+Prepare this project for our team. We want to organize the work
+locally and review the tests before accepting a delivery.
+Explain the options and do not publish anything to external systems yet.
 ```
 
 ```mermaid
 flowchart TD
-    A[Choose the right project] --> B[Review available capabilities]
-    B --> C[Team chooses its rules]
-    C --> D[Save and check configuration]
-    D --> E[Explain ready and pending items]
+    A[Choose the right project] --> B[Review what is available]
+    B --> C[The team chooses its rules]
+    C --> D[Save and check the configuration]
+    D --> E[Summary: ready and pending]
 ```
 
-1. **Identify the project.** The coordinator checks which folder and initiative you
-   mean. With multiple open projects, it clarifies the target rather than guessing
-   from a nearby folder or a preference from another team.
-2. **Check installation.** `/doctor` explains what it could verify and which
-   capabilities are absent or unconfirmed. A historical diagnostic report is not
-   evidence of a currently working connection.
-3. **Agree on rules.** `/setup` guides development rules, review and test preferences,
-   memory choices and external services. Ask for a sensible proposal; you do not
-   have to understand every internal identifier to make an informed decision.
-4. **Record the choices.** The project configuration captures the agreed preferences.
-   A setting that requires permission does not create that permission in the runtime.
-   An unavailable requested function remains visibly unavailable.
-5. **Check each external service separately, if chosen.** Its administrator validates
-   the account and destination. Saving a Jira preference does not prove that an issue
-   was created. Core remains usable without an external service.
-6. **Receive a readiness summary.** It should say what is ready, what was tested,
-   what remains and who needs to act. The presence of a file is not a passing check.
+### What happens step by step
 
-**Participants and components:** the team makes the process decisions; the coordinator
-uses `/setup`, `/doctor` and configuration readers, involving an administrator when
-needed. `plugin-panel` and `/work-context` can inventory declared capabilities.
-No mandatory MCP or external account is needed for a local pilot.
+1. The coordinator identifies the project. If you have several open, confirm which one to
+   prepare. That way another team's preferences are not used by mistake.
+2. The installation check, `/doctor`, reports what is missing or cannot be verified.
+   Diagnosing does not mean the product will change it on its own.
+3. The configuration command, `/setup`, presents the decisions: development and review
+   rules, measurement preferences and external functions. You can choose "local work only".
+4. If costs are going to be estimated, a responsible person reviews the financial data. A
+   rate typed in by hand is a team decision, not an invoice or a guarantee of the final
+   cost. The `rates-verify` skill checks prices when you ask for it.
+5. If you choose an external tool, its preferences are prepared. The administrator checks
+   the account and permissions separately. Saving "we will use Jira" does not prove access.
+6. The coordinator summarizes what is ready, what has not been checked and what needs action
+   from the administrator. That summary is the team's starting point.
 
-If something is missing, ask which step failed and what evidence is available.
-Correct installation or access at its owner; do not widen permissions blindly.
+### Who takes part and how to recognize the result
+
+The person in charge, the coordinator and, for installation or accounts, an administrator
+take part. `/setup` and `/doctor` are the main commands, and `/work-context` shows which
+guides and components apply to the project. The tools read and write the project's
+configuration. If you choose test coverage, `unit-tests` applies the agreed criteria.
+
+Ask: "Tell me which options you have saved and what is not connected yet". A correct result
+distinguishes **configured**, **available** and **tested**. If a configuration file is
+damaged, it is reviewed and recovered; it is not deleted to make the problem disappear. If
+an optional integration has no access, you can start locally.
 
 ## W-02. Turn an idea into a proposal you can approve
 
-### The portal example
+### The situation in the example
 
-The department wants approval and rejection. The product still needs to clarify who
-may decide, whether a reason is mandatory and what happens if someone clicks twice.
-The product workflow `/pm-cycle` helps define the need and decide whether to proceed.
-Its output is a proposal, not an implementation that has already been authorized.
+"Add request approval" does not yet explain who approves or what happens with a rejection.
+The product workflow, `/pm-cycle`, helps clarify it and decide whether it is worth
+continuing. Its result is a proposal, not changes that have already been implemented.
 
 ```text
-We want a portal for approving and rejecting internal requests.
-Help me define the expected behavior, risks and scope before building it.
+We want a manager to approve or reject internal requests.
+Help me define the behavior, the risks and the scope before building it.
 ```
 
 ```mermaid
 flowchart TD
-    A[Explain the problem] --> B[Clarify expected behavior]
-    B --> C[Evaluate effort and risks]
-    C --> D{Owner decides}
-    D -->|Proceed| E[Approved proposal for planning]
+    A[You explain the problem] --> B[Clarify what must happen]
+    B --> C[Assess effort and risks]
+    C --> D{The owner decides}
+    D -->|Continue| E[Approved proposal, ready to plan]
     D -->|Change| B
-    D -->|Stop| F[Record the decision]
+    D -->|Stop| F[Decision recorded]
 ```
 
-1. **The analyst makes the request concrete.** `analyst` asks about real cases:
-   who can approve, whether a rejection may be empty, and whether the same request
-   may receive two decisions. It turns the answers into observable acceptance
-   conditions, not merely descriptions of buttons.
-2. **The evaluator explains uncertainty.** `evaluator` estimates effort, cost and
-   risks from available evidence. Ask what is measured, estimated or unknown. A
-   missing number should remain missing, rather than being invented for a table.
-3. **Compare approaches when needed.** `architect` can explain alternatives and
-   their implications. Its recommendation supports the owner’s decision rather
-   than replacing it. `research-first` may compare existing tools or solutions;
-   `code-health` may provide evidence about the repository’s condition.
-4. **The owner decides.** Approve, request changes or stop. A clear approval might
-   allow the three agreed behaviors while leaving automatic notifications out.
-   The specification retains that scope and the reasoning behind it.
-5. **Prepare the next stage.** The coordinator explains how to plan and execute an
-   approved initiative. A proposal on disk is not permission to implement every
-   idea mentioned during the discussion.
+### The conversation you should expect
 
-**Check the result:** the specification explains desired behavior and boundaries;
-its evaluation states assumptions. You can identify the decision and what the
-team is now authorized to do. If answers or evidence are missing, clarify them
-rather than treating silence as approval.
+When the idea needs clarifying, the analyst (`analyst`) asks about specific situations. For
+example: "Can anyone approve?", "Is a reason required for a rejection?" or "What happens if
+two managers act at the same time?".
+
+You can answer that only the assigned manager can decide, that a rejection needs an
+explanation and that a resolved request does not accept a second decision. The analyst turns
+these answers into requirements and acceptance criteria: observable conditions that will make
+it possible to check the result.
+
+The evaluator (`evaluator`) studies effort, risks and the available cost data. If a figure is
+an estimate, it must say so. If data is missing, it must remain an open question. You can ask
+which part of the estimate depends on that assumption.
+
+When it makes sense to compare solutions, the architect (`architect`) presents options. One
+may be quicker and another better suited to later extensions. The recommendation does not
+replace the decision the workflow asks you to make.
+
+### What you decide and what remains at the end
+
+You can approve the proposal, ask for changes or discard it. A clear approval would be: "We
+go ahead with those three requirements; automatic notifications are out". The specification
+keeps that scope and the evaluation keeps the assumptions.
+
+The `research-first` and `code-health` skills can provide information when a tool is being
+compared or the state of the code needs to be known. They do not have to be used in every
+proposal. The tools read the project and produce documents.
+
+The coordinator offers to move on to `/dev-cycle` with the same initiative. It does not turn
+the proposal into an implementation by itself, nor does it create all the external issues. If
+you do not understand an estimate, ask for an explanation with an example before approving it.
 
 ## W-03. Divide the proposal into understandable phases and tasks
 
-### What a plan does
+### What the plan is for
 
-A phase groups related work that produces a reviewable result. Our portal might
-have a Foundation phase and a Delivery phase. The tasks below are illustrative:
-`planner` adapts them to the real project and its dependencies.
+A phase groups related work. A task is a unit with a result that can be checked. In our
+portal, one phase might cover permissions and rules, another the screen, and a third testing
+and documentation. The tasks spell those parts out.
 
 ```text
-Plan the approved portal proposal. Show phases, each task’s outcome,
-its dependencies and the checks we will use to accept it.
+Plan the approved portal proposal. I want to see the phases,
+what each task delivers and how we will know it is finished.
+Do not create external issues until we have reviewed the breakdown.
 ```
 
 ```mermaid
 flowchart TD
     A[Approved proposal] --> B[Planner organizes phases]
-    B --> C[Define tasks and criteria]
+    B --> C[Defines tasks and criteria]
     C --> D[Review dependencies and checks]
-    D --> E{Owner agrees with the plan?}
+    D --> E{Does the plan reflect the agreement?}
     E -->|Change| B
     E -->|Yes| F[Plan ready to execute]
 ```
 
-| Phase | Example task | Observable result | Example check |
+### A possible breakdown of the example
+
+| Phase | Example task | Expected result | How it is checked |
 |---|---|---|---|
-| Foundation | T-01: responsible-person permission | Only an authorized person can decide | Another person is denied |
-| Foundation | T-02: record a decision | Approval or rejection and its reason are retained | An empty rejection remains pending |
-| Experience | T-03: show progress | People can understand the current result | Pending and rejected requests are distinguishable |
-| Delivery | T-04: verify and document | The team can use and recover the change | Review, tests and usable instructions |
+| Foundation | T-01: approval permissions | Only the authorized manager decides | A person without permission is denied |
+| Foundation | T-02: record a decision | Approval or rejection is saved with its reason | A resolved request cannot be decided again |
+| Use | T-03: show the action on screen | People understand what they can do and what happened | The screen shows success, rejection and error clearly |
+| Delivery | T-04: verify and document | The team has tests and instructions | Satisfactory review and tests; user guide available |
 
-1. Read the proposed phases in `improvement-plan.md`. Ask what each phase delivers,
-   why it comes first and which dependencies constrain it.
-2. Inspect representative tasks in `tasks.md`. Each needs a purpose and acceptance
-   criteria, not just a name such as “backend.” Checks must address behavior that
-   the department recognizes.
-3. `work-context` and `capability-check` help choose available agents and skills.
-   For example, `stack-practices` contributes language/framework guidance,
-   `api-contract` checks an API specification, and `frontend-quality` helps assess
-   keyboard use and interaction. They are included when relevant.
-4. Compare scope, order and estimates. If the project needs an external task mirror,
-   it can be prepared from the approved plan without creating a second authoritative
-   list. The Atlassian and Redmine chapters explain task-versus-phase choices.
-5. Agree on the plan before execution. A new request that expands scope must be
-   assessed rather than quietly folded into an unrelated task.
+This table is a planning example, not a plan that has been executed. The planner (`planner`)
+adapts the breakdown to the real project, the chosen design and the approved criteria. It must
+explain which task depends on another and what can be verified separately.
 
-**Check the result:** you can explain what every task achieves and how the team
-will verify it. The plan and task register agree. Unresolved decisions remain
-explicit; they are not disguised as ready implementation work.
+The work context, which you can consult with `/work-context`, helps choose the right guides.
+For example, `stack-practices` provides language or framework criteria; `api-contract` helps
+when there is an API contract; `frontend-quality`, when screen interaction changes. An API is
+a way for programs to communicate; you do not have to design it yourself to review the result
+it must give the user.
 
-## W-04. Implement a task, review it and verify that it works
+### What to review before moving to execution
 
-### What starts this workflow
+Check that every task has a purpose and an acceptance test, not just a title such as "do the
+backend". Ask what is left out and how a scope change will be handled. The plan files and the
+task record stay in the same folder.
 
-An approved plan identifies a permitted next task. `/dev-cycle` coordinates the
-execution. You do not have to direct every specialist, but you should be able to
-see results, evidence, pending decisions and the next action.
+If an integration is configured and projecting the plan is authorized, its external
+representation can be created. The choice between "one issue per task" and "one per phase" is
+explained in the Atlassian chapter. The detail of the local tasks is kept in both cases. If
+there is no connection, the plan is still usable.
+
+## W-04. Do a task, review it and check that it works
+
+### What starts the workflow
+
+The plan is approved and a task is selected. `/dev-cycle` coordinates the execution. You do
+not need to direct each specialist by hand; you do need to be able to see their results and
+the pending decisions.
 
 ```text
-Continue the approved portal plan using the next permitted task.
-Show the change, review and verification. Ask about any scope decision
-that the current agreement does not already cover.
+Continue with T-02 of the portal according to the approved plan.
+When you finish, show me what was implemented, the review and the tests.
+If a scope change comes up, explain it before including it.
 ```
 
 ```mermaid
 flowchart TD
-    A[Task ready to start] --> B[Implementer records evidence]
+    A[Task ready to start] --> B[Implement and leave evidence]
     B --> C[Review the change]
-    C --> D{Review gaps?}
+    C --> D{Are there problems?}
     D -->|Yes| B
-    D -->|No| E[Execute checks]
-    E --> F{Checks pass?}
+    D -->|No| E[Run tests]
+    E --> F{Do the checks pass?}
     F -->|No| B
     F -->|Yes| G[Coordinator prepares closure]
 ```
 
-1. **Implement.** Dispatch or measurement start moves the task to **In progress**. The implementer makes the change, records the verified criteria, and closes the measurement to move the task to **In review**.
-   When the project enables TDD, the `tdd` skill requires an observed failing test
-   before the implementation, followed by a passing check and refactoring. It
-   does not add a test after the fact and claim that the earlier RED occurred.
-2. **Review.** `adversarial-review` coordinates the required fresh review lenses.
-   `reviewer` checks the agreement and correctness, adding security/performance
-   perspectives when selected. Findings have evidence and a disposition. The
-   implementer corrects valid gaps and records why a mistaken finding is rebutted. The plugin reopens tasks with Critical or Important gaps and completes tasks with a clean verdict and all criteria checked.
-3. **Verify.** `qa` runs the relevant checks and reports what passed, failed or could
-   not run. `unit-tests` handles the project’s configured coverage rule. A run that
-   cannot execute the required checks cannot be described as verified success.
-4. **Revisit failures.** Failed checks return to correction. Repeated failures can
-   require `debug-root-cause` to reproduce and isolate the cause before another fix.
-   A failed test is not solved by changing its reported result.
-5. **Prepare closure.** The coordinator combines criteria, review and QA. If external
-   tracking is configured, the project adapter can mirror the authorized events.
-   An implementation comment is still different from an accepted delivery.
+### What the assistants do
 
-For the portal, the implementer saves a rejection reason. Review may find that an
-unauthorized person can still reject. QA may show that an empty reason is accepted.
-Either issue sends the task back. A final “done” needs evidence of the agreed
-permission, valid/invalid reason and duplicate-decision behavior.
+The plugin moves the task to **In progress** when it is dispatched or its measurement starts.
+The implementer makes the changes and records which criteria have been verified. When the
+measurement closes, the task moves to **In review**. If the project uses TDD, the `tdd` skill
+requires first seeing a test fail because the behavior is missing. TDD means developing with
+the support of tests from the start; it does not mean writing a test at the end that always
+confirms the code.
 
-**If something is uncertain:** ask for the exact failed case, available evidence
-and what cannot be verified. A timeout while preparing a test does not demonstrate
-that the application’s business rule failed. Preserve that distinction.
+Then `adversarial-review` organizes the review. It compares the change with what was agreed
+and looks for functional errors; it adds security or performance perspectives when they apply.
+The reviewer agent (`reviewer`) returns findings. The implementer fixes the confirmed ones and
+explains with evidence why any mistaken finding is rejected. The plugin reopens the tasks
+affected by Critical or Important gaps, or marks a task as **Completed** when it has a clean
+verdict and all its criteria are verified. The record keeps the earlier attempts.
 
-## W-05. Close a phase and deliver its result to the department
+QA (`qa`) runs the applicable tests and prepares its report. The `unit-tests` skill uses the
+project's runner and threshold. A runner is the program that runs the tests; "green QA" means
+that the defined check gave a satisfactory result, not that any future error is impossible.
 
-### Closure requires more than a promise
+### How to read the rejection example
 
-When a phase’s tasks satisfy their required checks, the coordinator can prepare
-closure and handover. It explains implemented behavior, verification, documentation
-and anything still pending. This is part of the development cycle.
+The implementer adds saving the reason. The reviewer finds that it is possible to reject with
+an empty reason. That is fixed. QA tries to reject without an explanation and confirms that it
+is prevented; then it verifies that a valid rejection is recorded. If one of those cases
+fails, the task goes back to correction.
+
+The coordinator checks review and QA before reflecting the closure. "Code written" or "one
+part tested locally" is progress, but it does not replace all the agreed checks. Jira and
+Redmine comments are explained in their own chapters; publishing a comment does not change the
+result of a failed test.
+
+### What to ask for and what happens when something fails
+
+Ask for the report, the cases that were run and those that could not be checked. An answer
+such as "all the tests pass" must identify which run shows it. A timeout while preparing a
+test does not prove that a business rule failed: ask which part was never checked. If the
+correction cycle reaches three red QA results, the method calls for a root-cause analysis with
+`debug-root-cause` before deciding how to continue. The problem is explained; a threshold is
+not lowered to declare success.
+
+If an external connection fails, the local result and its evidence are kept. What remains is
+to publish or reconcile that result, not to repeat everything automatically.
+
+## W-05. Close a phase and deliver the result to the department
+
+### Closing means gathering what was promised
+
+When the tasks of a phase have the required verifications, the coordinator can close that part
+of the plan. At the end of the initiative it gathers the results, the documentation and what
+is still pending. This closure is part of `/dev-cycle`.
 
 ```text
-Prepare the portal delivery for our department.
-Show what is complete, its checks, operating instructions and limitations.
+Prepare the portal delivery for the department.
+Relate the approved requirements to what you have finished, its tests,
+the user instructions and any remaining limitation.
 ```
 
 ```mermaid
 flowchart TD
-    A[Phase tasks verified] --> B[Gather results and remaining items]
+    A[Phase tasks verified] --> B[Gather results and pending items]
     B --> C[Update instructions]
-    C --> D[Prepare authorized delivery]
+    C --> D[Prepare delivery and authorized publications]
     D --> E[Explain what the department receives]
-    E --> F[Record useful learning]
+    E --> F[Record useful lessons]
 ```
 
-1. `implementer` checks the phase result; `documenter` explains use and recovery.
-   `changelog-sync` helps maintain the change notes. A release note states what
-   changed, not a claim that a new public version already exists.
-2. If the agreed delivery includes Confluence, a wiki, a PR or another publication,
-   verify that effect separately. A phase can have a verified local result and a
-   publication still pending because of access or an unresolved conflict.
-3. Ask for links and confirmed receipts when something was published. A provider
-   response lost in transit requires reconciliation before retrying.
-4. The department receives instructions that match the actual product and its
-   limits. The coordinator says which acceptance decision or next task remains.
-5. `/retro` can record useful learning. `documenter` may propose knowledge;
-   `knowledge-curator` alone decides whether a candidate becomes approved local
-   knowledge. `knowledge-services` publishes only selected, approved content through
-   an optional integration; it does not approve a candidate or publish by default.
+The implementer checks the phase; the documenter (`documenter`) maintains the instructions;
+`changelog-sync` helps leave change notes. A change note explains what was added or fixed to
+the people who use the product. It is not the same as publishing a version or deploying it to
+a production environment.
 
-## W-06. Make a small change without inventing a large initiative
+If you agreed to publish documents in Confluence or another wiki, check what was actually
+published. If you agreed to deliver a PDF, the available capability is used to generate and
+review it. When that optional extension is missing, readable documentation in the available
+format is still required.
 
-### When the shorter path fits
+In the portal, the delivery must make it possible to check who can approve, what happens with a
+rejection and where to look up the decision. If notifications were left out, that exclusion
+must remain visible; it must not turn up later as an unresolved defect in a feature that was
+never approved.
 
-A small change has a clear objective, boundaries and a sensible check. For example,
-“the Reject button must stay disabled while its request is in flight.”
-`quick-implement` is a shorter route through the same discipline, not a way to skip
-review or QA. Ambiguous or multi-phase work needs a fuller plan.
+`/retro` helps review what was learned. If someone proposes keeping technical knowledge,
+`knowledge-curator` decides whether it deserves approval. An assistant's note does not become a
+permanent rule without that review. Approved knowledge reaches an external service only if the
+project has enabled that publication. Missing metrics are shown as "not measured"; a long wait
+is not presented as measured programming effort.
+
+## W-06. Solve a small change without inventing a huge initiative
+
+### When to use the quick path
+
+A small change has a concrete goal and a clear way of checking it. For example: "The button
+text must say Reject request and keep its function". The `quick-implement` skill provides a
+shorter path through the same method.
 
 ```text
-Make this specific change: disable Reject while submission is pending.
-Keep the agreed review and verification steps.
+Make this small change: replace the text of the Reject button with
+Reject request. Keep its behavior and verify that the user can
+still use it from the keyboard.
 ```
 
 ```mermaid
 flowchart TD
-    A[Small concrete request] --> B{Is the change clear?}
-    B -->|No| C[Clarify scope]
-    B -->|Yes| D[Record and implement]
-    D --> E[Review and verify]
-    E --> F[Explain result]
+    A[Small, concrete request] --> B{Is it clear what to change?}
+    B -->|Yes| C[Record and implement]
+    C --> D[Review and check]
+    D --> E[Report the result]
+    B -->|No| F[Clarify the scope before continuing]
 ```
 
-The coordinator checks that the assignment is contained. `implementer` records
-and performs it with the selected skills; `reviewer` and `qa` retain their roles.
-If the actual work expands into authorization changes or a new service, pause
-that expansion for a scope decision rather than treating it as part of the button.
-At the end, distinguish completed changes, checks and authorized publications.
+The coordinator checks that the assignment is contained. It keeps a task and its evidence, but
+avoids repeating an evaluation or a design that adds no real decision. Implementer, review and
+QA keep their responsibilities; "quick" does not mean hiding the checks.
 
-## W-07. Consult status and resume work with its current context
+If studying the button reveals that who can reject also changes, it is no longer just a piece
+of text. The extension is explained and the right scope is defined. A trivial typo can be
+fixed directly; there is no need to turn every word into a project ceremony either.
 
-### Useful everyday requests
+When it closes, ask what changed and what was checked. The answer must distinguish the checks
+that were run from the steps that were not needed for that assignment.
 
-You do not need to open every file to know what remains. Ask a focused question
-and distinguish a historical snapshot from the currently read register.
+## W-07. Check the status and resume work without losing the context
+
+### What to ask in daily use
+
+A manager does not need to open every file to know where the team stands. You can ask a
+specific question. Distinguish a snapshot of the current status from a view that updates
+continuously: not every panel is "live".
 
 ```text
-Resume the portal initiative. Before continuing, explain what is complete,
-what remains, any blockers and the next permitted action.
+Resume the internal request portal initiative.
+Before continuing, tell me what is finished, what is pending,
+what is blocking progress and the next decision you need from me.
 ```
 
 ```mermaid
 flowchart TD
-    A[Identify project and initiative] --> B[Read the current register]
-    B --> C[Explain completed and pending work]
-    C --> D{Decision or blocker?}
-    D -->|Yes| E[Explain and resolve it]
-    D -->|No| F[Continue the permitted task]
+    A[Name the project and initiative] --> B[Read the current record]
+    B --> C[Summarize finished and pending]
+    C --> D{Is there a decision or a blocker?}
+    D -->|Yes| E[Explain it and resolve it]
+    D -->|No| F[Continue with the next task]
+    E --> F
 ```
 
-| Everyday question | Useful component | Expected result |
+| Common question | Component that helps | What you should receive |
 |---|---|---|
-| What should we prioritize? | `/pm-backlog` | Comparable proposals and priorities |
-| How are the plans progressing? | `/roadmap-status`, `roadmap-dashboard` | Portfolio from current records |
-| Where is the work of one initiative? | `/roadmap-brief` | A concrete brief with evidence |
-| Estimated versus observed? | `/roadmap-status --metrics` | Figures with sources and gaps |
-| Can I use a board? | `plugin-panel`, `/roadmap-live` where supported | A view of the same canonical records |
-| Did work drift from the agreement? | `/spec-drift` | Differences with evidence |
-| Continue where we stopped | `/work-resume` | Initiative selection and a permitted next step |
+| "Which initiatives should we prioritize?" | `/pm-backlog` | A comparison of proposals and criteria, without changing priorities behind your back |
+| "How is the whole roadmap going?" | `/roadmap-status`, with `roadmap-dashboard` | A summary of the local records; an additional panel if available |
+| "I want to see it as a board" | `/plugin-catalog --serve`, with `plugin-panel` | A local console with plans and a kanban based on the same records |
+| "I need a summary for management" | `/roadmap-brief` | A short explanation in an available format, with its date and missing data visible |
+| "What did we spend compared with the estimate?" | `/roadmap-status --metrics` | A comparison with the source and coverage of the measurements |
+| "Check the external board now" | `/roadmap-live` and a compatible adapter | The remote status at that moment; not a promise of continuous refresh |
+| "Are we drifting from what was approved?" | `/spec-drift` | Differences between requirements, plan, work and evidence |
+| "Let's continue where we left off" | `/work-resume` | The initiative and the next step, taken from the current record |
 
-These consultations need no external account unless the chosen question requires
-one. Ask for the source and observation time if a view is partial or old. A task
-in progress does not prove that a worker is alive. A missing figure is not zero.
-The canonical sources are project records, events and verified tool outputs,
-not these fictional example identifiers. The [advanced lifecycle reference](../reference/core-workflows.md)
-provides detailed contracts for administrators.
+Local queries need no connection to Jira. A remote query needs an available tool with read
+permission. If the result is out of date, ask which date and source it uses. A task in progress
+does not prove that an assistant is working right now. If there is no cost measurement, "no
+data" does not mean "zero cost". If there are several initiatives, say which one you want to
+resume.
 
-## Avoid repeated exploration
+The [technical reference of the cycle](../reference/core-workflows.md) describes the files,
+events and internal tools behind these workflows. You do not need those identifiers to follow
+the decisions in this chapter.
 
-No additional service is required. When the analyst has located request
-validation, the evaluator and planner can start with that location and check
-that it is still current. Each role investigates what its decision requires.
+## Work with fewer repeated reads
 
-| Stage | Useful reuse | Control you retain |
+You do not need to turn on another service to benefit from this discipline. For example, if
+the analyst has already located where requests are validated, the evaluator and the planner
+start from that location and check that it is still current. They investigate what their
+decision needs, without going through the whole project again.
+
+| Moment | What happens | What you still control |
 |---|---|---|
-| Clarify | `analyst` asks only about missing parts of an existing spec | Scope, unknowns and requirements approval |
-| Budget | `evaluator` uses the spec and current sources | Risks, assumptions and go/no-go decision |
-| Design and plan | `architect` and `planner` load applicable details | Approved architecture and verifiable tasks |
-| Build | `/dev-cycle` passes tasks and necessary references to `implementer` | Independent review, tests and evidence |
-| Follow progress | Concise status, available figures and next step | Complete reports in their canonical files |
+| Clarify the idea | `analyst` refines only what is pending in the existing specification | Scope, open questions and approval of requirements |
+| Budget | `evaluator` uses the specification and current sources | Risks, assumptions and the decision to continue |
+| Design and plan | `architect` and `planner` consult the applicable details | Approved architecture, tasks and checkable criteria |
+| Build | `/dev-cycle` gives `implementer` the task and the necessary references | Independent review, tests and evidence |
+| Check progress | You receive the status, available figures and next step | The full reports remain in their files |
 
-For example: “Continue this spec, reuse current findings, and ask only about
-missing information. Keep every criterion and verification.” Changed sources
-require the affected findings to be revisited. A technical receipt can verify
-unchanged bytes; it cannot approve conclusions or replace tests.
+You can ask for it like this: "Resume this specification and reuse the findings that are still
+valid. Ask only about what is missing; keep all the criteria and checks". If files change, the
+affected findings are reviewed. A technical receipt can check that the sources still have the
+same bytes; it does not approve the conclusions or replace tests.
 
-Source-size reports compare instructions rather than guarantee session savings.
-Actual consumption requires observations; missing data must remain unknown.
-The [efficiency guide](../TOKEN-EFFICIENCY.md) gives administrators the details.
+Less text does not guarantee a percentage of savings. Size reports are for comparing
+instructions; actual usage needs measurements from the session. Without a measurement, it must
+say "unknown". The [efficiency guide](../TOKEN-EFFICIENCY.md) explains the options for whoever
+administers the product.

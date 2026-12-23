@@ -1,99 +1,117 @@
-> Advanced reference. Start with the [plain-language handbook](../CUSTOMIZATION.md). This chapter preserves implementation contracts and configuration details.
+> Advanced reference. Start with the [step-by-step handbook](../CUSTOMIZATION.md). This chapter keeps the implementation and configuration contracts.
 
-# 1. Product, modules and ownership
+# 1. Product, modules and responsibilities
 
 **English** · [Español](../../reference/product.md)
 
-custom-agents organizes AI-assisted work from an idea to a verified delivery. It
-separates requirements, estimates, design, planning, implementation, review and QA.
-Decisions and evidence stay in the project. Jira, Redmine or another collaboration
-tool can mirror the work without becoming a prerequisite or a test authority.
+## The problem it solves
 
-The running example is **request approval**: a lead can approve or reject a request,
-with an actor audit trail and a rejection reason. Product defines acceptance criteria;
-the team chooses the design and splits permissions, API, UI and regression work.
-Remote identifiers in examples are fictional.
+custom-agents organizes AI-assisted work from an idea to a verified delivery. It separates
+defining the result, evaluating its cost, choosing the design, planning, implementing,
+reviewing and checking. Decisions and evidence stay in the project. The team can use Jira,
+Redmine or another tool to collaborate, without making that tool a requirement of the cycle or
+an authority over the tests.
 
-## Components
+A running example in the handbook is **"Add request approval"**. The department wants a manager
+to be able to approve or reject a request, with a record of who acted and an explanation of the
+rejection. Product defines the criteria; the team decides the design; the implementation is
+divided into permissions, API, interface and tests. The remote IDs in the examples are made up.
 
-| Component | Responsibility | Does not establish |
+## Five concepts worth telling apart
+
+| Concept | What it is | What it does not prove |
 |---|---|---|
-| Command | User entry point coordinating a workflow | Native loading or availability |
-| Agent | Role with an objective, tools and artifact ownership | Permission to alter another owner's artifact |
-| Skill | Reusable method activated when relevant | A requirement to preload every skill |
-| Tool/MCP | Operation exposed in the current runtime session | Permission for every destination |
-| Persona | Domain criteria applied to a task | A human identity or another agent |
+| Command | A user entry point that coordinates a workflow, such as `/dev-cycle` | That the environment has loaded that command |
+| Agent | A role with its own objective, tools and responsibility | That it is authorized to modify another artifact |
+| Skill | A reusable method, activated when the task needs it | That it must be loaded in every task |
+| Tool or MCP | An operation the runtime exposes in the session | That it has permissions for any destination |
+| Persona | Domain criteria applied to a task | That another agent or a real human identity exists |
 
-Short agent names are used here. Native IDs may be prefixed, such as
-`custom-agents-planner`; use the generated runtime map and actual available roles.
+The documentation uses the agents' short names. Their native ID may be prefixed, for example
+`custom-agents-planner`; check the generated runtime map. Invoking a name that does not exist is
+not solved by inventing an agent.
 
-## Modules and delivery
+## Core and modules
 
-`agent-kits/shared/modules.json` is the versioned catalog. Core contains lifecycle
-and quality methods. Jira, Confluence, specialist security, PDF, training, catalog
-tools and content/application capabilities have separate modules.
-`memory-integrations` distributes the `knowledge-services` framework, includes Kairos
-and supports project adapters for optional projections. Journal, Curator and local
-knowledge queries belong to the common lifecycle. Graphify is a selected external code-context
-extraction, not knowledge authority.
+The versioned catalog is in `agent-kits/shared/modules.json`. The core groups the capabilities of
+the development and quality cycle. Jira, Confluence, specialist auditing, PDF, training, catalog,
+content, voice and relationship planning have their own modules. `memory-integrations`
+distributes the `knowledge-services` framework, includes Kairos and supports your own adapters for
+optional projections. The journal, the Curator and local memory queries belong to the common
+cycle. Graphify is a chosen external extraction of code context, not a memory authority. Module
+dependencies are resolved deterministically.
 
-| Profile | Initial modules | Intended use |
+| Profile | Initial selection | Suggested use |
 |---|---|---|
-| `core` | Core | Local product/development lifecycle |
-| `developer` | Core, specialist security, application/data | Teams needing those specialties |
-| `research` | Core, content and its voice dependency | Research/content work |
-| `full` | Every bundled module | Complete library loaded as needed |
+| `core` | Core | Local product and development cycle |
+| `developer` | Core and specialist security | A team that needs that specialty |
+| `research` | Core, content and its voice dependency | Research and content production |
+| `full` | Every module in the bundle | Complete library on demand |
 
-A profile is not a provider list. Core plus Jira is valid; core plus a project Redmine
-adapter is also valid. The bundle catalog lists shipped modules, not every permitted
-external service. Dependency closure is deterministic.
+The catalog also declares an `application-data` module, included in `developer` and `full`, which
+currently contains no skills: the backend, frontend and stack guides are in the core.
 
-Portable export filters skills and their resources, and does not ship the full agent,
-command and hook lifecycle. Claude copy mode supports file profiles with explicit
-limitations. Native plugin packages remain complete; shared caches are not rewritten
-to pretend each project has a partial plugin. Session availability is checked separately.
+A profile does not identify an external provider. You can choose `core` with the `jira` module, or
+work with `core` and a Redmine adapter in the project. The plugin's catalog lists what the plugin
+itself distributes, not every system you are allowed to use.
 
-## Owners
+The physical selection depends on the means of delivery. The portable exporter filters skills and
+their resources; it does not deliver the complete cycle of agents/commands/hooks. Claude's copy
+mode supports file profiles. Native plugins deliver their complete bundle; their cache is not
+edited to simulate a partial installation. Check in the session whether a skill or tool is really
+available.
 
-| Role | Owns | Boundary |
+## Who owns the work
+
+| Role | Decides or produces | Does not replace |
 |---|---|---|
-| User/process owner | Objective, approved scope and authorizations | Does not replace test execution |
-| Analyst | Discovery and verifiable specification | Does not implement or plan |
-| Evaluator | Estimates, complexity and risks | Does not approve the business decision |
-| Architect | Options and chosen technical design | Does not silently choose for the user when approval is required |
-| Planner | Plan, phases, tasks and acceptance criteria | Does not execute or verify the implementation |
-| Implementer | Code and implementation checks | Does not provide independent review or final QA |
-| Reviewer | Evidence-backed findings | Does not edit the code being reviewed |
-| QA | Applicable tests and gate verdict | Does not independently close a remote issue |
-| Documenter | Maintainable product documentation | Does not publish without authorization |
-| Knowledge-curator | Judgment of knowledge candidates | Does not allow producers to approve their own candidates |
-| Nemesis | Requested specialist audit when installed | Does not replace normal review or functional QA |
-| Orchestrator | Sequence, handoffs and closure with all verdicts | Does not absorb specialist ownership |
+| Person in charge/user | Objective, approved scope, destination and authorizations | QA or testing tools |
+| `analyst` | Discovery and a verifiable specification | Planner or implementer |
+| `evaluator` | Estimate, risks and evaluation | Business approval |
+| `architect` | Technical options and the chosen design | The human decision when the flow asks for it |
+| `planner` | Plan, phases, tasks and criteria | Execution and verification |
+| `implementer` | Code and implementation checks | Independent review or final QA |
+| `reviewer` | Review findings with evidence | Fixing the reviewed code |
+| `qa` | Test execution and gate verdict | Business approval or remote closure |
+| `ci-triage` | Diagnosis of contradictory CI results and the smallest reproduction | Fixing the code or rerunning paid jobs |
+| `documenter` | Maintainable product documentation | External publication without permission |
+| `knowledge-curator` | Judgment on candidate knowledge | Automatic approval by a producer |
+| `nemesis` | Specialist audit, when available and requested | Ordinary review or functional QA |
+| Orchestrator | Order of stages, handoffs and closure with all the verdicts | The work of the specialist roles |
 
-The `adversarial-review` skill coordinates lenses and publishes the attempt's optional
-external projection. Reviewer agents produce findings. One owner publishes each comment.
+The `adversarial-review` skill coordinates the review and its lenses. The reviewer agent issues
+findings; the skill keeps the record of the attempt and its external projection. This split prevents
+two pieces from publishing the same comment.
 
-## Authoritative records
+## The records of truth
 
-An initiative lives at `docs/roadmap/<date>-<slug>/`. `spec.md` defines the result;
-`evaluation.md` estimates it; `design.md` records the chosen design when needed;
-`improvement-plan.md` explains execution; `tasks.md` is the canonical progress ledger;
-`testing/` preserves results and evidence.
+An initiative's folder is `docs/roadmap/<date>-<slug>/`. `spec.md` explains the result being sought;
+`evaluation.md` estimates and evaluates; `design.md` keeps the design when there is one;
+`improvement-plan.md` develops the plan; `tasks.md` is the canonical progress ledger. `testing/`
+keeps results and evidence.
 
-A remote Done status does not prove a test. QA green does not prove a remote comment
-was delivered. A publication receipt does not approve a specification.
+A task completed on an external board does not prove a test. A green QA report does not prove that a
+comment was published. A publication receipt does not approve the specification. Each result keeps its
+own authority and evidence.
 
-## Project ports and admission
+## Integrations by function
 
-`.claude/integrations.json` binds functions such as `task-tracking` or `documentation`
-to a selected skill/tool and declared operations. `integration-route.py` only validates
-and selects declarations. It neither connects accounts nor runs tools or authorizes writes.
-The workflow and adapter check the actual session, destination, permission and receipt.
+The bindings in `.claude/integrations.json` declare functions such as `task-tracking` or
+`documentation`. Each one points to a skill or tool and the operations it expects.
+`integration-route.py` validates and selects declarations; it does not run tools, connect accounts or
+authorize writes. Checking and running belong to the workflow and the chosen adapter.
 
-Optional failures leave external projection pending while local work continues. Mandatory
-review/QA gates retain their requirements. A broken board never turns red QA into green.
+An optional integration can be missing or fail. The team continues locally and leaves the external
+projection pending. The core's mandatory checks remain just as strict: a red QA is still red even if
+Jira is unavailable.
 
-Before adding a capability, identify its existing owner, demonstrated need, distinct value,
-bounded contract, validation and maintenance owner. Organizational details normally belong
-to project extensions. The remaining proposals were not bulk-added. This is modular
-packaging with ports/adapters; it does not require claiming the entire product uses DDD.
+## Criteria for extending the product
+
+Before adding a piece, check whether it already has an owner, whether it meets a real need, whether it
+does more than wrap another tool, whether it can be tested and who will maintain it. What is specific to
+one organization normally belongs in its project. A reusable, stable and justified capability can be a
+candidate for the catalog.
+
+The plugin does not need to know every provider: a project can add its adapter without waiting for a new
+version of the core. This separation is modularity with ports and adapters; it does not assume that the
+whole product must be modeled with DDD.

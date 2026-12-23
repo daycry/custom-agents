@@ -19,6 +19,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 ### Fixed
 
 - La guía de migración a la 5.0.0 avisa de que `kairos-mem login` aún no funciona con ninguna versión publicada de Kairos y de que, mientras tanto, hay que seguir con las claves `mp_`.
+- Doce páginas de guías y referencia en inglés recogen ya todo lo que explican sus versiones en español, y los dos idiomas corrigen los estados de las tareas, el orden de cierre de una iniciativa, los perfiles de módulos, el workflow de release y el contrato del adaptador de Redmine.
 
 ## [5.0.1] - 2026-12-23
 

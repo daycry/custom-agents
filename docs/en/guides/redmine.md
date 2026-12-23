@@ -2,180 +2,204 @@
 
 **English** · [Español](../../guides/redmine.md)
 
-The lifecycle in chapter 2 works without Jira. Redmine changes where the team sees
-tasks and how it communicates about them. **It does not change which checks make a
-delivery acceptable.** A wiki can share operating instructions; it does not replace
-the task board or become an automatic source of implementation approval.
+The method from chapter 2 stays the same even if your organization uses Redmine. What
+changes is where the issues are shown and how to communicate with that place. **You do
+not have to change the whole plugin for a project to use another tool.**
 
-Redmine uses terms such as issue and tracker. Project, category, assignee and status
-names depend on the installation. This handbook supplies a reference adapter,
-`project-redmine`, that the technical team must adapt and validate. **It neither
-installs a connector nor proves a working connection to your account.**
+Redmine calls a card an *issue* and its kind of work a *tracker*: for example, a request
+or an incident. Each installation decides which names, fields and statuses it allows. A
+wiki is a collection of linked pages; it can be in Redmine or be a separate service.
+Having access to the board does not prove access to the wiki.
+
+This handbook includes a recipe called `project-redmine`. It explains what a project
+integration must do. **It does not install a connector or certify a real connection.**
+The technical team has to adapt it to the service and the available tools.
 
 ## W-13. Prepare Redmine for your project
 
 ### When to use it and what you need
 
-Do this before the first publication. The department chooses the destination and
-collaboration policy. An administrator provides an authorized account. The technical
-team checks the installation and available connector operations. You do not need
-to edit configuration to decide how the team should organize its work.
+Use it before sending the first plan to Redmine. The person in charge decides which team
+and project will receive the work. The administrator provides an account with the necessary
+permissions. The technical team works out how to talk to that Redmine instance. The person
+in charge does not need to write configuration files.
+
+You can ask:
 
 ```text
-We use Redmine for the portal initiative. We want one issue per task,
-without inventing account identities. Before publishing, show the
-project, tracker, available states and proposed changes.
+Our team uses Redmine. Prepare the integration for the request portal.
+I want one issue per task, without assigning people automatically. Before
+publishing, show me the project, the tracker, the statuses and the preview.
 ```
 
 ```mermaid
 flowchart TD
     A[Choose project and policy] --> B[Administrator prepares access]
     B --> C[Team adapts the operations]
-    C --> D[Verify a real read]
+    C --> D[Check a read]
     D --> E[Review a pilot change]
     E --> F[Confirm the result in Redmine]
 ```
 
-1. **Agree on task or phase issues.** Separate task issues make different owners
-   and dependencies clearer; phase issues summarize a related group. Their
-   descriptions must still retain the internal task breakdown and acceptance
-   criteria. Decide who may assign or close issues.
-2. **Set up the service access.** A connector or MCP server exposes operations
-   towards the chosen instance. The administrator checks URL, account, version
-   and permissions. Tokens stay outside documents and work requests.
-3. **Adapt the project component.** The `project-redmine` skill explains how to use
-   those operations. `.claude/integrations.json` selects its purpose, events and
-   capabilities; a separate settings file identifies the destination and policy.
-   Saving those declarations does not execute or authorize a publication.
-4. **Check actual operations and identifiers.** Resolve the real project, tracker,
-   priorities, users and states. The adapter maps create/read/comment/progress and
-   worklog functions to the available tools. Missing operations remain unsupported.
-5. **Make a bounded read.** Check that the returned name and identifier match the
-   intended project. `/doctor` diagnoses configuration; `/work-context` inventories
-   components. Finding a declaration does not establish a connected service.
-6. **Preview and authorize a pilot.** The preview explains destination, tracker,
-   content and the concrete effect. After execution, inspect its real link and
-   content. Only functions actually exercised can be described as verified.
+### What happens step by step
 
-**Participants and components:** the owner decides the workflow; the administrator
-controls access; the technical team adapts and tests the skill. `planner` and the
-coordinator continue the normal lifecycle; `research-first` can compare maintained
-connectors before adopting one. MCP operations belong to the selected session.
-No Redmine brand or mandatory new command is added to core.
+1. **You agree on how work is organized.** You choose issues per task or per phase. With
+   tasks, T-01 permissions and T-02 decision have separate issues. With phases, the issue
+   represents a group of tasks and is not finished when only one of them closes. You also
+   decide who can assign them and whether measured time will be published.
+2. **The administrator chooses the access.** It can be a connector or an MCP server: the
+   bridge that offers concrete operations to the assistant. The administrator reviews the
+   instance, version, account and permissions. The password or key is kept in that
+   environment's secure mechanism; it is never pasted into the plan or the comments. The
+   `research-first` skill can help compare maintained connectors before choosing one.
+3. **The technical team prepares the adapter.** The `project-redmine` skill contains the
+   instructions; the binding, a configuration declaration, says when to use it. `/setup`
+   helps prepare the project and `/work-context` shows the components it found. Finding the
+   declaration does not yet prove the connection.
+4. **The actual operations are checked.** The adapter maps creating an issue, reading it,
+   commenting and changing its status to existing tools. It resolves the project, tracker
+   and status identifiers from your instance. If it can only read, it stays read-only and
+   does not announce write operations.
+5. **A bounded read is tried.** The administrator checks that it returns the expected
+   project and does not show information from other projects. Insufficient permission and a
+   destination status that does not exist are tested as well.
+6. **You review a pilot change.** You see account, destination, issue and effect before
+   authorizing the publication. After it has run, you open the link and check the fields.
+   Only then can you say that the operation has been checked.
 
-The output should identify the tested destination, supported operations, limits
-and pilot link. The project keeps the binding, settings and local-to-remote map.
-A sample appears in [the complete configuration](../../examples/integrations/project.json)
-and [reference adapter](../../examples/integrations/project-redmine/SKILL.md).
-If access fails, the local lifecycle can continue while the mirror remains pending.
+### Who takes part and what you receive
 
-## W-14. Execute the portal plan and keep issues current
+The person in charge decides the policy; the administrator controls access; the technical
+team prepares and tests the skill. The agents of the cycle are not replaced by Redmine:
+`planner` keeps planning and `qa` keeps checking. The tools depend on the chosen connector,
+not on a closed list in the plugin.
 
-### Request and expected behavior
+As a result you need the tested destination, a list of supported operations and their
+limits, and the pilot's link. Technically, the binding is saved in
+`.claude/integrations.json`, non-secret preferences in
+`.claude/integration-settings/redmine.json` and the integration's own receipts in a local
+map. The technical team will find the contract in the [reference](../reference/redmine.md),
+together with a [configuration example](../../examples/integrations/project.json) and the
+[example skill](../examples/integrations/project-redmine/SKILL.md).
 
-Start with the approved plan and a verified W-13 configuration.
+If access fails, local work can continue. Do not mark an issue as created because a
+configuration exists. Ask for the account, permissions and project to be reviewed. If the
+connector does not offer an operation, it is disabled until it has been implemented and
+tested.
+
+## W-14. Run the portal and keep the issues up to date
+
+### What you ask for and what you will see
+
+Start from an approved plan and a checked W-13. You can say:
 
 ```text
-Publish the approved Redmine plan using the tested policy. Show issues
-before creating them. During execution, distinguish implementation,
-review and verification updates; do not close work with failed checks.
+Publish the approved plan in Redmine according to the agreed policy. Show me
+the issues first. During execution, add implementation, review and test
+comments; finish an issue only when it meets the conditions.
 ```
 
 ```mermaid
 flowchart TD
     A[Approved plan] --> B[Preview and authorization]
-    B --> C[Create or recover issue links]
+    B --> C[Create or recover issues]
     C --> D[Implement and comment]
-    D --> E{Review and checks satisfied?}
-    E -->|No| D
-    E -->|Yes| F[Record acceptance and final state]
+    D --> E{Review and tests passed}
+    E -- No --> D
+    E -- Yes --> F[Record acceptance and final status]
 ```
 
-1. **Plan the structure.** `planner` prepares the approved breakdown. The project
-   adapter shows title, description, tracker, project and valid assignment for each
-   issue. A phase issue explains all its underlying tasks and criteria.
-2. **Establish real links.** The adapter checks existing issues and retains confirmed
-   IDs. If an existing issue already represents T-02, it is reused. A lost response
-   calls for reconciliation, not immediate creation of another copy.
-3. **Reflect the start.** When `implementer` starts T-02, the configured event can
-   request a permitted in-progress transition. If the installation cannot perform
-   it, report the limitation rather than silently claiming a board update.
-4. **Explain implementation.** The change comment says what changed, where evidence
-   is recorded and what is still pending. Adding decision saving does not close a
-   task while review or QA remains outstanding.
-5. **Publish review and verification separately.** `adversarial-review` coordinates
-   review, with one owned event per attempt. `reviewer` supplies findings; `qa`
-   reports actual checks. An empty rejection still accepted is a confirmed gap,
-   so correction remains pending even if the first implementation comment sounded
-   confident.
-6. **Close only a verified result.** The coordinator combines criteria, review and
-   QA, then requests the configured final transition if it is supported and covered
-   by authorization. A phase closes only when all its required conditions hold.
+1. **The plan becomes issues.** `planner` delivers the approved list. The adapter shows the
+   title, description, tracker, project and assignment of each issue. A phase issue must
+   explain which tasks it contains. You review the organization before external objects are
+   created.
+2. **Creation leaves real links.** The adapter checks whether each issue already exists and
+   keeps its confirmed identifier. For example, a made-up issue `#481` could correspond to
+   T-02. That link makes it possible to continue without creating it again. A batch may be
+   completed only in part.
+3. **The work shows when it starts.** `implementer` starts T-02 and the integration requests
+   an allowed working status. If the instance does not allow the change, it reports the
+   problem. That error does not change the local status by itself.
+4. **Implementation leaves a note.** It must explain what changed, where the evidence is and
+   what is missing. It does not close the issue. In the portal: "Approval decision added;
+   review is pending, as is checking that a rejection requires a reason".
+5. **Review and tests leave separate results.** `adversarial-review` coordinates the review;
+   `reviewer` examines the criteria. `qa` runs the project's checks. If rejecting without a
+   reason still works, the note says it failed and the issue returns to the correction status
+   that Redmine allows.
+6. **Closing requires both results.** The orchestrator accepts the task when it passes review
+   and QA. The integration confirms the observed status. If the issue represents a phase, all
+   its tasks must meet their conditions before it closes.
 
-An illustrative comment, not an external publication:
+A useful comment, as a made-up example, would be:
 
 ```text
-[custom-agents · qa] T-02 · attempt 2
-Result: pending. Rejection without a reason still accepts an empty value.
-Evidence: project verification report.
-Next action: correct the change and repeat the relevant check.
+[custom-agents · qa] · T-02 · attempt 2
+Result: passed. Rejecting without a reason returns the expected error and keeps
+the request pending. The second decision does not alter a resolved request.
+Evidence: test report approved for sharing.
+Pending: acceptance of the closure by the project's flow.
 ```
 
-The connector account remains the real external author. A role signature explains
-where the update came from; it does not create an account for each assistant.
-A real person can be mentioned or assigned only through a verified identity.
+The publication is signed by the real connected account; the `qa` label explains the role
+that produced the result. It does not create a robot user or impersonate a colleague. A time
+entry needs an explicit measurement and unit: an estimate does not become hours worked by
+being added to an issue.
 
-### Verification and recovery
+### What to check and how to recover
 
-Open the real issue and compare state, comments and evidence. Time estimates,
-measured intervals and reported supervision must retain their respective sources;
-an estimate does not become a worklog of actual hours.
+Open an issue and compare task, comments, status and evidence. If a review fails, the pending
+correction must be visible. A note that says "tested" needs a verifiable result, not just
+generated text.
 
-When delivery is uncertain, consult the issue and its operation reference before
-retrying. If a confirmed effect is missing from the local map, recover the link
-rather than recreating all issues. Never assert a remote state just because the
-local ledger requested it. Failed external mirroring remains distinct from the
-verified or unverified implementation result.
+If a write times out after it has been sent, its result is **uncertain**: it may have arrived.
+The adapter looks up the issue and its operation reference before repeating. If the local map is
+lost, the links are rebuilt by checking against Redmine; the issues are not all created again. A
+comment failure and a status failure can be independent and must be told apart.
 
-## W-15. Share operating instructions in a wiki
+## W-15. Share instructions in a wiki
 
-### A separate documentation integration
-
-The team may use a Redmine wiki, a corporate wiki or another document service.
-These are provider options, not verified connections. Choose approved documents,
-a destination and a documentation integration with a tested contract.
+Use this when the team wants to read the portal guide from its wiki. You need the approved
+documents, a destination and a checked documentation integration. Having the issue integration
+is not enough.
 
 ```text
-Prepare publication of the portal operating guide in our wiki.
-Show which pages would be created or updated. Do not publish internal
-verification artifacts unless they were explicitly selected and authorized.
+Publish the portal approval guide in our wiki. Show me the pages you will
+create or update and their differences. Do not publish private screenshots
+or delete existing pages without a separate decision.
 ```
 
 ```mermaid
 flowchart TD
-    A[Choose approved documents] --> B[Read existing pages]
-    B --> C[Show structure and differences]
-    C --> D{Conflicting edits?}
-    D -->|Yes| E[Resolve with the owner]
-    D -->|No| F[Authorize and publish]
-    E --> F
-    F --> G[Confirm page and version]
+    A[Choose approved documents] --> B[Read current pages]
+    B --> C[Show tree and differences]
+    C --> D{There is an edit conflict}
+    D -- Yes --> E[Resolve it with the person in charge]
+    E --> C
+    D -- No --> F[Authorize and publish]
+    F --> G[Check page and version]
 ```
 
-1. `documenter` prepares an understandable guide. Closing a development phase may
-   produce publishable content, but it does not authorize every connector operation.
-2. The documentation skill or tool reads pages at the chosen destination. The
-   administrator has already tested its actual create, update and version behavior.
-3. The preview presents the page tree and changes. Markdown may need a provider
-   transformation. A remote edit conflicts with the local document until the team
-   resolves it; the adapter preserves ownership and local metadata.
-4. Execute the covered publication and check the actual page, title, body and
-   version. Store receipts for a bounded later update without duplication.
-5. If remote edits should return to the project, the corresponding pull operation
-   must have its own verified contract and local review. Publication does not imply
-   automatic bidirectional synchronization.
+1. `documenter` prepares an understandable guide and reviews its index. Closing a phase can
+   hand documents to the adapter; that does not authorize just any content.
+2. The project's documentation skill, for example `project-wiki`, reads the destination
+   pages. The administrator must already have verified the read, update and versioning
+   operations its tool offers.
+3. The preview shows the structure and what changes. The adapter converts the Markdown to the
+   wiki's format. If the page changed after it was read, the conflict is resolved before
+   overwriting it. A platform without conditional version control keeps that limit; an
+   indivisible update is not promised.
+4. After the applicable authorization, it is published and the actual title, link and
+   revision are checked. The receipts make a later update possible without duplicates.
+5. If you want to bring changes back into the project, that capability must be implemented and
+   checked separately. Both sides are compared, and conflicts and local metadata are kept; the
+   local copy is not silently replaced.
 
-Check the page using the team’s normal account. A locally created file is not proof
-that the wiki contains it. The [advanced Redmine reference](../reference/redmine.md)
-explains mappings, states, comments, working time and recovery requirements for
-administrators implementing another provider.
+Check the page with the account of a reader on the team. If a document is withdrawn locally,
+its page is not deleted automatically. Attachments, deletions and permission changes need
+specific decisions.
+
+The same method works for a corporate wiki, Notion or another provider. They are integration
+possibilities, not connectors that are installed because they appear in this text. The
+[Redmine reference](../reference/redmine.md) keeps the contracts and official sources for
+whoever prepares the adapter.
