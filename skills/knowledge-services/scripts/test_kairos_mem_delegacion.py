@@ -154,7 +154,7 @@ def test_sin_claves_el_cliente_de_escritura_ya_no_pide_ficheros_de_credenciales(
     assert type(cliente).__name__ == "ClienteKairosMem"
 
 
-STATUS = {"logged_in": True, "resource": "https://kairos.example.com", "project_id": PROYECTO,
+STATUS = {"logged_in": True, "resource": "http://127.0.0.1:8080", "project_id": PROYECTO,
           "scopes": ["read", "write"], "expires_at": "2099-01-01T00:00:00Z", "capture": True,
           "kind": "oauth", "permissions": ["read", "write", "publish", "validate"],
           "features": None, "checked_at": "2026-12-16T10:00:00Z"}

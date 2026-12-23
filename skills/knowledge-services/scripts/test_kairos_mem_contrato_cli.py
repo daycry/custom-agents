@@ -122,9 +122,9 @@ def test_el_doble_contesta_con_un_error_del_contrato_a_lo_que_no_tiene_preparado
 
 def test_sin_enlace_la_salud_pide_enlazar_antes_de_iniciar_sesion(kairos, doble, tmp_path):
     doble({"status": {"exit": 0, "stdout": SIN_ENLACE}})
-    salud = kairos.health(_cfg(tmp_path, base_url=f"{URL}/mcp/"))
+    salud = kairos.health(_cfg(tmp_path, base_url=f"{URL}/mcp/", allow_remote=True))
     remedio = _remedio(salud, "proyecto")
-    assert f"kairos-mem setup --url {URL} --project {PROYECTO} --yes" in remedio
+    assert f"`kairos-mem setup --url {URL} --project {PROYECTO}`" in remedio
     assert remedio.index("setup") < remedio.index("kairos-mem login")
     assert _fila(salud, "sesión") is None and salud["estado"] == "degradado"
 
@@ -132,7 +132,7 @@ def test_sin_enlace_la_salud_pide_enlazar_antes_de_iniciar_sesion(kairos, doble,
 @pytest.mark.parametrize("base_url", [None, "https://kairos.example.com/$(orden)", "https://kairos.example.com/`orden`"])
 def test_el_remedio_nunca_copia_a_la_orden_una_url_que_no_sea_literal(kairos, doble, tmp_path, base_url):
     doble({"status": {"exit": 0, "stdout": SIN_ENLACE}})
-    cfg = _cfg(tmp_path) if base_url is None else _cfg(tmp_path, base_url=base_url)
+    cfg = _cfg(tmp_path) if base_url is None else _cfg(tmp_path, base_url=base_url, allow_remote=True)
     assert f"--url <URL de Kairos> --project {PROYECTO}" in _remedio(kairos.health(cfg), "proyecto")
 
 
@@ -144,7 +144,7 @@ def test_con_enlace_y_sin_sesion_la_salud_pide_iniciar_sesion(kairos, doble, tmp
 def test_la_salud_pide_los_permisos_al_servidor(kairos, doble, tmp_path):
     registro = doble({"status": {"exit": 0, "stdout": STATUS}})
     assert kairos.health(_cfg(tmp_path))["estado"] == "sano"
-    assert [llamada["argv"][:3] for llamada in llamadas(registro)] == [["status", "--json", "--online"]]
+    assert [llamada["argv"][:3] for llamada in llamadas(registro)] == [["status", "--json", "--root"], ["status", "--json", "--online"]]
 
 
 def test_permisos_desconocidos_quedan_sin_comprobar_y_no_como_falta_de_acceso(kairos, doble, tmp_path):
@@ -174,8 +174,8 @@ def test_status_no_supera_el_plazo_del_diagnostico(kairos, doble, tmp_path, monk
     monkeypatch.setattr(kairos, "_lanzar_con_plazo", lambda orden, entrada, env, plazo: (
         plazos.append((orden, plazo)), lanzar(orden, entrada, env, 60))[1])
     kairos.health(_cfg(tmp_path, _deadline_at=kairos.time.monotonic() + 30))
-    (plazo,) = [plazo for orden, plazo in plazos if "status" in orden]
-    assert plazo <= 30
+    plazos_status = [plazo for orden, plazo in plazos if "status" in orden]
+    assert len(plazos_status) == 2 and max(plazos_status) <= 30
     plazos.clear()
     cliente = _cliente(kairos, tmp_path, _deadline_at=kairos.time.monotonic() + 3)
     cliente.status()
@@ -188,7 +188,15 @@ def test_la_captura_apagada_en_kairos_mem_no_degrada_los_hitos(kairos, doble, tm
     assert _fila(salud, "captura")["estado"] == "sano" and salud["estado"] == "sano"
 
 
-def test_un_error_de_uso_nombra_sus_causas_y_conserva_el_sobre(kairos, doble, tmp_path):
+def test_el_comodin_del_doble_solo_contesta_a_call(kairos, doble, tmp_path):
+    """Su respuesta se valida como `call`: si la usara `status` saldría una forma que el contrato no permite."""
+    doble({"*": {"exit": 0, "stdout": EJEMPLOS["call.ok"]["stdout"]}})
+    assert "result" in _cliente(kairos, tmp_path).call_tool("search", {})
+    assert _cliente(kairos, tmp_path).status()["error"] == "usage"
+
+
+def test_un_error_de_uso_nombra_sus_causas(kairos, doble, tmp_path):
+    """Que el sobre siga en la cola se prueba drenando de verdad en `test_kairos_mem_instancia_y_remedios.py`."""
     doble({"*": error_cli("usage", 64), "status": error_cli("usage", 64)})
     fallo = kairos._fallo_documental(_cliente(kairos, tmp_path).call_tool("remember", {}, write=True),
                                      "remember", escritura=True)
