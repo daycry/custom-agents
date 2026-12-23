@@ -3,7 +3,7 @@
   "edition": "2026-12-23",
   "language": "es",
   "pdf": "output/pdf/guia-resultados-calidad-custom-agents.pdf",
-  "pdf_sha256": "2a0b6a78e93a0d9f753613a43ce28822542df069d004705368cc3bdefd91d299",
+  "pdf_sha256": "d110bd902e422c23bf6ce45a7a1ae6d40836ce17f3e90ff4357fd302547e1b56",
   "source_hash_method": "sha256-utf8-lf",
   "sources": {
     "docs/guides/quality-playbook.md": "9d56f8cc5d771e4dd8b16db888ea59c8deba352076d640938477398bfc44fe0b"
@@ -14,31 +14,31 @@
       "source": "docs/guides/quality-playbook.md",
       "index": 1,
       "sha256": "29263d91cc8bf167ee249b64b30ddcd0e0548ede190431b498f398e5f9e3d63d",
-      "png_sha256": "3ea846a2cd3e36c859cf2e5cf00e61a04e6af2611fab6ffa6eb6fbb9ef1ae06a"
+      "png_sha256": "3f778069e2b7413d165df469b5df83e5b1d8a3ca3d92efab279dff85f7d5a77c"
     },
     {
       "source": "docs/guides/quality-playbook.md",
       "index": 2,
       "sha256": "2045145ee8f7e24dc8dcd3dfc466b0e8f7ca72fb49e374af9d3217c3071894a1",
-      "png_sha256": "0bbed3b988d12439b46b4919cf95655d1dc30bda055472ba925a23ed8954c808"
+      "png_sha256": "4623c537191edd6db350474b6920e0141be4f65a9a861f6cfaa76a3f863aaddc"
     },
     {
       "source": "docs/guides/quality-playbook.md",
       "index": 3,
       "sha256": "ac09b53b09df89a4958fb0a547214b1a2aa54d5204203bf109b55e601c14ab22",
-      "png_sha256": "b28b4eab6e58d7bf715ac7f9fc2d24642bd188b8a724748f73a15b41b7e66211"
+      "png_sha256": "3bab72cc69a8f6c4627ca15db0973b5240eb0372fbb2df6b8d8466c9e81e7f74"
     },
     {
       "source": "docs/guides/quality-playbook.md",
       "index": 4,
       "sha256": "c210643bfc7b09e3148d7db4cb1ecc6ee98669b7ef3ccebc3bd594e957e7846d",
-      "png_sha256": "d58c17dfe3a05660da5d8f48a54f1bf1f4ff13913b7a97bff0f1c98b4a329f3d"
+      "png_sha256": "80415d23fbfce3d2f6e022d43b7a2a8070f2e2963ca8a62bec6b420cf22cdf86"
     },
     {
       "source": "docs/guides/quality-playbook.md",
       "index": 5,
       "sha256": "bba850af863a3dc27d35c3981372bad952b3652d994bcc6f6d759162201edf4a",
-      "png_sha256": "0ecc4637c026b379d49c5911c8ddc1890f2155727218c3b7f8159e6d78387bc8"
+      "png_sha256": "23c0e06e65d410a31c3581498fa6ad97d23ced9daf2326bd8d2ce2734f02db44"
     }
   ],
   "renderer": "Chromium; offline resources; pre-rendered Mermaid PNG; final JavaScript disabled"
