@@ -129,7 +129,7 @@ RED: `agent-kits/shared/test_redact_para.py` falló con 30 failed, 23 passed: en
 
 - **Descripción**: El arnés de delegación comparaba la cola con cero entregas. Si el servidor ya había procesado un hito anterior, daba un rojo falso. Ahora exige que la cola quede como estaba y sin nada descartado.
 - **Changelog**: n/a (herramienta interna de pruebas)
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 0.5h · real —
 - **Dependencias**: —
