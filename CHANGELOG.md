@@ -11,6 +11,8 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+## [5.0.1] - 2026-12-23
+
 ### Security
 
 - Active security scans and end-to-end tests can no longer be pointed at a public server with an address that only looks local, such as `10.example.com` or `http://example.com/@localhost`. Only complete private addresses and well-formed local names are accepted, cloud metadata addresses are refused, and `http://[::1]:8080/` now works. A comma, braces, `$`, quotes or spaces anywhere in the URL are refused too, so some local URLs that used to work must now be percent-encoded (`,` as `%2C`); the message says how. Scans no longer follow redirects to other hosts.
@@ -1592,6 +1594,7 @@ Adoption of best practices from the top agent collections (reference agent colle
 
 Versions predating the introduction of this changelog: a bundle with the `nemesis`, `evaluator`, `planner`, `pdfy` and `qa` agents, and the shared `cybersecurity` and `to-pdf` skills. Packaged as a plugin + marketplace.
 
+[5.0.1]: https://github.com/daycry/custom-agents/releases/tag/v5.0.1
 [5.0.0]: https://github.com/daycry/custom-agents/releases/tag/v5.0.0
 [4.2.0]: https://github.com/daycry/custom-agents/releases/tag/v4.2.0
 [4.1.0]: https://github.com/daycry/custom-agents/releases/tag/v4.1.0

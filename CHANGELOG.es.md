@@ -11,6 +11,8 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+## [5.0.1] - 2026-12-23
+
 ### Security
 
 - Los escaneos de seguridad activos y las pruebas de extremo a extremo ya no pueden dirigirse a un servidor público con una dirección que solo parece local, como `10.example.com` o `http://example.com/@localhost`. Solo se aceptan direcciones privadas completas y nombres locales bien formados, se rechazan las direcciones de metadatos de nube y `http://[::1]:8080/` ya funciona. También se rechazan las comas, llaves, `$`, comillas y espacios en cualquier parte de la URL, así que algunas URL locales que antes valían hay que codificarlas (`,` como `%2C`); el mensaje dice cómo. Los escaneos dejan de seguir redirecciones a otros hosts.
@@ -1604,6 +1606,7 @@ Adopción de las mejores prácticas de las colecciones top de agentes (coleccion
 
 Versiones anteriores a la introducción de este changelog: bundle con los agentes `nemesis`, `evaluator`, `planner`, `pdfy` y `qa`, y las skills compartidas `cybersecurity` y `to-pdf`. Empaquetado como plugin + marketplace.
 
+[5.0.1]: https://github.com/daycry/custom-agents/releases/tag/v5.0.1
 [5.0.0]: https://github.com/daycry/custom-agents/releases/tag/v5.0.0
 [4.2.0]: https://github.com/daycry/custom-agents/releases/tag/v4.2.0
 [4.1.0]: https://github.com/daycry/custom-agents/releases/tag/v4.1.0
