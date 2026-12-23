@@ -11,6 +11,8 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+## [5.0.2] - 2026-12-23
+
 ### Security
 
 - Kairos invitation links and Google client secrets are now hidden before anything is written to the session journal or sent to a memory server. Until now they could end up there in plain text.
@@ -1604,6 +1606,7 @@ Adoption of best practices from the top agent collections (reference agent colle
 
 Versions predating the introduction of this changelog: a bundle with the `nemesis`, `evaluator`, `planner`, `pdfy` and `qa` agents, and the shared `cybersecurity` and `to-pdf` skills. Packaged as a plugin + marketplace.
 
+[5.0.2]: https://github.com/daycry/custom-agents/releases/tag/v5.0.2
 [5.0.1]: https://github.com/daycry/custom-agents/releases/tag/v5.0.1
 [5.0.0]: https://github.com/daycry/custom-agents/releases/tag/v5.0.0
 [4.2.0]: https://github.com/daycry/custom-agents/releases/tag/v4.2.0
