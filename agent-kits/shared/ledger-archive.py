@@ -38,7 +38,8 @@ E) `--fases-cerradas` (T-44, opt-in): además de (A), una fase con TODAS sus tar
    revisión FINALES (las que (A) conserva). Se archiva una sección cuando todas sus menciones
    efectivas son tareas de fases cerradas cuyas secciones citantes salen enteras (una tarea citada
    aún por una sección que se queda, p. ej. compartida con una fase abierta, conserva su historia
-   viva). Su puntero en `## Historial archivado` termina en `· veredicto final: T-NN aprobado
+   viva). Una revisión abierta («Pendiente de revisión; sin veredicto») sale solo si cada una de sus
+   tareas tiene después una sección con veredicto; si no, se queda y el informe dice el motivo. Su puntero en `## Historial archivado` termina en `· veredicto final: T-NN aprobado
    (intento N)` en la sección más reciente de cada tarea; el veredicto sale del lector único,
    nunca del campo Estado. Lo leen `veredictos_archivados` de `ledger-lint.py` (y sus copias en
    `task-brief.py`/`jira-flow.py`) SOLO si el puntero tiene el formato exacto y su SHA-256 está en
@@ -328,20 +329,53 @@ def fases_cerradas(texto):
     return cerradas, omitidas
 
 
+def _motivo_de_seccion(secs, i, efectivas, estados):
+    """Motivo por el que la sección `i` no se archiva con sus fases, o None. Una revisión abierta
+    (sin veredicto) no se puede cerrar cuando ya hay otra posterior: se da por superada si CADA
+    tarea que menciona tiene después una sección con veredicto y su decisión es `limpia`."""
+    s, e = secs[i], efectivas[i]
+    if ajenas := e - set(estados):
+        return f"cita tareas de fases que siguen abiertas: {', '.join(sorted(ajenas))}"
+    if s.get("abierta"):
+        vivas = sorted(t for t in e
+                       if not any(t in efectivas[j] and secs[j].get("veredicto")
+                                  for j in range(i + 1, len(secs)))
+                       or decision_de_archivo(secs, t)["resultado"] != "limpia")
+        if vivas:
+            return "está sin veredicto y ninguna revisión posterior la cierra para " + ", ".join(vivas)
+    if s.get("registro") is None and any(not LL.tareas_de_fila(f) and LL.gap_pendiente(f)
+                                         for f in s["filas"]):
+        return "tiene un gap pendiente sin tarea atribuible"
+    return None
+
+
+def _secciones_que_se_quedan(secs, efectivas, estados, cerradas, cand, motivos):
+    """[{fase, motivo}] de las secciones que citan alguna tarea de una fase cerrada y no salen."""
+    out = []
+    for i, e in enumerate(efectivas):
+        propias = e & set(estados)
+        if not propias or i in cand:
+            continue
+        motivo = motivos.get(i) or "comparte tarea con otra revisión que se queda"
+        fase = next(f["nombre"] for f in cerradas if any(t["id"] in propias for t in f["tareas"]))
+        out.append({"fase": fase, "motivo": f"la revisión intento {secs[i]['intento']} "
+                                            f"({', '.join(sorted(e))}) {motivo}"})
+    return out
+
+
 def archivar_fases_cerradas(texto, cerradas, omitidas):
     """(texto sin las secciones, [archivadas con `veredictos`], informe). Se archiva una sección
     cuando TODAS sus menciones efectivas son tareas de fases cerradas cuyas secciones citantes se
     archivan enteras (una tarea citada aún por una sección que se queda conserva toda su historia
-    viva). `fases_cerradas` ya comprueba los pendientes vigentes de cada tarea. Una fila manual
-    pendiente sin tarea atribuible o una revisión abierta impiden mover la sección. Cada tarea
+    viva). `fases_cerradas` ya comprueba los pendientes vigentes de cada tarea. Lo que impide mover
+    una sección (`_motivo_de_seccion`) sale en `omitidas`, con su motivo. Cada tarea
     archivada deja su veredicto final en la línea de su sección más reciente."""
     estados = {t["id"]: t["estado"] for f in cerradas for t in f["tareas"]}
     secs = bloques_revision(texto)
     efectivas = LL._menciones_efectivas(secs)
-    cand = {i for i, (s, e) in enumerate(zip(secs, efectivas))
-            if e and e <= set(estados) and not s.get("abierta")
-            and not (s.get("registro") is None
-                     and any(not LL.tareas_de_fila(f) and LL.gap_pendiente(f) for f in s["filas"]))}
+    motivos = {i: _motivo_de_seccion(secs, i, efectivas, estados)
+               for i, e in enumerate(efectivas) if e & set(estados)}
+    cand = {i for i, motivo in motivos.items() if motivo is None}
     while True:                                   # punto fijo: quitar una sección puede soltar tareas
         citantes = {t: {i for i, e in enumerate(efectivas) if t in e} for t in estados}
         tareas = {t for t, c in citantes.items() if c and c <= cand}
@@ -349,6 +383,7 @@ def archivar_fases_cerradas(texto, cerradas, omitidas):
         if nuevo == cand:
             break
         cand = nuevo
+    omitidas = omitidas + _secciones_que_se_quedan(secs, efectivas, estados, cerradas, cand, motivos)
     informe = {"archivadas": [], "omitidas": omitidas, "veredictos": {}}
     if not cand:
         return texto, [], informe
