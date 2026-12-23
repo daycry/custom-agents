@@ -13,7 +13,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ### Security
 
-- Active security scans and end-to-end tests can no longer be pointed at a public server with an address that only looks local, such as `10.example.com` or `http://example.com/@localhost`. Only complete private addresses and well-formed local names are accepted, cloud metadata addresses are refused, and `http://[::1]:8080/` now works. Scans no longer follow redirects to other hosts.
+- Active security scans and end-to-end tests can no longer be pointed at a public server with an address that only looks local, such as `10.example.com` or `http://example.com/@localhost`. Only complete private addresses and well-formed local names are accepted, cloud metadata addresses are refused, and `http://[::1]:8080/` now works. A comma, braces, `$`, quotes or spaces anywhere in the URL are refused too, so some local URLs that used to work must now be percent-encoded (`,` as `%2C`); the message says how. Scans no longer follow redirects to other hosts.
 
 ## [5.0.0] - 2026-12-23
 

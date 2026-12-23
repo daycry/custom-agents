@@ -28,13 +28,13 @@ test-plan: n/a (sin UI)   # scripts de shell y configuración, con pruebas de co
 
 ## Fase 1 — lista blanca de objetivos
 
-**Estado**: en-progreso · **Estimado**: 3h IA · **Real**: — · **Lentes**: A + B + **C** (límite de seguridad)
+**Estado**: en-revision · **Estimado**: 3h IA · **Real**: — · **Lentes**: A + B + **C** (límite de seguridad)
 
 ### T-01 — Los escáneres y las pruebas E2E solo aceptan hosts locales o privados
 
 - **Descripción**: `lib-guardrail.sh` decide por lista blanca (forma de la URL, IPv4 completa en los rangos privados, `::1` y nombres locales bien formados) y devuelve la URL reconstruida con lo comprobado, que es la que reciben las herramientas como un único argumento. Los escáneres no siguen redirecciones a otros hosts.
 - **Changelog**: Los escaneos activos y las pruebas de extremo a extremo ya no aceptan direcciones públicas que solo parecen locales y admiten `http://[::1]`; los escaneos no siguen redirecciones a otros hosts.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Dependencias**: —
@@ -63,6 +63,14 @@ RED: `tests/test_active_tools_reach_only_local_hosts.py` falló con 14 failed: 1
 - bash 3.2.57 en contenedor sin red: `lib-guardrail.sh` decide igual y sale con 3 al rechazar.
 - Pruebas afectadas en Windows, por tandas: instalador de nemesis, skills por agente, interop, nombres de pruebas y huella de contexto → `325 passed, 1 skipped`; índice del roadmap, vía rápida, racionalización, tamaño de los agentes, desacople y cobertura → `132 passed`. `tests/test_console_encoding.py` no se ejecutó completa: superó el plazo con la máquina cargada.
 - `python scripts/lint_plugin.py` → `11 agentes · 0 errores · 0 avisos`; `python scripts/export-interop.py --check` → `86 ficheros al día`.
+- **fix1** (revisión intento 1; los 6 hallazgos se comprobaron y son correctos). RED `e3fe14c` → `5 failed, 1 passed`: nombres con guion bajo rechazados, mensaje que llama no local a un rechazo por carácter y herramientas sin `NO_PROXY`. GREEN `4c5b457`.
+  1. Guion bajo admitido en cualquier posición de una etiqueta: urllib, curl, Go y los lectores de nikto, sqlmap y testssl lo tratan como un carácter más. El sufijo sigue decidiendo (`mi_app.evil.com` se rechaza).
+  2. El rechazo por carácter dice cuál es y su código (`%2C`, `%24`), y que el host no se ha evaluado. Mismo código 3.
+  3. `run-external.sh` exporta `NO_PROXY='*'` y `no_proxy='*'`. Con requests 2.34.2, urllib y un proxy de sistema simulado en loopback, la petición pasaba por el proxy y ahora va directa. Según su código, Go (httpx, nuclei) lee `*` como «ningún proxy», sqlmap ya lleva `--ignore-proxy`, y nikto y testssl solo usan un proxy si se les pide por opción.
+  4. `agents/qa.md` y `agents/nemesis.md`: un objetivo con comilla simple se rechaza sin ejecutar la orden.
+  5. Las docs de nemesis y qa y los dos CHANGELOG dicen que la coma se rechaza también en la consulta y qué URL locales hay que codificar.
+  6. `QA_BASE_URL` recibe lo que devuelve `guardrail_canonical`; una prueba ejecuta la orden de `agents/qa.md` con `npx` doblado.
+- Verificación tras el fix1, en Windows: `468 passed, 1 skipped` (pruebas del límite y suites afectadas), `lint_plugin` sin errores e interop al día.
 
 **Redirecciones por herramienta** (opciones contrastadas con el código o la ayuda de cada herramienta; en httpx y testssl, con copias que pueden no ser la versión fijada)
 

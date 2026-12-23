@@ -293,3 +293,21 @@ def test_own_scanner_never_leaves_the_checked_host(tmp_path):
         assert not {"-L", "--location", "--location-trusted"} & set(args)
         urls = [a for a in args if re.match(r"(?i)https?://", a)]
         assert urls and all(anfitrion(u) == "localhost" for u in urls), args
+
+
+@con_bash
+def test_end_to_end_runner_gets_the_rebuilt_url(tmp_path):
+    """Ejecuta la orden que `agents/qa.md` da al agente, con `npx` doblado."""
+    texto = (ROOT / "agents/qa.md").read_text(encoding="utf-8")
+    orden = re.search(r'(?s)(BASE="\$\(bash -c .*?npx playwright test \))', texto).group(1)
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (bindir / "npx").write_text('#!/usr/bin/env bash\nprintf "%s" "$QA_BASE_URL" > recibida\n', encoding="utf-8", newline="\n")
+    (bindir / "npx").chmod(0o755)
+    env = dict(os.environ, PATH=str(bindir) + os.pathsep + _NATIVE_PATH, CACHE=tmp_path.as_posix(),
+               QAKIT=COPIAS["qa"].parent.as_posix(), DIR="salida")
+    recibida = tmp_path / "recibida"
+    for objetivo, esperada in (("localhost:3000", "http://localhost:3000/"), ("http://example.com/@localhost", None)):
+        recibida.unlink(missing_ok=True)
+        subprocess.run([BASH, "-s"], input=orden.replace("<URL>", objetivo).encode("utf-8"), env=env, cwd=tmp_path, timeout=120)
+        assert (recibida.read_text(encoding="utf-8") if recibida.exists() else None) == esperada
