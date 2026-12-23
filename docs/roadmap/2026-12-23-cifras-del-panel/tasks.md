@@ -26,13 +26,13 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 ## Fase 1 — cifras ciertas en el panel, la consola y el índice
 
-**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — Las tareas canceladas y las revisiones resueltas dejan de contar como trabajo pendiente
 
 - **Descripción**: El panel exportado, el servido y la consola toman los recuentos y la fase de una sola fuente. Una tarea cancelada no cuenta como pendiente ni en el avance, un hallazgo cuenta como abierto solo si sigue abierto tras la última revisión de su tarea, y una iniciativa cerrada sale como cerrada aunque su ledger sea grande.
 - **Changelog**: El panel y la consola dejan de contar como pendientes las tareas canceladas y los hallazgos de revisión ya resueltos, y muestran como cerradas las iniciativas cerradas.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -196,4 +196,25 @@ RED: `agent-kits/shared/test_roadmap_sync.py::test_un_calculo_un_rango_o_un_text
 
 Selección (`review-lens-select`, `cffccd6..c962fac`): C no marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 4 Important, 6 Minor. Por tarea: T-01 con hallazgos, T-02 limpia, T-03 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: T-01, T-02 y T-03 (T-01, T-02, T-03)
+
+**Veredicto del plugin**: gaps (T-01)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02","T-03"],"hallazgos":[{"correccion":"fix2: un hallazgo solo se oculta si una ronda registrada, completa y posterior en el ledger cubre su tarea; propiedad con ledgers al azar","estado":"pendiente","evidencia":"agent-kits/shared/ledger-view.py:191-193,214-216","gap":"Introducido por el arreglo: un Important abierto deja de mostrarse si su tarea ya tenía una ronda anterior con número de intento mayor, porque el intento manda sobre el orden del ledger","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix2: se admite una cifra única con desglose entre paréntesis","estado":"pendiente","evidencia":"skills/roadmap-dashboard/scripts/build_dashboard.py (estimacion_unica); skills/plugin-panel/scripts/panel_data.py:106","gap":"Introducido por el arreglo: un importe único seguido de su desglose entre paréntesis se descarta como si fuera un cálculo","grado":"Minor","id":"H2","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-01","T-03"]},{"correccion":"fix2: texto al día","estado":"pendiente","evidencia":"docs/PLUGIN-PANEL.md:125,245; docs/en/PLUGIN-PANEL.md:124,246","gap":"La guía del panel describe en los dos idiomas una extracción de importes y una firma de carpetas que ya no son así","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix2: texto al día y alias sin uso retirado","estado":"pendiente","evidencia":"agent-kits/shared/README.md:31; agent-kits/shared/ledger-view.py:70","gap":"El README de shared atribuye a ledger-view la función de la puerta de cierre","grado":"Minor","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"regla documentada en CONVENTIONS: solo se rellena la fila que conserva su identidad; se rellena a mano","estado":"deuda","evidencia":"agent-kits/shared/roadmap-sync.py (_es_fila_propia)","gap":"Si el título de la spec cambia antes de la evaluación, la fila del índice conserva sus guiones","grado":"Minor","id":"H5","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]}],"id":"R2:T-01,T-02,T-03","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-01":"con-hallazgos","T-02":"limpia","T-03":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"sin rutas ni patrones sensibles"},"D":{"marcada":true,"motivo":"concatenación en bucle en roadmap-sync.py:744"},"rango":"2703777..f08bd40"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Introducido por el arreglo: un Important abierto deja de mostrarse si su tarea ya tenía una ronda anterior con número de intento mayor, porque el intento manda sobre el orden del ledger (B) | T-01 | pendiente: fix2: un hallazgo solo se oculta si una ronda registrada, completa y posterior en el ledger cubre su tarea; propiedad con ledgers al azar | agent-kits/shared/ledger-view.py:191-193,214-216 |
+| 2 | Minor | Introducido por el arreglo: un importe único seguido de su desglose entre paréntesis se descarta como si fuera un cálculo (A, B) | T-01, T-03 | pendiente: fix2: se admite una cifra única con desglose entre paréntesis | skills/roadmap-dashboard/scripts/build_dashboard.py (estimacion_unica); skills/plugin-panel/scripts/panel_data.py:106 |
+| 3 | Minor | La guía del panel describe en los dos idiomas una extracción de importes y una firma de carpetas que ya no son así (A) | T-01 | pendiente: fix2: texto al día | docs/PLUGIN-PANEL.md:125,245; docs/en/PLUGIN-PANEL.md:124,246 |
+| 4 | Minor | El README de shared atribuye a ledger-view la función de la puerta de cierre (A) | T-01 | pendiente: fix2: texto al día y alias sin uso retirado | agent-kits/shared/README.md:31; agent-kits/shared/ledger-view.py:70 |
+| 5 | Minor | Si el título de la spec cambia antes de la evaluación, la fila del índice conserva sus guiones (B) | T-03 | deuda aceptada: regla documentada en CONVENTIONS: solo se rellena la fila que conserva su identidad; se rellena a mano | agent-kits/shared/roadmap-sync.py (_es_fila_propia) |
+
+Selección (`review-lens-select`, `2703777..f08bd40`): C no marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Resultado: 0 Critical, 1 Important, 4 Minor. Por tarea: T-01 con hallazgos, T-02 limpia, T-03 limpia.
 <!-- fin del registro de revisión -->
