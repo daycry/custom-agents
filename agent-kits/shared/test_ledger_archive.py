@@ -11,7 +11,8 @@ import tempfile
 
 import pytest
 
-from test_ledger_lint import ronda_con_registro
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # también cuando otra suite carga este fichero
+from test_ledger_lint import ronda_con_registro  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "ledger-archive.py")
