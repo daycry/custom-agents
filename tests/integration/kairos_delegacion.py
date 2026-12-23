@@ -324,10 +324,10 @@ class Delegacion:
         self.salidas.append(json.dumps(drenaje, ensure_ascii=False, default=str))
         self.exigir(respuesta.get("status") == "transitorio", "no es transitorio", respuesta)
         self.exigir(self.fila(salud, "conexión")["estado"] == "degradado", "la salud no lo dice", salud)
-        # Los hitos anteriores también pueden seguir ahí: aceptados, a la espera de los trabajos del servidor.
+        # Los hitos anteriores también pueden estar: aceptados, a la espera del servidor, o ya entregados.
         cola = self.cola()
         self.exigir(antes["outbox"] and cola["outbox"] == antes["outbox"] and not cola["dead-letter"]
-                    and not cola["done"], "el sobre no sigue en la cola", [antes, cola])
+                    and cola["done"] == antes["done"], "el sobre no sigue en la cola", [antes, cola])
         with self.credencial():
             self.sin_evento(evento)
         return f"{cola['outbox']} sobres en la cola, ninguno descartado"
