@@ -95,7 +95,7 @@ Journal, evidencia, panel, exportadores y hooks usan `redactar` o `redactar_para
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: T-01
-- **Archivos**: `agent-kits/shared/redact.py`, `agent-kits/shared/test_redact_para.py`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `agent-kits/shared/redact.py`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/test_redact_local_no_deja_colas.py`, `CHANGELOG.md`, `CHANGELOG.es.md`
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_redact.py agent-kits/shared/test_redact_para.py agent-kits/shared/test_redact_propiedad.py` → verde, incluidas las `serie`.
   - `python scripts/lint_plugin.py` → sin errores.
@@ -124,6 +124,9 @@ RED: `agent-kits/shared/test_redact_para.py` falló con 30 failed, 23 passed: en
 - No tapa claves de Stripe de 16 a 23 caracteres, más cortas que las reales: el contrato pide conservarlas (`sk-live-short`, `sk-test-short`, `rk-live-short`).
 - De los casos `*-short`, `*-word-boundary` y `openai-31`, solo tapa de más `glpat-short`, `openai-31` y `openai-word-boundary`, que ya tapaba antes.
 - Las entradas del journal ya escritas no se tocan y su formato no cambia.
+
+
+RED: `agent-kits/shared/test_redact_local_no_deja_colas.py` falló con 28 failed, 11 passed (fix1): la prueba diferencial con la 5.0.1, la comparada con el envio y la de segunda pasada salen en rojo, y tambien los casos H1 a H4 de la revision · 2026-12-23.
 
 ### T-03 — La prueba de integración con el servidor caído admite hitos ya entregados
 
