@@ -26,13 +26,13 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 ## Fase 1 — cifras ciertas en el panel, la consola y el índice
 
-**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — Las tareas canceladas y las revisiones resueltas dejan de contar como trabajo pendiente
 
 - **Descripción**: El panel exportado, el servido y la consola toman los recuentos y la fase de una sola fuente. Una tarea cancelada no cuenta como pendiente ni en el avance, un hallazgo cuenta como abierto solo si sigue abierto tras la última revisión de su tarea, y una iniciativa cerrada sale como cerrada aunque su ledger sea grande.
 - **Changelog**: El panel y la consola dejan de contar como pendientes las tareas canceladas y los hallazgos de revisión ya resueltos, y muestran como cerradas las iniciativas cerradas.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -103,7 +103,7 @@ RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_el_panel_y_el_informe_c
 
 - **Descripción**: El generador del índice escribe siempre «No estimado» y «No medido» en las filas nuevas. Pasa a tomar los datos de la evaluación y del ledger, y deja un guion si no existen. Se corrige el texto dañado de una fila y los enlaces a una carpeta no publicada.
 - **Changelog**: El índice del roadmap muestra las horas y el coste estimados cuando existen, en lugar de decir siempre que no los hay.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: —
@@ -129,3 +129,29 @@ RED: `tests/test_roadmap_index.py::test_el_indice_no_tiene_caracteres_perdidos_p
 - `python agent-kits/shared/roadmap-sync.py docs/roadmap` dos veces → `0 desfase(s)` en ambas y el índice idéntico byte a byte.
 
 **Nota**: las filas que el generador había escrito con «No estimado» y «No medido» toman ya sus cifras. Las redactadas a mano conservan su texto. Los enlaces a `docs/knowledge/`, que no se publica, quedan como texto. `Archivos` incluye además el CHANGELOG en los dos idiomas.
+
+## Revisión de dos lentes — intento 1: T-01, T-02 y T-03 (T-01, T-02, T-03)
+
+**Veredicto del plugin**: gaps (T-01, T-03)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02","T-03"],"hallazgos":[{"correccion":"fix1: el progreso toma los recuentos de la misma fuente que la cartera; prueba que agota el presupuesto de lectura y compara las tres superficies","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_data.py:1539-1540,1584","gap":"El panel servido cuenta las tareas canceladas cuando resume un ledger por su cabecera. En este repositorio tres iniciativas cerradas salen al 88 %, 94 % y 27 % en el progreso y al 100 % en la cartera","grado":"Important","id":"H1","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1: el recuento que se muestra usa la última ronda registrada de cada tarea; la puerta de cierre no cambia","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_data.py:208; agent-kits/shared/ledger-lint.py:633-660","gap":"Un hallazgo cerrado sigue contando como abierto si la ronda siguiente trae hallazgos nuevos en lugar de un veredicto limpio","grado":"Important","id":"H2","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1: la celda que escribió el generador se rellena cuando hay dato; el texto redactado a mano se conserva","estado":"pendiente","evidencia":"agent-kits/shared/roadmap-sync.py:707-708","gap":"La fila del índice nace con la spec y no recibe las cifras cuando después aparece la evaluación","grado":"Important","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"fix1: las celdas se colocan por el nombre de la columna; una columna desconocida lleva un guion","estado":"pendiente","evidencia":"agent-kits/shared/roadmap-sync.py:712","gap":"La fila nueva escribe tiempo y coste por posición: con las columnas en otro orden pone horas en Coste y euros en Tiempo","grado":"Important","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"fix1: cuenta como abierto","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_data.py:213","gap":"Un hallazgo pendiente cuya tarea no existe en el ledger desaparece del recuento","grado":"Minor","id":"H5","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1: lista cerrada de formas que significan medido","estado":"pendiente","evidencia":"skills/roadmap-dashboard/scripts/build_dashboard.py:253","gap":"Cualquier texto tras el cero lo convierte en cero medido, también «0 (sin medir)»","grado":"Minor","id":"H6","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix1: la desviación usa las mismas horas que se muestran, o se omite","estado":"pendiente","evidencia":"skills/roadmap-dashboard/scripts/build_dashboard.py:662,694","gap":"La fila muestra un par de horas y calcula la desviación con otro","grado":"Minor","id":"H7","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"fix1: solo se acepta una cifra única reconocida; en otro caso, un guion","estado":"pendiente","evidencia":"agent-kits/shared/roadmap-sync.py:607-608","gap":"El importe de la fila nueva puede ser falso si la evaluación escribe un cálculo o un rango","grado":"Minor","id":"H8","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"fix1: la situación depende del ledger","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_data.py:437","gap":"Regresión: un plan completo sale como «No se pudo leer» si otro artefacto de la iniciativa no se puede abrir","grado":"Minor","id":"H9","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1: sin tareas pendientes no sale como trabajo pendiente","estado":"pendiente","evidencia":"skills/roadmap-dashboard/scripts/build_dashboard.py:511","gap":"Una iniciativa con todas sus tareas canceladas y el ledger en progreso sale en «Trabajo pendiente»","grado":"Minor","id":"H10","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R1:T-01,T-02,T-03","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"con-hallazgos","T-02":"limpia","T-03":"con-hallazgos"},"seleccion":{"C":{"marcada":false,"motivo":"sin rutas ni patrones sensibles"},"D":{"marcada":false,"motivo":"sin patrones de rendimiento"},"rango":"cffccd6..c962fac"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | El panel servido cuenta las tareas canceladas cuando resume un ledger por su cabecera. En este repositorio tres iniciativas cerradas salen al 88 %, 94 % y 27 % en el progreso y al 100 % en la cartera (A, B) | T-01 | pendiente: fix1: el progreso toma los recuentos de la misma fuente que la cartera; prueba que agota el presupuesto de lectura y compara las tres superficies | skills/plugin-panel/scripts/panel_data.py:1539-1540,1584 |
+| 2 | Important | Un hallazgo cerrado sigue contando como abierto si la ronda siguiente trae hallazgos nuevos en lugar de un veredicto limpio (A, B) | T-01 | pendiente: fix1: el recuento que se muestra usa la última ronda registrada de cada tarea; la puerta de cierre no cambia | skills/plugin-panel/scripts/panel_data.py:208; agent-kits/shared/ledger-lint.py:633-660 |
+| 3 | Important | La fila del índice nace con la spec y no recibe las cifras cuando después aparece la evaluación (A) | T-03 | pendiente: fix1: la celda que escribió el generador se rellena cuando hay dato; el texto redactado a mano se conserva | agent-kits/shared/roadmap-sync.py:707-708 |
+| 4 | Important | La fila nueva escribe tiempo y coste por posición: con las columnas en otro orden pone horas en Coste y euros en Tiempo (B) | T-03 | pendiente: fix1: las celdas se colocan por el nombre de la columna; una columna desconocida lleva un guion | agent-kits/shared/roadmap-sync.py:712 |
+| 5 | Minor | Un hallazgo pendiente cuya tarea no existe en el ledger desaparece del recuento (B) | T-01 | pendiente: fix1: cuenta como abierto | skills/plugin-panel/scripts/panel_data.py:213 |
+| 6 | Minor | Cualquier texto tras el cero lo convierte en cero medido, también «0 (sin medir)» (B) | T-02 | pendiente: fix1: lista cerrada de formas que significan medido | skills/roadmap-dashboard/scripts/build_dashboard.py:253 |
+| 7 | Minor | La fila muestra un par de horas y calcula la desviación con otro (B) | T-02 | pendiente: fix1: la desviación usa las mismas horas que se muestran, o se omite | skills/roadmap-dashboard/scripts/build_dashboard.py:662,694 |
+| 8 | Minor | El importe de la fila nueva puede ser falso si la evaluación escribe un cálculo o un rango (B) | T-03 | pendiente: fix1: solo se acepta una cifra única reconocida; en otro caso, un guion | agent-kits/shared/roadmap-sync.py:607-608 |
+| 9 | Minor | Regresión: un plan completo sale como «No se pudo leer» si otro artefacto de la iniciativa no se puede abrir (B) | T-01 | pendiente: fix1: la situación depende del ledger | skills/plugin-panel/scripts/panel_data.py:437 |
+| 10 | Minor | Una iniciativa con todas sus tareas canceladas y el ledger en progreso sale en «Trabajo pendiente» (B) | T-01 | pendiente: fix1: sin tareas pendientes no sale como trabajo pendiente | skills/roadmap-dashboard/scripts/build_dashboard.py:511 |
+
+Selección (`review-lens-select`, `cffccd6..c962fac`): C no marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 4 Important, 6 Minor. Por tarea: T-01 con hallazgos, T-02 limpia, T-03 con hallazgos.
+<!-- fin del registro de revisión -->
