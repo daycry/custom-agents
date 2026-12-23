@@ -1,0 +1,83 @@
+"""cifras-del-panel T-02: lo que nadie midió es un dato ausente, no 0 horas.
+
+La fila TOTAL de la plantilla del ledger nace como «0 / X». Un 0 de verdad se anota con su procedencia, como el resto
+de medidas («0 (medido) / 3h»). Ejecutar: python -m pytest -q tests/test_dashboard_sin_medir_no_es_cero.py
+"""
+import importlib.util
+from pathlib import Path
+import re
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _modulo(nombre, ruta):
+    spec = importlib.util.spec_from_file_location(nombre, ROOT / ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+BD = _modulo('sin_medir_dashboard', 'skills/roadmap-dashboard/scripts/build_dashboard.py')
+DATOS = _modulo('sin_medir_panel_data', 'skills/plugin-panel/scripts/panel_data.py')
+
+TABLA = ('| Fase | Completadas | Total | Progreso | Humanas (real / est.) | IA (real / est.) | Supervisión (real / est.) '
+         '| Tokens (real / est.) |\n|---|---|---|---|---|---|---|---|\n'
+         '| **TOTAL** | **1** | **1** | **100%** | **{}** | **{}** | **{}** | **{}** |\n')
+
+
+def _iniciativa(raiz, nombre, *celdas):
+    carpeta = raiz / 'docs/roadmap' / nombre
+    carpeta.mkdir(parents=True)
+    (carpeta / 'tasks.md').write_text(
+        '---\nestado: completado\n---\n\n# ' + nombre[11:] + '\n\n## Resumen de progreso\n\n' + TABLA.format(*celdas)
+        + '\n## Fase 1 — Única\n\n### T-01 — Hecha\n\n- **Estado**: completado\n', encoding='utf8')
+
+
+@pytest.mark.parametrize(('celda', 'real'), [
+    ('0 / 10h', None), ('0h / 10h', None), ('0,0 / 10h', None), ('0 / 48,96M', None), ('— / 10h', None),
+    ('0 (medido) / 10h', 0.0), ('0 h (medido) / 10h', 0.0), ('0,5 / 10h', 0.5), ('0,07 (medido, iniciativa) / 10h', 0.07),
+])
+def test_un_cero_sin_procedencia_es_la_plantilla_y_uno_anotado_es_un_dato(celda, real):
+    leido = BD.parse_progress_totals(TABLA.format(celda, celda, celda, celda))
+    assert {k: v[0] for k, v in leido.items()} == dict.fromkeys(('humanas', 'ia', 'supervision', 'tokens'), real)
+    assert all(v[1] for v in leido.values())                       # la estimación se conserva
+
+
+def _informe(raiz):
+    texto = BD.render_metrics_md(BD.scan(str(raiz / 'docs/roadmap')), 'docs/roadmap')
+    filas = {}
+    for linea in texto.splitlines():
+        celdas = [re.sub(r'\*', '', c).strip() for c in linea.strip('|').split('|')]
+        if linea.startswith('|') and len(celdas) == 5:
+            filas[celdas[0]] = celdas[1:]
+    return texto, filas
+
+
+def test_lo_que_no_se_midio_sale_sin_medida_y_fuera_de_totales_y_desviaciones(tmp_path):
+    _iniciativa(tmp_path, '2026-04-01-sin-medir', '0 / 40h', '0 / 10h', '0 / 2h', '0 / 300k')
+    _iniciativa(tmp_path, '2026-04-02-medida', '5 / 8h', '3 / 2h', '1 / 1h', '80k / 100k')
+    _, filas = _informe(tmp_path)
+    assert filas['sin-medir'] == ['— / 12h', '—', '— / 40h', '— / 300000']
+    assert filas['medida'] == ['4 / 3h', '+33%', '5 / 8h', '80000 / 100000']
+    assert filas['TOTAL'] == ['4/3h', '+33%', '5/8h', '80000/100000']
+
+
+def test_la_desviacion_solo_compara_las_categorias_medidas(tmp_path):
+    _iniciativa(tmp_path, '2026-04-01-a-medias', '0 / 40h', '3 (medido) / 2h', '0 / 10h', '— / 300k')
+    texto, filas = _informe(tmp_path)
+    assert filas['a-medias'][:2] == ['3 / 2h', '+50%'] and filas['TOTAL'][:2] == ['3/2h', '+50%']
+    assert 'sin medida' in texto                                   # el informe dice qué deja fuera
+
+
+def test_un_cero_anotado_por_una_persona_si_entra_en_la_desviacion(tmp_path):
+    _iniciativa(tmp_path, '2026-04-01-cero', '0 (medido) / 4h', '0 (medido) / 2h', '— / 1h', '— / 1k')
+    _, filas = _informe(tmp_path)
+    assert filas['cero'][:3] == ['0 / 2h', '-100%', '0 / 4h'] and filas['TOTAL'][:2] == ['0/2h', '-100%']
+
+
+def test_el_panel_dice_sin_datos_en_las_horas_que_nadie_midio(tmp_path):
+    _iniciativa(tmp_path, '2026-04-01-sin-medir', '0 / 40h', '0 / 10h', '0 / 2h', '0 / 300k')
+    fila = DATOS.cartera(tmp_path)['iniciativas'][0]
+    assert fila['horas'] == {'real': None, 'est': 12.0, 'humanas': {'real': None, 'est': 40.0}}

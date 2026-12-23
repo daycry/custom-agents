@@ -14,7 +14,7 @@ import pytest
 
 from test_panel_inicio_ui import (ASSETS, HARNESS, cartera, esperado, inventory, panel, proyecto)  # noqa: F401
 
-IDS = ('cartera-estado', 'kanban-iniciativas', 'grafico-horas', 'grafico-coste')
+IDS = ('cartera-estado', 'kanban-iniciativas', 'grafico-horas')
 ESTADOS = ('borrador', 'aprobada', 'implementada', 'obsoleta')
 
 
@@ -100,10 +100,12 @@ const t=tarjetaDe('2026-01-10-alfa').textContent;
 assert.match(t,/2026-01-10-alfa/);assert.match(t,/2026-01-10/);
 assert.match(t,/1\\/2 tareas \\(50 %\\)/);
 assert.match(t,/Horas.*real 1,90 h.*estimado 2,50 h/);
-assert.match(t,/Coste: real sin datos · estimado 1\\.300 €/);
-assert.match(t,/procedencia: 3 medidos · 0 estimados · 0 desconocidos/);
+assert.match(t,/Coste estimado del trabajo: 1\\.300 €/);
+assert.match(t,/Generar los documentos: sin coste medido · procedencia: 3 medidos · 0 estimados · 0 desconocidos/);
 const zeta=tarjetaDe('2026-01-15-zeta').textContent;
-assert.match(zeta,/Coste: real 0,40 € \\(parcial\\) · estimado 200 €/);
+assert.match(zeta,/Coste estimado del trabajo: 200 €/);
+assert.match(zeta,/Generar los documentos: 0,40 € \\(parcial\\)/);
+assert.ok(!/Coste: real|real [^·]*€/.test(zeta),'el coste de los documentos no se presenta como el real del trabajo');
 const beta=tarjetaDe('2026-01-11-beta').textContent;
 assert.match(beta,/Tareas: sin datos/);assert.match(beta,/Horas.*real sin datos.*estimado sin datos/);
 assert.ok(!/ 0 h|0 €/.test(beta),'lo ausente no se pinta como 0');
@@ -207,11 +209,11 @@ const serieDe=(i)=>creados.map(c=>c.config)[i];
 '''
 
 
-def test_dos_graficos_con_su_tabla_equivalente_y_las_iniciativas_sin_datos_solo_en_la_tabla(tmp_path, cartera):
+def test_grafico_de_horas_con_su_tabla_equivalente_y_las_iniciativas_sin_datos_solo_en_la_tabla(tmp_path, cartera):
     horas = {f['slug']: (f['horas']['real'], f['horas']['est']) for f in cartera['iniciativas']}
     _correr(tmp_path, GRAFICOS + '''
-assert.equal(creados.length,2,'un gráfico de horas y uno de coste');
-for(const id of ['grafico-horas','grafico-coste']){
+assert.equal(creados.length,1,'solo el gráfico de horas');
+for(const id of ['grafico-horas']){
   const fig=figura(id);assert.ok(fig,id);
   assert.equal(tag(fig,'canvas').length,1);assert.equal(tag(fig,'table').length,1);
   const region=walk(fig,n=>n.attrs.role==='region')[0];assert.equal(region.attrs.tabindex,'0');
@@ -234,21 +236,16 @@ assert.deepEqual(cfg.data.datasets.map(d=>d.label),['Real (h)','Estimado (h)']);
 '''.replace('HORAS', json.dumps(horas)), datos=_exportado(cartera))
 
 
-def test_grafico_de_coste_usa_el_importe_estimado_y_el_real_y_deja_fuera_a_quien_no_tiene_ninguno(tmp_path, cartera):
-    costes = {f['slug']: (f['coste']['real_eur'], f['coste']['est_eur']) for f in cartera['iniciativas']}
-    _correr(tmp_path, GRAFICOS + '''
-const C=COSTES;const cfg=serieDe(1);
-const conDatos=Object.keys(C).filter(s=>C[s][0]!==null||C[s][1]!==null);
-assert.deepEqual(cfg.data.labels,conDatos);
-assert.deepEqual(cfg.data.datasets.map(d=>d.label),['Real (€)','Estimado (€)']);
-const tabla=tablaDe('grafico-coste');
-for(const [slug,[real,est]] of Object.entries(C)){
-  const fila=tabla.find(f=>f[0]===slug);
-  assert.equal(fila[1]==='sin datos',real===null,slug);assert.equal(fila[2]==='sin datos',est===null,slug);
-  if(real!==null)assert.ok(fila[1].endsWith(' €'));
-}
-assert.ok(tabla.filter(f=>f[1]==='sin datos'&&f[2]==='sin datos').length>=1,'hay iniciativas sin ningún dato de coste');
-'''.replace('COSTES', json.dumps(costes)), datos=_exportado(cartera))
+def test_ninguna_pagina_enfrenta_el_coste_de_generar_documentos_con_el_del_trabajo(panel, inventory, cartera):
+    for slug in ('inicio', 'iniciativas'):
+        pp = panel._load_pages()
+        html = pp.render_page(slug, modo='exportado', generado='2026-10-15 10:00 UTC',
+                              cuerpo=panel.cuerpos_paginas(inventory)[slug],
+                              datos=pp.datos_de_pagina(slug, inventory, modo='exportado', cartera=cartera),
+                              scripts_omitidos=('panel-review.js',))
+        principal = re.search(r'<main\b.*</main>', html, re.S).group(0)
+        assert not re.search(r'coste', principal, re.I), slug
+        assert ('id="grafico-horas"' in principal) == (slug == 'iniciativas')
 
 
 def test_un_cero_real_es_un_dato_y_un_ausente_nunca_se_promedia(tmp_path, cartera):
@@ -265,10 +262,10 @@ assert.ok(!JSON.stringify(cfg.data.datasets).includes('NaN'));
 ''', datos=_exportado(con_cero))
 
 
-def test_sin_chartjs_los_dos_graficos_degradan_a_su_tabla(tmp_path, cartera):
+def test_sin_chartjs_el_grafico_de_horas_degrada_a_su_tabla(tmp_path, cartera):
     _correr(tmp_path, GRAFICOS + '''
 assert.equal(creados.length,0);
-for(const id of ['grafico-horas','grafico-coste']){assert.equal(tag(figura(id),'canvas').length,0);assert.equal(tag(figura(id),'table').length,1);}
+for(const id of ['grafico-horas']){assert.equal(tag(figura(id),'canvas').length,0);assert.equal(tag(figura(id),'table').length,1);}
 assert.match(figura('grafico-horas').textContent,/Chart\\.js no está disponible/);
 ''', datos=_exportado(cartera, chartjs_disponible=False))
 
@@ -276,15 +273,15 @@ assert.match(figura('grafico-horas').textContent,/Chart\\.js no está disponible
 def test_sin_datos_de_cartera_los_graficos_dicen_sin_datos_y_no_dibujan(tmp_path):
     _correr(tmp_path, GRAFICOS + '''
 assert.equal(creados.length,0);
-for(const id of ['grafico-horas','grafico-coste'])assert.match(figura(id).textContent,/Sin datos/);
+for(const id of ['grafico-horas'])assert.match(figura(id).textContent,/Sin datos/);
 ''', datos={'pagina': 'iniciativas', 'modo': 'exportado', 'chartjs_disponible': True})
 
 
 def test_los_graficos_no_se_redibujan_si_las_cifras_no_cambian_en_servido(tmp_path, cartera):
     _correr(tmp_path, GRAFICOS + '''
-await respond(DATOS);const primero=figura('grafico-horas');assert.equal(creados.length,2);
+await respond(DATOS);const primero=figura('grafico-horas');assert.equal(creados.length,1);
 fire(10000);await respond({...DATOS,observed_at:'2026-10-15T10:05:00Z'});
-assert.equal(figura('grafico-horas'),primero);assert.equal(creados.length,2);
+assert.equal(figura('grafico-horas'),primero);assert.equal(creados.length,1);
 '''.replace('DATOS', json.dumps(cartera)), datos=SERVIDO)
 
 

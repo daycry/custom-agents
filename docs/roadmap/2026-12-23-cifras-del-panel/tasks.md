@@ -67,7 +67,7 @@ RED: `tests/test_panel_cuenta_solo_el_trabajo_pendiente.py::test_la_consola_colo
 
 - **Descripción**: La fila «0 / X» de la plantilla se trata como falta de dato y no como 0 horas reales. Se retiran el bloque «Coste real frente al estimado» y el gráfico de coste, porque enfrentan el coste de generar los documentos con el coste humano de hacer el trabajo. Las horas se conservan.
 - **Changelog**: Las métricas del roadmap ya no toman por cero lo que no se ha medido, y el panel retira una comparación de coste que mezclaba dos cosas distintas.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01
@@ -81,6 +81,15 @@ RED: `tests/test_panel_cuenta_solo_el_trabajo_pendiente.py::test_la_consola_colo
 - [ ] Una iniciativa con trabajo hecho y sin horas anotadas sale sin medida, y no entra en los totales ni en las desviaciones.
 - [ ] Un 0 real anotado por una persona se distingue de la plantilla sin rellenar, o se documenta por qué no se puede.
 - [ ] Ninguna pantalla compara coste de generación con coste humano; la documentación en los dos idiomas lo refleja.
+
+
+RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_lo_que_no_se_midio_sale_sin_medida_y_fuera_de_totales_y_desviaciones` falló con AssertionError: ['0 / 12h', …] == ['— / 12h', …] · 2026-12-23.
+
+
+RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_la_desviacion_solo_compara_las_categorias_medidas` falló con AssertionError: ['3 / 12h', '-75%'] == ['3 / 2h', '+50%'] · 2026-12-23.
+
+
+RED: `tests/test_panel_iniciativas_ui.py::test_ninguna_pagina_enfrenta_el_coste_de_generar_documentos_con_el_del_trabajo` falló con AssertionError: inicio todavía trae el bloque de coste real frente al estimado · 2026-12-23.
 
 ### T-03 — El índice del roadmap muestra las horas y el coste que existen
 
