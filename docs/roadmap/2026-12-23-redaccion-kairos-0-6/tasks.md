@@ -27,7 +27,7 @@ test-plan: n/a (sin UI)   # biblioteca de redacción, con pruebas de comportamie
 
 ## Fase 1 — redacción al día con Kairos 0.6.0
 
-**Estado**: en-revision · **Estimado**: 2h IA · **Real**: — · **Lentes**: A + B + **C** (redacción de secretos)
+**Estado**: en-progreso · **Estimado**: 2h IA · **Real**: — · **Lentes**: A + B + **C** (redacción de secretos)
 
 ### T-01 — Las invitaciones de Kairos y los secretos de cliente de Google se ocultan en toda la redacción
 
@@ -91,7 +91,7 @@ Journal, evidencia, panel, exportadores y hooks usan `redactar` o `redactar_para
 
 - **Descripción**: `redactar` y `redactar_para` comparten la lista de formatos y los límites de token. La local solo se aparta en dos cosas: conserva la palabra `Bearer` y no tapa claves de Stripe más cortas que las reales.
 - **Changelog**: El journal de sesión oculta también las claves sueltas de Kairos, Stripe, Hugging Face, npm y Google, que antes solo se ocultaban al enviarlas a un servidor.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: T-01
@@ -150,3 +150,7 @@ RED: `tests/test_kairos_delegacion_arnes.py` falló con 1 failed, 3 passed al ej
 - GREEN en Windows: `tests/test_kairos_delegacion_arnes.py` → `16 passed`.
 - `tests/test_kairos_it_harness.py`: en la primera pasada falló `test_todo_encadena_las_operaciones_y_suma_las_comprobaciones_de_cada_fase`; repetida sola dos veces, pasa. La causa no está demostrada.
 - Contra Kairos 0.6.0 y kairos-mem 1.4.1 reales, con el código 5.0.1 y pausas entre comprobaciones: pasada completa, 15 correctas y esta en rojo; con el arreglo, una pasada parcial de 6 comprobaciones que la incluye, todas correctas.
+
+## Revisión de dos lentes — intento 1: dos regresiones de la redaccion local y claves de Stripe sin cubrir (3 Important, 5 Minor) (T-01, T-02, T-03)
+
+**Veredicto del plugin**: gaps (T-02)
