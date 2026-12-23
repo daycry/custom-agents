@@ -85,7 +85,7 @@ def test_copias_del_cliente_y_del_contrato_con_sha256():
 
 
 # ---- `client_pending`: el corpus marca 415 casos que Kairos aún no cumplía en su propio cliente ----------------------
-# Hay 1170 salidas conformes y 5 errores previstos.
+# Hay 1180 salidas conformes y 5 errores previstos.
 # Se comprueban aparte las 52 sobre-redacciones autorizadas y los 14 de `<private>` SIN CERRAR (bloque sin cerrar, etiqueta cortada, bloque abierto dentro de
 # un secreto...): la semántica de kairos-mem (descartar hasta el final y ocultar lo posterior) no es de este cliente, que FALLA
 # CERRADO: un `<private>` sin cerrar en la ENTRADA lanza `RedaccionInvalida("bloque_privado")` antes de redactar nada, también

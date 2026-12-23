@@ -11,6 +11,10 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Security
+
+- Los enlaces de invitación de Kairos y los secretos de cliente de Google se ocultan antes de escribir en el journal de sesión o de enviar algo a un servidor de memoria. Hasta ahora podían quedar allí en claro.
+
 ## [5.0.1] - 2026-12-23
 
 ### Security

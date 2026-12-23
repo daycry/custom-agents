@@ -27,13 +27,13 @@ test-plan: n/a (sin UI)   # biblioteca de redacción, con pruebas de comportamie
 
 ## Fase 1 — redacción al día con Kairos 0.6.0
 
-**Estado**: en-progreso · **Estimado**: 2h IA · **Real**: — · **Lentes**: A + B + **C** (redacción de secretos)
+**Estado**: en-revision · **Estimado**: 2h IA · **Real**: — · **Lentes**: A + B + **C** (redacción de secretos)
 
 ### T-01 — Las invitaciones de Kairos y los secretos de cliente de Google se ocultan en toda la redacción
 
 - **Descripción**: Se vendorizan el comprobador, su equivalente del cliente y el contrato de casos de v0.6.0. `redactar_para`, `redactar_estructura_para` y `redactar` ocultan `kinv_` con 43 o más caracteres y `GOCSPX-` con 20 o más, con los límites de token del contrato.
 - **Changelog**: Los enlaces de invitación de Kairos y los secretos de cliente de Google se ocultan antes de escribir en el journal o de enviar algo a un servidor de memoria.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -45,11 +45,48 @@ test-plan: n/a (sin UI)   # biblioteca de redacción, con pruebas de comportamie
 
 **Criterios de aceptación**
 
-- [ ] Las cuatro copias coinciden con v0.6.0 (salvo finales de línea) y su procedencia guarda commit y SHA-256.
-- [ ] Los 10 casos nuevos del contrato salen exactamente como pide `expect` en `redactar_para` y en `redactar`, incluidos los que no hay que redactar.
-- [ ] `redactar_estructura_para` oculta los dos secretos en valores y en claves.
-- [ ] Los recuentos fijados por las pruebas son los medidos y ninguna lista cerrada de excepciones crece.
+- [x] Las cuatro copias coinciden con v0.6.0 (salvo finales de línea) y su procedencia guarda commit y SHA-256.
+- [x] Los 10 casos nuevos del contrato salen exactamente como pide `expect` en `redactar_para` y en `redactar`, incluidos los que no hay que redactar.
+- [x] `redactar_estructura_para` oculta los dos secretos en valores y en claves.
+- [x] Los recuentos fijados por las pruebas son los medidos y ninguna lista cerrada de excepciones crece.
 
 
 RED: `agent-kits/shared/test_redact.py,test_redact_para.py,test_redact_propiedad.py` falló con 32 failed, 9 passed, 2347 deselected: redactar, redactar_para y redactar_estructura_para dejan pasar los dos prefijos y las copias son las de deb9f62 (1241 casos en lugar de 1251) · 2026-12-23.
 
+**Evidencia** · 2026-12-23
+
+- Estado previo: con las copias de `deb9f62`, `redactar` y `redactar_para` devuelven intactos los dos secretos. Las suites `test_redact.py`, `test_redact_para.py`, `test_redact_propiedad.py` y `test_journal_payloads_redactados.py` daban `2454 passed`.
+- RED: `32 failed, 9 passed, 2347 deselected` en Windows, con las pruebas nuevas o cambiadas.
+- GREEN, en Windows y con 6 procesos (`-m "not serie"`): las pruebas de redacción y del journal, la de seguridad transversal, la de evidencia, las de documento y episodios de Kairos, el corpus de no regresión y las copias declaradas → `4020 passed, 11 skipped, 7 failed`. Los 7 rojos son del journal y dependen del tiempo (plazo agotado, carrera de capturas y dos esperas medidas con el reloj); los mismos 7, solos y en serie → `7 passed in 39.18s`.
+- Pruebas marcadas `serie` (coste lineal) de redacción, corpus de no regresión y cifras publicadas → `59 passed`.
+- `python scripts/lint_plugin.py` → `11 agentes · 0 errores · 0 avisos`; `python scripts/export-interop.py --check` → `86 ficheros al día`; `scope-check.py` → 0 fuera de alcance.
+
+**Procedencia** (Kairos `v0.6.0`, commit `f55b4f36d7b658f3e87ec1260d977815ef0266f1`)
+
+| Origen | SHA-256 del origen | Copia |
+|---|---|---|
+| `server/memory_platform/privacy.py` | `94dd81a3…` (`c79e3c6e…` con finales LF) | `privacy-oracle-copy.py` y `redact_comprobador.py`, iguales |
+| `client/lib/privacy.mjs` | `02aaf9f8…` | `privacy-client-copy.mjs`; sigue existiendo y cambia solo la lista de prefijos |
+| `docs/contracts/redaction-cases.json` | `20773541…` | `redaction-cases-copy.json` |
+
+`.errors` se sustituye al cargar la copia, como hasta ahora; el contenido no se edita.
+
+**Recuentos medidos** con `redactar_para` sobre el contrato: 1251 casos (antes 1241) y 21 `payload_cases`; 1180 conformes (antes 1170), 5 errores previstos, 14 cierres por bloque privado y 52 sobre-redacciones. De los 415 pendientes de kairos-mem, 387, 14 y 14. Las listas cerradas de excepciones no cambian: los 10 casos nuevos salen exactos.
+
+**Listas de prefijos encontradas**
+
+| Lista | Qué se hace |
+|---|---|
+| `redact.py`, envío a un servidor (`_TOKEN_PREFIJO_RE`) | Se añaden los dos prefijos. |
+| `redact.py`, redacción local (`redactar`) | Se añaden los dos, con la misma expresión y los mismos límites que el envío. Con `\b` se escapaban tras `%23` o un `\n` escapado. |
+| `redact_comprobador.py` y copias de `fixtures/` | Se sustituyen por las de v0.6.0. |
+| `fixtures/redact-referencia-66f4c31.py` | No cambia: es la referencia histórica fijada por su SHA. |
+| `skills/cybersecurity/references/semgrep-patterns.md` | Se añade el secreto de cliente de Google, un formato público. La invitación es propia de Kairos y no va en una guía de análisis general. |
+| `skills/cybersecurity/references/agent-prompts.md` | No cambia: da ejemplos, no una lista cerrada. |
+| `tests/test_demo_record.py` y `tests/test_demo_svg.py` | No cambian: comprueban los ficheros de demostración versionados, no redactan. |
+
+Journal, evidencia, panel, exportadores y hooks usan `redactar` o `redactar_para`; no tienen listas propias. `docs/` no enumera los prefijos.
+
+**Límite declarado**
+
+- `redactar` (local) sigue sin reconocer sueltos otros formatos que el envío sí oculta: `mp_` (la clave de Kairos), `sk_live_`, `sk_test_`, `rk_live_`, `hf_`, `npm_` y `AIza`. Ya era así y queda fuera de este encargo.

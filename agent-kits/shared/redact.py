@@ -58,6 +58,10 @@ _SECRETOS_RE = (
     re.compile(r"(?i)(?P<pre>(?P<q>[\"'])(?:" + _CLAVES_SENSIBLES + r")(?P=q)\s*:\s*(?P<q2>[\"']))"
                r"(?P<sec>(?:\\.|(?!(?P=q2))[^\\])+)(?=(?P=q2))"),
 )
+# Invitación de un solo uso de Kairos y secreto de cliente de Google. Los usan las dos redacciones, `redactar` y
+# `redactar_para`, con los límites de `_limite_token`: el secreto puede ir tras `%23` o un `\n` escapado, donde `\b` no casa.
+_INVITACION_Y_GOOGLE = r"kinv_[A-Za-z0-9_-]{43,}|GOCSPX-[A-Za-z0-9_-]{20,}"
+_INVITACION_Y_GOOGLE_RE = re.compile(_INVITACION_Y_GOOGLE)
 _JWT_RACHA_RE = re.compile(r"[A-Za-z0-9_-]+")
 _JWT_INICIO_RE = re.compile(r"\beyJ")
 _JWT_COLA_RE = re.compile(r"(?:\.[A-Za-z0-9_-]{8,}){2}")
@@ -345,6 +349,8 @@ def es_clave_sensible(clave):
 def redactar(texto):
     """Sustituye los secretos evidentes por REDACTADO conservando el prefijo (`token=`, `Bearer `)."""
     texto = _redactar_pem(str(texto))
+    # Antes que los demás prefijos: su cuerpo puede contener uno (`sk-`) y quedaría a medio tapar.
+    texto = _redactar_tramos(texto, _tramos_prefijo(texto, _INVITACION_Y_GOOGLE_RE), REDACTADO)
     texto = _SECRETOS_RE[0].sub(REDACTADO, texto)
     texto = _jwt_para(texto, REDACTADO)
     for pat in _SECRETOS_RE[1:-1]:
@@ -582,7 +588,7 @@ _BEARER = re.compile(r'Bearer[ \t]+(?:eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[
 _PROVIDER = re.compile(r'(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{16,}|AIza[A-Za-z0-9_-]{30,})')
 _TOKEN_PREFIJO_RE = re.compile(
     r'(?:sk_live_[A-Za-z0-9]{24,}|sk_test_[A-Za-z0-9]{24,}|rk_live_[A-Za-z0-9]{24,}'
-    r'|glpat-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{30,}|npm_[A-Za-z0-9]{36,}|mp_[A-Za-z0-9_-]{43,})'
+    r'|glpat-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{30,}|npm_[A-Za-z0-9]{36,}|mp_[A-Za-z0-9_-]{43,}|' + _INVITACION_Y_GOOGLE + r')'
 )
 _CURL_COMMAND = re.compile(r'curl(?:\.exe)?', re.IGNORECASE | re.ASCII)
 _CURL_WRAPPERS = frozenset(('sudo', 'env'))
@@ -767,8 +773,8 @@ def _inicio_argv_curl(arguments):
     return None
 
 
-def _tramos_prefijo(text):
-    for match in _TOKEN_PREFIJO_RE.finditer(text):
+def _tramos_prefijo(text, pattern=_TOKEN_PREFIJO_RE):
+    for match in pattern.finditer(text):
         start, end = match.span()
         after = text[end] if end < len(text) else ''
         if _limite_token(text, start) and not (after.isalnum() or after in ('_', '-')):

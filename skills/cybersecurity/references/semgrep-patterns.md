@@ -155,6 +155,7 @@ Slack Token:       xox[baprs]-[A-Za-z0-9-]+
 JWT:               eyJ[A-Za-z0-9-_]+\.eyJ[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+
 Private Key:       -----BEGIN (RSA|EC|OPENSSH|PGP) PRIVATE KEY-----
 Google API Key:    AIza[A-Za-z0-9_-]{35}
+Google OAuth Client Secret: GOCSPX-[A-Za-z0-9_-]{20,}
 Twilio:            SK[a-f0-9]{32}
 SendGrid:          SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}
 ```
