@@ -334,6 +334,15 @@ def test_cada_cifra_va_a_la_columna_que_la_nombra_y_lo_desconocido_lleva_guion(t
     assert run(roadmap)[0] == 0 and snapshot(tmp_path) == antes
 
 
+def test_una_cifra_unica_con_su_desglose_entre_parentesis_llega_al_indice(tmp_path):
+    roadmap = proyecto(tmp_path)
+    iniciativa(roadmap, "2026-01-05-nueva", spec=artefacto("spec", "borrador"), evaluation=EVALUACION.format(
+        horas="90 h (75 h base + 15 h de margen)", coste="~4.540 € (3.785 € base; 4.500 € horas + ~40 € tokens)"))
+    assert run(roadmap)[0] == 0
+    celdas = _celdas_de(roadmap, "2026-01-05-nueva")
+    assert (celdas["Tiempo"], celdas["Coste"]) == ("90 h (estimado)", "~ 4.540 € (estimado)")
+
+
 @pytest.mark.parametrize(("horas", "coste"), [
     ("12-16 h", "1.200-1.600 €"), ("60 h × 2", "60 h × 50 €/h = 3.000 €"), ("5 días (40 h)", "300 € + 20 €"),
     ("entre 10 h y 20 h", "7.808 € · núcleo sin opcionales: 6.823 €"), ("40 h/semana", "50 €/h"), ("1.2.3 h", "12,34,5 €"),

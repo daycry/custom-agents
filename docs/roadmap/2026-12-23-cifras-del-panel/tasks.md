@@ -79,6 +79,12 @@ RED: `tests/test_panel_misma_cifra_o_sin_cifra.py::test_todas_las_tareas_cancela
 
 **Nota**: `Archivos` incluye además `agent-kits/shared/`, donde vive la vista del ledger.
 
+
+RED: `tests/test_panel_misma_cifra_o_sin_cifra.py::test_un_hallazgo_solo_se_oculta_si_una_ronda_completa_posterior_cubre_su_tarea` falló con fix2: AssertionError en el ledger 0 de 400: el número de intento manda sobre el orden y las tarjetas no coinciden con lo esperado · 2026-12-24.
+
+
+RED: `agent-kits/shared/test_ledger_write_transitions.py::test_un_hallazgo_escrito_despues_se_muestra_aunque_su_intento_sea_menor` falló con fix2: AssertionError: 0 == 1 con la puerta en con-hallazgos · 2026-12-24.
+
 ### T-02 — Sin medir deja de valer cero y se retira la comparación de coste
 
 - **Descripción**: La fila «0 / X» de la plantilla se trata como falta de dato y no como 0 horas reales. Se retiran el bloque «Coste real frente al estimado» y el gráfico de coste, porque enfrentan el coste de generar los documentos con el coste humano de hacer el trabajo. Las horas se conservan.
@@ -131,7 +137,7 @@ RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_el_total_es_la_fila_tot
 
 - **Descripción**: El generador del índice escribe siempre «No estimado» y «No medido» en las filas nuevas. Pasa a tomar los datos de la evaluación y del ledger, y deja un guion si no existen. Se corrige el texto dañado de una fila y los enlaces a una carpeta no publicada.
 - **Changelog**: El índice del roadmap muestra las horas y el coste estimados cuando existen, en lugar de decir siempre que no los hay.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: —
@@ -171,6 +177,9 @@ RED: `agent-kits/shared/test_roadmap_sync.py::test_un_calculo_un_rango_o_un_text
 - `pytest agent-kits/shared/test_roadmap_sync.py tests/test_roadmap_index.py` → `186 passed, 8 skipped`. `roadmap-sync.py docs/roadmap --check` → `0 desfase(s)`.
 
 **Nota**: `Archivos` incluye además `docs/CONVENTIONS.md` y su espejo, que explican la regla.
+
+
+RED: `agent-kits/shared/test_roadmap_sync.py::test_una_cifra_unica_con_su_desglose_entre_parentesis_llega_al_indice` falló con fix2: AssertionError: ('—', '—') == ('90 h (estimado)', '~ 4.540 € (estimado)') · 2026-12-24.
 
 ## Revisión de dos lentes — intento 1: T-01, T-02 y T-03 (T-01, T-02, T-03)
 

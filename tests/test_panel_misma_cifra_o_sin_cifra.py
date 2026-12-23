@@ -148,6 +148,59 @@ def test_cuenta_como_abierto_lo_que_dejo_la_ultima_ronda_registrada_de_cada_tare
     assert _abiertos(tmp_path, rondas) == (total, tarjetas)
 
 
+def _ledger_al_azar(azar):
+    """(rondas en Markdown, hechos). Cada hecho dice, sin pasar por el lector, qué dejó pendiente la sección y qué tareas
+    cubre si está registrada y completa. Los intentos se sortean: ni crecen ni son únicos, como en varios ciclos."""
+    texto, hechos, todas = '', [], ('T-01', 'T-02', 'T-03')
+    for n in range(azar.randint(2, 7)):
+        intento, clase = azar.randint(1, 4), azar.choice(('registrada', 'registrada', 'a-mano', 'sin-veredicto', 'lente-fallida'))
+        gaps = [(azar.choice((f'gap {n}-{i}', 'gap repetido')), sorted(azar.sample(todas, azar.randint(1, 2))))
+                for i in range(azar.randint(0, 2))]
+        if clase == 'a-mano':
+            gaps = [(g, azar.choice((t, ['T-99']))) for g, t in gaps] or [('a mano', ['T-01'])]
+            filas = ''.join(f'| {i} | Minor | {g} | {", ".join(t)} | pendiente | x.py:1 |\n' for i, (g, t) in enumerate(gaps, 1))
+            texto += (f'## Revisión de dos lentes — intento {intento}: a mano\n\n| # | Grado | Gap | Tarea | Corrección | Evidencia |\n'
+                      f'|---|---|---|---|---|---|\n{filas}\n')
+            hechos.append((gaps, ()))
+            continue
+        alcance = sorted(azar.sample(todas, azar.randint(1, 3)))           # los hallazgos pueden salirse de él
+        registro = {
+            'registro': 'revision', 'version': 1, 'id': f'R{intento}:{",".join(alcance)}', 'intento': intento, 'alcance': alcance,
+            'hallazgos': [{'id': f'H{i}', 'grado': 'Important', 'reclasificado_desde': None, 'origen': ['A'], 'tareas': t,
+                           'estado': 'pendiente', 'gap': g, 'correccion': 'fix', 'evidencia': 'x.py:1'}
+                          for i, (g, t) in enumerate(gaps, 1)],
+            'lentes': {'A': 'hallazgos' if gaps else 'sin-hallazgos', 'B': 'fallida' if clase == 'lente-fallida' else 'sin-hallazgos',
+                       'C': 'no-aplica', 'D': 'no-aplica'},
+            'seleccion': {'rango': 'abc1234..HEAD', **{x: {'marcada': False, 'motivo': 'nada'} for x in 'CD'}}, 'resultado': {}}
+        registro['resultado'] = {t: LINT.resultado_de_registro(registro, t) for t in alcance}
+        if clase == 'sin-veredicto' or (clase == 'lente-fallida' and not gaps):
+            veredicto = 'Pendiente de revisión; sin veredicto.'
+        else:
+            veredicto = '**Veredicto del plugin**: ' + (f'gaps ({", ".join(alcance)})' if gaps else 'limpio')
+        texto += (f'## Revisión de dos lentes — intento {intento}: ({", ".join(alcance)})\n\n{veredicto}\n\n'
+                  + LINT.render_registro(registro) + '\n')
+        hechos.append((gaps, alcance if clase == 'registrada' else ()))
+    return texto, hechos
+
+
+def test_un_hallazgo_solo_se_oculta_si_una_ronda_completa_posterior_cubre_su_tarea():
+    azar, vista, ocultos, no_crecientes = random.Random(20261224), DATOS._load_ledger_view(), 0, 0
+    for caso in range(400):
+        rondas, hechos = _ledger_al_azar(azar)
+        texto = _ledger('en-progreso', ['en-progreso'] * 3, extra=rondas)
+        secciones = LINT.secciones_revision(texto)
+        assert len(secciones) == len(hechos) and not [s for s in secciones if s.get('registro_error')], (caso, rondas)
+        intentos = [s['intento'] for s in secciones]
+        no_crecientes += intentos != sorted(set(intentos))
+        abiertos = [(gap, [t for t in tareas if not any(t in cubre for _, cubre in hechos[n + 1:])])
+                    for n, (gaps, _) in enumerate(hechos) for gap, tareas in gaps]
+        ocultos += sum(not tareas for _, tareas in abiertos)
+        tarjetas = {t['id']: [g['gap'] for g in t['gaps']] for t in vista.proyectar(texto)['tareas']}
+        assert tarjetas == {t: [gap for gap, tareas in abiertos if t in tareas] for t in ('T-01', 'T-02', 'T-03')}, (caso, rondas)
+        assert vista.hallazgos_abiertos(texto) == sum(bool(tareas) for _, tareas in abiertos), (caso, rondas)
+    assert ocultos > 100 and no_crecientes > 200                            # el sorteo ejercita de verdad la regla
+
+
 def test_la_puerta_de_cierre_sigue_exigiendo_un_veredicto_limpio():
     secciones = LINT.secciones_revision(_ledger('en-progreso', ['en-progreso'], extra=_ronda(1, 'T-01', 'gaps')
                                                 + _ronda(2, 'T-01', 'gaps', 'Otro defecto')))
@@ -158,6 +211,9 @@ def test_la_puerta_de_cierre_sigue_exigiendo_un_veredicto_limpio():
 
 @pytest.mark.parametrize('texto, eur', [
     ('7.646 €', 7646.0), ('~605 €', 605.0), ('1,300 EUR', 1300.0), ('≈ 6.118 € (antes ≈ 5.486 €)', 6118.0),
+    ('~1.340 € (1.116,60 € base; 1.320 € horas + ~20 € tokens con margen)', 1340.0),
+    ('≈ 2.729 € (referencia humana 2.640 € + tokens 89 €)', 2729.0), ('1.200 € (1.000-1.400 €)', None), ('300 € (+ 20 €)', None),
+    ('900 € (o 700 € sin opcionales)', None), ('7.808 € · núcleo sin opcionales: 6.823 €', None), ('300 € (al mes)', None),
     ('60 h × 50 €/h = 3.000 €', None), ('1.200-1.600 €', None), ('300 € + 20 €', None), ('no estimado', None),
 ])
 def test_el_panel_solo_suma_un_coste_estimado_que_es_una_cifra_unica(tmp_path, texto, eur):
