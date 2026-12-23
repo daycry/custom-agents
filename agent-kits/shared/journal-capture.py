@@ -411,7 +411,7 @@ def _sid_seguro(session_id):
 def log_path(root, session_id):
     return os.path.join(root, LOG_DIR_REL, f"{LOG_PREFIX}{_sid_seguro(session_id)}.log")
 
-RUNTIMES = ("claude", "codex", "opencode")
+RUNTIMES = frozenset({"claude", "codex", "opencode"})
 SCHEMA_ACEPTADOS = _schema_aceptados(SCHEMA_VERSION)
 
 

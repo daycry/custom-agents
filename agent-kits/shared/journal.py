@@ -645,7 +645,8 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
             if not preguntar.hay_tiempo():
                 # Los sobres recientes siguen en la cola tal cual, sin gastar un intento; los demás se guardan ya.
                 if vencidas is None:
-                    vencidas, preguntar.esperan = _cola_sin_tiempo(ob, dir_)
+                    vencidas, esperan = _cola_sin_tiempo(ob, dir_)
+                    preguntar.esperan.update(esperan)
                 if not vencidas:
                     break
                 clave = vencidas.pop(0)
@@ -728,7 +729,7 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
                     _contar_resultado_reencolar(ob, resumen, ob.reencolar_o_dead_letter(item, f"error materializando: {e}"),
                                                 clave, f"{e}; dead_letter también falló: {e2}")
         if vencidas is None and not preguntar.hay_tiempo():
-            preguntar.esperan = _cola_sin_tiempo(ob, dir_)[1]
+            preguntar.esperan.update(_cola_sin_tiempo(ob, dir_)[1])
         if con_recover:
             # gaps 65-69/79 de la revisión tramo 2: `recover` bajo el MISMO cerrojo ya tomado arriba,
             # con el presupuesto/tope que sobre tras drenar la outbox — nunca corre suelto ni sin tope.
@@ -762,7 +763,7 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
         with contextlib.suppress(Exception):
             # Los logs vencidos se purgan ANTES que los envelopes de `done/`: un log de sesion descartada que sobreviviera
             # a su envelope parecia huerfano y `recover` lo materializaria con el arbol de otra sesion (fix2 de T-09).
-            _purgar_logs(os.path.join(root, LOG_DIR_REL), resueltos=_logs_resueltos(root, dir_))
+            _purgar_logs(os.path.join(root, LOG_DIR_REL), resueltos=lambda: _logs_resueltos(root, dir_))
         with contextlib.suppress(Exception):
             ob.purgar_antiguos(dir_, "done", LOG_RETENCION_DIAS)       # gap 22/33: done/ no crece para siempre
         with contextlib.suppress(Exception):

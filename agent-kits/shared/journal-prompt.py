@@ -292,8 +292,9 @@ def _con_turnos(path):
 
 def _purgar_logs(dirpath, excepto=None, ahora=None, todos=False, resueltos=()):
     """Borra los `session-prompts-*.log`/`.lock` con más de LOG_RETENCION_DIAS (mtime), salvo `excepto`. Un log con
-    turnos solo se borra si está en `resueltos` (nombres de fichero): puede ser lo único que queda de una sesión que
-    espera su entrada, y solo `replay` sabe cuáles la tienen. Con `todos` se borran también los recientes: sin
+    turnos solo se borra si está en `resueltos` (nombres de fichero, o una función que los da, llamada solo si hace
+    falta): puede ser lo único que queda de una sesión que espera su entrada, y solo `replay` sabe cuáles la tienen.
+    `resueltos=None` no lo mira: con `sesion.captura: false` manda la retención. Con `todos` se borran también los recientes: sin
     journal (`sesion.journal: false`) nadie consume el estado de la captura y el opt-out no puede dejar en disco el
     texto de un log heredado (fix1 de T-13, CWE-359). Nunca lanza."""
     ahora = ahora or time.time()
@@ -313,9 +314,11 @@ def _purgar_logs(dirpath, excepto=None, ahora=None, todos=False, resueltos=()):
             JIO.IO.file(p)
             if todos or ahora - os.stat(p).st_mtime > LOG_RETENCION_DIAS * 86400:
                 registro = p.removesuffix(".lock")
-                if (todos or os.path.basename(registro) in resueltos or not os.path.lexists(registro)
-                        or not _con_turnos(registro)):
-                    os.remove(p)
+                if not todos and resueltos is not None and os.path.lexists(registro) and _con_turnos(registro):
+                    resueltos = resueltos() if callable(resueltos) else resueltos
+                    if os.path.basename(registro) not in resueltos:
+                        continue
+                os.remove(p)
         except (OSError, ValueError):
             pass
 
@@ -402,7 +405,7 @@ def capture(root, payload):
         _purgar_logs(d, todos=True)                     # sin journal no hay consumidor: ni estado ni texto heredado
         return None
     if _dev_sesion(root).get("captura") is False:
-        _purgar_logs(d)                                 # el journal sigue (`recover` convierte); aquí, la retención
+        _purgar_logs(d, resueltos=None)                 # el journal sigue (`recover` convierte); aquí, la retención
         return None
     JIO.directory(d, create=True)
     _asegurar_gitignore(d)
