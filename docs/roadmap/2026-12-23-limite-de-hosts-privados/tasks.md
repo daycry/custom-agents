@@ -5,7 +5,7 @@ descripcion: >
   admite `10.example.com` y `http://example.com/@localhost`, y las herramientas externas reciben el objetivo
   interpolado en una cadena de `bash -c`. Pasa a ser una lista blanca que falla cerrado, y lo comprobado es lo que
   usa cada herramienta.
-estado: en-progreso      # borrador | en-progreso | completado | cancelado
+estado: completado      # borrador | en-progreso | completado | cancelado
 creado: 2026-12-23
 actualizado: 2026-12-23
 flujo: rapido             # vía rápida de /dev-cycle: sin spec/evaluación/plan; conserva verificación + revisión de dos lentes
@@ -18,7 +18,7 @@ test-plan: n/a (sin UI)   # scripts de shell y configuración, con pruebas de co
 
 | | |
 |---|---|
-| **Estado** | en-progreso |
+| **Estado** | completado |
 | **Fecha** | 2026-12-23 |
 | **Plan** | n/a — **vía rápida** (sin spec, evaluación ni plan; ledger ligero, verificación y revisión de dos lentes) |
 
@@ -28,13 +28,14 @@ test-plan: n/a (sin UI)   # scripts de shell y configuración, con pruebas de co
 
 ## Fase 1 — lista blanca de objetivos
 
-**Estado**: en-revision · **Estimado**: 3h IA · **Real**: — · **Lentes**: A + B + **C** (límite de seguridad)
+**Estado**: completado · **Estimado**: 3h IA · **Real**: — · **Lentes**: A + B + **C** (límite de seguridad)
 
 ### T-01 — Los escáneres y las pruebas E2E solo aceptan hosts locales o privados
 
 - **Descripción**: `lib-guardrail.sh` decide por lista blanca (forma de la URL, IPv4 completa en los rangos privados, `::1` y nombres locales bien formados) y devuelve la URL reconstruida con lo comprobado, que es la que reciben las herramientas como un único argumento. Los escáneres no siguen redirecciones a otros hosts.
 - **Changelog**: Los escaneos activos y las pruebas de extremo a extremo ya no aceptan direcciones públicas que solo parecen locales y admiten `http://[::1]`; los escaneos no siguen redirecciones a otros hosts.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-23
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Dependencias**: —
@@ -126,4 +127,23 @@ RED: `tests/test_active_tools_reach_only_local_hosts.py` falló con 14 failed: 1
 
 Selección (`review-lens-select`, `origin/master...3e14239`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 3 Important, 3 Minor. Por tarea: T-01 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: H1-H6 cerrados, 0 Critical y 0 Important; 3 Minor corregidos en el fix2 y comprobados por el mismo revisor (T-01)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01"],"hallazgos":[{"correccion":"fix2 0f6d771: sale con 3, avisa y no lanza Playwright","estado":"corregido","evidencia":"agents/qa.md:84; comprobado por el revisor en 0f6d771","gap":"si qa no puede calcular la URL base, la orden sale con 0 sin avisar y un resultado antiguo podría dar verde","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix2 0f6d771: dice que es un carácter de control y da su código","estado":"corregido","evidencia":"guardrail_assert en las dos copias de lib-guardrail.sh; comprobado en 0f6d771","gap":"con un carácter de control el mensaje dice que no se admite el signo de interrogación, que sí se admite","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix2 0f6d771: solo imprime ASCII visible","estado":"corregido","evidencia":"_guardrail_visible en las dos copias de lib-guardrail.sh; comprobado en 0f6d771","gap":"el objetivo rechazado se imprime con controles que no son ASCII, como U+009B (CWE-150)","grado":"Minor","id":"H3","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R2:T-01","intento":2,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"el diff es el límite de seguridad de los escáneres"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"2a42114..0f6d771"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | si qa no puede calcular la URL base, la orden sale con 0 sin avisar y un resultado antiguo podría dar verde (B) | T-01 | corregido: fix2 0f6d771: sale con 3, avisa y no lanza Playwright | agents/qa.md:84; comprobado por el revisor en 0f6d771 |
+| 2 | Minor | con un carácter de control el mensaje dice que no se admite el signo de interrogación, que sí se admite (B) | T-01 | corregido: fix2 0f6d771: dice que es un carácter de control y da su código | guardrail_assert en las dos copias de lib-guardrail.sh; comprobado en 0f6d771 |
+| 3 | Minor | el objetivo rechazado se imprime con controles que no son ASCII, como U+009B (CWE-150) (C) | T-01 | corregido: fix2 0f6d771: solo imprime ASCII visible | _guardrail_visible en las dos copias de lib-guardrail.sh; comprobado en 0f6d771 |
+
+Selección (`review-lens-select`, `2a42114..0f6d771`): C marcada · D no marcada.
+Lentes: A sin hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-01 limpia.
 <!-- fin del registro de revisión -->
