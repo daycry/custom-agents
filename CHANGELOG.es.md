@@ -11,6 +11,10 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Fixed
+
+- La guía de migración a la 5.0.0 avisa de que `kairos-mem login` aún no funciona con ninguna versión publicada de Kairos y de que, mientras tanto, hay que seguir con las claves `mp_`.
+
 ## [5.0.1] - 2026-12-23
 
 ### Security

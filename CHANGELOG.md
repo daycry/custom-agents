@@ -11,6 +11,10 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Fixed
+
+- The 5.0.0 migration guide warns that `kairos-mem login` does not work yet with any published version of Kairos, and that you must keep using `mp_` keys until it does.
+
 ## [5.0.1] - 2026-12-23
 
 ### Security
