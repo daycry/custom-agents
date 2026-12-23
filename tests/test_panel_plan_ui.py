@@ -842,12 +842,12 @@ assert.equal(creados.length>=1,true);assert.equal(canvases('grafico-avance-fase'
 """.replace('ESPERADO', json.dumps(esperado)), datos_pagina=_exportado_con(plan_alfa))
 
 
-def test_el_avance_por_fase_suma_por_fase_y_una_tarea_sin_fase_va_a_su_fila(tmp_path, plan_alfa):
+def test_el_avance_por_fase_suma_por_fase_sin_las_canceladas_y_una_tarea_sin_fase_va_a_su_fila(tmp_path, plan_alfa):
     plan = _plan_con(plan_alfa, [_fila('T-01', 'completado', fase='Fase 1 — A'), _fila('T-02', 'borrador', fase='Fase 1 — A'),
                                  _fila('T-03', 'cancelado', fase='Fase 2 — B'), _fila('T-04', 'completado', fase='Fase 2 — B'),
                                  _fila('T-05', 'en-progreso', fase=None)])
     _correr(tmp_path, GRAF + """
-assert.deepEqual(tabla('grafico-avance-fase'),[['Fase 1 — A','1','2'],['Fase 2 — B','1','2'],['Sin fase','0','1']]);
+assert.deepEqual(tabla('grafico-avance-fase'),[['Fase 1 — A','1','2'],['Fase 2 — B','1','1'],['Sin fase','0','1']]);
 """, datos_pagina=_exportado_con(plan))
 
 

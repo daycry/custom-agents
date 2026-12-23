@@ -32,7 +32,7 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 - **Descripción**: El panel exportado, el servido y la consola toman los recuentos y la fase de una sola fuente. Una tarea cancelada no cuenta como pendiente ni en el avance, un hallazgo cuenta como abierto solo si sigue abierto tras la última revisión de su tarea, y una iniciativa cerrada sale como cerrada aunque su ledger sea grande.
 - **Changelog**: El panel y la consola dejan de contar como pendientes las tareas canceladas y los hallazgos de revisión ya resueltos, y muestran como cerradas las iniciativas cerradas.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -47,6 +47,15 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 - [ ] Un hallazgo de un intento anterior que la última revisión da por resuelto no cuenta; uno que sigue abierto sí.
 - [ ] Una iniciativa cuyo ledger supera el límite de lectura no sale como «Por preparar»: muestra su fase o dice que no se pudo leer.
 - [ ] Las tres superficies usan el mismo cálculo; una prueba falla si vuelven a divergir.
+
+
+RED: `tests/test_panel_cuenta_solo_el_trabajo_pendiente.py::test_las_canceladas_no_cuentan_como_pendientes_ni_en_el_avance` falló con AssertionError: {'total': 3, 'completadas': 2, 'pct': 67} != {'total': 2, 'completadas': 2, 'pct': 100} · 2026-12-23.
+
+
+RED: `tests/test_panel_cuenta_solo_el_trabajo_pendiente.py::test_un_hallazgo_resuelto_por_la_ultima_revision_no_cuenta_y_uno_abierto_cuenta_una_vez` falló con AssertionError: 1 == 0 · 2026-12-23.
+
+
+RED: `tests/test_panel_cuenta_solo_el_trabajo_pendiente.py::test_la_consola_coloca_cada_plan_segun_su_situacion` falló con AssertionError: el ledger grande cerrado sale en «Por preparar» y el de canceladas en «Trabajo pendiente» · 2026-12-23.
 
 ### T-02 — Sin medir deja de valer cero y se retira la comparación de coste
 
