@@ -4,7 +4,7 @@ descripcion: >
   Kairos 0.6.0 reconoce dos secretos nuevos, la invitación de un solo uso (`kinv_`) y el secreto de cliente de Google
   (`GOCSPX-`), que la redacción del plugin deja pasar al journal y a un servidor de memoria. Se traen las copias del
   comprobador y del contrato de v0.6.0 y se cubren los dos prefijos en la redacción local y en la de envío.
-estado: en-progreso     # borrador | en-progreso | completado | cancelado
+estado: completado     # borrador | en-progreso | completado | cancelado
 creado: 2026-12-23
 actualizado: 2026-12-23
 flujo: rapido             # vía rápida de /dev-cycle: sin spec/evaluación/plan; conserva verificación + revisión de dos lentes
@@ -17,7 +17,7 @@ test-plan: n/a (sin UI)   # biblioteca de redacción, con pruebas de comportamie
 
 | | |
 |---|---|
-| **Estado** | en-progreso |
+| **Estado** | completado |
 | **Fecha** | 2026-12-23 |
 | **Plan** | n/a — **vía rápida** (sin spec, evaluación ni plan; ledger ligero, verificación y revisión de dos lentes) |
 
@@ -27,13 +27,14 @@ test-plan: n/a (sin UI)   # biblioteca de redacción, con pruebas de comportamie
 
 ## Fase 1 — redacción al día con Kairos 0.6.0
 
-**Estado**: en-revision · **Estimado**: 2h IA · **Real**: — · **Lentes**: A + B + **C** (redacción de secretos)
+**Estado**: completado · **Estimado**: 2h IA · **Real**: — · **Lentes**: A + B + **C** (redacción de secretos)
 
 ### T-01 — Las invitaciones de Kairos y los secretos de cliente de Google se ocultan en toda la redacción
 
 - **Descripción**: Se vendorizan el comprobador, su equivalente del cliente y el contrato de casos de v0.6.0. `redactar_para`, `redactar_estructura_para` y `redactar` ocultan `kinv_` con 43 o más caracteres y `GOCSPX-` con 20 o más, con los límites de token del contrato.
 - **Changelog**: Los enlaces de invitación de Kairos y los secretos de cliente de Google se ocultan antes de escribir en el journal o de enviar algo a un servidor de memoria.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-23
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -91,7 +92,8 @@ Journal, evidencia, panel, exportadores y hooks usan `redactar` o `redactar_para
 
 - **Descripción**: `redactar` y `redactar_para` comparten la lista de formatos y los límites de token. Cada redacción suma lo que ocultaba la 5.0.1 y lo que ocultan las reglas nuevas, que deciden sobre el texto original. Las diferencias entre las dos se declaran más abajo.
 - **Changelog**: El journal de sesión oculta también las claves sueltas de Kairos, Stripe, Hugging Face, npm y Google, que antes solo se ocultaban al enviarlas a un servidor.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-23
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: T-01
@@ -124,10 +126,11 @@ RED: `agent-kits/shared/test_redact_para.py` falló con 30 failed, 23 passed: en
 - No tapa claves de Stripe de 16 a 23 caracteres, más cortas que las reales: el contrato pide conservarlas (`sk-live-short`, `sk-test-short`, `rk-live-short`). `rk_test_` lleva el mismo mínimo.
 - Tapa la credencial aunque entre `Bearer` y ella haya un salto de línea; el envío no.
 - No tapa `Bearer` seguido de 16 a 19 letras minúsculas («bearer responsibilities»); el envío sí.
-- Tapa un token seguido de una letra no ASCII; el envío lo deja, porque el contrato lo pide (`provider-right-boundary`, `boundary-unicode-right`).
+- Tapa las claves de Kairos y los secretos de cliente de Google seguidos de una letra no ASCII; el envío los deja, porque el contrato lo pide (`provider-right-boundary`, `boundary-unicode-right`). Los demás formatos los tapan las dos.
 - En un campo con nombre de secreto, la local aplica su propia regla de valores: puede dejar una cola que por sí sola no tiene forma de secreto y que el envío tapa por el nombre.
 - Por la misma regla puede dejar el valor **entero**, si tiene menos de 8 caracteres, si solo lleva letras (`password: correcthorsebattery`) o si va entre comillas escapadas (`password=\"S3creto99\"`); el envío lo tapa. Ya pasaba en la 5.0.1.
 - No reconoce `curl` tras un salto de línea escapado (`\ncurl -u a:clave`); el envío sí. Ya pasaba en la 5.0.1.
+- Reconoce menos nombres de campo y menos formas que el envío. Quedan a la vista en la local, y se tapan al enviar: las direcciones de base de datos con contraseña (`esquema://usuario:clave@host`), los campos `passphrase`, `credentials`, `cookie`, `private_key`, `ssh_key`, `db_pass` y `connection_string`, el argumento `--password` con un espacio, un valor en un bloque YAML (`password: |`), un nombre seguido de `%3d` y lo que va entre `<private>` y `</private>`. Ya pasaba en la 5.0.1.
 - No tiene la heurística de entropía del envío: una cadena aleatoria sin prefijo ni nombre puede quedar a la vista.
 - Una clave `sk-` de 16 a 31 caracteres tras un salto de línea escapado queda a la vista en la local, y en el envío también si no está en un campo con nombre. Taparla ocultaría rutas como `\ask-…`.
 - Las dos tapan parte de una ruta de Windows con `\ask-` y 32 o más caracteres detrás. Conservarla en la local dejaría pasar una clave `sk-` tras `\a`, que el contrato pide tapar: gana la cobertura.
@@ -169,11 +172,11 @@ RED: `agent-kits/shared/test_redact_local_no_deja_colas.py` falló con 28 failed
 - **Garantía por construcción, en la local:** `redactar` ejecuta las siete reglas de la 5.0.1 en su orden, anota qué caracteres del original ocultaban y los une con los de las reglas nuevas. Una prueba comprueba que esa secuencia da la salida exacta de la 5.0.1 en los 11.000 textos del generador (18.000 antes de reducirlo). Además repite la pasada hasta que el texto no cambia, con un tope de 8.
 - **En el envío, solo en parte:** cada pasada suma del mismo modo los tokens, DSN, asignaciones y entropía de la 5.0.1. Lo que pasa después (más pasadas, JSON y comprobador del servidor) no está garantizado por construcción, solo por prueba.
 - Las reglas nuevas buscan nombres de campo también dentro de un valor sin espacios, así que `api_key: x\npassword: y` tapa los dos. Los demás tramos no se tragan nombres: cada regla lee el texto original entero.
-- Cada racha se extiende una sola vez. Un tramo nuevo deja fuera la barra de `\"`; si la 5.0.1 ya rompía ese JSON, sigue igual.
+- Cada racha se extiende una sola vez. Un tramo nuevo deja fuera la barra de `\"`; si la 5.0.1 ya rompía ese JSON, sigue igual. _Nota de la revisión 3: queda una rotura nueva, anotada como deuda: un token como contraseña de `curl -u` o `mysql -p` al final de una cadena JSON se lleva la comilla de cierre._
 - RED: `28 failed, 48 passed`. GREEN: `70 passed` en las `serie` de redacción y journal; `3281 passed` en `test_redact*.py` y el corpus de no regresión; `523 passed, 11 skipped` en `test_journal*.py`; `536 passed, 3 skipped` en los consumidores. Ningún rojo.
 - La propiedad ya no usa exenciones en (a), (c), (d) ni (e); `_exento` queda igual y solo se aplica a (b). Tras el rojo y las pasadas de abajo se redujo de 18.000 a 11.000 textos (7.000 del generador de fix1 y 4.000 del nuevo) para que el fichero tarde unos 20 s más que antes y no 70; así da `79 passed`, y con el código de fix1 siguen en rojo (a), (d), (e) y las cuatro de coste.
 - Otras tres semillas, 72.000 textos contra la 5.0.1: 0 fallos en (a), (c) y (e); 1 en (b), por la entropía; 7 en (d). En esos mismos textos, el código de fix1 fallaba 1.039 veces en (a) y 768 en (d), y el de `1af55de` 327 en (d).
-- De los 7 casos de (d) se examinaron 5: llevan un marcador ya escrito delante del secreto o un token de Google dentro de un JSON.
+- De los 7 casos de (d) se examinaron 5: llevan un marcador ya escrito delante del secreto o un token de Google dentro de un JSON. _Nota de la revisión 3: hay más causas. El nombre de un programa pegado sin separador a una clave de AWS se tapa con ella y su contraseña queda a la vista; también algunas mezclas de comillas y escapes en las que la 5.0.1 tapaba de más._
 - La referencia fijada por SHA-256 es igual a la 5.0.1 en la local, pero anterior a ella en el envío: por eso la comparación de (d) con otras semillas se hizo con el código de `origin/master`.
 - Un generador adversario independiente, contra la 5.0.1: 0 fugas en 40.000 textos en la local y 0 en 24.000 en el envío.
 - Los 1251 casos del contrato dan la misma salida en el envío. No cambia ningún `expect` ni las listas de excepciones.
@@ -185,7 +188,8 @@ RED: `agent-kits/shared/test_redact_local_no_deja_colas.py` falló con 28 failed
 
 - **Descripción**: El arnés de delegación comparaba la cola con cero entregas. Si el servidor ya había procesado un hito anterior, daba un rojo falso. Ahora exige que la cola quede como estaba y sin nada descartado.
 - **Changelog**: n/a (herramienta interna de pruebas)
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-23
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 0.5h · real —
 - **Dependencias**: —
@@ -254,4 +258,23 @@ Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `origin/master...38f9442`): C marcada · D marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D con hallazgos. Resultado: 0 Critical, 3 Important, 6 Minor. Por tarea: T-01 limpia, T-02 con hallazgos, T-03 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: limpia, sin Critical ni Important; quedan 2 Minor como deuda (3 Minor) (T-01, T-02, T-03)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02","T-03"],"hallazgos":[{"correccion":"deuda para la siguiente versión del corpus de Kairos: el argumento no debe incluir la comilla que cierra la cadena","estado":"deuda","evidencia":"agent-kits/shared/redact.py:442","gap":"regresión en la local, sin fuga: un token como contraseña de curl -u o mysql -p al final de una cadena JSON se lleva la comilla de cierre y el JSON deja de ser válido; con una contraseña corriente la 5.0.1 ya lo rompía","grado":"Minor","id":"H1","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"deuda para la siguiente versión del corpus de Kairos; las causas quedan anotadas en la evidencia de fix2","estado":"deuda","evidencia":"agent-kits/shared/redact.py:2516-2541","gap":"resto de regresión en el envío, ya declarado como parcial: en mezclas poco habituales queda a la vista texto que la 5.0.1 tapaba, por ejemplo un programa pegado sin separador a una clave de AWS (CWE-201)","grado":"Minor","id":"H2","origen":["A","C"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"lista completada en el ledger; sin cambio de código","estado":"corregido","evidencia":"docs/roadmap/2026-12-23-redaccion-kairos-0-6/tasks.md:121-135","gap":"la lista de diferencias entre la local y el envío omitía las direcciones de base de datos con contraseña, varios nombres de campo y otras formas, y generalizaba el caso de la letra no ASCII","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-02"]}],"id":"R3:T-01,T-02,T-03","intento":3,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"limpia","T-03":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"el diff cambia el filtro de secretos"},"D":{"marcada":true,"motivo":"posible regex en bucle en redact.py"},"rango":"origin/master...b146958"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | regresión en la local, sin fuga: un token como contraseña de curl -u o mysql -p al final de una cadena JSON se lleva la comilla de cierre y el JSON deja de ser válido; con una contraseña corriente la 5.0.1 ya lo rompía (A, B) | T-02 | deuda aceptada: deuda para la siguiente versión del corpus de Kairos: el argumento no debe incluir la comilla que cierra la cadena | agent-kits/shared/redact.py:442 |
+| 2 | Minor | resto de regresión en el envío, ya declarado como parcial: en mezclas poco habituales queda a la vista texto que la 5.0.1 tapaba, por ejemplo un programa pegado sin separador a una clave de AWS (CWE-201) (A, C) | T-02 | deuda aceptada: deuda para la siguiente versión del corpus de Kairos; las causas quedan anotadas en la evidencia de fix2 | agent-kits/shared/redact.py:2516-2541 |
+| 3 | Minor | la lista de diferencias entre la local y el envío omitía las direcciones de base de datos con contraseña, varios nombres de campo y otras formas, y generalizaba el caso de la letra no ASCII (A) | T-02 | corregido: lista completada en el ledger; sin cambio de código | docs/roadmap/2026-12-23-redaccion-kairos-0-6/tasks.md:121-135 |
+
+Selección (`review-lens-select`, `origin/master...b146958`): C marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D sin hallazgos. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-01 limpia, T-02 limpia, T-03 limpia.
 <!-- fin del registro de revisión -->
