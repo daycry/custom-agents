@@ -130,9 +130,15 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
   neither as pending nor towards progress. Each initiative carries its `situacion` (`cerrada` closed,
   `activa` with pending work, `por_preparar` to be prepared, `cancelada` cancelled or `sin_datos`
   unreadable), derived from its artifacts and its task states: a closed initiative shows as closed even
-  when its ledger exceeds 256 KiB and its tasks are not counted. A review finding counts as open if it is
-  still pending after the latest review of its task, using the same reader that decides whether the task
-  can close; one that affects several tasks counts once.
+  when its ledger exceeds 256 KiB and its tasks are not counted. If the progress view
+  cannot read a whole ledger, its row carries no figures (`fuente: sin_lectura`): the summary table in
+  the header does not stand in for them.
+- **Open findings**: each task counts its latest recorded and complete review round (with a verdict and
+  its lenses run): whatever that round does not repeat is closed. Findings still pending in that round
+  and those noted afterwards remain open; a table written by hand adds findings but does not close earlier
+  ones. A finding whose task is not in the ledger counts, and one that affects several tasks counts once
+  while it is still open in any of them. This is only what is displayed: closing a task still requires a
+  clean verdict.
 - **Plan by id16**: `<id16>` is 16 hex characters from the plan inventory the server publishes;
   the browser never sends a path. A task carries actual and estimated AI hours with their source
   (`medido`/`estimado`), supervision and human hours, criteria with their checkbox, the
@@ -251,8 +257,8 @@ Memory is read only after an explicit action.
 
 Reads reject redirected or changed paths. Limits: up to 4,096 names sorted newest first
 (beyond that, the prefix the file system returns is sorted and the read is incomplete),
-128 folders walked, those that do not fit in 1 MiB by their 16 KiB header, 256 KiB per ledger,
-1 MiB cumulative, 64 initiatives, eight visible active tasks per initiative and
+128 folders walked, 256 KiB per ledger and 8 MiB cumulative (for anything beyond that only the state is
+read, from a 16 KiB header, and the row carries no figures), 64 initiatives, eight visible active tasks per initiative and
 64 KiB JSON. Incomplete reads, unreadable ledgers, unknown states and truncation
 remain partial. Text is redacted and bounded; bodies, free-form verification
 and absolute paths are excluded.

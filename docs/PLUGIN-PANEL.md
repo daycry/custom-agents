@@ -131,8 +131,14 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
   ni como pendientes ni en el avance. Cada iniciativa trae su `situacion` (`cerrada`, `activa`,
   `por_preparar`, `cancelada` o `sin_datos`), que sale de sus artefactos y de los estados de sus tareas:
   una iniciativa cerrada sale como cerrada aunque su ledger pase de 256 KiB y sus tareas no se cuenten.
-  Un hallazgo de revisión cuenta como abierto si sigue pendiente tras la última revisión de su tarea,
-  con el mismo lector que decide el cierre; el que afecta a varias tareas cuenta una vez.
+  Si el progreso no puede leer entero un ledger, su fila sale sin cifras (`fuente: sin_lectura`): la
+  tabla de resumen de la cabecera no las sustituye.
+- **Hallazgos abiertos**: de cada tarea cuenta su última ronda de revisión registrada y completa (con
+  veredicto y lentes corridas): lo que esa ronda no repite está cerrado. Siguen abiertos los pendientes de
+  esa ronda y los anotados después; una tabla escrita a mano añade hallazgos, pero no cierra los
+  anteriores. Un hallazgo cuya tarea no existe en el ledger cuenta, y el que afecta a varias tareas cuenta
+  una vez mientras siga abierto en alguna. Es solo lo que se muestra: cerrar una tarea sigue exigiendo un
+  veredicto limpio.
 - **Plan por id16**: `<id16>` son 16 hex del inventario de planes que el servidor publica;
   el navegador nunca envía una ruta. Una tarea trae horas IA reales y estimadas con su procedencia
   (`medido`/`estimado`), supervisión y humanas, criterios con su casilla, la `Verificación` y su
@@ -249,7 +255,8 @@ backends, ni escribe estados. Memoria se consulta solo por una acción explícit
 La lectura rechaza redirecciones y cambios durante el acceso. Límites: hasta 4.096
 nombres ordenados de la más nueva a la más antigua (por encima, se ordena el prefijo que
 devuelve el sistema de ficheros y la lectura queda incompleta), 128 carpetas recorridas,
-las que no caben en 1 MiB por su cabecera de 16 KiB, 256 KiB por ledger, 1 MiB acumulado, 64 iniciativas, ocho tareas visibles
+256 KiB por ledger y 8 MiB acumulados (de lo que no cabe solo se lee el estado, en una cabecera de 16 KiB, y la
+fila sale sin cifras), 64 iniciativas, ocho tareas visibles
 por iniciativa y 64 KiB JSON. Lectura incompleta, ledger ilegible, estado
 desconocido o recorte se indican como parciales. Texto redactado y acotado;
 sin cuerpos, verificaciones libres o rutas absolutas.

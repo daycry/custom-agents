@@ -129,7 +129,7 @@ def tarea(datos, ident):
 
 def test_reutiliza_los_parsers_de_ledger_lint_sin_regex_de_cabecera_propio():
     fuente = SCRIPT.read_text(encoding="utf-8")
-    for nombre in ("parse_ledger", "secciones_revision", "ultimo_intento_para", "filas_pendientes_de_tarea"):
+    for nombre in ("parse_ledger", "secciones_revision", "ultimo_intento_para", "seleccionar_seccion"):
         assert callable(getattr(lv, nombre)), nombre
         assert getattr(lv, nombre).__code__.co_filename.endswith("ledger-lint.py"), nombre   # la MISMA funcion
     assert "REVISION_HDR" not in fuente and "dos lentes" not in fuente   # ningun tercer lector de cabeceras

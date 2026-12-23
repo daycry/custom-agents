@@ -36,20 +36,22 @@ def _iniciativa(raiz, nombre, *celdas):
 
 
 @pytest.mark.parametrize(('celda', 'real'), [
-    ('0 / 10h', None), ('0h / 10h', None), ('0,0 / 10h', None), ('0 / 48,96M', None), ('— / 10h', None),
+    ('0 / 10h', None), ('0h / 10h', None), ('0,0 / 10h', None), ('0 / 48,96', None), ('— / 10h', None),
     ('0 (sin medir) / 10h', None), ('0 (pendiente) / 10h', None), ('0min / 10h', None), ('0 (no medido) / 10h', None),
     ('0 (estimado) / 10h', None), ('3-5 / 10h', None), ('2 + 1 / 10h', None), ('4 h aprox. / 10h', None),
     ('0 (medido) / 10h', 0.0), ('0 h (medido) / 10h', 0.0), ('0,5 / 10h', 0.5), ('~3h (estimado) / 10h', 3.0), ('0,07 (medido, iniciativa) / 10h', 0.07),
 ])
 def test_un_cero_sin_procedencia_es_la_plantilla_y_uno_anotado_es_un_dato(celda, real):
-    leido = BD.parse_progress_totals(TABLA.format(celda, celda, celda, celda))
-    assert {k: v[0] for k, v in leido.items()} == dict.fromkeys(('humanas', 'ia', 'supervision', 'tokens'), real)
+    leido = BD.parse_progress_totals(TABLA.format(celda, celda, celda, '— / 1k'))
+    assert {k: v[0] for k, v in leido.items()} == dict(dict.fromkeys(('humanas', 'ia', 'supervision'), real), tokens=None)
     assert all(v[1] for v in leido.values())                       # la estimación se conserva
 
 
 @pytest.mark.parametrize(('celda', 'tokens'), [
     ('80k / 1.248.000', (80000.0, 1248000.0)), ('2.073k / 4M', (2073000.0, 4000000.0)), ('1,5M / 70k', (1500000.0, 70000.0)),
     ('0 / 24.7M in + 2470k out', (None, None)), ('~81M+ / 545k', (None, 545000.0)),
+    ('0,70 / 32,01 M', (None, 32010000.0)), ('5h / 545k', (None, 545000.0)),
+    ('0 / 48,96M', (None, 48960000.0)), ('0k (medido) / 1k', (0.0, 1000.0)),
 ])
 def test_los_tokens_solo_se_leen_si_son_una_cifra_unica(celda, tokens):
     assert BD.parse_progress_totals(TABLA.format('0 / 1h', '0 / 1h', '0 / 1h', celda))['tokens'] == tokens
@@ -57,7 +59,8 @@ def test_los_tokens_solo_se_leen_si_son_una_cifra_unica(celda, tokens):
 
 def test_el_total_es_la_fila_total_del_resumen_y_no_otra_que_la_mencione():
     texto = TABLA.format('0 / 47h', '1,30 (est.) / 4h', '0 / 1h', '0 / 1k') + (
-        '\n| 3 | Important | el **total** no cuadra | 3 días | 7 |\n')
+        '\n| 3 | Important | el **total** no cuadra | 3 días | 7 |\n'
+        '| 4 | Minor | Resumen de progreso: humanas e IA de la Fase 3 | tokens |\n| **Total** | 9 | 9 | 9 |\n')
     assert BD.parse_progress_totals(texto)['ia'] == (1.3, 4.0)
 
 

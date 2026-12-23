@@ -45,7 +45,7 @@ def test_projection_reuses_canonical_counts_and_content_identity(service, tmp_pa
     body = json.dumps(result)
     assert str(path) not in body and '### T-01' not in body
     assert set(row) == {'id', 'title', 'estado', 'total', 'completadas', 'pct',
-                       'fase', 'en_progreso', 'source_sha256', 'fuente'}
+                       'fase', 'en_progreso', 'source_sha256', 'fuente', 'situacion'}
     assert row['fuente'] == 'ledger'
 
 
@@ -97,11 +97,13 @@ def test_projection_total_read_budget_is_enforced(service, tmp_path, monkeypatch
                                     'names': [f'2026-10-{n % 28 + 1:02}-item{n:03}' for n in range(128)]}, read_text=read)
     monkeypatch.setattr(service.D, '_load_shared', lambda name: reader if name == 'local-read.py' else real(name))
     result = service.D.progress_snapshot(tmp_path)
-    # H-18: 1 MiB of whole ledgers (the newest four here), then only bounded headers of the rest,
-    # within their own budget; the total never exceeds 1 MiB + 128 headers.
-    full, heads = calls[:4], calls[4:]
-    assert sum(full) <= 1024 * 1024 and all(limit == service.D.HEAD_BYTES for limit in heads)
-    assert sum(calls) <= 1024 * 1024 + 128 * service.D.HEAD_BYTES
+    # H-18: the budget of whole ledgers (the same as the portfolio), newest first, then only bounded headers of the
+    # rest, within their own budget; the total never exceeds the budget + 128 headers.
+    budget = service.D.MAX_READ_BYTES
+    assert budget == service.D.MAX_LEDGER_BYTES
+    full = budget // service.D.MAX_FILE_BYTES
+    assert sum(calls[:full]) <= budget and all(limit == service.D.HEAD_BYTES for limit in calls[full:])
+    assert sum(calls) <= budget + 128 * service.D.HEAD_BYTES
     assert len(result['initiatives']) == 64 and {'status': 'row_budget'} in result['issues']
 
 

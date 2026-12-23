@@ -234,29 +234,53 @@ def table_value_any(text, keys, prefixes=()):
     return None
 
 
-def _num(cell):
-    """De una celda 'real / est' (p. ej. '34 / 40h', '380k / 420k', '—') → (real, est)."""
-    parts = cell.split("/")
-
-    def one(p):
-        m = re.search(r"([\d]+(?:[.,]\d+)?)\s*([kKmM]?)", p.strip())
-        if not m:
-            return None
-        v = float(m.group(1).replace(",", "."))
-        s = m.group(2).lower()
-        return v * 1000 if s == "k" else v * 1000000 if s == "m" else v
-    return (one(parts[0]), one(parts[1])) if len(parts) >= 2 else (None, None)
+# LISTA CERRADA de lo que cuenta como cifra: un número con su unidad y, si acaso, su procedencia. Un cálculo, un rango,
+# un texto o una unidad desconocida no dan cifra: es mejor un guion que un número falso.
+_MEDIDA = re.compile(r"[~≈]?\s*([1-9]\d{0,2}(?:[.,]\d{3}){2,}|\d+(?:[.,]\d+)?)\s*(h|k|m|tok(?:ens)?)?"
+                     r"(?:\s*\((medido|estimado|est\.?)(,[^()\d]*)?\))?", re.I)
+_GRUPO_DE_MILES = re.compile(r"[1-9]\d{0,2}[.,]\d{3}")
 
 
-# «0 / 40h»: el 0 con el que nace la plantilla del ledger, con o sin unidad. Un 0 medido lleva su procedencia, como
-# cualquier otra medida del ledger («0 (medido) / 3h»), y entonces sí es un dato.
-_CERO_DE_PLANTILLA = re.compile(r"~?\s*0+(?:[.,]0+)?\s*(?:h|k|m|tok(?:ens)?)?", re.I)
+def _medida(texto, tokens=False):
+    """(valor, ¿dice exactamente «(medido)»?) de una mitad «real» o «est.» de la fila TOTAL; None si no es una cifra."""
+    m = _MEDIDA.fullmatch(texto.strip())
+    if not m:
+        return None
+    numero, unidad = m.group(1), (m.group(2) or "").lower()
+    if (unidad == "h") if tokens else unidad not in ("", "h"):
+        return None                   # horas en la columna de tokens, o al revés
+    # Los tokens son enteros: «2.073k» son miles de miles. En horas, un solo grupo de tres cifras son decimales.
+    miles = len(re.findall(r"[.,]", numero)) > 1 or (tokens and unidad != "m" and _GRUPO_DE_MILES.fullmatch(numero))
+    valor = float(re.sub(r"[.,]", "", numero) if miles else numero.replace(",", "."))
+    if tokens and unidad not in ("k", "m") and valor % 1:
+        return None                   # «0,70 / 32 M»: no hay medio token y la unidad no se adivina
+    return round(valor * {"k": 1000, "m": 1000000}.get(unidad, 1), 6), (m.group(3) or "").lower() == "medido" and not m.group(4)
 
 
-def _real_est(cell):
-    """`_num` de una celda del TOTAL del ledger; un real sin medir es None, nunca 0."""
-    real, est = _num(cell)
-    return (None if _CERO_DE_PLANTILLA.fullmatch(cell.split("/")[0].strip()) else real), est
+def _real_est(cell, tokens=False):
+    """(real, est) de una celda «real / est.» del TOTAL del ledger. El 0 real con el que nace la plantilla («0 / 40h»)
+    no es una medida: solo cuenta escrito «0 (medido) / 40h»."""
+    partes = cell.split("/", 1)
+    if len(partes) < 2:
+        return None, None
+    real, est = (_medida(p, tokens) for p in partes)
+    return (real[0] if real and (real[0] or real[1]) else None), (est[0] if est else None)
+
+
+_IMPORTE = r"(?:\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)"
+_UNIDAD_ESTIMADA = {"h": r"h(?:oras)?(?:\s+humanas)?", "eur": r"(?:€|EUR\b|euros\b)"}
+
+
+def estimacion_unica(texto, unidad):
+    """(«~»/«≈» o «», número tal como está escrito) de una estimación de `evaluation.md` que es UNA cifra; None si no.
+
+    Lista cerrada: la cifra con su unidad («h» o «eur») y, si acaso, su base («(120 h base +20 %)») o su valor anterior
+    («(antes 104,4 h)», «— antes 48h»). Un cálculo, un rango, dos alternativas o un texto no dan cifra."""
+    cantidad = rf"[~≈]?\s*{_IMPORTE}\s*{_UNIDAD_ESTIMADA[unidad]}"
+    m = re.fullmatch(rf"([~≈]?)\s*({_IMPORTE})\s*{_UNIDAD_ESTIMADA[unidad]}"
+                     rf"(?:\s*\((?:{cantidad}\s+base(?:\s*\+\s*\d+\s*%)?(?:;\s*antes\s+{cantidad})?|antes\s+{cantidad})\))?"
+                     rf"(?:\s*—\s*antes\s+{cantidad})?", (texto or "").strip(), re.I)
+    return (m.group(1), m.group(2)) if m else None
 
 
 def parse_progress_totals(text):
@@ -266,10 +290,11 @@ def parse_progress_totals(text):
         if "|" not in ln:
             continue
         low = ln.lower()
-        if "progreso" in low and "fase" in low:
+        if "progreso" in low and re.match(r"\s*\|[\s*`]*fase[\s*`]*\|", low):
             header = ln
-        elif re.search(r"\btotal\b", low) and "**" in ln and header:
+        elif header and re.match(r"\s*\|[\s*`]*total\b", low) and "**" in ln:
             total = ln
+            break                     # la del resumen: ninguna tabla posterior del ledger la sustituye
     if not header or not total:
         return None
     hc = [c.strip() for c in header.strip().strip("|").split("|")]
@@ -287,7 +312,7 @@ def parse_progress_totals(text):
         elif "supervis" in hl:
             res["supervision"] = _real_est(cell)
         elif "token" in hl:
-            res["tokens"] = _real_est(cell)
+            res["tokens"] = _real_est(cell, tokens=True)
     return res or None
 
 
@@ -488,6 +513,8 @@ def _scan_fase(rec):
     ledger, t = _norm_estado(rec.get("ledger_estado")), rec.get("tareas")
     if "cancelado" in (ev, ledger) or spec == "obsoleta":
         return "cancelada"
+    if t and not t["total"] and rec.get("_derivable") and ledger != "completado":
+        return "cancelada"            # tiene tareas y todas están canceladas: no queda nada por hacer
     if t and t["total"]:
         if not t["abiertas"]:
             return "completada"
@@ -660,14 +687,14 @@ def _fmt(x):
 
 
 def agregar(pares):
-    """((real, est) que se muestran, (real, est) comparables o None) de unas categorías `(real, est)`.
+    """(real, est) de unas categorías `(real, est)`, siempre comparables entre sí.
 
-    Con alguna categoría medida solo cuentan las medidas; sin ninguna, real None y toda la estimación. Comparable =
-    medida Y estimada: lo único que entra en desviaciones y totales."""
+    Con alguna categoría medida solo cuentan las medidas, y sin estimación de alguna de ellas no hay `est`; sin ninguna
+    medida, real None y toda la estimación. Es lo que se muestra y también lo que entra en desviaciones y totales."""
     medidas = [p for p in pares if p[0] is not None]
-    real, est = (_suma_presentes(p[i] for p in (medidas or pares)) for i in (0, 1))
-    comparables = [p for p in medidas if p[1] is not None]
-    return (real, est), (tuple(sum(p[i] for p in comparables) for i in (0, 1)) if comparables else None)
+    if any(p[1] is None for p in medidas):
+        return sum(p[0] for p in medidas), None
+    return tuple(_suma_presentes(p[i] for p in (medidas or pares)) for i in (0, 1))
 
 
 def _suma_presentes(valores):
@@ -676,7 +703,7 @@ def _suma_presentes(valores):
 
 
 def _desviacion(par):
-    return f"{(par[0] - par[1]) / par[1] * 100:+.0f}%" if par and par[1] else "—"
+    return f"{(par[0] - par[1]) / par[1] * 100:+.0f}%" if par and par[0] is not None and par[1] else "—"
 
 
 def _metrics_filas(inits):
@@ -691,10 +718,10 @@ def _metrics_filas(inits):
         su = p.get("supervision") or (None, None)
         hu = p.get("humanas") or (None, None)
         tk = p.get("tokens") or (None, None)
-        (pr, pe), produccion = agregar([ia, su])
+        pr, pe = produccion = agregar([ia, su])
         sin_medida += pr is None
-        for clave, par in (("p", produccion), ("h", agregar([hu])[1]), ("t", agregar([tk])[1])):
-            if par:
+        for clave, par in (("p", produccion), ("h", hu), ("t", tk)):
+            if None not in par:
                 tot[clave] = tuple(a + b for a, b in zip(tot[clave] or (0, 0), par))
         rows.append("| {t} | {pr} / {pe}h | {d} | {hr} / {he}h | {tr} / {te} |".format(
             t=md_cell(r["titulo"]), pr=_fmt(pr), pe=_fmt(pe),
