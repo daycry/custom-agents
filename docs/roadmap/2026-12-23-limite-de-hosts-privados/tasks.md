@@ -28,13 +28,13 @@ test-plan: n/a (sin UI)   # scripts de shell y configuración, con pruebas de co
 
 ## Fase 1 — lista blanca de objetivos
 
-**Estado**: en-revision · **Estimado**: 3h IA · **Real**: — · **Lentes**: A + B + **C** (límite de seguridad)
+**Estado**: en-progreso · **Estimado**: 3h IA · **Real**: — · **Lentes**: A + B + **C** (límite de seguridad)
 
 ### T-01 — Los escáneres y las pruebas E2E solo aceptan hosts locales o privados
 
 - **Descripción**: `lib-guardrail.sh` decide por lista blanca (forma de la URL, IPv4 completa en los rangos privados, `::1` y nombres locales bien formados) y devuelve la URL reconstruida con lo comprobado, que es la que reciben las herramientas como un único argumento. Los escáneres no siguen redirecciones a otros hosts.
 - **Changelog**: Los escaneos activos y las pruebas de extremo a extremo ya no aceptan direcciones públicas que solo parecen locales y admiten `http://[::1]`; los escaneos no siguen redirecciones a otros hosts.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Dependencias**: —
@@ -92,3 +92,25 @@ RED: `tests/test_active_tools_reach_only_local_hosts.py` falló con 14 failed: 1
 - Una plantilla de nuclei puede llevar escrito un host propio, y nuclei consulta a su proveedor si hay versiones nuevas. La configuración de httpx o nuclei en la carpeta del usuario puede cambiar sus opciones.
 - nikto puede enviar al objetivo, como parámetro, una URL pública de prueba de inclusión remota; el objetivo podría pedirla.
 - Durante una prueba E2E, la app puede cargar recursos o redirigir a hosts externos, como en un navegador normal: qa solo comprueba la URL de partida.
+
+## Revisión de dos lentes — intento 1: ningun destino externo alcanzable en la revision; 3 Important (guion bajo, mensaje enganoso, proxy del sistema) y 3 Minor al fix1 (T-01)
+
+**Veredicto del plugin**: gaps (T-01)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01"],"hallazgos":[{"correccion":"fix1: admitir el guion bajo en las etiquetas; el sufijo sigue decidiendo","estado":"pendiente","evidencia":"agent-kits/nemesis/tools/lib-guardrail.sh:44 y la copia de qa","gap":"se rechazan nombres locales con guion bajo que en master funcionaban, como mi_app.test de Laragon","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1: mensaje propio que dice la causa y cómo codificar el carácter; mismo código 3","estado":"pendiente","evidencia":"agent-kits/nemesis/tools/lib-guardrail.sh:58,120 (http://localhost/api?ids=1,2,3)","gap":"un rechazo por un carácter no admitido se comunica como objetivo no local","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1: exportar NO_PROXY y no_proxy con * tras el unset, con prueba en los dobles","estado":"pendiente","evidencia":"agent-kits/nemesis/tools/run-external.sh:31,55; reproducido con requests 2.34.2 y un proxy de sistema simulado","gap":"unset de las variables de proxy no evita el proxy del sistema en wafw00f: el tráfico del escaneo puede salir por él (CWE-441)","grado":"Important","id":"H3","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1: los dos agentes rechazan un objetivo con comilla simple sin ejecutar nada","estado":"pendiente","evidencia":"agents/qa.md:55 y agents/nemesis.md:151-154","gap":"el objetivo se escribe entre comillas simples antes de que lo vea el límite; una comilla en la URL ejecuta una orden (CWE-78)","grado":"Minor","id":"H4","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1: decirlo en la tabla y en los dos CHANGELOG","estado":"pendiente","evidencia":"docs/agents/nemesis.md (objetivos aceptados), CHANGELOG.md y CHANGELOG.es.md","gap":"la documentación no dice que una coma en la consulta se rechaza ni que URL locales antes válidas dejan de pasar","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1: usar la URL que devuelve guardrail_canonical","estado":"pendiente","evidencia":"agents/qa.md:85","gap":"qa acepta localhost:3000 sin esquema pero pasa a Playwright la dirección original, que no sirve como base","grado":"Minor","id":"H6","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R1:T-01","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"el diff es el límite de seguridad de los escáneres; el selector no la marcó y se lanzó a mano"},"D":{"marcada":false,"motivo":"sin motivos de rendimiento"},"rango":"origin/master...3e14239"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | se rechazan nombres locales con guion bajo que en master funcionaban, como mi_app.test de Laragon (B) | T-01 | pendiente: fix1: admitir el guion bajo en las etiquetas; el sufijo sigue decidiendo | agent-kits/nemesis/tools/lib-guardrail.sh:44 y la copia de qa |
+| 2 | Important | un rechazo por un carácter no admitido se comunica como objetivo no local (B) | T-01 | pendiente: fix1: mensaje propio que dice la causa y cómo codificar el carácter; mismo código 3 | agent-kits/nemesis/tools/lib-guardrail.sh:58,120 (http://localhost/api?ids=1,2,3) |
+| 3 | Important | unset de las variables de proxy no evita el proxy del sistema en wafw00f: el tráfico del escaneo puede salir por él (CWE-441) (C) | T-01 | pendiente: fix1: exportar NO_PROXY y no_proxy con * tras el unset, con prueba en los dobles | agent-kits/nemesis/tools/run-external.sh:31,55; reproducido con requests 2.34.2 y un proxy de sistema simulado |
+| 4 | Minor | el objetivo se escribe entre comillas simples antes de que lo vea el límite; una comilla en la URL ejecuta una orden (CWE-78) (C) | T-01 | pendiente: fix1: los dos agentes rechazan un objetivo con comilla simple sin ejecutar nada | agents/qa.md:55 y agents/nemesis.md:151-154 |
+| 5 | Minor | la documentación no dice que una coma en la consulta se rechaza ni que URL locales antes válidas dejan de pasar (A) | T-01 | pendiente: fix1: decirlo en la tabla y en los dos CHANGELOG | docs/agents/nemesis.md (objetivos aceptados), CHANGELOG.md y CHANGELOG.es.md |
+| 6 | Minor | qa acepta localhost:3000 sin esquema pero pasa a Playwright la dirección original, que no sirve como base (C) | T-01 | pendiente: fix1: usar la URL que devuelve guardrail_canonical | agents/qa.md:85 |
+
+Selección (`review-lens-select`, `origin/master...3e14239`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 3 Important, 3 Minor. Por tarea: T-01 con hallazgos.
+<!-- fin del registro de revisión -->
