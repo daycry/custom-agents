@@ -8,7 +8,6 @@ de coste incluyen `$'...'` y comparan 64 KB con 250 KB (sin git: se analiza ente
 """
 import os
 import subprocess
-import time
 
 import pytest
 
@@ -160,7 +159,6 @@ def test_el_recorte_de_16kb_con_git_deniega_antes_de_analizar_y_es_barato():
     """Declarado: estas formas con git de 64 KB prueban EL RECORTE (no el analizador): deniegan con su motivo y cuestan casi nada."""
     for k in range(6):
         orden = "git status; " + _ansi_formas(65536)[k]
-        t = time.process_time()
         razon = decide(orden)
         assert razon and "demasiado larga" in razon, razon
-        assert time.process_time() - t < 0.5
+        assert min(_cpu(orden) for _ in range(3)) < 0.5  # la mejor de tres: el ruido de la CPU solo suma
