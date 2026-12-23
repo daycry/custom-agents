@@ -53,24 +53,27 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 - **Descripción**: Con `.claude/confluence.json` activo, el router declara la skill `confluence-pull`, retirada hace tiempo. La lectura es el modo pull de `confluence-publish`.
 - **Changelog**: Con la configuración antigua de Confluence, traer documentos vuelve a encontrar la herramienta correcta.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 0.5h · real —
 - **Dependencias**: —
-- **Archivos**: `agent-kits/shared/integration-route.py`, `agent-kits/shared/`, `tests/`
+- **Archivos**: `agent-kits/shared/integration-route.py`, `agent-kits/shared/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
 - **Verificación**:
   - `python -m pytest -q tests/test_integration_route.py` → verde.
 
 **Criterios de aceptación**
 
-- [ ] `docs.pull` con la configuración antigua devuelve `confluence-publish`.
-- [ ] Una prueba comprueba que toda skill que declara el router existe en el paquete.
-
+- [x] `docs.pull` con la configuración antigua devuelve `confluence-publish`.
+- [x] Una prueba comprueba que toda skill que declara el router existe en el paquete.
 
 RED: `tests/test_integration_route.py::test_legacy_confluence_reads_with_the_pull_mode_of_the_shipped_skill` falló con At index 0 diff: name 'confluence-pull' != 'confluence-publish' · 2026-12-23.
 
-
 RED: `tests/test_integration_route.py::test_every_bundled_skill_the_router_declares_ships_with_the_plugin` falló con AssertionError: assert ['confluence-pull'] == [] · 2026-12-23.
+
+**Evidencia**
+
+- RED `f9ab82c`: `2 failed, 28 passed, 1 skipped`. GREEN con `python -m pytest -q tests/test_integration_route.py` → `30 passed, 1 skipped`.
+- Cambia solo el nombre del adaptador. Los identificadores (`legacy-confluence-publish`, `legacy-confluence-pull`), los eventos y las capacidades siguen igual.
 
 ### T-03 — Las notas de cambios dejan fuera las tareas canceladas
 
@@ -80,7 +83,7 @@ RED: `tests/test_integration_route.py::test_every_bundled_skill_the_router_decla
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 0.5h · real —
 - **Dependencias**: —
-- **Archivos**: `skills/changelog-sync/`, `tests/`
+- **Archivos**: `skills/changelog-sync/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
 - **Verificación**:
   - `python -m pytest -q skills/changelog-sync` → verde.
 
@@ -97,7 +100,7 @@ RED: `tests/test_integration_route.py::test_every_bundled_skill_the_router_decla
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: —
-- **Archivos**: `agent-kits/shared/scope-check.py`, `skills/adversarial-review/scripts/review-lens-select.py`, `agent-kits/shared/`, `skills/adversarial-review/`, `tests/`
+- **Archivos**: `agent-kits/shared/scope-check.py`, `skills/adversarial-review/scripts/review-lens-select.py`, `agent-kits/shared/`, `skills/adversarial-review/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_scope_check.py skills/adversarial-review` → verde.
 

@@ -121,7 +121,7 @@ def _legacy(reader,project):
         else:
             for action,events in [('publish',['docs.changed','phase.completed']),('pull',[])]:
                 entries.append({'id':f'legacy-confluence-{action}','purpose':'documentation','contract_version':1,
-                    'adapter':{'kind':'skill','name':f'confluence-{action}','origin':'bundle'},
+                    'adapter':{'kind':'skill','name':'confluence-publish','origin':'bundle'},
                     'events':events,'capabilities':[f'docs.{action}'],
                     'settings':'.claude/confluence.json','legacy':True})
     return entries,diagnostics,observed
