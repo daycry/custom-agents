@@ -140,6 +140,13 @@ def test_con_un_enlace_previo_el_remedio_nombra_el_actual_y_el_nuevo(kairos, dob
         assert "--yes" not in _orden(texto)
 
 
+@pytest.mark.parametrize("enlace", [{"project_id": "mp_" + "a" * 40}, {"resource": "http://127.0.0.1:9999/mp_" + "a" * 40}])
+def test_un_enlace_con_forma_de_credencial_no_se_muestra(kairos, doble, tmp_path, enlace):
+    doble({"status": _status(**{**OTRO, **enlace})})
+    salud = json.dumps(kairos.health(_cfg(tmp_path, base_url=LOCAL)), ensure_ascii=False)
+    assert "mp_" not in salud and "otro, que no se muestra" in salud
+
+
 REAL = os.environ.get("CUSTOM_AGENTS_KAIROS_MEM_DIR")
 
 
@@ -247,11 +254,16 @@ def test_el_acceso_documental_tambien_da_la_causa(kairos, doble, tmp_path):
     assert acceso["status"] == "configuracion" and "KAIROS_MEM_TOKEN" in acceso["causa"]
 
 
-def test_episodic_sync_cuenta_las_entregas_rechazadas_y_su_causa(kairos, doble, tmp_path, capsys):
+@pytest.mark.parametrize("politica", [
+    {"exit": 0, "stdout": {"content": [], "isError": False, "structuredContent": {
+        "project_id": PROYECTO, "capture_mode": "summary", "capture_allowed": True}}},
+    error_cli("usage", 64)], ids=["solo_la_entrega", "tambien_la_politica"])
+def test_episodic_sync_cuenta_las_entregas_rechazadas_y_su_causa(kairos, doble, tmp_path, capsys, politica):
     from test_episodic_sync import load_module
     sync = load_module("sync_rechazos", Path(__file__).with_name("episodic-sync.py"))
-    doble({"status": _status(), "*": error_cli("usage", 64)})
+    doble({"status": _status(), "call:capture_policy": politica, "*": error_cli("usage", 64)})
     cfg = _cfg(tmp_path, hitos=True)
+    kairos.capturar([_hito("T-01")], cfg)      # ya esperaba en la cola
     sync._sincronizar(kairos.capturar, kairos, cfg, [_hito("T-01")], str)
     assert "no aceptó" in capsys.readouterr().err
     (tmp_path / "docs/roadmap").mkdir(parents=True)

@@ -465,7 +465,8 @@ def main():
         "por un admin y permisos del dueño de la clave de escritura. "
         "Declara el worker en marcha con KAIROS_IT_WORKER=1. "
         "La fase delegacion usa KAIROS_IT_URL, KAIROS_IT_PROJECT, KAIROS_IT_MEM_BIN (ruta del CLI kairos-mem) y "
-        "KAIROS_IT_MEM_KEY_FILE (fichero con la credencial) en lugar de las claves; borra sus eventos con una lápida."
+        "KAIROS_IT_MEM_KEY_FILE (fichero con la credencial) en lugar de las claves; borra sus eventos con una lápida. "
+        "Sale con 3 si nada falla pero algo queda sin comprobar."
     ))
     checks = {"lectura": check_read, "publicacion": check_publication, "episodica": check_episodes, "hechos": check_hechos}
     parser.add_argument("--fase", choices=(*checks, "contratos", "delegacion", "todo"), required=True)

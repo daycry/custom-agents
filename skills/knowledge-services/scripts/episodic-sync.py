@@ -259,6 +259,9 @@ def _informar_estado(raiz, cfg, adaptador, lector, lint, sanear):
     consultar = getattr(adaptador, "estado_episodico", None)
     if callable(consultar):
         estado = consultar(cfg)
+        if estado.get("rechazadas"):
+            print(f"episodic-sync: {estado['rechazadas']} entregas que no se aceptan y siguen en la cola "
+                  f"({sanear(estado['causa'])})")
         edad = estado.get("pendiente_mas_antiguo_s")
         if edad is not None:
             print(f"episodic-sync: entrega pendiente desde hace al menos {int(edad // 3600)} h")
@@ -291,7 +294,7 @@ def _sincronizar(capturar, adaptador, cfg, episodios, sanear):
     resultado = capturar(episodios, cfg)
     if callable(drenar):
         informe = drenar(cfg)
-        if informe.get("motivo"):
+        if informe.get("motivo") or informe.get("detalle"):
             detalle = informe.get("detalle") or informe.get("remedio") or informe["motivo"]
             print(f"episodic-sync: entrega aplazada ({sanear(detalle)})", file=sys.stderr)
     fallos = resultado.get("fallos", [])

@@ -92,3 +92,20 @@ def test_solo_se_anuncia_como_creado_lo_que_llego_al_servidor(fase):
     fase.arnes.cleanup_event = lambda cliente, evento, avisar: retirados.append(evento)
     assert fase.limpiar() == [] and retirados == [dentro]
     assert fase.creado == [dentro]
+
+
+@pytest.mark.parametrize("consulta,retirada,texto,creado", [(None, None, "no se pudo comprobar", False),
+                                                           ("ok", None, "sigue vigente", True)])
+def test_un_resto_dice_si_esta_en_el_servidor_o_no_se_sabe(fase, consulta, retirada, texto, creado):
+    evento = {"event_id": "e1", "item_id": "i1"}
+    fase.creado = [evento]
+
+    def responder(valor):
+        if valor is None:
+            raise CheckFailed("x", "sin respuesta")
+        return valor
+
+    fase.arnes.read_event_status = lambda *a: responder(consulta)
+    fase.arnes.cleanup_event = lambda *a: responder(retirada)
+    (resto,) = fase.limpiar()
+    assert texto in resto and "e1" in resto and fase.creado == ([evento] if creado else [])

@@ -14,6 +14,7 @@ import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from time import sleep
 from uuid import NAMESPACE_URL, uuid5
 
 # Consola Windows y tuberías (GOT-005).
@@ -22,6 +23,7 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     except Exception: pass  # noqa: BLE001 — sin reconfigure, ya leído o None (capsys, pythonw)
 
 ENV_DELEGACION = ("KAIROS_IT_URL", "KAIROS_IT_PROJECT", "KAIROS_IT_MEM_BIN", "KAIROS_IT_MEM_KEY_FILE")
+SALIDA_INCOMPLETA = 3   # nada ha fallado, pero algo no se pudo comprobar
 CREDENCIAL = ("KAIROS_MEM_TOKEN", "KAIROS_MEM_RESOURCE")
 
 
@@ -86,8 +88,8 @@ class Delegacion:
     def enlazar(self, url=None):
         self.cli("setup", "--url", url or self.url, "--project", self.proyecto, "--yes")
 
-    def salud(self):
-        salud = self.adaptador.health(self.cfg)
+    def salud(self, **cambios):
+        salud = self.adaptador.health({**self.cfg, **cambios})
         self.salidas.append(json.dumps(salud, ensure_ascii=False))
         return salud
 
@@ -150,7 +152,10 @@ class Delegacion:
         orden = re.search(r"`kairos-mem (setup [^`]+)`", fila["remedio"] or "")
         self.exigir(orden, "el remedio no trae la orden de enlace", fila)
         self.exigir("kairos-mem login" in fila["remedio"], "falta el inicio de sesión posterior", fila)
-        self.cli(*shlex.split(orden[1]))
+        previa = json.loads(self.cli(*shlex.split(orden[1])))
+        self.exigir(previa.get("status") == "preview" and not (self.raiz / ".kairos").exists(),
+                    "la orden del remedio cambia algo antes de confirmarlo", previa)
+        self.cli(*shlex.split(orden[1]), "--yes")
         self.exigir((self.raiz / ".kairos/project.json").is_file(), "la orden del remedio no creó el enlace")
 
     def salud_sin_sesion(self):
@@ -218,6 +223,7 @@ class Delegacion:
 
     def proyecto_distinto_no_envia_nada(self):
         _, evento = self.hito("otro-proyecto")
+        self.creado.append(evento)   # si la protección fallase, hay que retirarlo
         otro = {**self.cfg, "project_id": f"{self.proyecto[:50]}-otro"}
         with self.credencial():
             cliente = self.adaptador._cliente_escritura(otro)[0]
@@ -230,6 +236,7 @@ class Delegacion:
 
     def recurso_distinto_no_envia_nada(self):
         _, evento = self.hito("otro-recurso")
+        self.creado.append(evento)
         with self.credencial(url="http://127.0.0.1:9"):
             respuesta = self.llamar("remember", {"event": evento}, write=True)
         self.exigir(respuesta.get("error") == "resource_mismatch", "no se detecta", respuesta)
@@ -282,6 +289,17 @@ class Delegacion:
                 aprobado.unlink()
                 retirado = self.adaptador.revoke(slug, self.cfg)
                 self.exigir(retirado["ok"], "no se pudo retirar el documento", retirado)
+                self.documento_borrado(args)
+
+    def documento_borrado(self, args):
+        plazo = self.arnes.monotonic() + self.arnes.EVENT_STATUS_TIMEOUT
+        while True:
+            fila = self.arnes.document_status(self.cliente(), args)
+            if fila and fila["deleted"] is True:
+                return
+            if self.arnes.monotonic() >= plazo:
+                self.exigir(False, "el servidor no da el documento por borrado", fila)
+            sleep(0.5)
 
     def servidor_caido_conserva_el_sobre(self):
         # El puerto queda reservado sin escuchar: nadie más puede ocuparlo ni recibir la credencial.
@@ -289,13 +307,14 @@ class Delegacion:
             reservado.bind(("127.0.0.1", 0))
             caido = f"http://127.0.0.1:{reservado.getsockname()[1]}"
             hito, evento = self.hito("servidor-caido")
+            self.creado.append(evento)
             with self.credencial():
                 self.exigir(self.adaptador.capturar([hito], self.cfg)["ok"], "no se encoló")
             antes = self.cola()
             self.enlazar(caido)
             try:
                 with self.credencial(url=caido):
-                    salud = self.salud()
+                    salud = self.salud(base_url=caido)     # si no, avisaría antes de que es otra instancia
                     respuesta = self.llamar("search", {"q": "x"})
                     drenaje = self.adaptador.drenar_episodios(self.cfg)
             finally:
@@ -318,17 +337,27 @@ class Delegacion:
         self.exigir(not con_clave, "la credencial está en un fichero", con_clave)
 
     def limpiar(self):
-        """Lápida por evento creado; devuelve lo que queda sin retirar."""
-        pendientes = []
+        """Lápida por evento que llegó al servidor; devuelve lo que queda sin retirar.
+
+        `creado` se queda solo con lo que se encontró allí: también se registró lo que no debía enviarse."""
+        pendientes, encontrados = [], []
         with self.credencial():
             for evento in self.creado:
                 if "event_id" not in evento:
-                    continue  # el documento se retira en su comprobación
+                    encontrados.append(evento)  # el documento se retira en su comprobación
+                    continue
+                en_el_servidor = False
                 try:
-                    if self.arnes.read_event_status(self.cliente(), evento) is not None:
-                        self.arnes.cleanup_event(self.cliente(), evento, False)
+                    if self.arnes.read_event_status(self.cliente(), evento) is None:
+                        continue
+                    en_el_servidor = True
+                    self.arnes.cleanup_event(self.cliente(), evento, False)
                 except Exception as error:  # noqa: BLE001 — se informa de cada resto y se sigue con los demás
-                    pendientes.append(f"{evento['event_id']} ({type(error).__name__})")
+                    situacion = "sigue vigente" if en_el_servidor else "no se pudo comprobar"
+                    pendientes.append(f"{situacion} el evento {evento['event_id']} ({type(error).__name__})")
+                if en_el_servidor:
+                    encontrados.append(evento)
+        self.creado = encontrados
         return pendientes
 
 
@@ -401,8 +430,9 @@ def fase_delegacion(arnes, nonce):
                     ids = {campo: creado[campo] for campo in ("event_id", "item_id", "document_id") if campo in creado}
                     decir("kairos-it: creado en el servidor (se retira con una lápida): " + json.dumps(ids))
                 for resto in restos:
-                    decir(f"kairos-it: FALLO limpieza: sigue vigente el evento {resto}")
+                    decir(f"kairos-it: FALLO limpieza: {resto}")
     fallos += len(restos)
-    decir(f"kairos-it: {'FALLO' if fallos else 'OK'} {correctas} comprobaciones, {fallos} fallos, "
+    resultado = "FALLO" if fallos else "INCOMPLETO" if sin_comprobar else "OK"
+    decir(f"kairos-it: {resultado} {correctas} comprobaciones, {fallos} fallos, "
           f"{sin_comprobar} sin comprobar")
-    return 1 if fallos else 0
+    return 1 if fallos else SALIDA_INCOMPLETA if sin_comprobar else 0

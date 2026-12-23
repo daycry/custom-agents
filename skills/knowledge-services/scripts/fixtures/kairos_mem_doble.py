@@ -42,7 +42,7 @@ fs.appendFileSync(cfg.registro, JSON.stringify({argv: a, stdin}) + '\\n');
 const clave = a[0] === 'call' ? 'call:' + a[1] : a[0];
 const enLinea = a.includes('--online') ? cfg.respuestas[clave + ' --online'] : null;
 const sinPreparar = {exit: 64, stdout: {error: {code: 'usage', message: 'no response prepared'}}};
-const r = enLinea || cfg.respuestas[clave] || cfg.respuestas['*'] || sinPreparar;
+const r = enLinea || cfg.respuestas[clave] || (a[0] === 'call' && cfg.respuestas['*']) || sinPreparar;
 if (r.stderr) process.stderr.write(r.stderr);
 if (r.tardar_ms) await new Promise((listo) => setTimeout(listo, r.tardar_ms));
 if (r.colgar) { setTimeout(() => {}, 60000); } else {
@@ -60,7 +60,7 @@ def error_cli(codigo, salida, **campos):
 
 def crear_doble_cli(carpeta, respuestas):
     """Doble `.mjs` que registra argv y stdin y responde por `call:<herramienta>`, `status`, `status --online`,
-    `version` o `*` (una llamada). Lo no preparado contesta `usage` (64).
+    `version` o `*` (cualquier `call`). Lo no preparado contesta `usage` (64).
 
     Devuelve (ruta, registro, entorno): el entorno fija KAIROS_MEM_BIN y KAIROS_DOBLE_CFG."""
     for clave, respuesta in respuestas.items():

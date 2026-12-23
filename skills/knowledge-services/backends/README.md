@@ -180,7 +180,7 @@ provee `estado_remoto(registro, cfg)` y `enviar(registro, cfg)` y puede exponer
 `probar_acceso(cfg)`. Devuelve un resultado tipado por `status`, con campos como `recibo`,
 `causa`, `plazo`, `error_code` o `retry_after` según el resultado. `completo` y `terminal`
 cierran el registro, `permanente` lo lleva a `dead-letter`, y `pendiente`, `incierto`,
-`transitorio`, `configuracion` y `credencial_rechazada` aplazan o bloquean según la causa.
+`transitorio`, `configuracion` y `credencial_rechazada` aplazan o bloquean según la causa. `configuracion` cuenta el registro como no aceptado, con su `causa`; añade `solo_registro: True` si el resto sí puede entregarse, y el drenaje sigue con los demás.
 `ausente` permite enviar. Los adaptadores para destinos donde la ausencia es ambigua
 deben comprobar el acceso antes de devolver ese estado.
 

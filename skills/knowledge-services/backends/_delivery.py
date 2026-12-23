@@ -485,14 +485,43 @@ def estado(cola, reloj=time, *, umbral_pendiente_s=_UMBRAL_PENDIENTE_S, deadline
     ahora = reloj.time()
     fin = min(deadline_at, reloj.monotonic() + _PLAZO_ESTADO_S)
     if reloj.monotonic() >= fin:
-        return {"pendiente_mas_antiguo_s": None, "marcas_ilegibles": 0, "parcial": True}
+        return {"pendiente_mas_antiguo_s": None, "marcas_ilegibles": 0, "rechazadas": 0, "causa": None, "parcial": True}
     desde, incompleto = _pendiente_indexado(cola, reloj, fin, ahora - umbral_pendiente_s)
     mayor = umbral_pendiente_s if desde is None else ahora - desde
     # Una alerta confirmada solo necesita comprobar si quedan marcas antiguas cerca.
     tope = _TOPE_MARCAS if desde is None else 4
     mayor, ilegibles, parcial = _estado_anterior(cola, reloj, fin, mayor, ahora, tope)
-    return {"pendiente_mas_antiguo_s": mayor if mayor > umbral_pendiente_s else None,
-            "marcas_ilegibles": ilegibles, "parcial": incompleto or parcial}
+    rechazadas, causa, sin_mirar = _rechazos(cola, reloj, fin)
+    return {"pendiente_mas_antiguo_s": mayor if mayor > umbral_pendiente_s else None, "marcas_ilegibles": ilegibles,
+            "rechazadas": rechazadas, "causa": causa, "parcial": incompleto or parcial or sin_mirar}
+
+
+def _leer_rechazo(ruta):
+    """(veces seguidas, causa) de un registro que el destino no acepta segun la configuracion actual."""
+    try:
+        datos = json.loads(_IO.read(ruta, 4096)[0])
+        return max(0, int(datos["veces"])), str(datos["causa"])
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        return 0, ""
+
+
+def _anotar_rechazo(ruta, causa):
+    veces = _leer_rechazo(ruta)[0] + 1
+    outbox._escribir_atomico(str(ruta), json.dumps({"veces": veces, "causa": causa}),
+                             dir_raiz=str(ruta.parent))
+    return veces
+
+
+def _rechazos(cola, reloj, fin):
+    """(registros en cola que no se aceptan, causa de uno de ellos, si falta mirar alguno)."""
+    total, causa = 0, None
+    for i, entrada in enumerate(_entradas(cola / ".delivery")):
+        if i >= _TOPE_MARCAS or reloj.monotonic() >= fin:
+            return total, causa, True
+        if entrada.name.endswith(".rechazo") and _sobre_activo(cola, Path(entrada.path).stem):
+            total += 1
+            causa = causa or _leer_rechazo(Path(entrada.path))[1] or "Causa ilegible: revisa el estado de la cola local"
+    return total, causa, False
 
 
 def _restante(ruta, reloj):
@@ -541,7 +570,7 @@ def _conciliar(consumidor, cuerpo, presupuesto):
             # Un fallo de la sonda no dice nada del registro concreto.
             if resultado.get("status") in ("credencial_rechazada", "configuracion", "transitorio"):
                 return resultado
-            return {"status": "configuracion", "plazo": resultado.get("plazo")}
+            return {"status": "configuracion", "plazo": resultado.get("plazo"), "causa": resultado.get("causa")}
     return presupuesto.llamar(consumidor.estado_remoto, cuerpo)
 
 
@@ -561,7 +590,7 @@ def _prioridad(sobre, cursor, posicion, grupo):
     return orden <= cursor, orden, posicion, grupo
 
 
-def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice, solo_conciliar):
+def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice, solo_conciliar, informe):
     cuerpo = item["payload"]
     if (not isinstance(cuerpo, dict) or not isinstance(cuerpo.get("grupo"), str)
             or type(cuerpo.get("orden")) is not int or cuerpo["orden"] < 1
@@ -572,6 +601,7 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice,
 
     conflicto = estado / f"{item['clave']}.conflict"
     pendiente = estado / f"{item['clave']}.pendiente"
+    rechazo = estado / f"{item['clave']}.rechazo"
     consulta = True
     if _ausencia(resultado):
         pendiente.unlink(missing_ok=True)
@@ -604,8 +634,17 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice,
         return False, status, 0
     if status == "configuracion":
         espera = _plazo(resultado.get("plazo"), outbox.BACKOFF_S)
+        causa = _causa_segura(resultado.get("causa") or "")
+        if causa:
+            informe["detalle"] = causa
+            veces = _anotar_rechazo(rechazo, causa)
+            if resultado.get("solo_registro"):
+                # El destino funciona y solo rechaza este registro: la espera crece y los otros siguen.
+                _aplazar(item, espera * veces)
+                return False, None, 0
         _aplazar(item, espera)
         return False, status, espera
+    rechazo.unlink(missing_ok=True)
 
     tipo, espera = _limite_credencial(resultado)
     if tipo:
@@ -730,6 +769,7 @@ def drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos, *,
                 try:
                     terminado, motivo, espera = _entregar(
                         item, consumidor, presupuesto, estado, bloqueos, cortesia, indice, solo_conciliar,
+                        informe,
                     )
                 except Exception:
                     outbox.ceder_paso(item, cortesia_s=cortesia)

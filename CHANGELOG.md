@@ -25,7 +25,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ### Fixed
 
-- With `kairos-mem`, `/doctor` asks for the project link before the login and gives the exact `kairos-mem setup` command, reads the permissions from the server, and no longer reports unknown permissions as missing access or milestones as broken when session capture is off. An exit code 64 names its likely causes and a daily quota only stops writes.
+- With `kairos-mem`, `/doctor` asks for the project link before the login and gives the exact `kairos-mem setup` command, reads the permissions from the server, and no longer reports unknown permissions as missing access or milestones as broken when session capture is off. An exit code 64 names its likely causes and a daily quota only stops writes. `/doctor` does not contact a remote server without `allow_remote`, the link command shows the preview first, and deliveries that `kairos-mem` does not accept are counted with their cause without holding back the others.
 
 ## [4.2.0] - 2026-12-16
 
