@@ -26,7 +26,7 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 ## Fase 1 — cifras ciertas en el panel, la consola y el índice
 
-**Estado**: en-progreso · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — Las tareas canceladas y las revisiones resueltas dejan de contar como trabajo pendiente
 
@@ -67,32 +67,37 @@ RED: `tests/test_panel_cuenta_solo_el_trabajo_pendiente.py::test_la_consola_colo
 
 - **Descripción**: La fila «0 / X» de la plantilla se trata como falta de dato y no como 0 horas reales. Se retiran el bloque «Coste real frente al estimado» y el gráfico de coste, porque enfrentan el coste de generar los documentos con el coste humano de hacer el trabajo. Las horas se conservan.
 - **Changelog**: Las métricas del roadmap ya no toman por cero lo que no se ha medido, y el panel retira una comparación de coste que mezclaba dos cosas distintas.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01
-- **Archivos**: `skills/roadmap-dashboard/scripts/build_dashboard.py`, `skills/plugin-panel/scripts/`, `skills/plugin-panel/assets/`, `skills/plugin-panel/SKILL.md`, `skills/roadmap-dashboard/SKILL.md`, `commands/roadmap-status.md`, `interop/`, `docs/`, `tests/`
+- **Archivos**: `skills/roadmap-dashboard/scripts/build_dashboard.py`, `skills/plugin-panel/scripts/`, `skills/plugin-panel/assets/`, `skills/plugin-panel/SKILL.md`, `skills/roadmap-dashboard/SKILL.md`, `commands/roadmap-status.md`, `interop/`, `docs/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
 - **Verificación**:
   - `python -m pytest -q skills/roadmap-dashboard` → verde.
   - `python scripts/export-interop.py --check` → al día.
 
 **Criterios de aceptación**
 
-- [ ] Una iniciativa con trabajo hecho y sin horas anotadas sale sin medida, y no entra en los totales ni en las desviaciones.
-- [ ] Un 0 real anotado por una persona se distingue de la plantilla sin rellenar, o se documenta por qué no se puede.
-- [ ] Ninguna pantalla compara coste de generación con coste humano; la documentación en los dos idiomas lo refleja.
-
+- [x] Una iniciativa con trabajo hecho y sin horas anotadas sale sin medida, y no entra en los totales ni en las desviaciones.
+- [x] Un 0 real anotado por una persona se distingue de la plantilla sin rellenar, o se documenta por qué no se puede.
+- [x] Ninguna pantalla compara coste de generación con coste humano; la documentación en los dos idiomas lo refleja.
 
 RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_lo_que_no_se_midio_sale_sin_medida_y_fuera_de_totales_y_desviaciones` falló con AssertionError: ['0 / 12h', …] == ['— / 12h', …] · 2026-12-23.
 
-
 RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_la_desviacion_solo_compara_las_categorias_medidas` falló con AssertionError: ['3 / 12h', '-75%'] == ['3 / 2h', '+50%'] · 2026-12-23.
-
 
 RED: `tests/test_panel_iniciativas_ui.py::test_ninguna_pagina_enfrenta_el_coste_de_generar_documentos_con_el_del_trabajo` falló con AssertionError: inicio todavía trae el bloque de coste real frente al estimado · 2026-12-23.
 
-
 RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_el_panel_y_el_informe_comparan_las_mismas_horas_si_falta_una_medida` falló con AssertionError: (3.0, 12.0) == (3.0, 2.0) · 2026-12-23.
+
+**Verificación ejecutada (2026-12-23)**: `skills/roadmap-dashboard` no contiene pruebas, así que se ejecutaron las suites equivalentes de `tests/`.
+
+- Suites del panel, la consola, el dashboard, las piezas fusionadas, el tamaño de las skills y la interop → `3 failed, 2437 passed, 8 skipped`. Un fallo era real: la nota nueva de `/roadmap-status` había sustituido una línea que debe conservarse, y ya está repuesta. Los otros dos son plazos de tiempo del servidor con la máquina cargada.
+- Repetición de los tres fallos con las pruebas nuevas y `tests/test_panel_data.py` → `20 passed` y `24 passed`.
+- `python scripts/export-interop.py --check` → 86 ficheros al día. `python scripts/lint_plugin.py` → 0 errores.
+- Informe real vs estimado de este repositorio: total de producción 40,7/651,2 h (-94 %) → 39,7/103,1 h (-62 %), con 23 de 46 iniciativas sin medida fuera del total.
+
+**Nota**: un cero real se distingue porque lleva su procedencia, `0 (medido) / 40h`. Los datos de coste siguen en la API JSON, pero ninguna pantalla los enfrenta. `Archivos` incluye además el CHANGELOG en los dos idiomas.
 
 ### T-03 — El índice del roadmap muestra las horas y el coste que existen
 

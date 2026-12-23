@@ -49,6 +49,7 @@ crea nada. Con cero iniciativas, el `.md` lo dice y enlaza `/pm-cycle`.
 
 - **spec.md** → frontmatter (`estado`, `descripcion`, `creado`, `actualizado`) + primer `# título`.
 - **evaluation.md** → filas de la tabla de cabecera (`Estado`, `Prioridad global`, `Características`) y del **Cuadro de mando** (`Coste` o `Coste humano a N EUR/h` / `Coste humano (N EUR/h)`; `Esfuerzo humano` o `Tiempo humano`; `Tokens IA`; `Multiplicador productividad`). Sin fila `Estado`, lee `estado:` del frontmatter. Una evaluación sin tabla de coste (solo prosa) da coste y esfuerzo nulos y un aviso que nombra la evaluación; los valores se conservan como texto (la coma de «1,300 EUR» es de miles).
+- **tasks.md** → fila TOTAL del resumen de progreso. Un `0 / 40h` sin más es la plantilla y se lee como sin medir (`null`); un cero real lleva su procedencia: `0 (medido) / 40h`.
 - Presencia de `improvement-plan.md`, `tasks.md` y `testing/` → artefactos y fase.
 
 El esquema de estados es el del repo (regla 7 de `docs/CONVENTIONS.md`):

@@ -1,5 +1,5 @@
 /* Página Iniciativas: kanban de SOLO LECTURA con una columna por estado de spec y una tarjeta por iniciativa,
-   con sus alertas en texto, más los gráficos de horas y coste por iniciativa (cada uno con su tabla).
+   con sus alertas en texto, más el gráfico de horas por iniciativa (con su tabla).
    Las cifras salen de la cartera (`api/cartera` o el JSON incrustado) y aquí no se recalculan. Un dato ausente
    se dice («sin datos»); nunca se pinta como 0. Sin arrastre, sin controles que escriban y sin HTML insertado:
    todo el texto entra por textContent. La tarjeta con plan es un enlace nativo a `plan-<id16>.html`. */
@@ -93,9 +93,17 @@
     return 'Horas (IA + supervisión): real ' + C().horas(f.horas.real)
       + ' · estimado ' + C().horas(f.horas.est);
   }
+  /* Dos costes de naturaleza distinta, cada uno con su nombre y en su línea: el humano estimado del trabajo y los
+     tokens de generar spec, evaluación, plan y ledger. No se comparan ni se restan. */
   function lineaCoste(f) {
-    var est = f.coste.est_eur !== null ? C().eur(f.coste.est_eur) : (f.coste.est_texto || 'sin datos');
-    return 'Coste: real ' + C().eur(f.coste.real_eur) + (f.coste.real_parcial ? ' (parcial)' : '') + ' · estimado ' + est;
+    return 'Coste estimado del trabajo: '
+      + (f.coste.est_eur !== null ? C().eur(f.coste.est_eur) : (f.coste.est_texto || 'sin datos'));
+  }
+  function lineaDocumentos(f) {
+    return 'Generar los documentos: '
+      + (f.coste.real_eur === null ? 'sin coste medido' : C().eur(f.coste.real_eur) + (f.coste.real_parcial ? ' (parcial)' : ''))
+      + ' · procedencia: ' + f.procedencia.medidos + ' medidos · ' + f.procedencia.estimados + ' estimados · '
+      + f.procedencia.desconocidos + ' desconocidos';
   }
 
   function tarjeta(f) {
@@ -121,8 +129,7 @@
     art.appendChild(el('p', '', lineaTareas(f)));
     art.appendChild(el('p', '', lineaHoras(f)));
     art.appendChild(el('p', '', lineaCoste(f)));
-    art.appendChild(el('p', '', 'procedencia: ' + f.procedencia.medidos + ' medidos · ' + f.procedencia.estimados
-      + ' estimados · ' + f.procedencia.desconocidos + ' desconocidos'));
+    art.appendChild(el('p', '', lineaDocumentos(f)));
     if (f.alertas.length) {
       var lista = el('ul', 'alertas');
       f.alertas.forEach(function (a) { lista.appendChild(el('li', '', C().alertaTexto(a))); });
@@ -186,11 +193,6 @@
       descripcion: 'Horas de IA más supervisión, reales y estimadas, de cada iniciativa que declara alguna.',
       unidad: 'h', real: 'Real (h)', est: 'Estimado (h)',
       leer: function (f) { return [f.horas.real, f.horas.est]; } });
-    dibujarPareja('grafico-coste', d, {
-      id: 'grafico-coste-iniciativa', titulo: 'Coste por iniciativa: real frente a estimado',
-      descripcion: 'Coste real medido y coste estimado en euros de cada iniciativa que declara alguno.',
-      unidad: '€', real: 'Real (€)', est: 'Estimado (€)',
-      leer: function (f) { return [f.coste.real_eur, f.coste.est_eur]; } });
   }
 
   function dibujar(d, motivo) {

@@ -114,8 +114,8 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
 
 | Página | Qué muestra | API servida |
 |---|---|---|
-| Inicio | Iniciativas por estado de spec (gráfico + tabla), avance global y coste real frente al estimado | `api/cartera` |
-| Iniciativas | Kanban de solo lectura, una columna por estado de spec (`borrador`, `aprobada`, `implementada`, `obsoleta`) y una tarjeta por iniciativa con sus alertas en texto; gráficos de horas y coste con su tabla. La tarjeta con plan es un enlace a `plan-<id16>.html` | `api/cartera` |
+| Inicio | Iniciativas por estado de spec (gráfico + tabla) y avance global | `api/cartera` |
+| Iniciativas | Kanban de solo lectura, una columna por estado de spec (`borrador`, `aprobada`, `implementada`, `obsoleta`) y una tarjeta por iniciativa con sus alertas en texto; gráfico de horas con su tabla. El coste estimado del trabajo y el de generar los documentos van en líneas separadas. La tarjeta con plan es un enlace a `plan-<id16>.html` | `api/cartera` |
 | Plan (`plan-<id16>.html`) | Kanban de las tareas del ledger con las cinco columnas del vocabulario (`borrador`, `en-progreso`, `en-revision`, `completado`, `cancelado`) y una franja «Estado no reconocido» con el literal; detalle de tarea; gráficos de avance y horas por fase y burndown | `api/plan-<id16>`, `api/plan-<id16>-<T-XX>` |
 
 - **`api/cartera`**: iniciativas de `docs/roadmap/` (lee hasta 4.096 nombres, los ordena de la más nueva a la más antigua y recorre como mucho 128 carpetas;
@@ -123,6 +123,10 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
   ≤ 64 KiB). Cada iniciativa cae en UNA categoría de spec: los cuatro estados, `ilegible`,
   `sin_spec` (vía rápida) o `no_reconocido` (con su literal). El coste estimado se muestra
   como lo escribe `evaluation.md`; solo el primer importe en euros se extrae para sumar.
+- **Sin medir no es cero, y dos costes no se comparan**: un «0 / 40h» sin más es la plantilla del ledger
+  y sale como «sin datos»; un cero real se anota con su procedencia («0 (medido) / 40h»). El coste estimado
+  es el del trabajo humano y el medido es el de generar los documentos: no hay bloque ni gráfico que los
+  enfrente.
 - **Mismas cifras en el panel exportado, el servido y la consola**: las tareas canceladas no cuentan
   ni como pendientes ni en el avance. Cada iniciativa trae su `situacion` (`cerrada`, `activa`,
   `por_preparar`, `cancelada` o `sin_datos`), que sale de sus artefactos y de los estados de sus tareas:

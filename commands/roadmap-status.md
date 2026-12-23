@@ -60,4 +60,6 @@ tokens), este comando muestra lo que **de verdad ha costado**, leyendo las horas
 - Si aún no hay horas `real` registradas, lo indica en vez de inventar cifras.
 - Se apoya en los avisos del generador: si una `evaluation.md`/`tasks.md` cambió sus etiquetas y algo no se lee, sale por `stderr`.
 
+Lo que no se midió sale como «—» y queda fuera del total y de la desviación. El `0 / 40h` de la plantilla es «sin medir»; un cero real se anota con su procedencia: `0 (medido) / 40h`.
+
 > El informe cierra el coste de proceso con la línea «N de M bloques `generacion:` con `fuente: estimado`»: dice cuántas de esas cifras son una medida y cuántas una estimación con formato de medida. Las filas de `docs/roadmap/CALIBRATION.md` marcadas `(estimado)` quedan fuera de la mediana que usa `agent-kits/shared/usage-meter.py`.

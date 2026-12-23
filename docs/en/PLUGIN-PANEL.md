@@ -112,8 +112,8 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
 
 | Page | What it shows | Served API |
 |---|---|---|
-| Inicio (Home) | Initiatives by spec state (chart + table), overall progress and actual vs estimated cost | `api/cartera` |
-| Iniciativas (Initiatives) | Read-only kanban, one column per spec state (`borrador`, `aprobada`, `implementada`, `obsoleta`) and one card per initiative with its alerts as text; hours and cost charts with their table. A card with a plan links to `plan-<id16>.html` | `api/cartera` |
+| Inicio (Home) | Initiatives by spec state (chart + table) and overall progress | `api/cartera` |
+| Iniciativas (Initiatives) | Read-only kanban, one column per spec state (`borrador`, `aprobada`, `implementada`, `obsoleta`) and one card per initiative with its alerts as text; hours chart with its table. The estimated cost of the work and the cost of generating the documents are on separate lines. A card with a plan links to `plan-<id16>.html` | `api/cartera` |
 | Plan (`plan-<id16>.html`) | Kanban of the ledger tasks with the five vocabulary columns (`borrador`, `en-progreso`, `en-revision`, `completado`, `cancelado`) and an "unrecognised state" strip showing the literal; task detail; progress and hours per phase charts and a burndown | `api/plan-<id16>`, `api/plan-<id16>-<T-XX>` |
 
 - **`api/cartera`**: initiatives of `docs/roadmap/` (reads up to 4,096 names, sorts them newest first and walks at most 128 folders; the others are
@@ -122,6 +122,10 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
   <= 64 KiB). Each initiative falls in ONE spec category: the four states, `ilegible`,
   `sin_spec` (fast path) or `no_reconocido` (with its literal). The estimated cost is shown as
   `evaluation.md` writes it; only the first euro amount is extracted for the sum.
+- **Not measured is not zero, and two costs are not compared**: a bare "0 / 40h" is the ledger template
+  and shows as "sin datos"; a real zero is written with its source ("0 (medido) / 40h"). The estimated
+  cost is that of the human work and the measured one is that of generating the documents: no block or
+  chart sets them against each other.
 - **Same figures in the exported panel, the served panel and the console**: cancelled tasks count
   neither as pending nor towards progress. Each initiative carries its `situacion` (`cerrada` closed,
   `activa` with pending work, `por_preparar` to be prepared, `cancelada` cancelled or `sin_datos`

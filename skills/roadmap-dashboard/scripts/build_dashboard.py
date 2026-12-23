@@ -248,8 +248,19 @@ def _num(cell):
     return (one(parts[0]), one(parts[1])) if len(parts) >= 2 else (None, None)
 
 
+# «0 / 40h»: el 0 con el que nace la plantilla del ledger, con o sin unidad. Un 0 medido lleva su procedencia, como
+# cualquier otra medida del ledger («0 (medido) / 3h»), y entonces sí es un dato.
+_CERO_DE_PLANTILLA = re.compile(r"~?\s*0+(?:[.,]0+)?\s*(?:h|k|m|tok(?:ens)?)?", re.I)
+
+
+def _real_est(cell):
+    """`_num` de una celda del TOTAL del ledger; un real sin medir es None, nunca 0."""
+    real, est = _num(cell)
+    return (None if _CERO_DE_PLANTILLA.fullmatch(cell.split("/")[0].strip()) else real), est
+
+
 def parse_progress_totals(text):
-    """Lee la fila TOTAL del 'Resumen de progreso' de tasks.md → real/est por categoría."""
+    """Lee la fila TOTAL del 'Resumen de progreso' de tasks.md → real/est por categoría. Lo no medido es None."""
     header = total = None
     for ln in text.splitlines():
         if "|" not in ln:
@@ -270,13 +281,13 @@ def parse_progress_totals(text):
         hl = re.sub(r"[*`]", "", h).lower()
         cell = re.sub(r"[*`]", "", tc[i])
         if "human" in hl:
-            res["humanas"] = _num(cell)
+            res["humanas"] = _real_est(cell)
         elif "ia" in hl:
-            res["ia"] = _num(cell)
+            res["ia"] = _real_est(cell)
         elif "supervis" in hl:
-            res["supervision"] = _num(cell)
+            res["supervision"] = _real_est(cell)
         elif "token" in hl:
-            res["tokens"] = _num(cell)
+            res["tokens"] = _real_est(cell)
     return res or None
 
 
@@ -648,10 +659,30 @@ def _fmt(x):
     return str(int(x)) if float(x).is_integer() else f"{x:.1f}"
 
 
+def agregar(pares):
+    """((real, est) que se muestran, (real, est) comparables o None) de unas categorías `(real, est)`.
+
+    Con alguna categoría medida solo cuentan las medidas; sin ninguna, real None y toda la estimación. Comparable =
+    medida Y estimada: lo único que entra en desviaciones y totales."""
+    medidas = [p for p in pares if p[0] is not None]
+    real, est = (_suma_presentes(p[i] for p in (medidas or pares)) for i in (0, 1))
+    comparables = [p for p in medidas if p[1] is not None]
+    return (real, est), (tuple(sum(p[i] for p in comparables) for i in (0, 1)) if comparables else None)
+
+
+def _suma_presentes(valores):
+    presentes = [v for v in valores if v is not None]
+    return sum(presentes) if presentes else None
+
+
+def _desviacion(par):
+    return f"{(par[0] - par[1]) / par[1] * 100:+.0f}%" if par and par[1] else "—"
+
+
 def _metrics_filas(inits):
-    """Filas de la tabla real-vs-estimado + acumulados de la fila TOTAL."""
-    tot = {"pr": 0.0, "pe": 0.0, "hr": 0.0, "he": 0.0, "tr": 0.0, "te": 0.0}
-    rows = []
+    """Filas de la tabla real-vs-estimado, acumulados comparables de la fila TOTAL (None = nada que comparar) y
+    cuántas iniciativas no tienen medida de producción."""
+    tot, rows, sin_medida = {"p": None, "h": None, "t": None}, [], 0
     for r in inits:
         p = r.get("progreso")
         if not p:
@@ -660,17 +691,16 @@ def _metrics_filas(inits):
         su = p.get("supervision") or (None, None)
         hu = p.get("humanas") or (None, None)
         tk = p.get("tokens") or (None, None)
-        pr = (ia[0] or 0) + (su[0] or 0)
-        pe = (ia[1] or 0) + (su[1] or 0)
-        desv = ((pr - pe) / pe * 100) if pe else None
-        tot["pr"] += pr; tot["pe"] += pe
-        tot["hr"] += hu[0] or 0; tot["he"] += hu[1] or 0
-        tot["tr"] += tk[0] or 0; tot["te"] += tk[1] or 0
+        (pr, pe), produccion = agregar([ia, su])
+        sin_medida += pr is None
+        for clave, par in (("p", produccion), ("h", agregar([hu])[1]), ("t", agregar([tk])[1])):
+            if par:
+                tot[clave] = tuple(a + b for a, b in zip(tot[clave] or (0, 0), par))
         rows.append("| {t} | {pr} / {pe}h | {d} | {hr} / {he}h | {tr} / {te} |".format(
             t=md_cell(r["titulo"]), pr=_fmt(pr), pe=_fmt(pe),
-            d=(f"{desv:+.0f}%" if desv is not None else "—"),
+            d=_desviacion(produccion),
             hr=_fmt(hu[0]), he=_fmt(hu[1]), tr=_fmt(tk[0]), te=_fmt(tk[1])))
-    return rows, tot
+    return rows, tot, sin_medida
 
 
 def render_metrics_md(inits, root):
@@ -678,8 +708,9 @@ def render_metrics_md(inits, root):
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     out = ["# 📊 Roadmap — real vs estimado", "",
            f"> Generado el **{now}**. «Producción» = Tiempo IA (ejec.) + Supervisión "
-           "(lo que se imputa en Jira). Real/est de la fila TOTAL de cada `tasks.md`.", ""]
-    rows, tot = _metrics_filas(inits)
+           "(lo que se imputa en Jira). Real/est de la fila TOTAL de cada `tasks.md`. «—» = sin medida: "
+           "no es 0. Totales y desviaciones solo comparan lo que tiene medida y estimación.", ""]
+    rows, tot, sin_medida = _metrics_filas(inits)
     if not rows:
         out += ["_Aún no hay horas reales registradas en ningún `tasks.md`._",
                 "", render_proceso_md(inits)]
@@ -687,11 +718,13 @@ def render_metrics_md(inits, root):
     out += ["| Iniciativa | Producción real/est | Desv. | Humanas real/est | Tokens real/est |",
             "|---|---|---|---|---|"]
     out += rows
-    dtot = ((tot["pr"] - tot["pe"]) / tot["pe"] * 100) if tot["pe"] else None
+    nada = (None, None)
     out.append("| **TOTAL** | **{}/{}h** | **{}** | **{}/{}h** | **{}/{}** |".format(
-        _fmt(tot["pr"]), _fmt(tot["pe"]),
-        (f"{dtot:+.0f}%" if dtot is not None else "—"),
-        _fmt(tot["hr"]), _fmt(tot["he"]), _fmt(tot["tr"]), _fmt(tot["te"])))
+        *map(_fmt, tot["p"] or nada), _desviacion(tot["p"]),
+        *map(_fmt, tot["h"] or nada), *map(_fmt, tot["t"] or nada)))
+    if sin_medida:
+        out += ["", f"_{sin_medida} de {len(rows)} iniciativas sin medida de producción: quedan fuera del total y de "
+                "la desviación. Un 0 real se anota con su procedencia, p. ej. `0 (medido) / 3h`._"]
     out += ["", "_Desv. negativa = menos horas reales que estimadas (más eficiente). "
             "Coste € = horas × tarifa de `.claude/rates.json`._"]
     out += ["", render_proceso_md(inits)]

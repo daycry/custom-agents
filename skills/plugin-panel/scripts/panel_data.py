@@ -119,11 +119,13 @@ def _suma(valores):
     return round(sum(presentes), 6) if presentes else None
 
 
-def _horas(progreso):
-    """{real, est, humanas:{real,est}}: producción = IA + supervisión (lo que se imputa); `—` → None."""
+def _horas(dashboard, progreso):
+    """{real, est, humanas:{real,est}}: producción = IA + supervisión (lo que se imputa); `—` → None.
+    Si falta una de las dos medidas, solo se compara la otra: la misma regla que el informe real vs estimado."""
     progreso = progreso or {}
     ia, su, hu = (progreso.get(k) or (None, None) for k in ('ia', 'supervision', 'humanas'))
-    return {'real': _suma([ia[0], su[0]]), 'est': _suma([ia[1], su[1]]),
+    (real, est), _ = dashboard.agregar([ia, su])
+    return {'real': _suma([real]), 'est': _suma([est]),
             'humanas': {'real': hu[0], 'est': hu[1]}}
 
 
@@ -445,14 +447,14 @@ def cartera(project):
         if problema:
             issue(problema if problema in ('malformed', 'scan_budget') else 'ledger_' + problema)
         if rec is None:
-            fila['horas'] = _horas(None)
+            fila['horas'] = _horas(dashboard, None)
             fila['coste'] = {'real_eur': None, 'real_parcial': False, 'est_eur': None, 'est_texto': None}
             fila['procedencia'] = {'medidos': 0, 'estimados': 0, 'desconocidos': 0}
             if fila['ledger'] == 'sin_ledger' and fila.get('motivo') == 'fuera_de_tope':
                 fila['ledger'] = 'fuera_de_tope'
                 alertas.append({'codigo': 'fuera_de_tope', 'n': 1})
         else:
-            fila['horas'] = _horas(rec.get('progreso'))
+            fila['horas'] = _horas(dashboard, rec.get('progreso'))
             fila['coste'] = _coste(rec)
             fila['procedencia'] = {'medidos': rec['medidos'], 'estimados': rec['estimados'],
                                    'desconocidos': rec['generacion_otros']}
