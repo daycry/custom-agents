@@ -1,4 +1,5 @@
 """Pure approval rules shared by the read-only gate and curation persistence."""
+import hashlib
 import re
 import sys
 import unicodedata
@@ -9,9 +10,32 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
 
 ESTADO_APROBADO = "aprobado"
 _TAG_CLAVE_VALOR_RE = re.compile(r"^[^:]+:.+$")
+RECERTIFICA = "recertifica_sha256"
 
 def _error(mensaje, fichero, campo):
     return {"mensaje": mensaje, "fichero": fichero, "campo": campo}
+
+
+EVIDENCIA_BASE = "docs/knowledge/evidence/"
+_EVIDENCIA_RE = re.compile(r"^docs/knowledge/evidence/[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9][a-z0-9-]*/[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+def fuentes_de_evidencia(fuentes, fichero="$"):
+    """(rutas, errores) de las `fuentes` que viven bajo `docs/knowledge/evidence/`. Esa carpeta solo
+    admite `<fecha>-<slug>/<fichero>`, un nivel, sin `..`; cualquier otra forma bajo ella es un error.
+    Pura: no toca el disco (existencia, tamano y codificacion los comprueban el gate y el servicio)."""
+    rutas, errores = [], []
+    for fuente in fuentes if isinstance(fuentes, list) else []:
+        if not isinstance(fuente, str) or not fuente.replace("\\", "/").lstrip("./").startswith(EVIDENCIA_BASE.rstrip("/")):
+            continue
+        if _EVIDENCIA_RE.match(fuente) and ".." not in fuente:
+            if fuente not in rutas:
+                rutas.append(fuente)
+        else:
+            errores.append(_error(
+                f"la fuente `{fuente}` no es una evidencia valida: bajo `{EVIDENCIA_BASE}` solo se admite "
+                f"`<AAAA-MM-DD>-<slug>/<fichero>` (un nivel, sin `..`)", fichero, "fuentes"))
+    return rutas, errores
 
 def _categoria_por_clave(config, clave):
     for cat in config.get("categories") or []:
@@ -227,6 +251,8 @@ def validar_aprobacion(fm, cuerpo, categoria, config, fichero, niveles_por_defec
         # gap 52: diagnostico distinto de "falta" cuando el campo SI esta pero no es la forma
         # esperada (mismo criterio que `knowledge-index._validar_frontmatter_forma`).
         errores.append(_error("`fuentes` declarado pero no es una lista no vacia", fichero, "fuentes"))
+    else:
+        errores.extend(fuentes_de_evidencia(fuentes, fichero)[1])
 
     tags = fm.get("tags")
     if "tags" not in fm:
@@ -246,6 +272,101 @@ def validar_aprobacion(fm, cuerpo, categoria, config, fichero, niveles_por_defec
             fichero, "estado"))
 
     errores.extend(detectar_denylist(cuerpo, config.get("denylist"), fichero))
+    return errores
+
+
+def hash_lf(raw):
+    """sha256 of an entry that ignores the line ending and the BOM, so a receipt survives `autocrlf`."""
+    datos = raw[3:] if raw.startswith(b"\xef\xbb\xbf") else raw
+    return hashlib.sha256(datos.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def estado_de_recibos(registros, relativa, raw):
+    """`exact` if a complete receipt vouches the bytes of `relativa`, `changed` if one vouches other bytes, else None.
+
+    A receipt written before `hash_lf` holds the hash of the raw bytes: both forms are accepted.
+    """
+    validos = {hashlib.sha256(raw).hexdigest(), hash_lf(raw)}
+    estado = None
+    for registro in registros:
+        if isinstance(registro, dict) and registro.get("status") == "complete" and registro.get("target") == relativa:
+            if registro.get("target_sha256") in validos:
+                return "exact"
+            estado = "changed"
+    return estado
+
+
+def errores_de_recibo(estado, fichero):
+    """Errores que bloquean la recertificacion segun el estado del recibo de la entrada; los comparten gate y apply."""
+    if estado == "exact":
+        return "already_certified", [_error("la entrada aprobada ya tiene recibo: no hay nada que recertificar",
+                                            fichero, RECERTIFICA)]
+    if estado == "changed":
+        return "changed_after_certification", [_error(
+            "la entrada aprobada se editó fuera del servicio tras su certificación: no se recertifica en silencio; "
+            "revierte la edición o propón el contenido como entrada nueva por la vía normal", fichero, RECERTIFICA)]
+    return None, []
+
+
+_BLOQUE_FM_RE = re.compile(r"^---[ \t]*\n(.*?)\n---[ \t]*\n", re.DOTALL)
+
+
+def lineas_frontmatter(bloque):
+    """Líneas de un bloque de frontmatter cortando SOLO por `\\n` (y `\\r\\n`): nunca por U+2028, U+0085 o `\\x0c`.
+
+    El mismo criterio sirve a `recertify` (que construye el candidato) y a la comparación (que lo valida)."""
+    lineas = bloque.replace("\r\n", "\n").split("\n")
+    if lineas and lineas[-1].endswith("\r"):
+        lineas[-1] = lineas[-1][:-1]
+    return lineas
+
+
+def frontmatter_canonico(texto, quitar):
+    """Líneas del frontmatter como texto (sin BOM ni finales de línea ni espacios finales) menos las claves `quitar`.
+
+    Comparar el texto y no el diccionario parseado cierra las claves duplicadas, los comentarios y las comillas
+    que se parsean igual pero se leen distinto (CWE-436)."""
+    limpio = texto.lstrip("\ufeff").replace("\r\n", "\n")
+    bloque = _BLOQUE_FM_RE.match(limpio)
+    if bloque is None:
+        return None
+    clave = re.compile(r"^\s*(?:" + "|".join(re.escape(k) for k in quitar) + r")\s*:")
+    return [linea.rstrip() for linea in lineas_frontmatter(bloque.group(1)) if not clave.match(linea)]
+
+
+def validar_recertificacion(fm, cuerpo, raw_aprobado, fm_aprobado, cuerpo_aprobado, fichero,
+                            texto_candidato=None, texto_aprobado=None):
+    """Errores de un candidato que recertifica una entrada YA aprobada, sin cambiarla.
+
+    La recertificacion solo concede un recibo: la entrada aprobada debe seguir con los mismos bytes (salvo el final
+    de línea y el BOM) que el candidato declaró, con el mismo `id`, el mismo cuerpo y el mismo frontmatter
+    certificable (`fuentes`, `tags`, `category`, origen y demás): cualquier cambio va por la propuesta normal.
+    """
+    errores = []
+    declarado = str(fm.get(RECERTIFICA) or "")
+    if not re.fullmatch(r"[a-f0-9]{64}", declarado):
+        errores.append(_error(f"`{RECERTIFICA}` no es un sha256 hexadecimal", fichero, RECERTIFICA))
+    elif hash_lf(raw_aprobado) != declarado:
+        errores.append(_error("la entrada aprobada cambió desde que se propuso la recertificación: "
+                              "propón otra con `knowledge-curation.py recertify <id>`", fichero, RECERTIFICA))
+    if not fm.get("id") or fm.get("id") != fm_aprobado.get("id"):
+        errores.append(_error("el `id` del candidato no es el de la entrada aprobada que recertifica", fichero, "id"))
+    if cuerpo.replace("\r\n", "\n") != cuerpo_aprobado.replace("\r\n", "\n"):
+        errores.append(_error("el cuerpo del candidato no es idéntico al de la entrada aprobada", fichero, "$"))
+    propios = {k: v for k, v in fm.items() if k != RECERTIFICA}
+    aprobados = {k: v for k, v in fm_aprobado.items() if k != "estado"}
+    distintos = sorted(k for k in set(propios) | set(aprobados) if propios.get(k) != aprobados.get(k))
+    if distintos:
+        errores.append(_error("el frontmatter del candidato no coincide con el de la entrada aprobada (campos: "
+                              + ", ".join(distintos) + "): un cambio de metadatos va por la propuesta normal",
+                              fichero, distintos[0]))
+    if texto_candidato is not None and texto_aprobado is not None and not distintos:
+        del_candidato = frontmatter_canonico(texto_candidato, (RECERTIFICA,))
+        del_aprobado = frontmatter_canonico(texto_aprobado, ("estado",))
+        if del_candidato is None or del_candidato != del_aprobado:
+            errores.append(_error("el frontmatter del candidato no es, como texto, el de la entrada aprobada (claves "
+                                  "duplicadas, comentarios, comillas u otro orden): propón la recertificación con "
+                                  "`knowledge-curation.py recertify <id>`", fichero, "frontmatter"))
     return errores
 
 

@@ -32,6 +32,7 @@ OPERATIONS = BASE + '/.curation/operations'
 RECEIPTS = BASE + '/.curation/receipts'
 _MODULES = {}
 _POLICY_UNSET = object()
+RECERTIFY_FIELD = 'recertifica_sha256'
 
 
 def _mkdir_private(path, **kwargs):
@@ -428,8 +429,46 @@ def _render(fm, body):
     return rendered
 
 
+def _final_recertified(root, candidate, fm, body, config, metadata, replacement, text=None):
+    """Target and the UNCHANGED bytes of an approved entry that a candidate recertifies (receipt only)."""
+    if metadata or replacement is not None:
+        raise _Failure('recertify_forbids_changes', 2)
+    rules, local = _module('knowledge-curation-rules.py'), _module('knowledge-local.py')
+    category, errors = rules.validar_categoria(config, fm.get('category'), candidate)
+    if errors:
+        raise _Failure('invalid_category', 1, errors)
+    target = 'docs/knowledge/approved/' + category['folder'] + '/' + Path(candidate).name
+    _parts(target)
+    existing = _read(root, target)['data']
+    existing_text = _text(existing)
+    existing_fm = local._frontmatter(existing_text)
+    existing_body = local._FRONTMATTER_RE.sub('', existing_text, count=1)
+    status, errors = rules.errores_de_recibo(
+        rules.estado_de_recibos(_receipt_records(root), target, existing), candidate)
+    if status:
+        raise _Failure(status, 1, errors)
+    errors = rules.validar_recertificacion(fm, body, existing, existing_fm, existing_body, candidate,
+                                           texto_candidato=text, texto_aprobado=existing_text)
+    if not errors:
+        errors = rules.validar_aprobacion(existing_fm, existing_body, category, config, candidate,
+                                          _module('knowledge-schema.py').default_taxonomy()['evidence_levels'],
+                                          'taxonomy.json')
+    if errors:
+        raise _Failure('invalid_recertification', 1, errors)
+    _, index_errors = local.index_snapshot(_approved_snapshot(root, config), config)
+    if index_errors:
+        raise _Failure('invalid_existing_index', 1, index_errors)
+    return target, existing
+
+
+def _recertifies(data):
+    return RECERTIFY_FIELD in _module('knowledge-local.py')._frontmatter(_text(data))
+
+
 def _final(root, candidate, original, config, metadata, replacement):
     text, fm, body = _payload(replacement if replacement is not None else _text(original))
+    if RECERTIFY_FIELD in fm:
+        return _final_recertified(root, candidate, fm, body, config, metadata, replacement, text)
     if not isinstance(metadata, dict):
         raise _Failure('invalid_metadata', 2)
     if metadata.get('estado', 'aprobado') != 'aprobado':
@@ -478,12 +517,33 @@ def _final(root, candidate, original, config, metadata, replacement):
     return target, rendered.encode('utf-8')
 
 
+def _evidence(root, raw):
+    """Registros de las fuentes de `docs/knowledge/evidence/<fecha>-<slug>/` de la entrada final: ruta, hash del
+    original, texto REDACTADO y si la redaccion cambio algo. El original no se copia ni se modifica."""
+    rules = _module('knowledge-curation-rules.py')
+    paths, errors = rules.fuentes_de_evidencia(_payload(raw.decode('utf-8-sig'))[1].get('fuentes'))
+    if errors:
+        raise _Failure('invalid_evidence_source', 1, errors)
+    records = []
+    for path in paths:
+        try:
+            observed = _read(root, path)
+            text = _text(observed['data'])
+        except _Failure as exc:
+            raise _Failure('invalid_evidence_source', 1, [rules._error(
+                f'la evidencia `{path}` no se puede usar ({exc.status})', path, 'fuentes')]) from None
+        redacted = _module('redact.py').redactar(text)
+        records.append({'ruta': path, 'sha256': observed['sha256'], 'redactada': redacted,
+                        'cambios': redacted != text})
+    return records
+
+
 def _checkpoint(stage, operation):
     """No-op boundary used by interruption drills; never a model/tool callback."""
 
 
 def propose(root, filename, text, *, producer, reserved_aliases=(), origin=None,
-            expected_policy_sha256=_POLICY_UNSET, expected_source=None):
+            expected_policy_sha256=_POLICY_UNSET, expected_source=None, owned=(), recertification=False):
     try:
         _name(filename)
         if not isinstance(reserved_aliases, (list, tuple)) or len(reserved_aliases) > 8:
@@ -497,7 +557,7 @@ def propose(root, filename, text, *, producer, reserved_aliases=(), origin=None,
             raise _Failure('proposal_cannot_declare_estado')
         if 'proposed_by' in fm and fm['proposed_by'] != producer:
             raise _Failure('conflicting_producer_label')
-        if 'proposed_by' not in fm:
+        if 'proposed_by' not in fm and not recertification:
             text = text.replace('---', '---\nproposed_by: ' + producer, 1)
         policy, policy_hash = _policy(root)
         if (expected_policy_sha256 is not _POLICY_UNSET and expected_policy_sha256 is not None
@@ -516,13 +576,14 @@ def propose(root, filename, text, *, producer, reserved_aliases=(), origin=None,
             raise _Failure('invalid_content_origin', 2)
         if 'content_origin' in fm and fm['content_origin'] != declared:
             raise _Failure('conflicting_content_origin')
-        fm['content_origin'] = declared
+        if not recertification:
+            fm['content_origin'] = declared
         errors = _module('knowledge-curation-rules.py').validar_productor(fm, cat, filename)
         if errors:
             raise _Failure('producer_not_allowed', 1, errors)
-        if 'content_origin' not in _module('knowledge-local.py')._frontmatter(text):
+        if 'content_origin' not in _module('knowledge-local.py')._frontmatter(text) and not recertification:
             text = text.replace('---', '---\ncontent_origin: ' + declared, 1)
-        _reserved(root, filename, reserved_aliases)
+        _reserved(root, filename, reserved_aliases, owned=owned)
         relative = BASE + '/pending/' + filename
         with _locked(root):
             if _policy(root)[1] != policy_hash:
@@ -535,10 +596,68 @@ def propose(root, filename, text, *, producer, reserved_aliases=(), origin=None,
                     raise _Failure('changed_policy', 2)
             if expected_source is not None and _read(root, expected_source[0])['sha256'] != expected_source[1]:
                 raise _Failure('changed_source', 2)
-            _reserved(root, filename, reserved_aliases)
+            _reserved(root, filename, reserved_aliases, owned=owned)
             _create(root, relative, text.encode('utf-8'))
         return _result('proposed', ruta=relative, sha256=_hash(text.encode('utf-8')))
     except (OSError, ValueError, TypeError, ImportError, _Failure) as exc:
+        return _caught(exc)
+
+
+def _receipt_records(root):
+    """Every readable receipt record; an unreadable or malformed one is skipped (it vouches nothing)."""
+    records = []
+    for path in _walk(root, RECEIPTS):
+        if not path.endswith('.json'):
+            continue
+        try:
+            records.append(json.loads(_text(_read(root, path, MAX_OPERATION_BYTES, allow_links=True)['data'])))
+        except (ValueError, _Failure):
+            continue
+    return records
+
+
+def _op_hash(operation, raw):
+    """Hash that binds an operation's target: line-ending independent for a recertification (file untouched)."""
+    return _module('knowledge-curation-rules.py').hash_lf(raw) if operation.get('recertifies') else _hash(raw)
+
+
+def recertify(root, entry_id):
+    """Propose a candidate that recertifies an approved entry without receipt; the curator approves it normally."""
+    try:
+        if not isinstance(entry_id, str) or not re.fullmatch(r'[A-Za-z0-9._-]{1,128}', entry_id):
+            raise _Failure('invalid_id', 2)
+        config, _ = _policy(root)
+        local = _module('knowledge-local.py')
+        sources = _approved_snapshot(root, config)
+        _, index_errors = local.index_snapshot(sources, config)
+        if index_errors:
+            raise _Failure('invalid_existing_index', 1, index_errors)
+        found = next((path for path, _, text in sources if local._frontmatter(text).get('id') == entry_id), None)
+        if found is None:
+            raise _Failure('not_found')
+        relative = os.path.relpath(found, str(root)).replace('\\', '/')
+        raw = _read(root, relative)['data']
+        rules = _module('knowledge-curation-rules.py')
+        status, errors = rules.errores_de_recibo(rules.estado_de_recibos(_receipt_records(root), relative, raw), relative)
+        if status:
+            raise _Failure(status, 1, errors)
+        text = _text(raw)
+        match = local._FRONTMATTER_RE.match(text)
+        eol = '\r\n' if '\r\n' in text else '\n'
+        lines = [line for line in rules.lineas_frontmatter(match.group(1)) if not re.match(r'estado\s*:', line)]
+        lines.append(RECERTIFY_FIELD + ': ' + rules.hash_lf(raw))
+        closing = '\r' if match.group(1).endswith('\r') else ''
+        candidate = '---' + eol + eol.join(lines) + closing + text[match.end(1):]
+        if _payload(candidate)[0] != candidate:
+            raise _Failure('recertify_body_changed')
+        declared = local._frontmatter(text)
+        producer = declared.get('proposed_by')
+        if not isinstance(producer, str) or not re.fullmatch(r'[a-z][a-z0-9-]{0,63}', producer):
+            producer = 'recertify'
+        origin = declared.get('content_origin') if declared.get('content_origin') in ('human', 'agent') else None
+        return propose(root, Path(relative).name, candidate, producer=producer, origin=origin, owned=(relative,),
+                       recertification=True)
+    except (OSError, ValueError, TypeError, KeyError, ImportError, _Failure) as exc:
         return _caught(exc)
 
 
@@ -596,13 +715,14 @@ def _complete(root, operation):
             # the cooperative lock. No independent read rederives the candidate.
             final_target, final_raw = _final(root, source, observed['data'], config,
                                              operation['metadata'], operation['replacement'])
-            if final_target != target or _hash(final_raw) != operation['target_sha256']:
+            if final_target != target or _op_hash(operation, final_raw) != operation['target_sha256']:
                 raise _Failure('changed_final_representation')
         _publish_stage(root, operation['staged'], target,
                        operation['target_identity'], operation['target_sha256'])
     else:
         existing = _read(root, target, MAX_BYTES, allow_links=True)
-        if list(existing['identity']) != operation['target_identity'] or existing['sha256'] != operation['target_sha256']:
+        if (list(existing['identity']) != operation['target_identity']
+                or _op_hash(operation, existing['data']) != operation['target_sha256']):
             raise _Failure('foreign_or_changed_destination')
         if operation['staged'] and os.path.lexists(Path(root) / operation['staged']):
             _unlink_owned(root, operation['staged'], operation['target_identity'], operation['target_sha256'], allow_links=True)
@@ -649,8 +769,10 @@ def apply_decision(root, candidate, decision, *, expected_sha256, metadata=None,
             if observed['sha256'] != expected_sha256:
                 raise _Failure('changed_source')
             config, policy_hash = _policy(root)
+            evidence = []
             if decision == 'approve':
                 target, raw = _final(root, candidate, observed['data'], config, metadata or {}, replacement_text)
+                evidence = _evidence(root, raw)
             else:
                 target = BASE + '/' + ('rejected' if decision == 'reject' else 'needs_changes') + '/' + Path(candidate).name
                 raw = _module('redact.py').redactar(_text(observed['data'])).encode('utf-8')
@@ -666,13 +788,18 @@ def apply_decision(root, candidate, decision, *, expected_sha256, metadata=None,
             staged = None
             if candidate == target:
                 identity = list(observed['identity'])
+            elif decision == 'approve' and _recertifies(observed['data']):
+                # Receipt only: the approved entry already holds exactly these bytes and stays untouched.
+                identity = list(_read(root, target)['identity'])
             else:
                 if os.path.lexists(Path(root) / target):
                     raise _Failure('destination_exists')
                 staged = str(Path(target).parent).replace('\\', '/') + '/.curation-' + uuid.uuid4().hex + '.tmp'
                 identity = _stage(root, staged, raw)
+            recertifies = decision == 'approve' and _recertifies(observed['data'])
             core = dict(version=1, source=candidate, source_sha256=expected_sha256,
-                        source_identity=list(observed['identity']), target=target, target_sha256=_hash(raw),
+                        source_identity=list(observed['identity']), target=target,
+                        target_sha256=(_module('knowledge-curation-rules.py').hash_lf(raw) if recertifies else _hash(raw)),
                         target_identity=identity, staged=staged, decision=decision, reason=reason,
                         decider=decider, policy_sha256=policy_hash,
                         original_redacted=_module('redact.py').redactar(_text(observed['data'])),
@@ -680,6 +807,10 @@ def apply_decision(root, candidate, decision, *, expected_sha256, metadata=None,
                         replacement=_module('redact.py').redactar(replacement_text) if replacement_text is not None else None)
             # Store only redacted metadata, then bind its exact representation.
             core['metadata'] = json.loads(core['metadata'])
+            if recertifies:
+                core['recertifies'] = True
+            if evidence:
+                core['evidence'] = evidence
             record_staged, relative, record_identity, operation, record = _prepare_record(root, operation_directory, core, operation=True)
             operation_id = operation['operation_id']
             _publish_stage(root, record_staged, relative, record_identity, _hash(record))
@@ -1177,6 +1308,8 @@ def main(argv=None):
     apply.add_argument('--replacement-stdin', action='store_true')
     recovery = commands.add_parser('recover')
     recovery.add_argument('operation_id')
+    recertification = commands.add_parser('recertify')
+    recertification.add_argument('id')
     export = commands.add_parser('export')
     export.add_argument('--source-id', required=True)
     export.add_argument('--id', action='append', required=True)
@@ -1188,7 +1321,7 @@ def main(argv=None):
     import_command.add_argument('--package', required=True)
     import_command.add_argument('--expected-sha256', required=True)
     import_command.add_argument('--check', action='store_true')
-    for subparser in (proposal, apply, recovery, export, import_command):
+    for subparser in (proposal, apply, recovery, recertification, export, import_command):
         subparser.add_argument('--root', default='.')
     args = parser.parse_args(argv)
     try:
@@ -1199,6 +1332,8 @@ def main(argv=None):
             result, code = apply_decision(args.root, args.candidate, args.decision,
                 expected_sha256=args.expected_sha256, metadata=json.loads(args.metadata_json), reason=args.reason,
                 replacement_text=_stdin_text() if args.replacement_stdin else None)
+        elif args.command == 'recertify':
+            result, code = recertify(args.root, args.id)
         elif args.command == 'export':
             result, code = export_package(args.root, source_id=args.source_id, ids=args.id, out=args.out,
                                          scope_category=args.scope_category, scope_area=args.scope_area)

@@ -133,7 +133,8 @@ class _FixtureServer(ThreadingHTTPServer):
             return
         super().handle_error(request, client_address)
 
-    def __init__(self, bearer, tools, script, sleep, profile):
+    def __init__(self, bearer, tools, script, sleep, profile, blocked_agent=None):
+        self.blocked_agent = blocked_agent
         self.bearer = f"Bearer {bearer}"
         self.tools = list(tools)
         self.script = {name: deque(actions) for name, actions in (script or {}).items()}
@@ -308,6 +309,12 @@ class _Handler(BaseHTTPRequestHandler):
             self._respond(400, close=True)
             return
 
+        blocked = self.server.blocked_agent
+        if blocked and self.headers.get("User-Agent", "").startswith(blocked):
+            # Un proxy delante del servicio rechaza al agente por defecto de la biblioteca estándar.
+            self._respond(403, b"error code: 1010", {"Server": "cloudflare"},
+                          content_type="text/plain; charset=UTF-8", close=True)
+            return
         status = self._check_transport()
         if status == 401:
             body = _json_bytes({
@@ -385,12 +392,13 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def mcp_fake_server(*, bearer, tools=(), script=None, sleep=default_sleep, profile=None):
+def mcp_fake_server(*, bearer, tools=(), script=None, sleep=default_sleep, profile=None, bloquea_user_agent=None):
     """Sirve en loopback hasta salir del contexto.
 
     Cada herramienta consume su propia secuencia de acciones. Una acción puede
     fijar un resultado, un error literal o un estado HTTP con cuerpo opcional.
     También admite cabeceras, retraso y confirmación de escritura tras responder.
+    Con `bloquea_user_agent` responde 403 de proxy (código 1010) a ese prefijo de User-Agent.
     El perfil del adaptador asigna los nombres de herramientas al almacén de prueba.
     Sin perfil explícito se usa el único disponible o el marcado como default.
     Si no hay ninguno con prioridad, el servidor arranca sin almacenes.
@@ -403,7 +411,7 @@ def mcp_fake_server(*, bearer, tools=(), script=None, sleep=default_sleep, profi
             raise ValueError("Hay más de un perfil MCP predeterminado")
         candidates = defaults or profiles
         profile = candidates[0] if len(candidates) == 1 else {"stores": []}
-    with _FixtureServer(bearer, tools, script, sleep, profile) as server:
+    with _FixtureServer(bearer, tools, script, sleep, profile, bloquea_user_agent) as server:
         server.thread.start()
         try:
             yield server

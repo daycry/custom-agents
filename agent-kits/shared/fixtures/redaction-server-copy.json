@@ -1,27 +1,30 @@
 {
   "origen": "repo knowledge-graphs, `server/memory_platform/privacy.py`",
-  "commit": "a24d937d725e312c0f66ae69bec78cdbe424d4d1",
-  "ultimo_cambio_de_redaccion": "a24d937",
-  "ultimo_cambio_del_fichero": "a24d937",
-  "sha256": "258edf55f948f41dfd5efc2600b98b42d26260cc7b91efd265dfec4dcc427897",
-  "sha256_bytes_origen": "cd7bd0b2a1ab1159038c6c13eab806557c1eeb96da0a4aa838ac886495d50367",
+  "commit": "deb9f625e3303c51928a7f080d926df6776c3d20",
+  "ultimo_cambio_de_redaccion": "610fae7",
+  "ultimo_cambio_del_fichero": "610fae7",
+  "sha256": "0afc3866f5b19fdac00a520a3116ea3e2cc7dcc49f16932f5ca70db4de7d9d4c",
+  "sha256_bytes_origen": "3e5a56892b23f2c58ebda733227b665c6bd72861dfa0d6f632820a68260dad80",
   "sha256_sobre": "bytes del blob Git de origen con los finales de linea normalizados a LF",
   "copia": "privacy-oracle-copy.py",
-  "fecha": "2026-12-11",
+  "fecha": "2026-12-21",
   "proposito": "Oraculo de pruebas de redaccion por destino: copia integra del comprobador del servidor. El test sustituye su dependencia .errors.",
   "deriva": "tests/integration/privacy-oracle-drift.py compara el sha256 del servidor (variable KAIROS_REPO_DIR).",
   "copias_adicionales": {
     "privacy-client-copy.mjs": {
       "origen": "repo knowledge-graphs, `client/lib/privacy.mjs`",
-      "ultimo_cambio_del_fichero": "a24d937",
-      "sha256": "e5ee6d78240d7641a285d6aa6d2dc6c1dd45e08c01ebc08aabdd1840a1c827ba",
-      "sha256_bytes_origen": "e5ee6d78240d7641a285d6aa6d2dc6c1dd45e08c01ebc08aabdd1840a1c827ba"
+      "commit": "deb9f625e3303c51928a7f080d926df6776c3d20",
+      "ultimo_cambio_del_fichero": "6a13203",
+      "sha256": "fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b",
+      "sha256_bytes_origen": "fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b"
     },
     "redaction-cases-copy.json": {
       "origen": "repo knowledge-graphs, `docs/contracts/redaction-cases.json`",
-      "ultimo_cambio_del_fichero": "a24d937",
-      "sha256": "459f787eced6a40e8e931740b2e2d0b0f0282a36b0033a016e08cccd34c9b825",
-      "sha256_bytes_origen": "459f787eced6a40e8e931740b2e2d0b0f0282a36b0033a016e08cccd34c9b825"
+      "commit": "deb9f625e3303c51928a7f080d926df6776c3d20",
+      "ultimo_cambio_del_fichero": "610fae7",
+      "sha256": "9facd459a11a442ee58c4b03d8726bde8ae35df589c44d4e43f520a66ebf0ea5",
+      "sha256_bytes_origen": "9facd459a11a442ee58c4b03d8726bde8ae35df589c44d4e43f520a66ebf0ea5",
+      "nota": "1241 casos y 21 `payload_cases` (commit deb9f62). 1170 salidas conformes, 5 errores previstos, 14 cierres por bloque privado abierto y 52 sobre-redacciones. De los 415 pendientes de kairos-mem, 387 conformes, 14 cierres y 14 sobre-redacciones. En payloads, 4 salidas conformes, 2 rechazos previstos y 15 cierres por bloque abierto."
     }
   }
 }

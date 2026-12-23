@@ -1,0 +1,23 @@
+{
+  "origen": {
+    "commit": "6d8590b",
+    "repositorio": "kairos",
+    "procedencia": "contrato acordado con la sesión kairos el 2026-12-16 sobre 6d8590b"
+  },
+  "peticion": {
+    "metodo": "GET",
+    "ruta": "/v1/auth/me"
+  },
+  "respuesta": {
+    "status": 401,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "cuerpo": {
+      "error": {
+        "code": "unauthorized",
+        "message": "mensaje ficticio"
+      }
+    }
+  }
+}

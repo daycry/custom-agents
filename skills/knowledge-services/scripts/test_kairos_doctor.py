@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from fixtures.consumidor_falso import ConsumidorFalso, identidad
+from fixtures.reloj_inspeccion import parar_reloj_de_inspeccion
 from test_delivery import PENDIENTE, motor, outbox, registro, reloj, sembrar
 from test_kairos_salud import PROJECT, READ, TOOLS, WRITE, adapter_module, capacities, config
 
@@ -30,7 +31,7 @@ def sondear(adapter_module, config, monkeypatch):
     monkeypatch.setattr(socket.socket, "sendto", bloquear_red)
 
     def ejecutar(*, http_status=None, deprecation_at=None, tool_error=None,
-                 capture_mode="full", capture_allowed=True, proyectar=capacities):
+                 capture_mode="full", capture_allowed=True, proyectar=capacities, reloj_parado=True):
         peticiones = []
         tools = [{"name": nombre, "inputSchema": {"properties": {"project_id": {"type": "string"}}}}
                  for nombre in TOOLS]
@@ -65,8 +66,11 @@ def sondear(adapter_module, config, monkeypatch):
             payload = {"jsonrpc": "2.0", "id": solicitud["id"], "result": resultado}
             return {"status": 200, "headers": cabeceras, "body": json.dumps(payload).encode("utf-8")}
 
-        monkeypatch.setattr(mcp, "http_request", responder)
-        informe = adapter_module.health({**config, "base_url": "http://127.0.0.1:1"})
+        with monkeypatch.context() as parche:
+            parche.setattr(mcp, "http_request", responder)
+            if reloj_parado:
+                parar_reloj_de_inspeccion(adapter_module, parche)
+            informe = adapter_module.health({**config, "base_url": "http://127.0.0.1:1"})
         assert not intentos
         return proyectar(informe), peticiones
 
@@ -224,7 +228,7 @@ def test_health_limita_la_inspeccion_al_tiempo_restante(
     monkeypatch.setattr(mcp.McpClient, "call_tool", llamada_con_coste)
     monkeypatch.setattr(entrega._IO, "read", lectura_con_coste)
 
-    _, peticiones = sondear(proyectar=lambda informe: informe["capacidades"])
+    _, peticiones = sondear(proyectar=lambda informe: informe["capacidades"], reloj_parado=False)
 
     assert (WRITE, "document_manifest") in peticiones
     assert len(lecturas) <= 2 and reloj.monotonic() <= 1.0, (len(lecturas), reloj.monotonic())
@@ -258,7 +262,7 @@ def test_health_informa_de_la_entrega_si_las_sondas_agotan_el_plazo(
     monkeypatch.setattr(mcp.McpClient, "call_tool", llamada_que_agota_su_plazo)
 
     inicio = reloj.monotonic()
-    filas, peticiones = sondear(proyectar=lambda informe: informe["capacidades"])
+    filas, peticiones = sondear(proyectar=lambda informe: informe["capacidades"], reloj_parado=False)
 
     assert (WRITE, "document_manifest") in peticiones
     assert reloj.monotonic() - inicio <= 1.0
@@ -267,3 +271,72 @@ def test_health_informa_de_la_entrega_si_las_sondas_agotan_el_plazo(
     fila, = filas_entrega
     assert fila["estado"] != "sano"
     assert re.search(r"pendiente|sin comprobar|no (?:se (?:pudo )?)?comprob\w*", fila["detalle"], re.I)
+
+
+@pytest.fixture
+def inspeccion(adapter_module, config, reloj, monkeypatch):
+    """La inspección de la cola usa el reloj falso; `vencer_tras` agota su plazo al terminar la función indicada."""
+    motor = adapter_module._motor_entrega()
+    inspeccionar = motor.estado
+    monkeypatch.setattr(motor, "estado", lambda cola, **kwargs: inspeccionar(cola, reloj, **kwargs))
+
+    def vencer_tras(nombre):
+        original = getattr(motor, nombre)
+
+        def con_coste(*args, **kwargs):
+            try:
+                return original(*args, **kwargs)
+            finally:
+                reloj.avanzar(1)
+
+        monkeypatch.setattr(motor, nombre, con_coste)
+
+    return motor, vencer_tras
+
+
+def comprobar_sin_tiempo(fila):
+    assert fila["estado"] == "aviso", fila
+    assert "no dio tiempo" in fila["detalle"].casefold()
+    assert "repite el diagnóstico" in fila["remedio"].casefold()
+
+
+def test_una_cola_vacia_que_no_dio_tiempo_a_inspeccionar_queda_sin_comprobar(adapter_module, config, inspeccion):
+    _, vencer_tras = inspeccion
+    assert adapter_module._fila_entrega(config, float("inf")) is None
+    vencer_tras("_pendiente_indexado")
+    comprobar_sin_tiempo(adapter_module._fila_entrega(config, float("inf")))
+
+
+def test_sin_plazo_para_empezar_la_inspeccion_la_entrega_queda_sin_comprobar(adapter_module, config):
+    comprobar_sin_tiempo(adapter_module._fila_entrega(config, float("-inf")))
+
+
+@pytest.mark.parametrize("hallazgo", ["pendiente_antigua", "marca_ilegible"])
+def test_un_hallazgo_degrada_aunque_la_inspeccion_quede_a_medias(
+    adapter_module, config, inspeccion, outbox, reloj, hallazgo,
+):
+    motor, vencer_tras = inspeccion
+    cola = adapter_module._cola_episodica(Path(config["_root"]), config)
+    cuerpo = registro()
+    if hallazgo == "pendiente_antigua":
+        motor.encolar(cola, identidad(cuerpo), cuerpo)
+        falso = ConsumidorFalso()
+        falso.programar("estado", identidad(cuerpo), PENDIENTE)
+        motor.drenar(cola, falso, {"huella_credencial": "de-prueba", "project_id": PROJECT}, reloj, 1, 5)
+        reloj.avanzar(3 * 86400)
+        vencer_tras("_pendiente_indexado")
+    else:
+        for i in range(2):
+            sobre = sembrar(outbox, cola, registro(f"entrega-{i}"), reloj)
+            marcas = cola / ".delivery"
+            marcas.mkdir(exist_ok=True)
+            (marcas / f"{sobre.stem}.pendiente").write_text("no es un instante", encoding="ascii")
+        vencer_tras("_leer_marca")
+    inspeccionada = motor.estado
+    estados = []
+    motor.estado = lambda *args, **kwargs: estados.append(inspeccionada(*args, **kwargs)) or estados[-1]
+    fila = adapter_module._fila_entrega(config, float("inf"))
+    motor.estado = inspeccionada
+    assert any(estado["parcial"] for estado in estados)
+    assert fila["estado"] == "degradado", fila
+    assert ("pendiente desde" if hallazgo == "pendiente_antigua" else "ilegibles") in fila["detalle"]

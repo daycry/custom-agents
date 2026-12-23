@@ -11,9 +11,11 @@ import urllib.request
 from base64 import b64encode, urlsafe_b64encode
 from concurrent.futures import Future
 from datetime import datetime, timezone
+from functools import cache
 from email.utils import parsedate_to_datetime
 from itertools import count
 from math import ceil
+from pathlib import Path
 from threading import BoundedSemaphore, Lock, Thread
 from time import monotonic
 from urllib.error import URLError
@@ -55,6 +57,37 @@ _HTTP_REMEDIES = {
     401: "clave caducada, revocada o rotada: crea o rota la clave y actualiza el fichero",
     404: "`base_url` incorrecta",
 }
+
+
+# Only the bundle's own manifests count, recognised by their `name`: a project can have its own package.json.
+_OWN_MANIFESTS = (("package.json", "@daycry/custom-agents"), (".claude-plugin/plugin.json", "custom-agents"),
+                  (".codex-plugin/plugin.json", "custom-agents"))
+
+
+def _plugin_version(root):
+    """Version of the bundle, read from its own manifest; `desconocida` without one."""
+    for relative, name in _OWN_MANIFESTS:
+        try:
+            manifest = json.loads((Path(root) / relative).read_text(encoding="utf-8"))
+        except (OSError, ValueError, RecursionError):
+            continue
+        if not isinstance(manifest, dict) or manifest.get("name") != name:
+            continue
+        version = manifest.get("version")
+        if isinstance(version, str) and re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+-]{0,63}", version):
+            return version
+    return "desconocida"
+
+
+@cache
+def _user_agent():
+    """`custom-agents/<version>`, resolved once per process on the first request, never at import."""
+    return f"custom-agents/{_plugin_version(Path(__file__).resolve().parents[2])}"
+
+
+_ERROR_CODE = re.compile(r"[a-z_]{1,40}")
+_FRAGMENT = 6
+_CLOUDFLARE_TEXT = re.compile(rb"error code:\s*(1[0-9]{3})\b", re.IGNORECASE)
 
 
 def _url_parts(url):
@@ -290,6 +323,8 @@ def http_request(url, *, method, body=None, headers=None, allow_remote=False, wr
     # Install only the HTTP(S) transport. No proxy or redirect handlers are registered.
     opener = urllib.request.OpenerDirector()
     opener.add_handler(_BoundedHTTPHandler(addresses, deadline))
+    if not any(name.lower() == "user-agent" for name in headers):
+        headers = {**headers, "User-Agent": _user_agent()}
     request = urllib.request.Request(url, data=body, headers=headers, method=method)
     received = {}
     try:
@@ -360,16 +395,72 @@ def _http_retry_after(headers):
     return max(1, min(seconds, _MAX_RETRY_AFTER))
 
 
-def _http_failure(status, headers, *, write):
+def _shares_fragment(code, secret):
+    """Whether `code` repeats a run of the credential, in any case."""
+    if not secret:
+        return False
+    lowered, text = secret.lower(), code.lower()
+    return any(lowered[i:i + _FRAGMENT] in text for i in range(max(len(lowered) - _FRAGMENT + 1, 0)))
+
+
+def _error_details(body, mask, secret=None):
+    """Return the service error code, the proxy error code and whether the body is a service error envelope.
+
+    Only a short `[a-z_]` token is ever kept: the server text and anything
+    that carries a piece of the credential are dropped.
+    """
+    if not isinstance(body, (bytes, bytearray)) or not body or len(body) > _TOOL_ERROR_MATCH_LIMIT:
+        return None, None, False
+    code = proxy = None
+    envelope = False
+    try:
+        payload = json.loads(body)
+    except (ValueError, RecursionError):
+        payload = None
+        found = _CLOUDFLARE_TEXT.search(bytes(body))
+        proxy = int(found[1]) if found else None
+    if isinstance(payload, dict):
+        error = payload.get("error")
+        envelope = isinstance(error, dict)
+        if envelope and isinstance(error.get("code"), str):
+            code = error["code"]
+        number = payload.get("error_code")
+        if type(number) is int and 1000 <= number < 2000:
+            proxy = number
+    if code is not None and not (_ERROR_CODE.fullmatch(code) and (mask is None or mask.search(code) is None)
+                                 and not _shares_fragment(code, secret)):
+        code = None
+    return code, proxy, envelope
+
+
+def _http_failure(status, headers, *, write, body=b"", mask=None, secret=None):
     error = "redirect" if status in _REDIRECT_CODES else "http_error"
     classification = _HTTP_ERROR_CLASSES.get(status, "configuracion" if error == "redirect" else "fallo")
-    if write and status in {502, 504}:
-        classification = "incierto"
+    if status == 422 and write:
+        # The server rejected an event before storing it: resending the same bytes cannot succeed.
+        classification = "permanente"
+    elif 500 <= status <= 599:
+        classification = "incierto" if write else "transitorio"
     outcome = _failure(error, classification, http_status=status)
     if status in _HTTP_REMEDIES:
         outcome["remedy"] = _HTTP_REMEDIES[status]
     if status == 429:
         outcome["retry_after"] = _http_retry_after(headers)
+    code, proxy, envelope = _error_details(body, mask, secret)
+    if code is not None:
+        outcome["error_code"] = code
+    if status == 422 and write:
+        outcome["cause"] = "rechazo_permanente"
+    if status == 403:
+        # A proxy error page has no service envelope: a `Server: cloudflare` header alone proves nothing,
+        # because the proxy puts it on every response, including the service's own 403.
+        if proxy is not None and not envelope:
+            outcome["cause"] = "bloqueado_por_proxy"
+            outcome["proxy_code"] = proxy
+            outcome["remedy"] = (f"un proxy o CDN bloquea la petici\u00f3n (Cloudflare {proxy}): revisa sus reglas de "
+                                 "acceso y el agente de usuario permitido; la credencial no es la causa")
+        elif code == "forbidden":
+            outcome["cause"] = "sin_permiso"
     return outcome
 
 
@@ -448,6 +539,7 @@ class McpClient:
             return {"untrusted": True, **_failure("invalid_request", "permanente")}
 
         headers = {
+            "User-Agent": _user_agent(),
             "Authorization": f"Bearer {self._bearer}",
             "Content-Type": "application/json",
             "Accept": "application/json, text/event-stream",
@@ -470,7 +562,8 @@ class McpClient:
     def _rpc_outcome(self, response, headers, message, *, write, notification):
         status = response.get("http_status", response["status"])
         if isinstance(status, int) and not 200 <= status < 300:
-            return _http_failure(status, headers, write=write)
+            return _http_failure(status, headers, write=write, body=response.get("body"), mask=self._bearer_mask,
+                                  secret=self._bearer)
         if "error" in response:
             return _failure(response["error"], response["status"], response.get("http_status"))
         if notification and not response["body"]:

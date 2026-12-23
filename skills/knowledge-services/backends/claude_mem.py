@@ -201,6 +201,11 @@ def plan(entries,cfg):
     return rows + [{'operacion':'sync','destination':_folder(cfg).name}]
 
 
+# codigo guardado en la cola -> texto: lo que haya escrito en el fichero nunca se copia
+_CAUSAS = {'credencial':'Revisa token_file y Host/Origin del worker','checkout_excluido':'Checkout excluido en claude-mem',
+           'id_compartido':'ID compartido, requiere conciliacion'}
+
+
 def _failed(response):
     code = response.get('http_status',response.get('status'))
     if response.get('status')=='incierto':
@@ -211,7 +216,8 @@ def _failed(response):
         status = 'permanente'
     else:
         status = 'transitorio'
-    return {'status':status,'causa':_remedy(code) if status!='permanente' else f'HTTP {code}'}
+    return {'status':status,'causa':_remedy(code) if status!='permanente' else f'HTTP {code}',
+            **({'codigo':'credencial'} if status=='configuracion' else {})}
 
 
 def _save(record,cfg):
@@ -225,7 +231,7 @@ def _save(record,cfg):
     try:
         result = common.json_response(response)
         if isinstance(result,dict) and result.get('skipped') is True:
-            return {'status':'configuracion','causa':'Checkout excluido en claude-mem'}
+            return {'status':'configuracion','causa':_CAUSAS['checkout_excluido'],'codigo':'checkout_excluido'}
         if (isinstance(result,dict) and result.get('success') is True and
                 type(result.get('id')) is int and result['id']>0):
             return {'status':'completo','id':result['id']}
@@ -240,7 +246,7 @@ def _delete(key,row,data,cfg):
         return {'status':'completo'}
     if (type(previous) is not int or previous<=0 or previous == row.get('id')
             or any(previous in (item.get('id'),item.get('pending')) for k,item in data['entries'].items() if k!=key)):
-        return {'status':'configuracion','causa':'ID compartido, requiere conciliacion'}
+        return {'status':'configuracion','causa':_CAUSAS['id_compartido'],'codigo':'id_compartido'}
     response = _request(cfg,f'/api/observation/{previous}',method='DELETE',deadline_at=cfg['_deadline_at'])
     if response.get('status') not in (200,404):
         return _failed(response)
@@ -271,7 +277,7 @@ def enviar(record,cfg):
     key = record['grupo']
     row = data['entries'].get(key,{})
     if row.get('collision'):
-        return {'status':'configuracion','causa':'ID compartido, requiere conciliacion'}
+        return {'status':'configuracion','causa':_CAUSAS['id_compartido'],'codigo':'id_compartido'}
     if row.get('pending'):
         result = _delete(key,row,data,cfg)
         if result['status']!='completo' or estado_remoto(record,cfg)['status']=='completo':
@@ -295,7 +301,7 @@ def enviar(record,cfg):
     # Commit the new ID and outstanding removal together, before attempting DELETE.
     common.write(_folder(cfg)/'map.json',data)
     if replacement.get('collision'):
-        return {'status':'configuracion','causa':'ID compartido, requiere conciliacion'}
+        return {'status':'configuracion','causa':_CAUSAS['id_compartido'],'codigo':'id_compartido'}
     return _delete(key,replacement,data,cfg)
 
 def _deliver(ops,cfg,*,full=False,force=False,episodes=False):
@@ -438,4 +444,5 @@ def drenar_episodios(cfg,*,solo_conciliar=False):
 
 
 def estado_episodico(cfg,*,deadline_at=float('inf')):
-    return common.delivery.estado(_folder(cfg)/'episodes',deadline_at=deadline_at)
+    state = common.delivery.estado(_folder(cfg)/'episodes',deadline_at=deadline_at)
+    return {**state,'causa':_CAUSAS.get(state['codigo'])}

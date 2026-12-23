@@ -600,7 +600,7 @@ def test_runtime_sesion_indice_false_sigue_mandando(tmp_path, monkeypatch, runti
     ((), {'index'}),
     (('.claude',), {'index', 'journal'}),
     (('docs/roadmap',), {'index', 'progress'}),
-    (('docs/knowledge/journal',), {'index', 'progress'}),
+    (('docs/knowledge/journal',), {'index', 'progress', 'captura'}),
     (('docs/roadmap', 'docs/knowledge'), {'index', 'progress', 'knowledge'}),
 ])
 def test_lazy_loading_imports_only_the_services_the_project_has(tmp_path, monkeypatch, layout, expected):
@@ -615,4 +615,5 @@ def test_lazy_loading_imports_only_the_services_the_project_has(tmp_path, monkey
         return real(name, filename)
     monkeypatch.setattr(module, '_load', record)
     module.compose({'session_id': 'lazy'}, root=str(tmp_path))
+    # Quién captura solo importa para no repetir el resumen: sin journal no se mira.
     assert set(loaded) == expected

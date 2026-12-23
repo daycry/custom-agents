@@ -8,6 +8,7 @@ from unittest.mock import patch
 import pytest
 
 from fixtures.mcp_fake_server import _Handler, mcp_fake_server
+from fixtures.reloj_inspeccion import parar_reloj_de_inspeccion
 from test_backends_init import binit
 from test_kairos_config import escribir_clave_privada
 
@@ -52,6 +53,11 @@ def adapter_module():
 @pytest.fixture(scope="module")
 def health(adapter_module):
     return adapter_module.health
+
+
+@pytest.fixture(autouse=True)
+def inspeccion_sin_reloj_real(adapter_module, monkeypatch):
+    parar_reloj_de_inspeccion(adapter_module, monkeypatch)
 
 
 @pytest.fixture

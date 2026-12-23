@@ -30,6 +30,9 @@ Subcomandos (exit 0 SIEMPRE salvo error de uso → 2; la bitácora nunca bloquea
       (`sha256(session_id·reason·sequence·schema_version)[:16]`, sin texto de conversación). Sin
       `session_id`, con `sesion.journal: false`, sin rastro del plugin o sin `outbox.py` disponible
       → no escribe nada, exit 0 igualmente.
+  depurar [--root DIR] [--json]
+      Lista las entradas basura (de a lo sumo un turno, sin ficheros tocados, decisiones ni pendientes y con resumen
+      determinista) sin borrar nada (exit 0). El borrado lo realiza el proveedor de memoria.
   replay [--root DIR] [--budget-ms N] [--max N]
       Reclama envelopes pendientes de la outbox (`outbox/` → `processing/`, exclusivo entre dos
       procesos) y los materializa con `escribir_sesion` — mismo camino que antes: git, estado de la
@@ -183,6 +186,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 
 # Consola Windows (cp1252) o tuberías: reconfigurar ANTES de leer o imprimir nada (GOT-005).
 for _s in (sys.stdin, sys.stdout, sys.stderr):
@@ -339,6 +343,7 @@ for _capture_name in (
     'pendiente_propio',
     'borrar_pendiente',
     'proyecto_con_plugin',
+    'RUNTIMES',
 ):
     globals()[_capture_name] = getattr(_capture_mod, _capture_name)
 
@@ -454,12 +459,100 @@ def _contar_resultado_reencolar(ob, resumen, resultado, clave, causa_txt):
     resumen["errores"].append({"event_id": clave, "causa": causa_txt})
 
 
+CONSULTA_PLAZO_S = 5.0    # tope de cada pregunta a otro plugin, a demanda
+CONSULTA_TOTAL_S = 4.0    # con presupuesto (arranque de sesión): tope de todas las preguntas, aparte de él
+CONSULTA_MINIMO_S = 2.0   # con menos no se empieza otra: arrancar el programa del plugin ya cuesta más de 1 s
+CONSULTA_ESPERA_MAX_S = 3 * 86400   # una sesión cerrada hace más ya no espera su turno: duplicar es mejor que perder
+
+
+def _ya_no_espera(cerrada):
+    """True si la sesión se cerró (`cerrada`, segundos UTC) hace más de CONSULTA_ESPERA_MAX_S o no se sabe cuándo."""
+    return cerrada is None or not -300 <= time.time() - cerrada <= CONSULTA_ESPERA_MAX_S
+
+
+def _segundos_utc(captured_at):
+    try:
+        return calendar.timegm(time.strptime(captured_at, "%Y-%m-%dT%H:%M:%SZ"))
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
+def _cola_sin_tiempo(ob, dir_):
+    """(claves de los sobres que ya no esperan, sesiones que sí), del más antiguo al más reciente."""
+    vencidas, esperan, sobres = [], set(), []
+    carpeta = os.path.join(dir_, "outbox")
+    with contextlib.suppress(OSError):
+        for nombre in os.listdir(carpeta):
+            if nombre.endswith(".json") and not nombre.startswith(".tmp-"):
+                ruta = os.path.join(carpeta, nombre)
+                with contextlib.suppress(OSError):
+                    sobres.append((os.stat(ruta).st_mtime_ns, nombre, ruta))
+    for _hora, nombre, ruta in sorted(sobres):
+        try:
+            env = json.loads(JIO.read(ruta))
+        except (OSError, ValueError, TypeError):
+            env = None
+        if _validar_envelope(env) or _ya_no_espera(_segundos_utc(env["captured_at"])):
+            vencidas.append(nombre[:-len(".json")])
+        else:
+            esperan.add(env["session_id"])
+    return vencidas, esperan
+
+
+def _avisar_espera(resumen, preguntar):
+    if preguntar.esperan:
+        resumen["avisos"].append(f"{len(preguntar.esperan)} sesión(es) esperan a saber si otro plugin las capturó; "
+                                 "se guardan sin esperar a los 3 días de cerrarse")
+
+
+def _preguntador(root, con_tope=False):
+    """Las preguntas de una ejecución a los otros plugins: `motivo`, `reloj`, `hay_tiempo` y `esperan`.
+
+    `motivo(session_id, instante, runtime)` dice por qué otro plugin ya tiene la sesión, o None; con motivo borra
+    también su log. Sin tiempo no pregunta: quien llama deja la sesión en espera (`esperan`) o la guarda si lleva
+    demasiado (`_ya_no_espera`). No carga ni lanza nada hasta la primera pregunta. Las preguntas tienen plazo propio: 5 s cada una a demanda; con
+    `con_tope` (los arranques), 4 s entre todas. `reloj()` descuenta ese tiempo: es el que miden los presupuestos de
+    `replay` y `recover`."""
+    estado = {"consultas": None, "gastado": 0.0}
+    preguntadas = set()
+
+    def reloj():
+        return time.monotonic() - estado["gastado"]
+
+    def hay_tiempo():
+        """False si falta a quién preguntar pero no queda tiempo: esa sesión espera al próximo arranque."""
+        consultas = estado["consultas"]
+        return (not con_tope or not consultas or CONSULTA_TOTAL_S - estado["gastado"] >= CONSULTA_MINIMO_S
+                or not consultas.queda_a_quien_preguntar())
+
+    def motivo(session_id, instante, runtime=None):
+        if not session_id or not (session_id in preguntadas or hay_tiempo()):
+            return None
+        preguntadas.add(session_id)
+        inicio = time.monotonic()
+        try:
+            if estado["consultas"] is None:
+                detector = _load_module("journal_captura_delegada", "captura-delegada.py")
+                estado["consultas"] = detector.Consultas(root) if detector else False
+            plazo_s = CONSULTA_TOTAL_S - estado["gastado"] if con_tope else CONSULTA_PLAZO_S
+            texto = estado["consultas"] and estado["consultas"].motivo(session_id, instante, plazo_s, runtime)
+        finally:
+            estado["gastado"] += time.monotonic() - inicio
+        if texto:
+            with contextlib.suppress(OSError, ValueError):
+                _reescribir_log(log_path(root, session_id), lambda _data: b"")
+        return texto or None
+
+    return types.SimpleNamespace(motivo=motivo, reloj=reloj, hay_tiempo=hay_tiempo, esperan=set())
+
+
 def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=False, reintentar_ahora=False,
           con_recover=False, current_session_id=None, ventana_min=None, source=None):
     """Reclama y materializa envelopes pendientes de la outbox (`outbox/` → `processing/` →
     `done/`|`dead-letter/`), reutilizando `escribir_sesion` (git, log de prompts, resumen IA
     opt-in) SIN duplicar esa lógica (CA-05: nunca inventa contenido). `budget_ms`/`max_n` acotan el
-    trabajo (los usa `SessionStart`, T-05); sin ellos, drena toda la cola pendiente («a demanda»).
+    trabajo (los usa `SessionStart`, T-05), sin contar lo que se tarda en preguntar a otro plugin
+    (`_preguntador`); sin ellos, drena toda la cola pendiente («a demanda»).
     `ia`: `"auto"` (por defecto: se apaga sola si `budget_ms` < BUDGET_MS_AJUSTADO) o `"no"` (nunca
     resumen IA, cualquiera que sea el presupuesto — gap 14 de la revisión). `reintentar_dead_letter`
     (gap 26 de la revisión intento 2): antes de drenar, devuelve TODO `dead-letter/` a `outbox/`
@@ -541,15 +634,25 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
             with contextlib.suppress(Exception):
                 resumen["liberados_backoff"] = ob.reintentar_ahora(dir_)
         _reencolar_capturas_pendientes(root, ob, dir_, resumen, inicio=inicio, budget_ms=budget_ms, max_n=max_n)   # T-39
-        procesados = 0
+        preguntar = _preguntador(root, con_tope=budget_ms is not None)
+        procesados, vencidas = 0, None
         while True:
             if max_n is not None and procesados >= max_n:
                 break
-            if budget_ms is not None and (time.monotonic() - inicio) * 1000 >= budget_ms:
+            if budget_ms is not None and (preguntar.reloj() - inicio) * 1000 >= budget_ms:
                 break
+            clave = None
+            if not preguntar.hay_tiempo():
+                # Los sobres recientes siguen en la cola tal cual, sin gastar un intento; los demás se guardan ya.
+                if vencidas is None:
+                    vencidas, esperan = _cola_sin_tiempo(ob, dir_)
+                    preguntar.esperan.update(esperan)
+                if not vencidas:
+                    break
+                clave = vencidas.pop(0)
             barrido_errores = []
             try:
-                item = ob.reclamar(dir_, errores=barrido_errores)
+                item = ob.reclamar(dir_, errores=barrido_errores, clave=clave)
             except OSError as e:
                 resumen["errores"].append({"event_id": None, "causa": f"reclamar: {e}"})
                 break
@@ -557,6 +660,8 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
                 for be in barrido_errores:               # gap 52: visibles aunque `reclamar` acabe lanzando
                     resumen["errores"].append({"event_id": be.get("clave"), "causa": be.get("causa")})
             if item is None:
+                if clave is not None:
+                    continue
                 break
             procesados += 1
             clave = item.get("clave")
@@ -576,7 +681,16 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
                 p, _e = escribir_sesion(root, sid, reason=env.get("reason"), transcript=transcript,
                                         fuente="hook", captured_at=env.get("captured_at"),
                                         ia=ia_efectiva, git_timeout=git_timeout,
-                                        iniciativa_capturada=_slug_capturado(env, resumen))
+                                        iniciativa_capturada=_slug_capturado(env, resumen), preguntar=preguntar,
+                                        runtime=env.get("runtime"))
+                if p is None and _e.get("descartada"):
+                    try:
+                        ob.completar(item, {"cierre": "descartado", "session_id": sid, "motivo": _e["descartada"]})
+                        _contar_descarte(resumen, sid, _e["descartada"])
+                    except OSError as e:
+                        _contar_resultado_reencolar(ob, resumen, ob.reencolar_o_dead_letter(item, f"completar falló al descartar: {e}"),
+                                                    clave, str(e))
+                    continue
                 if p is None:
                     causa2 = "sin rastro del plugin al materializar (docs/roadmap, docs/knowledge o .claude/dev.json)"
                     try:
@@ -614,6 +728,8 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
                 except Exception as e2:  # noqa: BLE001 — ni el dead-letter se pudo escribir (gap 31): no abortar
                     _contar_resultado_reencolar(ob, resumen, ob.reencolar_o_dead_letter(item, f"error materializando: {e}"),
                                                 clave, f"{e}; dead_letter también falló: {e2}")
+        if vencidas is None and not preguntar.hay_tiempo():
+            preguntar.esperan.update(_cola_sin_tiempo(ob, dir_)[1])
         if con_recover:
             # gaps 65-69/79 de la revisión tramo 2: `recover` bajo el MISMO cerrojo ya tomado arriba,
             # con el presupuesto/tope que sobre tras drenar la outbox — nunca corre suelto ni sin tope.
@@ -628,8 +744,7 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
                 sub = {"recuperadas": 0, "avisos": [], "candidatas": 0}
                 deadline = None
                 if budget_ms is not None:
-                    restante_ms = max(0.0, budget_ms - (time.monotonic() - inicio) * 1000)
-                    deadline = time.monotonic() + restante_ms / 1000.0
+                    deadline = max(preguntar.reloj(), inicio + budget_ms / 1000.0)
                 # gap 83: `max_n` es COMPARTIDO entre el drenaje de la outbox y `recover` — lo que
                 # ya consumió el drenaje (`procesados`) se descuenta del tope que le queda a
                 # `recover` en esta misma pasada; antes `recover` recibía el `max_n` COMPLETO otra
@@ -637,16 +752,41 @@ def replay(root, budget_ms=None, max_n=None, ia="auto", reintentar_dead_letter=F
                 # entradas para un tope declarado de 3.
                 max_n_recover = max(0, max_n - procesados) if max_n is not None else None
                 _recover_impl(root, sub, ventana_min, current_session_id, None, dry_run=False,
-                              deadline=deadline, max_n=max_n_recover, git_timeout=git_timeout, ob=ob, dir_=dir_)
+                              deadline=deadline, max_n=max_n_recover, git_timeout=git_timeout, ob=ob, dir_=dir_,
+                              preguntar=preguntar)
                 resumen["recuperadas"] += sub["recuperadas"]
                 resumen["candidatas"] += sub["candidatas"]
                 resumen["avisos"].extend(sub["avisos"])
+                for descarte in sub.get("motivos_descartadas", ()):
+                    _contar_descarte(resumen, descarte["session_id"], descarte["motivo"])
+        _avisar_espera(resumen, preguntar)
+        with contextlib.suppress(Exception):
+            # Los logs vencidos se purgan ANTES que los envelopes de `done/`: un log de sesion descartada que sobreviviera
+            # a su envelope parecia huerfano y `recover` lo materializaria con el arbol de otra sesion (fix2 de T-09).
+            _purgar_logs(os.path.join(root, LOG_DIR_REL), resueltos=lambda: _logs_resueltos(root, dir_))
         with contextlib.suppress(Exception):
             ob.purgar_antiguos(dir_, "done", LOG_RETENCION_DIAS)       # gap 22/33: done/ no crece para siempre
         with contextlib.suppress(Exception):
             ob.limpiar_tmp_huerfanos(dir_)                            # gap 3/13/35: temporales huérfanos
         _rellenar_contadores_finales(ob, dir_, resumen)
     return resumen
+
+
+def _logs_resueltos(root, dir_):
+    """Nombres de los logs que nadie espera ya: los de sesiones con entrada o descartadas (`done/`), sin sobre en la
+    cola ni turnos posteriores a una recuperación temprana. Sin rastro del plugin nadie los convierte: todos."""
+    if not proyecto_con_plugin(root):
+        return set(_listar_claude(root))
+    _capturadas, reabribles = _indice_sids_capturados(root, None, dir_)
+    en_cola = _sids_con_envelope(dir_, ("outbox", "processing"))
+    en_cola |= {env["session_id"] for eid, path in _capturas_pendientes(root) if (env := _pendiente_valido(eid, path))}
+    nombres = set()
+    for sid in (_capturadas | _sids_con_envelope(dir_, ("done",))) - en_cola:
+        path = log_path(root, sid)
+        actual = _mtime_utc_iso(path) if sid in reabribles else None
+        if not (actual and actual > reabribles[sid]):
+            nombres.add(os.path.basename(path))
+    return nombres
 
 
 def _listar_claude(root):
@@ -885,9 +1025,9 @@ def _indice_sids_capturados(root, ob, dir_):
     return sids, reabribles
 
 
-def _sids_con_envelope(dir_):
+def _sids_con_envelope(dir_, carpetas=("outbox", "processing", "done")):
     sids = set()
-    for sub in ("outbox", "processing", "done"):
+    for sub in carpetas:
         p = os.path.join(dir_, sub)
         try:
             nombres = os.listdir(p)
@@ -904,6 +1044,21 @@ def _sids_con_envelope(dir_):
             if isinstance(payload, dict) and payload.get("session_id"):
                 sids.add(payload["session_id"])
     return sids
+
+
+def _mtime_o_nada(path):
+    try:
+        return os.stat(path).st_mtime
+    except OSError:
+        return None
+
+
+def _runtime_del_log(root, session_id):
+    """El runtime del último turno registrado que lo dice, o None."""
+    try:
+        return next((r["runtime"] for r in reversed(capturas(root, session_id)) if "runtime" in r), None)
+    except OSError:
+        return None
 
 
 def _mtime_utc_iso(path):
@@ -927,10 +1082,10 @@ def _mtime_utc_iso(path):
 
 
 def _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dry_run, deadline,
-                  max_n, git_timeout, ob, dir_):
+                  max_n, git_timeout, ob, dir_, preguntar):
     """Núcleo de `recover` (gaps 65-69/79/80 de la revisión tramo 2), compartido por `recover()` a
     demanda y por `replay(con_recover=True)` (mismo cerrojo/presupuesto que drena la outbox). `deadline`
-    (`time.monotonic()`, o `None` sin tope) y `max_n` acotan el trabajo de ESTA pasada — antes
+    (según `preguntar.reloj()`, o `None` sin tope) y `max_n` acotan el trabajo de ESTA pasada — antes
     `recover` no tenía ni presupuesto ni `--max` y podía tardar segundos con cientos de huérfanas
     (gap 65); `git_timeout` es el mismo timeout ACOTADO que usa `replay` bajo presupuesto, no el
     `GIT_TIMEOUT` de 5 s fijo. El índice de `session_id` ya capturados se construye UNA vez (gap 80)."""
@@ -956,7 +1111,7 @@ def _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dr
             JIO.IO.file(log_path_)
         except (OSError, ValueError):
             continue
-        if not dry_run and (deadline is None or time.monotonic() < deadline):
+        if not dry_run and (deadline is None or preguntar.reloj() < deadline):
             # T-13: un log anterior a la captura mínima guarda el texto de los turnos; se convierte en su sitio
             # (mismo mtime) y solo tras confirmar el reemplazo desaparece el texto. Un fallo lo deja intacto.
             try:
@@ -1008,9 +1163,12 @@ def _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dr
         if max_n is not None and recuperados_n >= max_n:
             saltadas_por_presupuesto += 1
             continue                                        # gap 65: tope de esta pasada, el resto queda para la próxima
-        if deadline is not None and time.monotonic() >= deadline:
+        if deadline is not None and preguntar.reloj() >= deadline:
             saltadas_por_presupuesto += 1
             continue                                        # gap 65: presupuesto agotado, el resto queda para la próxima
+        if not preguntar.hay_tiempo() and not _ya_no_espera(_mtime_o_nada(log_path_)):
+            preguntar.esperan.add(sid)                      # se pregunta por ella en el próximo arranque
+            continue
         try:
             captured_at = _mtime_utc_iso(log_path_)          # gap 67: fecha/derivados del CIERRE, no de "ahora"
             if captured_at is None:
@@ -1019,6 +1177,11 @@ def _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dr
                 # (mismo camino que sin `captured_at`), pero se avisa para que no pase inadvertido.
                 # gap 90 (seguridad): `sid` saneado, ver nota de más arriba.
                 resumen["avisos"].append(f"{_sid_seguro(sid)}: mtime del log fuera de rango de cordura; usando la fecha de hoy")
+            motivo = preguntar.motivo(sid, captured_at, _runtime_del_log(root, sid))
+            if motivo:
+                _contar_descarte(resumen, sid, motivo)
+                capturados.add(sid)
+                continue
             e = draft(root, sid, None, "orphan_recovery", captured_at=captured_at, git_timeout=git_timeout)
             e["cierre"] = "recuperado_sin_cierre"
             e["derivados_en"] = "replay"                     # `recover` corre bajo el mismo cerrojo/pasada que replay
@@ -1026,6 +1189,12 @@ def _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dr
                 # mtime del log LEÍDO antes de `draft`: un turno que entre durante la lectura deja
                 # `log_hasta` atrás y la próxima pasada rehace la entrada (nunca se pierde el turno).
                 e["log_hasta"] = captured_at
+            motivo = _motivo_de_descarte(root, sid, e)
+            if motivo:
+                _contar_descarte(resumen, sid, motivo)
+                _retirar_tras_confirmar(root, sid, e)
+                capturados.add(sid)
+                continue
             p = write(root, e, fuente="recover")
             if p:
                 resumen["recuperadas"] += 1
@@ -1110,7 +1279,7 @@ def recover(root, ventana_min=None, current_session_id=None, session_id=None, dr
     ob = _outbox_mod()
     if dry_run:
         _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dry_run=True,
-                      deadline=None, max_n=None, git_timeout=GIT_TIMEOUT, ob=ob, dir_=dir_)
+                      deadline=None, max_n=None, git_timeout=GIT_TIMEOUT, ob=ob, dir_=dir_, preguntar=None)
         return resumen
     if current_session_id == "":
         resumen["avisos"].append("recover: --current-session-id vacío, se omite (guarda de sesión viva)")
@@ -1130,8 +1299,11 @@ def recover(root, ventana_min=None, current_session_id=None, session_id=None, dr
         deadline = inicio + (budget_ms / 1000.0) if budget_ms else None
         git_timeout = BUDGET_GIT_TIMEOUT if budget_ms else GIT_TIMEOUT       # gap 93
         max_n_efectivo = max_n if max_n else None                            # gap 91: 0 = sin tope
+        preguntar = _preguntador(root, con_tope=bool(budget_ms))
         _recover_impl(root, resumen, ventana_min, current_session_id, session_id, dry_run=False,
-                      deadline=deadline, max_n=max_n_efectivo, git_timeout=git_timeout, ob=ob, dir_=dir_)
+                      deadline=deadline, max_n=max_n_efectivo, git_timeout=git_timeout, ob=ob, dir_=dir_,
+                      preguntar=preguntar)
+        _avisar_espera(resumen, preguntar)
     return resumen
 
 
@@ -1159,7 +1331,10 @@ def _ultimo_dead_letter(dir_):
         return None
     if not isinstance(d, dict):
         return None
-    return {"clave": ultimo[: -len(".causa.json")], "causa": d.get("causa"),
+    causa = d.get("causa")
+    if isinstance(causa, str):   # el fichero está dentro del proyecto: es un dato en una línea, no una orden
+        causa = re.sub(r"[\x00-\x1f\x7f-\x9f\u200e\u200f\u2028-\u202e\u2066-\u2069]+", " ", causa).replace("`", "'")[:300]
+    return {"clave": ultimo[: -len(".causa.json")], "causa": causa,
            "intentos": d.get("intentos"), "en": d.get("en")}
 
 
@@ -1200,10 +1375,7 @@ def status(root):
                       (f" hasta {proxima}" if proxima else "") +
                       " — remedio: `journal.py replay --reintentar-ahora`")
     if st.get("dead-letter"):
-        u = st.get("ultimo_dead_letter") or {}
-        avisos.append(f"{st['dead-letter']} en dead-letter" +
-                      (f" (último: {u.get('causa')})" if u.get("causa") else "") +
-                      " — remedio: `journal.py replay --reintentar-dead-letter`")
+        avisos.append(f"{st['dead-letter']} en dead-letter — remedio: `journal.py replay --reintentar-dead-letter`")
     if st.get("huerfanas"):
         avisos.append(f"{st['huerfanas']} sesión(es) huérfana(s) — remedio: `journal.py recover`")
     pendientes, invalidos, en_cuarentena = _clasificar_pendientes(root)
@@ -1351,6 +1523,8 @@ def _registros(data):
                       if isinstance(rec.get("pendientes"), list) else []}
             if isinstance(rec.get("transcript"), str):
                 limpio["transcript"] = rec["transcript"]
+            if rec.get("runtime") in RUNTIMES:
+                limpio["runtime"] = rec["runtime"]
             out.append((raw, limpio, False))
         else:
             out.append((raw, None, False))
@@ -1464,20 +1638,26 @@ def _entrada_de_sesion(root, session_id):
     return None
 
 
-def _resumen_determinista(iniciativa, turnos, decisiones, pendientes):
-    """Resumen sin modelo ni texto de turnos: la iniciativa, el recuento y la primera decisión extraída."""
-    base = f"Sesión sobre {iniciativa}"
-    if not turnos:
-        return base
-    partes = [f"{turnos} turno(s)"]
-    if decisiones:
-        partes.append(f"{len(decisiones)} decisión(es)")
-    if pendientes:
-        partes.append(f"{len(pendientes)} pendiente(s)")
-    texto = f"{base}: " + ", ".join(partes)
-    if decisiones:
-        texto += f" — {decisiones[0]}"
-    return _recorta(texto)
+def _resumen_determinista(iniciativa, turnos, decisiones, pendientes, ficheros=()):
+    """Resumen sin modelo y SIN texto de turnos (ADR-010): solo recuentos y nombres de ficheros del repositorio.
+
+    Con iniciativa: «Sesión sobre X: N turno(s), K decisión(es), M pendiente(s)». Sin iniciativa: «Sesión sin
+    iniciativa: N turno(s), ficheros tocados: a, b, c (+k más)». Las decisiones y pendientes extraídos son citas del
+    turno: se cuentan, nunca se copian al resumen."""
+    reales = [f["path"] for f in ficheros if not _es_estado_del_plugin(f.get("path", ""))]
+    partes = [f"{turnos} turno(s)"] if turnos else []
+    if iniciativa and iniciativa != "n/a":
+        base = f"Sesión sobre {iniciativa}"
+        if decisiones:
+            partes.append(f"{len(decisiones)} decisión(es)")
+        if pendientes:
+            partes.append(f"{len(pendientes)} pendiente(s)")
+    else:
+        base = "Sesión sin iniciativa"
+        if reales:
+            resto = f" (+{len(reales) - 3} más)" if len(reales) > 3 else ""
+            partes.append("ficheros tocados: " + ", ".join(reales[:3]) + resto)
+    return _recorta(f"{base}: " + ", ".join(partes)) if partes else base
 
 
 # ------------------------------------------------------------------ git
@@ -1696,10 +1876,11 @@ def draft(root, session_id=None, transcript=None, reason=None, enrich=None, capt
     decisiones = _acotar(dec_previas + [x for r in registros for x in r["decisiones"]])
     pendientes = _acotar(pen_previos + [x for r in registros for x in r["pendientes"]])
     captura_hasta = registros[-1]["id"] if registros else hasta_previo
+    tocados = ficheros_tocados(root, avisos, timeout=git_timeout)
     if enr.get("resumen"):
         resumen, resumen_por = redactar(enr["resumen"]), "manual"
     else:
-        resumen, resumen_por = _resumen_determinista(iniciativa, n_turnos, decisiones, pendientes), "determinista"
+        resumen, resumen_por = _resumen_determinista(iniciativa, n_turnos, decisiones, pendientes, tocados), "determinista"
         if not n_turnos:
             # CA-05: nunca inventa contenido — sin turnos capturados se declara la carencia en vez de dejar
             # que el genérico «Sesión sobre X» pase desapercibido (gap 17 de la revisión).
@@ -1708,6 +1889,7 @@ def draft(root, session_id=None, transcript=None, reason=None, enrich=None, capt
     continuidad = continuidad_de(enr, avisos)
     return {
         **({"continuidad": continuidad} if continuidad else {}),   # solo si el --enrich declaró alguno (D-085)
+        **({"tramo_previo": True} if previa else {}),              # la sesión ya tiene entrada: nunca se descarta
         "fecha": fecha,
         "session_id": session_id or "manual",
         "reason": reason or "manual",
@@ -1726,7 +1908,7 @@ def draft(root, session_id=None, transcript=None, reason=None, enrich=None, capt
         "decisiones": [redactar(x) for x in _lista(enr.get("decisiones"))] or decisiones,   # el --enrich manda solo si trae algo
         "pendientes": [redactar(x) for x in _lista(enr.get("pendientes"))] or pendientes,
         "manual": [k for k in ("resumen", "decisiones", "pendientes") if _lista(enr.get(k))],   # qué trajo --enrich (no se renderiza)
-        "ficheros_tocados": ficheros_tocados(root, avisos, timeout=git_timeout),
+        "ficheros_tocados": tocados,
         "tareas_cambiadas": tareas_cambiadas(root, avisos, timeout=git_timeout),
         "marcadores_cerrados": marcadores_cerrados(root, fecha),
         "avisos": avisos,
@@ -1889,6 +2071,36 @@ def journal_dir(root):
     return os.path.join(root, JOURNAL_REL)
 
 
+_CACHE_ENTRADAS = {}
+_CACHE_ENTRADAS_MAX = 4096
+
+
+def _firma_de_entrada(path):
+    """`(inodo, mtime_ns, tamano)` de un fichero regular; None si no lo es o no se puede leer (entonces no se cachea).
+    Una entrada reescrita (la escritura reemplaza el fichero) cambia de firma, asi que la cache nunca la sirve vieja."""
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return None
+    return (info.st_ino, info.st_mtime_ns, info.st_size) if stat.S_ISREG(info.st_mode) else None
+
+
+def _parse_entry_cacheado(path, strict):
+    """`parse_entry` con memoria por firma: draft y write recorren el journal una vez cada uno y con cientos de
+    entradas cada recorrido repetia el parseo de todas. La firma se toma ANTES de leer: si el fichero cambia
+    entre medias, la siguiente lectura ve otra firma y lo vuelve a parsear."""
+    firma = _firma_de_entrada(path)
+    previo = _CACHE_ENTRADAS.get(path)
+    if firma is not None and previo is not None and previo[0] == firma:
+        return {k: list(v) if isinstance(v, list) else v for k, v in previo[1].items()}
+    e = parse_entry(path, strict=True) if strict else parse_entry(path)
+    if e is not None and firma is not None:
+        if len(_CACHE_ENTRADAS) >= _CACHE_ENTRADAS_MAX:
+            _CACHE_ENTRADAS.clear()
+        _CACHE_ENTRADAS[path] = (firma, {k: list(v) if isinstance(v, list) else v for k, v in e.items()})
+    return e
+
+
 def entradas(root, *, strict=False):
     """Entradas ordenadas por (fecha, mtime): la última es la más reciente."""
     d = journal_dir(root)
@@ -1901,7 +2113,7 @@ def entradas(root, *, strict=False):
         if not fn.endswith(".md") or fn == "README.md":
             continue
         p = os.path.join(d, fn)
-        e = parse_entry(p, strict=True) if strict else parse_entry(p)
+        e = _parse_entry_cacheado(p, strict)
         if e:
             try:
                 e["_mtime"] = os.stat(p).st_mtime
@@ -2386,19 +2598,36 @@ def resumen_ia(extraido, borrador, runner=None, which=None, environ=None):
 
 def escribir_sesion(root, session_id, reason=None, transcript=None, fuente="hook", enrich=None, ia="auto",
                     runner=None, which=None, environ=None, entrada=None, captured_at=None, git_timeout=GIT_TIMEOUT,
-                    iniciativa_capturada=None):
+                    iniciativa_capturada=None, preguntar=None, runtime=None):
     """Lo que hace el hook SessionEnd (vía `replay`, session-end-durable-capture T-04): entrada
     DETERMINISTA primero (ya está en disco aunque lo que sigue muera por timeout) y, si toca IA
     (`on`, o `auto` + dev.json `sesion.resumen: true`; `off` la desactiva siempre — `replay` bajo
     presupuesto ajustado, gap 14 de la revisión), la MISMA entrada re-escrita con el resumen
     (`resumen_por: ia`) o con el motivo de la degradación en `avisos`.
+    `runtime`: el que ejecutó la sesión, según su sobre; si no lo dice, el de su último turno.
     `entrada` (opcional): una entrada ya construida (`write --draft`) en vez de recalcular el borrador.
     `captured_at`/`git_timeout`: ver `draft`. Confirmada la entrada determinista, retira del estado de la
     captura lo que ya integra (`captura_hasta`, T-13); si la retirada falla, `captura_hasta` evita contarlo dos
-    veces en la escritura siguiente. Devuelve (ruta | None, entrada)."""
+    veces en la escritura siguiente. Si otro plugin confirma que ya tiene la sesión no se escribe nada: `entrada`
+    lleva el motivo en `descartada`. Lo aportado a mano (`entrada` o `enrich`) solo lo tenemos aquí y no se pregunta.
+    Devuelve (ruta | None, entrada)."""
+    if entrada is None and enrich is None and proyecto_con_plugin(root):
+        instante = captured_at or _mtime_utc_iso(log_path(root, session_id)) if session_id else None
+        runtime = runtime if runtime in RUNTIMES else _runtime_del_log(root, session_id)
+        motivo = (preguntar or _preguntador(root)).motivo(session_id, instante, runtime)
+        if motivo:
+            return None, {"session_id": session_id, "descartada": motivo}
     e = entrada if entrada is not None else draft(root, session_id, transcript, reason, enrich,
                                                    captured_at=captured_at, git_timeout=git_timeout,
                                                    iniciativa_capturada=iniciativa_capturada)
+    if entrada is None and fuente == "hook":
+        motivo = _motivo_de_descarte(root, e.get("session_id") or session_id, e)
+        if motivo:
+            e["descartada"] = motivo
+            # El estado de la sesión se CONSERVA: si se reanuda, el tramo siguiente suma sus turnos a los de este.
+            # La retención del estado de captura y `recover` lo limpian cuando nadie la reanuda.
+            return None, e
+    e.pop("tramo_previo", None)
     e.setdefault("materializado_en", _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     e.setdefault("derivados_en", "replay" if fuente == "hook" else fuente)
     manual = set(e.get("manual") or [])
@@ -2419,6 +2648,91 @@ def escribir_sesion(root, session_id, reason=None, transcript=None, fuente="hook
             print(f"journal: {aviso}", file=sys.stderr)
         write(root, e, fuente)
     return p, e
+
+
+MOTIVO_SIN_CAMBIOS = "sin_cambios_y_a_lo_sumo_un_turno"
+# Una entrada que se conservo por duda lo lleva escrito en `avisos` con este prefijo; `depurar` lo respeta siempre.
+MARCA_CONSERVADA = "conservada:"
+_MARCA_CONSERVADA_RE = re.compile(r"^[ \t]*[-*][ \t]+" + MARCA_CONSERVADA, re.I | re.M)   # viñeta de «## Avisos»
+
+
+def _es_estado_del_plugin(path):
+    """Ficheros que el propio plugin deja en `.claude/` al capturar: no son trabajo de la sesión."""
+    p = str(path).replace("\\", "/")
+    return p == ".claude/.gitignore" or p.startswith((".claude/journal/", ".claude/session-prompts-"))
+
+
+def _motivo_de_descarte(root, session_id, e):
+    """Motivo por el que una sesión materializada NO merece entrada, o None si se conserva.
+
+    Decisión del usuario (2026-12-17, «filtro parcial»): se descarta la sesión de a lo sumo un turno sin ficheros
+    tocados, sin tareas cambiadas ni marcadores cerrados y sin decisiones ni pendientes extraídos (cubre también la
+    petición interna de una app, que llega como sesión corta sin cambios). Ante la duda se conserva: sin git no se
+    sabe si hubo cambios (el aviso «git no disponible» ya queda en la entrada), una sesión con entrada previa o
+    reanudada, o con un resumen manual, no se descarta."""
+    if _dev_sesion(root).get("captura") is False:
+        # Con la captura apagada nadie registra los turnos: «0 turnos» no es un dato, es ausencia. Se conserva y se dice.
+        e.setdefault("avisos", []).append(MARCA_CONSERVADA + " captura apagada, no se conoce el número de turnos")
+        return None
+    if _entero(e.get("turnos")) > 1 or e.get("manual") or e.get("tramo_previo"):
+        return None
+    if any(not _es_estado_del_plugin(f.get("path", "")) for f in e.get("ficheros_tocados") or []):
+        return None
+    if e.get("tareas_cambiadas") or e.get("marcadores_cerrados"):
+        return None
+    if e.get("decisiones") or e.get("pendientes"):
+        return None
+    if any("git no disponible" in str(a) for a in e.get("avisos") or []):
+        return None
+    return MOTIVO_SIN_CAMBIOS
+
+
+def _es_basura(e, texto):
+    """¿Una entrada YA escrita es basura? La misma regla que descarta una sesión al materializar, leída de su frontmatter:
+    hecha por el hook o por `recover`, de resumen determinista, de a lo sumo un turno, sin ficheros tocados (salvo el
+    estado del propio plugin), tareas, marcadores, decisiones, pendientes ni continuidad, y sin el aviso de que git no
+    estaba disponible (entonces no se sabe si hubo cambios)."""
+    # Un campo ausente NO es 0: una entrada del formato anterior (sin `turnos` o sin `resumen_por`) no se demuestra basura.
+    # Se decide con lo que lleva escrito la propia entrada, nunca con la configuracion de ahora: una entrada
+    # conservada por duda (p. ej. con la captura apagada) lleva su marca y no es candidata aunque luego cambie.
+    if _MARCA_CONSERVADA_RE.search(texto):
+        return False
+    if e.get("fuente") not in ("hook", "recover") or "turnos" not in e or e.get("resumen_por") != "determinista":
+        return False
+    if _entero(e.get("turnos")) > 1 or _lista(e.get("decisiones")) or _lista(e.get("pendientes")):
+        return False
+    if _lista(e.get("tareas_cambiadas")) or _lista(e.get("marcadores_cerrados")):
+        return False
+    if any(k in e for k in CONTINUIDAD_ESCALARES + CONTINUIDAD_LISTAS):
+        return False
+    if any(not _es_estado_del_plugin(str(f).rsplit(" (", 1)[0]) for f in _lista(e.get("ficheros_tocados"))):
+        return False
+    return "git no disponible" not in texto
+
+
+def depurar(root):
+    """Lista las candidatas a depuración sin modificar las entradas ni el índice."""
+    candidatas, conservadas = [], 0
+    carpeta = os.path.realpath(journal_dir(root))
+    for e in entradas(root):
+        ruta = e["_path"]
+        try:
+            texto = open(ruta, encoding="utf-8", errors="replace").read()
+        except OSError:
+            conservadas += 1
+            continue
+        if (_es_basura(e, texto) and os.path.dirname(os.path.realpath(ruta)) == carpeta
+                and not os.path.islink(ruta)):
+            candidatas.append({"fichero": os.path.relpath(ruta, root).replace("\\", "/"), "fecha": e["fecha"],
+                               "session_id": e["session_id"], "motivo": MOTIVO_SIN_CAMBIOS})
+        else:
+            conservadas += 1
+    return {"candidatas": candidatas, "conservadas": conservadas}
+
+
+def _contar_descarte(resumen, session_id, motivo):
+    resumen["descartadas"] = resumen.get("descartadas", 0) + 1
+    resumen.setdefault("motivos_descartadas", []).append({"session_id": _sid_seguro(session_id), "motivo": motivo})
 
 
 def _retirar_tras_confirmar(root, session_id, e):
@@ -2636,6 +2950,23 @@ def cmd_purge(a):
     return 0
 
 
+def cmd_depurar(a):
+    """Lista las candidatas sin modificar el journal."""
+    r = depurar(a.root)
+    if a.json:
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+        return 0
+    if not r["candidatas"]:
+        print(f"journal: ninguna candidata a depurar; {r['conservadas']} entrada(s) conservadas")
+    else:
+        print(f"journal: {len(r['candidatas'])} candidata(s) a depurar (sin cambios, a lo sumo un turno); "
+              f"{r['conservadas']} se conservan")
+        for c in r["candidatas"]:
+            print(f"  {c['fichero']}")
+    print("El borrado lo realiza el proveedor de memoria.")
+    return 0
+
+
 def cmd_status(a):
     st = status(a.root)
     print(json.dumps(st, ensure_ascii=False, indent=2) if a.json else render_status(st))
@@ -2694,7 +3025,9 @@ def cmd_write(a):
             e["reason"] = a.reason
         p, _ = escribir_sesion(a.root, a.session_id, a.reason, None, a.fuente, None, a.ia, entrada=e)
     else:
-        p, _ = escribir_sesion(a.root, a.session_id, a.reason, a.transcript, a.fuente, a.enrich, a.ia)
+        p, e = escribir_sesion(a.root, a.session_id, a.reason, a.transcript, a.fuente, a.enrich, a.ia)
+        if p is None and e.get("descartada"):
+            print(f"journal: sin entrada: {e['descartada']}", file=sys.stderr)
     if p is None:                       # sin rastro del plugin: silencio (exit 0, sin stdout)
         return 0
     print(os.path.relpath(p, a.root).replace(os.sep, "/"))
@@ -2777,6 +3110,11 @@ def main(argv=None):
                     help="máximo de huérfanas a recuperar en esta llamada; default 0 = sin tope "
                          "(el tope de 3 es el que usa SessionStart vía `replay --con-recover`, gap 91)")
     sp.set_defaults(fn=cmd_recover)
+
+    sp = sub.add_parser("depurar", help="lista las candidatas del journal sin borrar entradas")
+    comunes(sp)
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(fn=cmd_depurar)
 
     sp = sub.add_parser("purge", help="borra TODO el árbol de la cola (outbox/processing/done/dead-letter); requiere --confirm")
     comunes(sp)

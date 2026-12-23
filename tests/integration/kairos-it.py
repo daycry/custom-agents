@@ -35,22 +35,17 @@ def private_key_dir(path):
         path.mkdir(mode=0o700)
         return
 
-    # Los ficheros heredarán esta ACL. El directorio aún no contiene claves.
+    # Los ficheros heredarán esta ACL. El directorio aún no contiene claves. `icacls` tarda decenas de
+    # milisegundos; PowerShell tardaba ~1 s en reposo y más de 10 s con la máquina cargada.
     path.mkdir()
     env = {name: value for name, value in os.environ.items() if not name.startswith("KAIROS_IT_")}
-    env["KAIROS_KEY_DIR"] = str(path)
-    subprocess.run(
-        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", """
-        $ErrorActionPreference = 'Stop'
-        $user = [Security.Principal.WindowsIdentity]::GetCurrent().User
-        $acl = New-Object Security.AccessControl.DirectorySecurity
-        $acl.SetAccessRuleProtection($true, $false)
-        $rule = [Security.AccessControl.FileSystemAccessRule]::new(
-            $user, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')
-        $acl.AddAccessRule($rule)
-        [IO.DirectoryInfo]::new($env:KAIROS_KEY_DIR).SetAccessControl($acl)
-        """], env=env, stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=10,
-    )
+    quiet = {"env": env, "stdin": subprocess.DEVNULL, "capture_output": True, "check": True, "timeout": 30}
+    # `whoami` escribe en la página OEM: solo se usa el SID (ASCII), así que un nombre con ü o É no debe romper.
+    user = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], encoding="utf-8", errors="replace", **quiet).stdout
+    sid = user.strip().split(",")[-1].strip('"')
+    if not sid.startswith("S-1-"):
+        raise RuntimeError("no se pudo identificar al usuario actual")
+    subprocess.run(["icacls", str(path), "/inheritance:r", "/grant:r", f"*{sid}:(OI)(CI)F"], **quiet)
 
 
 def prepare_project(root, key_dir, base_url, project, keys, nonce, phase):
@@ -75,6 +70,8 @@ def prepare_project(root, key_dir, base_url, project, keys, nonce, phase):
         category["routing"] = {"integracion": True}
     if phase == "episodica":
         config["journal"] = True
+    if phase == "hechos":
+        config["hitos"] = True
     taxonomy.write_text(json.dumps({
         "version": 1,
         "categories": [category],
@@ -140,11 +137,11 @@ def prepare_approved(root, slug):
     return approved
 
 
-def run_sync(root, script_name, check, *options):
+def run_sync(root, script_name, check, *options, plazo=15):
     script = ROOT / "skills/knowledge-services/scripts" / script_name
     env = {name: value for name, value in os.environ.items() if not name.startswith("KAIROS_IT_")}
     result = subprocess.run([sys.executable, str(script), "--root", str(root), "--backend", "integracion", *options],
-                            env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
+                            env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=plazo)
     if result.returncode:
         raise CheckFailed(check, f"{script_name} no pudo sincronizar la entrada de prueba")
 
@@ -222,8 +219,9 @@ def debug_event(operation, client, event, *, response=None, **outcome):
         return value
 
     endpoint = None
-    if client._url:
-        parts = urlsplit(client._url)
+    url = getattr(client, "_url", None)  # el cliente de kairos-mem no conoce la URL
+    if url:
+        parts = urlsplit(url)
         host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
         port = parts.port if parts.port is not None else (443 if parts.scheme == "https" else 80)
         endpoint = safe_text(f"{parts.scheme}://{host}:{port}{parts.path or '/'}")
@@ -362,6 +360,99 @@ def check_episodes(root, taxonomy, slug):
     return 3 + worker
 
 
+def check_hechos(root, taxonomy, slug):
+    """Un hito con relaciones llega como `facts` aceptados por Kairos (contrato de los hechos, CA-70).
+
+    Comprueba la entrega y el recibo del evento. Leer los hechos en la proyeccion temporal exige el servidor con
+    `temporal_projection`: sin ese dato la fase se queda en el contrato de entrada y lo dice."""
+    adapter, config = load_backend(root, taxonomy)
+    policy = adapter.politica_captura(config)
+    if not policy["permitida"]:
+        raise CheckFailed("requisito", "capture_mode debe ser summary o full y la clave debe tener permiso de escritura. "
+                          + (policy["detalle"] or ""))
+    fecha = datetime.now(timezone.utc).isoformat()
+    ini = slug
+    evidencia = f"### T-01 — Tarea de integracion {slug}"
+    hito = {"tipo": "hito", "slug": slug, "origen": "tarea", "tarea": "T-01", "estado": "completado",
+            "ocurrencia": 1, "fecha": fecha, "title": "Tarea de integracion", "content": "Hito de prueba con relaciones.",
+            "relaciones": [
+                {"sujeto": ini, "predicado": "tiene_tarea", "objeto": f"{ini}#T-01", "evidencia": evidencia},
+                {"sujeto": f"{ini}#T-01", "predicado": "toca", "objeto": "skills/prueba/pieza.py",
+                 "evidencia": "- **Archivos**: `skills/prueba/pieza.py`"}]}
+    client, _ = adapter._cliente_escritura(config)
+    proyecto = config["project_id"]
+    event_id, item_id = adapter._identidades_episodicas(hito, proyecto, False)
+    event = {"project_id": proyecto, "event_id": event_id, "item_id": item_id, "version": 1,
+             "session_id": item_id, "agent_id": "custom-agents", "occurred_at": fecha, "generate": False}
+    if read_event_status(client, event) is not None:
+        raise CheckFailed("nonce", "el evento de prueba ya existe, usa un nonce nuevo")
+    worker = os.environ.get("KAIROS_IT_WORKER") == "1"
+    deadline = None
+    try:
+        resultado = adapter.capturar([hito], config)
+        if not resultado["ok"]:
+            raise CheckFailed("hechos", "el adaptador no pudo preparar el hito con relaciones")
+        adapter.drenar_episodios(config)
+        check_capture_delivery(root, adapter, config, client, event)
+        deadline = monotonic() + EVENT_STATUS_TIMEOUT
+        check_event_status(client, event, worker, deadline)
+    finally:
+        try:
+            if read_event_status(client, event, deadline=deadline) is not None:
+                cleanup_event(client, event, worker)
+        except Exception as error:
+            print(f"kairos-it: AVISO limpieza: no se pudo retirar el evento de prueba ({type(error).__name__})",
+                  file=sys.stderr)
+    print("kairos-it: AVISO hechos: entrega verificada; la lectura de la proyeccion exige `temporal_projection` "
+          "y no se comprueba aqui", file=sys.stderr)
+    return 2
+
+
+def check_contracts(url, read_key):
+    """Compara `/v1/auth/me` y el sobre de error de la pila con las fixtures congeladas."""
+    from importlib.util import module_from_spec, spec_from_file_location
+    shared = ROOT / "agent-kits/shared/mcp-client.py"
+    spec = spec_from_file_location("kairos_it_mcp_client", shared)
+    client = module_from_spec(spec)
+    spec.loader.exec_module(client)
+    sys.path.insert(0, str(ROOT / "skills/knowledge-services/scripts"))
+    from fixtures.kairos_contract import contrato
+
+    parts = urlsplit(url)
+    origin = f"{parts.scheme}://{parts.netloc}"
+    remote = os.environ.get("KAIROS_IT_ALLOW_REMOTE") == "1"
+
+    def ask(key):
+        return client.http_request(f"{origin}/v1/auth/me", method="GET", allow_remote=remote,
+                                   headers={"Authorization": f"Bearer {key}", "Accept": "application/json"})
+
+    def body(response, check):
+        if response.get("status") not in (200, 401) and "http_status" not in response:
+            raise CheckFailed(check, f"la petición no obtuvo respuesta ({response.get('error', 'sin detalle')})")
+        try:
+            return json.loads(response.get("body", b"")) if response.get("body") else None
+        except ValueError:
+            raise CheckFailed(check, "el cuerpo no es JSON") from None
+
+    identity = ask(read_key)
+    if identity.get("status") != 200:
+        raise CheckFailed("contrato identidad", f"GET /v1/auth/me no respondió 200 ({identity.get('http_status', identity.get('status'))})")
+    try:
+        contrato.validar_identidad(body(identity, "contrato identidad"))
+    except contrato.ContratoInvalido as error:
+        raise CheckFailed("contrato identidad", str(error)) from None
+
+    rejected = ask("mp_clave-invalida-del-arnes")
+    status = rejected.get("http_status", rejected.get("status"))
+    if status != 401:
+        raise CheckFailed("contrato error", f"una clave inválida debía dar 401 y dio {status}")
+    try:
+        contrato.validar_error(401, body({**rejected, "status": 401}, "contrato error"), rejected.get("headers"))
+    except contrato.ContratoInvalido as error:
+        raise CheckFailed("contrato error", str(error)) from None
+    return 2
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, epilog=(
         "Configura KAIROS_IT_URL (origen para /mcp/ o URL completa del endpoint MCP), "
@@ -372,11 +463,26 @@ def main():
         "y agotar el plazo de lectura de 5 s. "
         "Las fases que escriben eventos requieren capture_mode summary o full configurado "
         "por un admin y permisos del dueño de la clave de escritura. "
-        "Declara el worker en marcha con KAIROS_IT_WORKER=1."
+        "Declara el worker en marcha con KAIROS_IT_WORKER=1. "
+        "La fase delegacion usa KAIROS_IT_URL, KAIROS_IT_PROJECT, KAIROS_IT_MEM_BIN (ruta del CLI kairos-mem) y "
+        "KAIROS_IT_MEM_KEY_FILE (fichero con la credencial) en lugar de las claves; borra sus eventos con una lápida. "
+        "Sale con 3 si nada falla pero algo queda sin comprobar."
     ))
-    checks = {"lectura": check_read, "publicacion": check_publication, "episodica": check_episodes}
-    parser.add_argument("--fase", choices=(*checks, "todo"), required=True)
+    checks = {"lectura": check_read, "publicacion": check_publication, "episodica": check_episodes, "hechos": check_hechos}
+    parser.add_argument("--fase", choices=(*checks, "contratos", "delegacion", "todo"), required=True)
     phase = parser.parse_args().fase
+    if phase == "delegacion":
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import kairos_delegacion
+        if not all(os.environ.get(name, "").strip() for name in kairos_delegacion.ENV_DELEGACION):
+            print("kairos-it: OMITIDO (faltan KAIROS_IT_* de la fase delegacion)")
+            return 0
+        nonce = os.environ.get("KAIROS_IT_NONCE") or uuid4().hex
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", nonce):
+            print("kairos-it: FALLO requisito: KAIROS_IT_NONCE no es válido")
+            return 1
+        print(f"kairos-it: nonce={nonce}", flush=True)
+        return kairos_delegacion.fase_delegacion(sys.modules[__name__], nonce)
 
     url, project, read_key, write_key = (os.environ.get(name, "").strip() for name in REQUIRED_ENV)
     if not all((url, project, read_key, write_key)):
@@ -384,13 +490,25 @@ def main():
         return 0
 
     keys = (read_key, write_key)
+    if phase == "contratos":
+        try:
+            checked = check_contracts(url, read_key)
+        except CheckFailed as error:
+            reason = re.sub("|".join(map(re.escape, sorted(keys, key=len, reverse=True))), "[REDACTADO]", str(error))
+            print(f"kairos-it: FALLO {error.check}: {' '.join(reason.split())}")
+            return 1
+        except Exception:
+            print("kairos-it: FALLO arnés: no se pudo ejecutar la fase contratos")
+            return 1
+        print(f"kairos-it: OK {checked} comprobaciones")
+        return 0
     nonce = os.environ.get("KAIROS_IT_NONCE") or uuid4().hex
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", nonce) or any(key in nonce for key in keys):
         print("kairos-it: FALLO requisito: KAIROS_IT_NONCE no es válido")
         return 1
     print(f"kairos-it: nonce={nonce}", flush=True)
 
-    phases = checks if phase == "todo" else (phase,)
+    phases = ("lectura", "publicacion", "episodica") if phase == "todo" else (phase,)  # `hechos` se pide por separado
     checked = 0
     for current in phases:
         prefix = f"{current} " if phase == "todo" else ""

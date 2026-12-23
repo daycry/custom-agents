@@ -27,6 +27,7 @@ _TOPE_MARCAS = 256
 _PLAZO_ESTADO_S = 0.25
 _REMEDIO_401 = "clave caducada, revocada o rotada: crea o rota la clave y actualiza el fichero"
 _CAUSA_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|[\s\S]")
+_CODIGO_RE = re.compile(r"[a-z_]{1,40}")
 _CONTROLES_CAUSA = frozenset(("Cc", "Cf", "Zl", "Zp"))
 
 
@@ -485,14 +486,49 @@ def estado(cola, reloj=time, *, umbral_pendiente_s=_UMBRAL_PENDIENTE_S, deadline
     ahora = reloj.time()
     fin = min(deadline_at, reloj.monotonic() + _PLAZO_ESTADO_S)
     if reloj.monotonic() >= fin:
-        return {"pendiente_mas_antiguo_s": None, "marcas_ilegibles": 0, "parcial": True}
+        return {"pendiente_mas_antiguo_s": None, "marcas_ilegibles": 0, "rechazadas": 0, "codigo": None, "parcial": True}
     desde, incompleto = _pendiente_indexado(cola, reloj, fin, ahora - umbral_pendiente_s)
     mayor = umbral_pendiente_s if desde is None else ahora - desde
     # Una alerta confirmada solo necesita comprobar si quedan marcas antiguas cerca.
     tope = _TOPE_MARCAS if desde is None else 4
     mayor, ilegibles, parcial = _estado_anterior(cola, reloj, fin, mayor, ahora, tope)
-    return {"pendiente_mas_antiguo_s": mayor if mayor > umbral_pendiente_s else None,
-            "marcas_ilegibles": ilegibles, "parcial": incompleto or parcial}
+    rechazadas, codigo, sin_mirar = _rechazos(cola, reloj, fin)
+    return {"pendiente_mas_antiguo_s": mayor if mayor > umbral_pendiente_s else None, "marcas_ilegibles": ilegibles,
+            "rechazadas": rechazadas, "codigo": codigo, "parcial": incompleto or parcial or sin_mirar}
+
+
+def _leer_rechazo(ruta):
+    """(veces seguidas, codigo de la causa) de un registro que el destino no acepta con la configuracion actual.
+
+    El fichero esta dentro del proyecto: lo que no tenga forma de codigo no se devuelve."""
+    try:
+        datos = json.loads(_IO.read(ruta, 4096)[0])
+        return max(0, int(datos["veces"])), _codigo(datos.get("codigo"))
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, AttributeError, RecursionError):
+        return 0, ""
+
+
+def _codigo(valor):
+    return valor if isinstance(valor, str) and _CODIGO_RE.fullmatch(valor) else ""
+
+
+def _anotar_rechazo(ruta, codigo):
+    veces = _leer_rechazo(ruta)[0] + 1
+    outbox._escribir_atomico(str(ruta), json.dumps({"veces": veces, "codigo": codigo}),
+                             dir_raiz=str(ruta.parent))
+    return veces
+
+
+def _rechazos(cola, reloj, fin):
+    """(registros en cola que no se aceptan, codigo de la causa de uno de ellos, si falta mirar alguno)."""
+    total, codigo = 0, ""
+    for i, entrada in enumerate(_entradas(cola / ".delivery")):
+        if i >= _TOPE_MARCAS or reloj.monotonic() >= fin:
+            return total, codigo, True
+        if entrada.name.endswith(".rechazo") and _sobre_activo(cola, Path(entrada.path).stem):
+            total += 1
+            codigo = codigo or _leer_rechazo(Path(entrada.path))[1]
+    return total, codigo, False
 
 
 def _restante(ruta, reloj):
@@ -541,7 +577,8 @@ def _conciliar(consumidor, cuerpo, presupuesto):
             # Un fallo de la sonda no dice nada del registro concreto.
             if resultado.get("status") in ("credencial_rechazada", "configuracion", "transitorio"):
                 return resultado
-            return {"status": "configuracion", "plazo": resultado.get("plazo")}
+            return {"status": "configuracion", "plazo": resultado.get("plazo"), "causa": resultado.get("causa"),
+                    "codigo": resultado.get("codigo")}
     return presupuesto.llamar(consumidor.estado_remoto, cuerpo)
 
 
@@ -561,7 +598,7 @@ def _prioridad(sobre, cursor, posicion, grupo):
     return orden <= cursor, orden, posicion, grupo
 
 
-def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice, solo_conciliar):
+def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice, solo_conciliar, informe):
     cuerpo = item["payload"]
     if (not isinstance(cuerpo, dict) or not isinstance(cuerpo.get("grupo"), str)
             or type(cuerpo.get("orden")) is not int or cuerpo["orden"] < 1
@@ -572,6 +609,7 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice,
 
     conflicto = estado / f"{item['clave']}.conflict"
     pendiente = estado / f"{item['clave']}.pendiente"
+    rechazo = estado / f"{item['clave']}.rechazo"
     consulta = True
     if _ausencia(resultado):
         pendiente.unlink(missing_ok=True)
@@ -582,6 +620,7 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice,
         else:
             espera = _restante(bloqueos["escritura"], presupuesto.reloj)
             if espera or solo_conciliar:
+                rechazo.unlink(missing_ok=True)   # ya no lo frena que el destino no lo acepte
                 _aplazar(item, 0)
                 return False, None, espera
             consulta = False
@@ -599,13 +638,23 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice,
 
     status = resultado.get("status")
     if status == "credencial_rechazada":
+        rechazo.unlink(missing_ok=True)
         _guardar_numero(bloqueos[status], 2)
         _aplazar(item, 0)
         return False, status, 0
     if status == "configuracion":
         espera = _plazo(resultado.get("plazo"), outbox.BACKOFF_S)
+        causa = _causa_segura(resultado.get("causa") or "")
+        if causa:
+            informe["detalle"] = causa
+            veces = _anotar_rechazo(rechazo, _codigo(resultado.get("codigo")) or "configuracion")
+            if resultado.get("solo_registro"):
+                # El destino funciona y solo rechaza este registro: la espera crece y los otros siguen.
+                _aplazar(item, espera * veces)
+                return False, None, 0
         _aplazar(item, espera)
         return False, status, espera
+    rechazo.unlink(missing_ok=True)
 
     tipo, espera = _limite_credencial(resultado)
     if tipo:
@@ -617,6 +666,9 @@ def _entregar(item, consumidor, presupuesto, estado, bloqueos, cortesia, indice,
     if status in ("completo", "terminal"):
         manifiesto = {campo: resultado[campo] for campo in ("status", "recibo", "error_code") if campo in resultado}
         outbox.completar(item, manifiesto)
+        if resultado.get("sin_enviar"):
+            motivo, cerrados = _causa_segura(resultado["sin_enviar"]), informe.setdefault("cerrados_sin_enviar", {})
+            cerrados[motivo] = cerrados.get(motivo, 0) + 1
     elif status == "permanente":
         intentos = outbox._leer_sidecar(item["path"] + outbox.INTENTOS_SUFFIX)["intentos"]
         causa = _causa_segura(resultado.get("causa", "Fallo permanente de entrega"))
@@ -673,6 +725,8 @@ def drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos, *,
     credencial nueva pueda conciliarlo enseguida.
     probar_acceso(cfg) es opcional: devuelve completo para confirmar el
     acceso al proyecto y consume una llamada del presupuesto.
+    Un registro que el consumidor da por terminado sin enviarlo (`sin_enviar`, con el motivo) se cuenta en
+    `cerrados_sin_enviar` del informe.
     Con solo_conciliar se actualiza el estado remoto sin enviar registros ausentes.
     """
     cola = Path(cola).absolute()
@@ -730,6 +784,7 @@ def drenar(cola, consumidor, cfg, reloj, max_registros, max_segundos, *,
                 try:
                     terminado, motivo, espera = _entregar(
                         item, consumidor, presupuesto, estado, bloqueos, cortesia, indice, solo_conciliar,
+                        informe,
                     )
                 except Exception:
                     outbox.ceder_paso(item, cortesia_s=cortesia)

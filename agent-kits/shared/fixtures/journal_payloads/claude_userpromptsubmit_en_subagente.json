@@ -1,0 +1,26 @@
+{
+  "origen": {
+    "real": false,
+    "tipo": "derivada-de-la-tabla-de-campos",
+    "fuente": "https://code.claude.com/docs/en/hooks#common-input-fields",
+    "consultada": "2026-12-17",
+    "nota": "La documentación da los campos comunes `agent_id` y `agent_type` «cuando el hook se dispara dentro de un subagente» y la del Agent SDK precisa que van en la entrada base de todos los hooks; no publica un ejemplo completo de UserPromptSubmit dentro de un subagente, por eso es derivada."
+  },
+  "runtime": "claude",
+  "evento": "UserPromptSubmit",
+  "caso": "subagente",
+  "marca": {
+    "campo": "agent_id",
+    "presente": true
+  },
+  "payload": {
+    "session_id": "abc123",
+    "transcript_path": "<RUTA-REDACTADA>",
+    "cwd": "<RUTA-REDACTADA>",
+    "permission_mode": "default",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "<TEXTO-REDACTADO>",
+    "agent_id": "agent-abc123",
+    "agent_type": "Explore"
+  }
+}

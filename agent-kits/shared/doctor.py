@@ -1566,10 +1566,10 @@ def _marcadores(plugin_root, project):
     out = list(previas)
     for m in abiertos:
         edad = m.get("horas_desde_inicio")
-        det = f"`{m.get('artefacto')}` abierto" + (f" desde hace {edad} h" if edad is not None else "")
+        det = f"«{_dato(m.get('artefacto'))}» abierto" + (f" desde hace {edad} h" if edad is not None else "")
         out.append(linea(AVISO, "marcador huérfano", det,
-                         f"ciérralo: `python3 agent-kits/shared/usage-meter.py close --artefacto "
-                         f"{m.get('artefacto')}` (una ventana abierta reparte mal el coste del artefacto)"))
+                         "ciérralo: `python3 agent-kits/shared/usage-meter.py close --artefacto <artefacto>` "
+                         "(una ventana abierta reparte mal el coste del artefacto)"))
     return out
 
 
@@ -1598,7 +1598,25 @@ def _iniciativas(plugin_root, project):
     return avisos + [linea(INFO, "iniciativa en progreso", a.get("linea") or a.get("slug", "")) for a in activas]
 
 
-def _journal(project, n_curadas=0):
+def _captura_de_sesion(project, runtime):
+    """Filas sobre otro plugin que captura la sesión, según la configuración: no afirman que se haya ejecutado."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("doctor_captura_delegada", os.path.join(HERE, "captura-delegada.py"))
+        detector = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(detector)
+    except (OSError, ImportError, SyntaxError):
+        return []
+    proveedor = detector.delegada(project, runtime)
+    if proveedor:
+        return [linea(INFO, "captura de sesión",
+                      f"{proveedor['aviso']}; el cierre también se guarda aquí y pasa a ser una entrada salvo que "
+                      "ese plugin capturara la sesión o tenga su captura apagada")]
+    return [linea(INFO, "captura de sesión", f"{habilitado['id']} no captura en esta carpeta (no está en un repositorio "
+                  "git): la captura custom-agents") for habilitado in detector.habilitados(project, runtime)]
+
+
+def _journal(project, n_curadas=0, runtime="claude"):
     """Journal (memoria EPISÓDICA). A 0 entradas CON memoria curada presente es ⚠️: la bitácora que
     prometía `memory-health` no se está escribiendo (medido en el análisis de `memory-retrieval`: 0
     entradas desde que se construyó). Sin memoria curada, ℹ️: un proyecto nuevo no está roto."""
@@ -1606,6 +1624,9 @@ def _journal(project, n_curadas=0):
     entradas = sorted(f for f in os.listdir(d) if f.endswith(".md") and f != "README.md") if os.path.isdir(d) else []
     if entradas:
         return [linea(INFO, "journal de sesión", f"{len(entradas)} entrada(s) · última `{entradas[-1]}`")]
+    externa = _captura_de_sesion(project, runtime)
+    if externa:
+        return [dict(externa[0], que="journal de sesión", detalle="sin entradas propias; " + externa[0]["detalle"])]
     if n_curadas:
         return [linea(AVISO, "journal de sesión",
                       f"0 entradas con {n_curadas} entrada(s) curada(s): la memoria episódica no se está escribiendo"
@@ -1794,6 +1815,19 @@ def _sanear_detalle(texto):
 # --8<-- fin sanear_detalle (funcion)
 
 
+def _sanear_remedio(texto):
+    """Como `_sanear_detalle`, pero si no cabe corta antes de la orden que quedaría a medias."""
+    remedio = _sanear_detalle(texto)
+    if remedio != str(texto) and remedio.count("`") % 2:
+        remedio = remedio[:remedio.rindex("`")].rstrip() + "…"
+    return remedio
+
+
+def _dato(texto):
+    """Texto de un fichero del proyecto para enseñarlo como dato: en una línea y sin nada que parezca una orden."""
+    return _sanear_detalle(texto).replace("`", "'")
+
+
 def _config_error_parts(fichero, detalle):
     """Keep the file's tail and validation field under separate bounded budgets."""
     try:
@@ -1904,7 +1938,7 @@ def _verificacion_incompleta(cap_id, verificacion, cfg_adaptador, aviso_verify):
     return linea(AVISO, f"{cap_id} (backend)",
                  f"verificación incompleta: {sin_confirmar} entrada(s) sin confirmar"
                  + (f" · {extra}" if extra else ""),
-                 _sanear_detalle(verificacion.get("remedio") or "")
+                 _sanear_remedio(verificacion.get("remedio") or "")
                  or "sube los topes de lectura del backend (`max_respuesta_kb`/"
                     "`max_episodes`) en `taxonomy.json` y vuelve a pasar /doctor")
 
@@ -1918,7 +1952,7 @@ def _linea_verificacion_backend(cap_id, verificacion, aviso_verify):
         return linea(INFO, f"{cap_id} (backend)",
                      "verificación no disponible: "
                      + (_sanear_detalle(verificacion.get("razon") or "") or "sin motivo detallado"),
-                     _sanear_detalle(verificacion.get("remedio") or "")
+                     _sanear_remedio(verificacion.get("remedio") or "")
                      or "normal si el backend no está en modo verificable; revisa su `config` "
                         "en `taxonomy.json` si esperabas verificación")
     if verificacion.get("ok", True):
@@ -1926,7 +1960,7 @@ def _linea_verificacion_backend(cap_id, verificacion, aviso_verify):
             # gap #133/#147: el `aviso` de un `verify` SIN desfase (p. ej. el remedio de
             # migracion `--rebuild` del gap #126) se tiraba: ningun consumidor lo mostraba.
             return linea(AVISO, f"{cap_id} (backend)", f"sano, sin desfase, con aviso: {aviso_verify}",
-                         _sanear_detalle(verificacion.get("remedio") or "")
+                         _sanear_remedio(verificacion.get("remedio") or "")
                          or "sigue el remedio que nombra el aviso del backend")
         return linea(OK, f"{cap_id} (backend)", "sano, sin desfase")
     if verificacion.get("razon") == "nunca_sincronizado":
@@ -1939,15 +1973,15 @@ def _linea_verificacion_backend(cap_id, verificacion, aviso_verify):
     primero = desfases[0] if desfases else {}
     extra = f" · … y {len(desfases) - 1} más" if len(desfases) > 1 else ""
     return linea(AVISO, f"{cap_id} (backend)",
-                 f"export atrasado ({len(desfases)} desfase(s)): {primero.get('motivo', 'sin motivo detallado')}{extra}",
-                 primero.get("remedio", "reindexa el backend externo"))
+                 f"export atrasado ({len(desfases)} desfase(s)): {_sanear_detalle(primero.get('motivo') or 'sin motivo detallado')}{extra}",
+                 _sanear_remedio(primero.get("remedio") or "reindexa el backend externo"))
 
 
 def _verificacion_backend(cap_id, adaptador, cfg_adaptador):
     try:
         verificacion = adaptador.verify(cfg_adaptador) or {}
     except Exception as e:       # noqa: BLE001
-        return linea(AVISO, f"{cap_id} (backend)", f"`verify()` lanzó {type(e).__name__}: {e}",
+        return linea(AVISO, f"{cap_id} (backend)", f"`verify()` lanzó {type(e).__name__}: {_sanear_detalle(e)}",
                      "revisa la configuración de red del backend en `taxonomy.json`")
     # gap #133 (Important, fix3 de la Fase 3 del ciclo en curso): `verify()` tiene TRES
     # veredictos, no dos. Con la ventana de lectura cortada (`estado: incompleto`), «sin
@@ -1979,7 +2013,7 @@ def _linea_backend_no_sano(cap_id, estado, detalle):
 
 def _lineas_capacidades_backend(cap_id, capacidades):
     """Convierte las capacidades declaradas por health() en filas del informe."""
-    estados = {"off": INFO, "sano": OK, "degradado": AVISO, "error": AVISO}
+    estados = {"off": INFO, "sano": OK, "degradado": AVISO, "error": AVISO, "no_aplica": INFO, "aviso": AVISO}
     if not isinstance(capacidades, list):
         return []
     filas = []
@@ -1996,7 +2030,7 @@ def _lineas_capacidades_backend(cap_id, capacidades):
                                "revisa el adaptador de este backend"))
             continue
         detalle = _sanear_detalle(capacidad.get("detalle") or estado)
-        remedio = _sanear_detalle(capacidad.get("remedio") or "")
+        remedio = _sanear_remedio(capacidad.get("remedio") or "")
         if estados[estado] == AVISO and not remedio:
             remedio = "revisa el estado del stack externo"
         filas.append(linea(estados[estado], etiqueta, detalle, remedio))
@@ -2115,7 +2149,7 @@ def _linea_capacidad(project, cap, backends_mod, backends_dir, tope_ms=CAPACIDAD
         # Regla GENÉRICA: una capacidad retirada cuya config antigua sigue en el proyecto avisa (nunca ❌)
         # con su propio texto y el arreglo que declara su `health` (p. ej. el exportador que la sustituye).
         return linea(AVISO, cap["id"], _sanear_detalle(cap.get("doctor") or "capacidad retirada"),
-                     _sanear_detalle(salud.get("arreglo", "")))
+                     _sanear_remedio(salud.get("arreglo", "")))
     if not cap.get("enabled"):
         return linea(INFO, cap["id"], "desactivado", "opcional: sigue el `setup_step` del registro si quieres activarla")
     if backends_mod is not None:
@@ -2178,7 +2212,7 @@ def _acepta_plazo(fn):
     return "plazo_s" in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
 
 
-def bloque_capacidades(plugin_root, project, verbose=False):
+def bloque_capacidades(plugin_root, project, verbose=False, runtime="claude"):
     cap_mod = _cargar_capabilities(plugin_root)
     if cap_mod is None:
         return {"clave": "capacidades", "titulo": "Capacidades opcionales",
@@ -2215,7 +2249,11 @@ def bloque_capacidades(plugin_root, project, verbose=False):
     ls = []
     sin_comprobar = []
     for cap in capacidades:
-        entradas = _leer_backend_entries(project, cap)                          # M7: una vez por capacidad
+        entradas = _leer_backend_entries(project, cap)  # M7: una vez por capacidad
+        for entrada in entradas.values():
+            # `_runtime` llega a todos los adaptadores, como `_root`; quien no lo usa lo ignora.
+            if isinstance(entrada, dict) and isinstance(entrada.get("config") or {}, dict):
+                entrada["config"] = dict(entrada.get("config") or {}, _runtime=runtime)
         if not any(_requiere_red(cap, e, backends_mod) for e in entradas.values()):
             resultado = _linea_capacidad(project, cap, backends_mod, backends_dir, entradas=entradas)
             ls.extend(resultado) if isinstance(resultado, list) else ls.append(resultado)
@@ -2505,12 +2543,12 @@ def _calibracion(project, hoy=None):
     return [linea(OK, que, f"última fila {ultima.isoformat()} ({dias} días) · ninguna iniciativa cerrada sin retro")]
 
 
-def bloque_memoria(plugin_root, project, hoy=None):
+def bloque_memoria(plugin_root, project, hoy=None, runtime="claude"):
     base = os.path.join(project, "docs", "knowledge")
     if not os.path.isdir(base):
         ls = [linea(INFO, "memoria técnica", "sin `docs/knowledge/` — un proyecto recién instalado nace sin memoria, y es correcto",
                     "la crea el primer registro: un ADR/gotcha/lección de una puerta de decisión, o `/retro` al cerrar una iniciativa")]
-        ls += _journal(project, 0) + _calibracion(project, hoy)
+        ls += _journal(project, 0, runtime) + _calibracion(project, hoy)
         return {"clave": "memoria", "titulo": "Memoria técnica (`docs/knowledge/`)", "lineas": ls}
     kf = _cargar_knowledge_find(plugin_root)
     curadas = _curadas(project, kf)
@@ -2527,7 +2565,7 @@ def bloque_memoria(plugin_root, project, hoy=None):
         ls = [linea(OK, "memoria curada", f"{n} entrada(s): {por_tipo['adr']} ADR · {por_tipo['gotcha']} gotcha(s) · "
                                           f"{por_tipo['leccion']} lección(es) · estados: {det_estados}")]
     ls += _indice_readme(project, n)
-    ls += _journal(project, n) + _calibracion(project, hoy)
+    ls += _journal(project, n, runtime) + _calibracion(project, hoy)
     return {"clave": "memoria", "titulo": "Memoria técnica (`docs/knowledge/`)", "lineas": ls}
 
 
@@ -2654,7 +2692,7 @@ def _bloque_journal_lineas(plugin_root, project):
         u = st.get("ultimo_dead_letter") or {}
         detalle = f"{st['dead-letter']} envelope(s) descartado(s) — pérdida posible"
         if u.get("causa"):
-            detalle += f"; último: {u['causa']}"
+            detalle += f"; último, según el fichero: «{_dato(u['causa'])}»"
         out.append(linea(AVISO, "sesiones en dead-letter", detalle,
                          "recupera del log: `journal.py recover`, o reintenta el envelope: "
                          "`journal.py replay --reintentar-dead-letter`"))
@@ -2710,9 +2748,10 @@ def _presupuesto_session_end():
                  "hasta 5 s como máximo")
 
 
-def bloque_journal(plugin_root, project):
+def bloque_journal(plugin_root, project, runtime="claude"):
     return {"clave": "journal", "titulo": "Journal",
-            "lineas": _bloque_journal_lineas(plugin_root, project) + [_presupuesto_session_end()]}
+            "lineas": _bloque_journal_lineas(plugin_root, project) + _captura_de_sesion(project, runtime)
+            + [_presupuesto_session_end()]}
 
 
 # ------------------------------------------------------------------ informe
@@ -3094,9 +3133,9 @@ def diagnostico(project, plugin_root_explicito=None, hoy=None, verbose=False, ru
                bloque_plugin(plugin_root, project, plugin_root_explicito),
                bloque_configs(plugin_root, project, **({"runtime": runtime} if runtime != "claude" else {})),
                bloque_estado(plugin_root, project),
-               bloque_capacidades(plugin_root, project, verbose=verbose),
-               bloque_memoria(plugin_root, project, hoy),
-               bloque_journal(plugin_root, project),
+               bloque_capacidades(plugin_root, project, verbose=verbose, runtime=runtime),
+               bloque_memoria(plugin_root, project, hoy, runtime=runtime),
+               bloque_journal(plugin_root, project, runtime=runtime),
                bloque_version(plugin_root, project)]
     if runtime != "claude":
         bloques.append(bloque_modelos_locales(project, runtime, probe_ollama=probe_ollama))
@@ -3115,6 +3154,42 @@ def diagnostico(project, plugin_root_explicito=None, hoy=None, verbose=False, ru
 
 def _celda(texto):
     return (texto or "—").replace("|", "\\|").replace("\n", " ").strip() or "—"
+
+
+_REDACT = {}
+
+
+def _modulo_redact():
+    if "m" not in _REDACT:
+        spec = importlib.util.spec_from_file_location("doctor_redact_anonimizar", os.path.join(HERE, "redact.py"))
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        _REDACT["m"] = modulo
+    return _REDACT["m"]
+
+
+def abreviar_hogar(inf, hogares=None):
+    """ÚNICA frontera de salida de `/doctor` (CWE-200): copia del informe COMPLETO con el hogar del usuario sustituido
+    por `~` en TODAS las cadenas (filas, acciones prioritarias, proyecto, raíz del plugin, títulos...), antes de
+    serializar `--json`, el Markdown o el texto. Usa `redact.anonimizar`: exige separador o fin tras el hogar (`anabel`
+    no es `ana`), normaliza la barra final, ignora mayúsculas en Windows y cubre la forma corta 8.3."""
+    if hogares is None:
+        hogares = [os.path.expanduser("~"), os.environ.get("USERPROFILE"), os.environ.get("HOME")]
+    hogares = sorted({h for h in hogares if h and len(h.strip(" /\\")) > 3})
+    modulo = _modulo_redact()
+    anonimizar = modulo.anonimizar
+    hogares = modulo.hogares_con_alias(hogares) if hogares else hogares
+
+    def recorrer(valor):
+        if isinstance(valor, str):
+            return anonimizar(valor, None, hogares, "") if hogares else valor
+        if isinstance(valor, dict):
+            return {recorrer(k): recorrer(v) for k, v in valor.items()}
+        if isinstance(valor, (list, tuple)):
+            return [recorrer(v) for v in valor]
+        return valor
+
+    return recorrer(inf)
 
 
 def render_md(inf):
@@ -3201,6 +3276,8 @@ def main(argv=None):
             ap.error("--probe-ollama requires --runtime codex or opencode")
         native["probe_ollama"] = args.probe_ollama
     inf = diagnostico(args.root, args.plugin_root, hoy, verbose=args.verbose, **native)
+    crudo = inf                     # la proyección del panel sale de aquí: su `scope_key` es un hash de la raíz REAL
+    inf = abreviar_hogar(inf)      # la única frontera de salida: ningún campo del informe se salta la anonimización
     if args.panel_json:
         try:
             path = os.path.join(HERE, 'diagnostic-report.py')
@@ -3210,7 +3287,7 @@ def main(argv=None):
             redact_spec = importlib.util.spec_from_file_location('doctor_panel_redact', os.path.join(HERE, 'redact.py'))
             redactor = importlib.util.module_from_spec(redact_spec)
             redact_spec.loader.exec_module(redactor)
-            print(redactor.redactar(json.dumps(projection.project(inf), ensure_ascii=False, indent=2)))
+            print(redactor.redactar(json.dumps(projection.project(crudo), ensure_ascii=False, indent=2)))
         except (OSError, ValueError, TypeError, KeyError, ImportError, AttributeError, SyntaxError):
             print('doctor: portable panel report unavailable', file=sys.stderr)
             return 2

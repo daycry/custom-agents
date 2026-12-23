@@ -91,9 +91,11 @@ capacidad con estado, detalle y remedio. El README del contrato describe tambié
 episodios neutros y la configuración más `_root`. `config.journal` controla las sesiones y
 `config.hitos` los hitos. Omitir cualquiera de esas claves incluye su fuente. Devuelve
 `{"ok": bool, "encolados": [...], "fallos": [...]}`, con identidades preparadas y diagnósticos
-de preparación, respectivamente. El CLI solo cuenta los elementos de cada lista. Ante
+de preparación, respectivamente. Si no envías una sesión a propósito, cuéntala en `sin_enviar: {motivo: n}`. El CLI solo cuenta los elementos de cada lista. Ante
 claves omitidas, usa `true` para `ok` y listas vacías para `encolados` y `fallos`.
 El fixture `memoria_local_backend/memoria_local.py` muestra la captura en un destino local.
+Si tu memoria tiene además un plugin que captura sesiones por su cuenta, decláralo con su módulo de
+`consulta` para no duplicarlas ([contrato](../backends/README.md#plugins-que-capturan-la-sesión-por-su-cuenta)).
 
 Si implementas `politica_captura(cfg)`, devuelve las tres claves `permitida` y `conciliar`
 (booleanos), y `detalle` (texto o `None` cuando se permite). Si la respuesta es incompleta
@@ -113,7 +115,7 @@ devuelves pasa después por el filtro de aciertos del router y se degrada a lo l
 Cuando hay más, elige una muestra distribuida sobre la lista ordenada por ID y
 avisa cuántos omitió.
 
-**Claves que `/doctor` añade a `cfg`.** `_root`, `health.timeout_ms` y `timeout_ms` recortados a unos segundos y
+**Claves que `/doctor` añade a `cfg`.** `_root`, `_runtime` (`claude`, `codex` u `opencode`), `health.timeout_ms` y `timeout_ms` recortados a unos segundos y
 `max_episodes` (≤ 200): la ventana de lectura de `verify()` en un diagnóstico rápido. Un adaptador que lea muchas
 entradas la respeta; si no la usa, la ignora.
 

@@ -72,8 +72,14 @@ def test_hitos_dos_procesos_concurrentes_conservan_ambas_lineas(ledger, hitos):
             children.append(subprocess.Popen(args, cwd=ledger.parents[3], stdin=subprocess.DEVNULL,
                                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                              encoding="utf-8"))
-        for child in children:
+        for task, child in zip(tasks, children):
             stdout, stderr = child.communicate(timeout=20)
+            if child.returncode == 4 and "state_busy" in stdout + stderr:
+                # Contrato documentado: con la máquina saturada el cerrojo cooperativo puede agotar su espera y el
+                # escritor sale con 4 (`state_busy`) SIN haber escrito nada; el llamador reintenta. Lo que no puede
+                # pasar es perder o duplicar una línea, y eso es lo que se comprueba abajo.
+                run(ledger, *state_args(ledger, task, "en-progreso"))
+                continue
             assert child.returncode == 0, stdout + stderr
     finally:
         for child in children:

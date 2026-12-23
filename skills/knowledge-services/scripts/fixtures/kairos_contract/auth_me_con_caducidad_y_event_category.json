@@ -1,0 +1,42 @@
+{
+  "origen": {
+    "commit": "6d8590b",
+    "repositorio": "kairos",
+    "procedencia": "contrato acordado con la sesión kairos el 2026-12-16 sobre 6d8590b"
+  },
+  "ilustrativo": [
+    "El tipo del campo `actor` (aquí un texto) es ilustrativo: el contrato recibido no lo fija."
+  ],
+  "peticion": {
+    "metodo": "GET",
+    "ruta": "/v1/auth/me"
+  },
+  "respuesta": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "cuerpo": {
+      "actor": "actor-ficticio",
+      "csrf_token": "csrf-ficticio",
+      "key": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "clave-ficticia",
+        "prefix": "mpo_ficticio",
+        "expires_at": "2027-01-31T00:00:00Z"
+      },
+      "capabilities": {
+        "actions": [
+          "account.password",
+          "projects.create"
+        ],
+        "delegate": false,
+        "delegate_keys": false,
+        "features": [
+          "event_category"
+        ]
+      }
+    }
+  },
+  "nota": "Variante con capabilities.features (aditivo, opcional) que anuncia event_category y KeyIdentity con expires_at. El tipo de actor no figura en el contrato recibido: es un texto ficticio."
+}

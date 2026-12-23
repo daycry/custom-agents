@@ -154,7 +154,7 @@ PAYLOAD_MAX_BYTES = 32 * 1024 * 1024   # 32 MiB: un turno mayor no es texto de u
 REDACCION_TOPE = 1024 * 1024      # caracteres como mucho en la ventana que se redacta (tiempo acotado)
 REDACCION_MARGEN = 16 * 1024    # más que cualquier secreto de una pieza (una clave PEM RSA 4096 ronda 3,3 KiB)
 LOG_GITIGNORE = "session-prompts-*"       # log y su `.lock`; se siembra en `.claude/.gitignore` del consumidor (revisión F4, Lente C gap 2)
-CLAVES_REGISTRO = ("ts", "id", "decisiones", "pendientes", "transcript")   # lo ÚNICO que un registro lleva al disco (T-13)
+CLAVES_REGISTRO = ("ts", "id", "decisiones", "pendientes", "transcript", "runtime")   # lo ÚNICO que un registro lleva al disco (T-13)
 
 
 def _transcripts_permitidos_root():
@@ -281,10 +281,22 @@ def _rotar(path):
         pass
 
 
-def _purgar_logs(dirpath, excepto=None, ahora=None, todos=False):
-    """Borra los `session-prompts-*.log`/`.lock` con más de LOG_RETENCION_DIAS (mtime), salvo `excepto`. Con
-    `todos`, también los recientes: sin journal (`sesion.journal: false`) nadie consume el estado de la captura y el
-    opt-out no puede dejar en disco el texto de un log heredado (fix1 de T-13, CWE-359). Nunca lanza."""
+def _con_turnos(path):
+    """¿Guarda el log algún turno, propio o de una versión anterior? Si no se puede leer, se supone que sí."""
+    try:
+        data = JIO.read(path)
+    except (OSError, ValueError):
+        return True
+    return data is not None and (b'"id":' in data or b'"prompt":' in data)
+
+
+def _purgar_logs(dirpath, excepto=None, ahora=None, todos=False, resueltos=()):
+    """Borra los `session-prompts-*.log`/`.lock` con más de LOG_RETENCION_DIAS (mtime), salvo `excepto`. Un log con
+    turnos solo se borra si está en `resueltos` (nombres de fichero, o una función que los da, llamada solo si hace
+    falta): puede ser lo único que queda de una sesión que espera su entrada, y solo `replay` sabe cuáles la tienen.
+    `resueltos=None` no lo mira: con `sesion.captura: false` manda la retención. Con `todos` se borran también los recientes: sin
+    journal (`sesion.journal: false`) nadie consume el estado de la captura y el opt-out no puede dejar en disco el
+    texto de un log heredado (fix1 de T-13, CWE-359). Nunca lanza."""
     ahora = ahora or time.time()
     try:
         if not JIO.directory(dirpath):return
@@ -301,6 +313,11 @@ def _purgar_logs(dirpath, excepto=None, ahora=None, todos=False):
             JIO.IO.dirs(os.path.dirname(os.path.abspath(p)))
             JIO.IO.file(p)
             if todos or ahora - os.stat(p).st_mtime > LOG_RETENCION_DIAS * 86400:
+                registro = p.removesuffix(".lock")
+                if not todos and resueltos is not None and os.path.lexists(registro) and _con_turnos(registro):
+                    resueltos = resueltos() if callable(resueltos) else resueltos
+                    if os.path.basename(registro) not in resueltos:
+                        continue
                 os.remove(p)
         except (OSError, ValueError):
             pass
@@ -374,8 +391,8 @@ def capture(root, payload):
     """Añade el registro mínimo del turno del payload de UserPromptSubmit al log de su sesión (T-13: nunca el
     texto). Devuelve la ruta escrita o None si no se escribió (payload inválido, `<private>`, sin rastro del
     plugin, opt-out). Nunca lanza más allá de errores de disco que el CLI traga en silencio."""
-    if not isinstance(payload, dict):
-        return None
+    if not isinstance(payload, dict) or _politica is None or _politica.es_de_subagente(payload):
+        return None                                     # un turno dentro de un subagente no es un turno del usuario
     sid, prompt = payload.get("session_id"), payload.get("prompt")
     if not isinstance(sid, str) or not sid.strip() or not isinstance(prompt, str) or not prompt.strip():
         return None
@@ -388,7 +405,7 @@ def capture(root, payload):
         _purgar_logs(d, todos=True)                     # sin journal no hay consumidor: ni estado ni texto heredado
         return None
     if _dev_sesion(root).get("captura") is False:
-        _purgar_logs(d)                                 # el journal sigue (`recover` convierte); aquí, la retención
+        _purgar_logs(d, resueltos=None)                 # el journal sigue (`recover` convierte); aquí, la retención
         return None
     JIO.directory(d, create=True)
     _asegurar_gitignore(d)
@@ -398,6 +415,8 @@ def capture(root, payload):
     tp = payload.get("transcript_path")
     seguro = tp if isinstance(tp, str) and len(tp) <= ENVELOPE_STR_MAX and _transcript_seguro(tp, sid) else None
     rec = registro_de_turno(_texto_capturable(prompt), transcript=seguro)
+    if runtime := _politica.runtime_actual():
+        rec["runtime"] = runtime
     with _cerrojo(path):
         with _abrir_log(path) as fh:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")

@@ -1,0 +1,25 @@
+{
+  "origen": {
+    "commit": "6d8590b",
+    "repositorio": "kairos",
+    "procedencia": "contrato acordado con la sesión kairos el 2026-12-16 sobre 6d8590b"
+  },
+  "ilustrativo": [
+    "El cuerpo JSON {\"error_code\": 1010} es ilustrativo: es la forma supuesta de Cloudflare, no un campo del contrato de Kairos."
+  ],
+  "peticion": {
+    "metodo": "GET",
+    "ruta": "/v1/auth/me"
+  },
+  "respuesta": {
+    "status": 403,
+    "headers": {
+      "Content-Type": "application/json",
+      "Server": "cloudflare"
+    },
+    "cuerpo": {
+      "error_code": 1010
+    }
+  },
+  "nota": "Forma de Cloudflare, no de Kairos: el sobre {error:{code,message}} NO aplica. El cliente debe aceptar esta y la variante de texto."
+}

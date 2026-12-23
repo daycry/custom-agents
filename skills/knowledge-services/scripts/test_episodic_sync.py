@@ -16,6 +16,7 @@ import pytest
 
 from fixtures.consumidor_falso import ConsumidorFalso, identidad
 from fixtures.mcp_fake_server import mcp_fake_server
+from fixtures.reloj_inspeccion import parar_reloj_de_inspeccion
 from test_delivery import PENDIENTE, Reloj, registro
 from test_kairos_episodios import (
     ASSETS, HERE, MARKER, OBSERVATION, SUMMARY, adapter, assert_event_contract, datetime_py310, load_module, read_json,
@@ -480,8 +481,9 @@ def pendiente_episodico(adapter, config, reloj):
 
 
 def test_status_muestra_cierres_sin_hito_y_pendientes_antiguos(
-    adapter, proyecto, config, ejecutar, reloj_simulado,
+    adapter, proyecto, config, ejecutar, reloj_simulado, adaptador_cli, monkeypatch,
 ):
+    parar_reloj_de_inspeccion(adapter, monkeypatch)
     ledger(proyecto)
     with servidor(config) as fake:
         taxonomia(proyecto, config)
@@ -495,8 +497,9 @@ def test_status_muestra_cierres_sin_hito_y_pendientes_antiguos(
 
 
 def test_doctor_lee_la_cola_episodica_sin_colision_con_knowledge_sync(
-    adapter, proyecto, config, reloj_simulado,
+    adapter, proyecto, config, reloj_simulado, monkeypatch,
 ):
+    parar_reloj_de_inspeccion(adapter, monkeypatch)
     config["project_id"] = DESTINO
     motor = adapter._motor_entrega()
     documental = proyecto / ".claude/knowledge-services/_sync-outbox" / DESTINO

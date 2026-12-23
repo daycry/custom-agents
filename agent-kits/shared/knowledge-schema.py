@@ -156,6 +156,46 @@ def proponer_id_prefix(root=None):
     return slug
 
 
+_ID_DE_ENTRADA_RE = re.compile(r"^id:\s*(.+?)\s*$", re.MULTILINE)
+_APROBADAS_MAX_FICHEROS = 2000
+
+
+def prefijo_dominante(root=None):
+    """Prefijo de ID que ya usa `docs/knowledge/approved/`: `{prefijo, entradas, total}` o `None`.
+
+    Es el primer segmento (antes del primer punto) de los `id` con forma `<prefijo>.<resto>` y prefijo válido. Domina
+    el más frecuente; un empate, o ninguna entrada con prefijo, no da prefijo dominante. Solo lee el principio de
+    cada entrada, sin seguir enlaces."""
+    carpeta = os.path.join(os.path.abspath(root if root is not None else "."), "docs", "knowledge", "approved")
+    cuenta, vistos = {}, 0
+    for dirpath, _, nombres in os.walk(carpeta):
+        for nombre in sorted(nombres):
+            vistos += 1
+            ruta = os.path.join(dirpath, nombre)
+            if (vistos > _APROBADAS_MAX_FICHEROS or not nombre.lower().endswith(".md")
+                    or nombre.lower() == "readme.md" or os.path.islink(ruta)):
+                continue
+            try:
+                with open(ruta, "rb") as f:
+                    texto = f.read(4096).decode("utf-8-sig", errors="replace")
+            except OSError:
+                continue
+            if not texto.startswith("---"):
+                continue
+            cabecera = texto[3:texto.find("\n---", 3) if "\n---" in texto[3:] else len(texto)]
+            encontrado = _ID_DE_ENTRADA_RE.search(cabecera)
+            identificador = encontrado.group(1).strip("'\"") if encontrado else ""
+            prefijo = identificador.split(".", 1)[0] if "." in identificador else ""
+            if id_prefix_valido(prefijo):
+                cuenta[prefijo] = cuenta.get(prefijo, 0) + 1
+    if not cuenta:
+        return None
+    ordenados = sorted(cuenta.items(), key=lambda par: (-par[1], par[0]))
+    if len(ordenados) > 1 and ordenados[0][1] == ordenados[1][1]:
+        return None
+    return {"prefijo": ordenados[0][0], "entradas": ordenados[0][1], "total": sum(cuenta.values())}
+
+
 def _leer_json_dict(ruta):
     """dict del JSON en `ruta`, o `None` (ausente, ilegible o de otra forma). Nunca lanza."""
     try:
@@ -173,10 +213,13 @@ def preparar_id_prefix(root=None, id_prefix=None, aplicar=False):
     escribe nada. Sin `taxonomy.json`, `aplicar` lo crea desde la plantilla."""
     root = os.path.abspath(root if root is not None else ".")
     ruta = os.path.join(root, PROJECT_TAXONOMY_REL)
-    propuesta = proponer_id_prefix(root)
+    dominante = prefijo_dominante(root)
+    propuesta = dominante["prefijo"] if dominante else proponer_id_prefix(root)
     elegido = propuesta if id_prefix is None else id_prefix
     salida = {"ok": False, "propuesta": propuesta, "id_prefix": elegido, "avisos": [],
               "escrito": False}
+    if dominante:
+        salida["dominante"] = dominante
     if not id_prefix_valido(elegido):
         salida["error"] = (f"`id_prefix` inválido ({elegido!r}): debe cumplir "
                            f"{ID_PREFIX_RE.pattern}, tener hasta {ID_PREFIX_MAX} caracteres y no "
@@ -191,6 +234,16 @@ def preparar_id_prefix(root=None, id_prefix=None, aplicar=False):
         salida["error"] = f"`{PROJECT_TAXONOMY_REL}` no es válido: corrígelo antes (no se modifica)"
         return salida
     salida["ok"] = True
+    if dominante:
+        declarado = raw.get("id_prefix")
+        candidatos = [(declarado, "`taxonomy.json` declara")]
+        if elegido != declarado:
+            candidatos.append((elegido, "has elegido"))
+        for valor, origen in candidatos:
+            if isinstance(valor, str) and valor and valor != dominante["prefijo"]:
+                salida["avisos"].append(
+                    f"discrepancia de prefijo: `approved/` usa `{dominante['prefijo']}` ({dominante['entradas']} de "
+                    f"{dominante['total']} entradas) y {origen} `{valor}`")
     if aplicar:
         raw["id_prefix"] = elegido
         os.makedirs(os.path.dirname(ruta), exist_ok=True)

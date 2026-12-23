@@ -26,6 +26,7 @@ from bisect import bisect_left
 import hashlib
 import json
 import math
+import os
 import re
 from heapq import merge
 import sys
@@ -438,6 +439,28 @@ def anonimizar(texto, raiz, home, usuario):
     return texto
 
 
+def hogares_con_alias(hogares):
+    """Los hogares dados MÁS sus formas larga y corta 8.3 reales (solo Windows, por la API del sistema).
+
+    `anonimizar` es pura y solo deduce nombres cortos por heurística; aquí se añaden los que el sistema de ficheros
+    asigna de verdad (`GetShortPathNameW`/`GetLongPathNameW`), para que un hogar mostrado en cualquiera de las dos
+    formas se sustituya. Fuera de Windows, o si un nombre no existe, devuelve la lista tal cual."""
+    lista = [str(h) for h in _alias(hogares)]
+    if os.name != "nt":
+        return lista
+    import ctypes
+    extra = []
+    for ruta in lista:
+        for funcion in ("GetShortPathNameW", "GetLongPathNameW"):
+            try:
+                buffer = ctypes.create_unicode_buffer(1024)
+                if getattr(ctypes.windll.kernel32, funcion)(ruta, buffer, 1024) and buffer.value:
+                    extra.append(buffer.value)
+            except (OSError, AttributeError):
+                continue
+    return sorted(set(lista) | set(extra))
+
+
 # ---- redactar_para (kairos-memory T-01) — FUERA del bloque replicado: solo vive aquí ---------------
 # Redacción POR DESTINO: lo que se envía a un servidor externo (memoria, documentación) se redacta con el
 # marcador que ESE servidor acepta como valor seguro, sustituyendo el valor COMPLETO, esquema incluido
@@ -477,18 +500,18 @@ _CAMEL_RE = re.compile(r"([a-z0-9])([A-Z])")
 #  2. detrás de `\`: comilla opcional sin barras y primer carácter `[A-Za-z_]` o `\uXXXX` con UNA barra;
 #     así cada posición de la racha se descarta en O(1) y el nombre (y el final) son los del servidor.
 _NOMBRE_CUERPO = r"""(?:[A-Za-z0-9_.-]|\\+u[0-9a-fA-F]{4}){0,127}"""
-_NOMBRE_FIN = r"""(?:\\*["'])?\s*(?:=>|%3[dD]|[:=：＝])\s*"""
+_NOMBRE_FIN = r"""(?:\\*["'])?\s*(?:\+(?==))?(?:=>|%3[dD]|[:=：＝﹦])\s*"""
 # El espacio Unicode se reconoce con \s o isspace. CR y LF separan las líneas YAML.
 _ESPACIO_HORIZONTAL = r"[^\S\r\n]"
 # En la vista que separa por LF, un CR aislado todavía pertenece a su línea.
 _ESPACIO_EN_LINEA_LF = r"[^\S\n]"
 _ESPACIOS_EN_LINEA_LF_RE = re.compile(_ESPACIO_EN_LINEA_LF + "*")
 _ESPACIO_DE_ENVIO_RE = re.compile(r"[^\S \t\r\n]")
-_SEPARADOR_ASIGNACION_RE = re.compile(r"[:=：＝]|%3[dD]")
-_NOMBRE_ANCHO_RE = re.compile(r"(?<![Ａ-Ｚａ-ｚ０-９＿．－])([Ａ-Ｚａ-ｚ０-９＿．－]+)\s*[=:＝：]\s*")
+_SEPARADOR_ASIGNACION_RE = re.compile(r"[:=：＝﹦]|%3[dD]")
+_NOMBRE_ANCHO_RE = re.compile(r"(?<![Ａ-Ｚａ-ｚ０-９＿．－])([Ａ-Ｚａ-ｚ０-９＿．－]+)\s*[=:＝：﹦]\s*")
 _NOMBRE_ANCHO_TRAD = {i: i - 0xfee0 for i in range(0xff01, 0xff5f)}
 _FLAGS_SECRETOS_RE = re.compile(
-    r"""(?<![^\s"';({])(?:--(?P<largo>[A-Za-z_][A-Za-z0-9_.-]{2,127})(?:=\s*|"""
+    r"""(?<![^\s"';({=])(?:--(?P<largo>[A-Za-z_][A-Za-z0-9_.-]{2,127})(?:=\s*|"""
     + _ESPACIO_HORIZONTAL + r"""+(?=[^=\s])|[ \t]+(?=[^= \t\r\n\f\v]))|-(?P<corto>[A-Za-z_][A-Za-z0-9_.-]{2,127})=\s*)"""
     r"""|\$\{[A-Za-z_][A-Za-z0-9_]*:-(?P<defecto>[A-Za-z_][A-Za-z0-9_.-]{2,127})=\s*""")
 _POSIBLE_FLAG_RE = re.compile(r"-[-A-Za-z_]")
@@ -515,7 +538,7 @@ _TRAS_MARCADOR_RE = re.compile(r"""$|[ \t\r\n\f\v,;)&}\]"']""")
 _ESCALAR_JSON_SEGURO_RE = re.compile(r"null(?=[ \t\r\n]*[,}])")
 _PASS_BOOLEAN_RE = re.compile(r"""(?:true|false)(?=$|[ \t\r\n\f\v;,)&}\]])""", re.I | re.ASCII)
 _BASIC_PARA_RE = re.compile(r"Basic[ \t]+", re.I | re.ASCII)
-_BEARER_PARA_RE = re.compile(r"Bearer[ \t]+", re.I | re.ASCII)
+_BEARER_PARA_RE = re.compile(r"(?:Bearer|Token)[ \t]+", re.I | re.ASCII)
 _BASIC_CONTINUACION_RE = re.compile(r"(?:\r\n|[\r\n])([ \t]*)([A-Za-z0-9+/]{8,}={0,2})(?=[ \t]*(?:[\r\n]|$))")
 _FIN_LINEA_RE = re.compile(r"\r?\n")
 _CLAVE_YAML_FIN = rf"""(?:\\*["'\x60])?{_ESPACIO_EN_LINEA_LF}*(?::{_ESPACIO_EN_LINEA_LF}*|\Z)"""
@@ -877,6 +900,7 @@ def _tokens_para(texto, marcador):
     return texto
 
 
+_MYSQL_RE = re.compile(r"mysql|mariadb", re.I)
 _PROGRAMA_CANDIDATO_RE = re.compile(r"curl|mysql|mariadb", re.I)
 
 
@@ -896,6 +920,19 @@ def _argumentos_para(texto, marcador):
     _trocear(texto, 0, 0, cambios)
     if "'" in texto or '"' in texto:
         _trocear(texto, 0, 0, cambios, trozo=_TROZO_LITERAL_RE)
+    # En un comando entrecomillado, la contraseña puede incluir espacios, $(...) y piezas pegadas.
+    if "-p" in texto and _MYSQL_RE.search(texto):
+        servidor = _comprobador()
+        for _, _, _, inicio, forma, _ in servidor._named_forms(texto):
+            if not isinstance(forma, str) or forma[:2] not in ("mp", "mq"):
+                continue
+            fin = servidor._mysql_value_end(texto, inicio, forma[2:])
+            if forma.startswith("mq"):
+                cierre = texto.find(forma[2:], inicio, inicio + servidor._WINDOW)
+                if cierre >= 0 and not servidor._crosses_line(texto, inicio, cierre):
+                    fin = max(fin, cierre)
+            if fin > inicio and not _es_valor_seguro(texto[inicio:fin], marcador):
+                cambios.append((inicio, fin))
     if not cambios:
         return texto
     partes, cursor = [], 0
@@ -930,9 +967,30 @@ def _fin_entrecomillado(texto, inicio, barras, comilla):
         fin += 1
 
 
+_MARCADOR_ABIERTO_RE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*")
+
+
+def _llave_de_marcador(texto, inicio, corte):
+    """True si `corte` es la `}` que cierra un `${NOMBRE}` abierto dentro del valor (`DB_PASS=${P}cola`): no lo termina."""
+    if corte[0] != "}":
+        return False
+    apertura = texto.rfind("${", inicio, corte.start())
+    return apertura >= 0 and _MARCADOR_ABIERTO_RE.fullmatch(texto, apertura, corte.start()) is not None
+
+
 def _fin_sin_comillas(texto, inicio):
     """Localiza el delimitador del valor sin dejar una comilla escapada suelta."""
-    corte = _FIN_VALOR_RE.search(texto, inicio)
+    desde = inicio
+    while True:
+        corte = _FIN_VALOR_RE.search(texto, desde)
+        if corte and corte[0] in " \t" and (corte.start() - _inicio_barras(texto, corte.start())) % 2:
+            desde = corte.end()
+            continue
+        if corte is not None and _llave_de_marcador(texto, inicio, corte):
+            # La llave que cierra un `${NOMBRE}` dentro del valor no lo termina (`DB_PASS=${P}cola`).
+            desde = corte.end()
+            continue
+        break
     if corte is None:
         return len(texto)
     if corte[0] == ")" and corte.end() == len(texto):
@@ -947,6 +1005,9 @@ def _fin_sin_comillas(texto, inicio):
         corte = _FIN_VALOR_LEGADO_RE.search(texto, cursor)
         if corte is None:
             return len(texto)
+        if _llave_de_marcador(texto, inicio, corte):      # G1: la vía legado también salta la llave de `${X}`
+            cursor = corte.end()
+            continue
         k = corte.start()
         if texto[k] not in "\"'" or k == inicio or texto[k - 1] != "\\":
             return k
@@ -1502,6 +1563,216 @@ def _nombres_para(texto):
     return merge(nombres, anchos)
 
 
+_NOMBRE_FORMA = r"(?P<name>[A-Za-z_][A-Za-z0-9_.-]{2,127})"
+# os.environ['NOMBRE'] = v, process.env["NOMBRE"] = v, ENV['NOMBRE'] = v, y `+= v`.
+_FORMA_INDICE_RE = re.compile(r"""\[[ \t]*(?P<quote>["'])""" + _NOMBRE_FORMA + r"""(?P=quote)[ \t]*\][ \t]*\+?[=\uFE66\uFF1D](?![=~])[ \t]*""")
+# setenv('NOMBRE', 'v'), os.Setenv, putenv, env::set_var, SetEnvironmentVariable, setdefault y System.setProperty.
+_FORMA_LLAMADA_RE = re.compile(
+    r"""(?<![A-Za-z0-9_])(?:setenv|putenv|set_var|SetEnvironmentVariable|setdefault|setProperty)[ \t]*\([ \t]*"""
+    r"""(?P<quote>["'])""" + _NOMBRE_FORMA + r"""(?P=quote)[ \t]*,[ \t]*(?=["'])""", re.IGNORECASE | re.ASCII)
+# set NOMBRE v (cmd y fish, con banderas cortas o largas) y setenv NOMBRE v (csh) al empezar una orden; solo
+# nombres de entorno en mayúsculas, para que la prosa conserve sus palabras.
+_FORMA_SET_RE = re.compile(
+    r"(?:^|(?<=[\r\n;&|(]))[ \t]*(?:set|setenv)(?:[ \t]+--?[A-Za-z][A-Za-z-]*)*[ \t]+"
+    r"(?P<name>[A-Z_][A-Z0-9_]{2,127})[ \t]+(?=[^ \t\r\n=])")
+# set -x nombre v (fish): con al menos una bandera el nombre puede ir en minúsculas (`set -x api_token v`).
+_FORMA_SET_BANDERA_RE = re.compile(
+    r"(?:^|(?<=[\r\n;&|(]))[ \t]*(?:set|setenv)(?:[ \t]+--?[A-Za-z][A-Za-z-]*)+[ \t]+"
+    r"(?P<name>[A-Za-z_][A-Za-z0-9_]{2,127})[ \t]+(?=[^ \t\r\n=])")
+# Set-Item -Path Env:NOMBRE -Value v y New-Item Env:NOMBRE v (PowerShell).
+_FORMA_ENV_ITEM_RE = re.compile(
+    r"""(?<![A-Za-z0-9_-])(?:Set|New)-Item[ \t]+(?:-(?:Path|LiteralPath)[ \t]+)?(?P<quote>["']?)Env:[\\/]?"""
+    + _NOMBRE_FORMA + r"""(?P=quote)[ \t]+(?:-Value:?[ \t]+)?(?=[^ \t\r\n])""", re.IGNORECASE | re.ASCII)
+# <NOMBRE>v</NOMBRE> y <ns:NOMBRE>v</ns:NOMBRE>: un elemento cuyo texto llega hasta su propia etiqueta de cierre.
+_FORMA_XML_ELEMENTO_RE = re.compile(
+    r"<(?P<prefix>(?:[A-Za-z_][A-Za-z0-9_.-]{0,63}:)?)" + _NOMBRE_FORMA
+    + r"(?:[ \t\r\n][^<>]*)?(?<!/)>(?=<!\[CDATA\[|[^<]*</(?P=prefix)(?P=name)[ \t\r\n]*>)")
+# <property name="NOMBRE">v</property>, <entry key="NOMBRE">v</entry> y <add value="v" key="NOMBRE"/>.
+_XML_ETIQUETA_RE = re.compile(r"<(?P<tag>[A-Za-z_][A-Za-z0-9_.:-]{0,127})[ \t\r\n](?P<attributes>[^<>]*)>")
+_XML_ATRIBUTO_CLAVE_RE = re.compile(
+    r"""(?<![A-Za-z0-9_:.-])(?:key|name)[ \t\r\n]*=[ \t\r\n]*(?P<quote>["'])""" + _NOMBRE_FORMA + r"""(?P=quote)""",
+    re.IGNORECASE | re.ASCII)
+_XML_ATRIBUTO_VALOR_RE = re.compile(r"""(?<![A-Za-z0-9_:.-])value[ \t\r\n]*=[ \t\r\n]*(?=["'])""", re.IGNORECASE | re.ASCII)
+_XML_FIN_CIERRE_RE = re.compile(r"[ \t\r\n]*>")
+_XML_HIJO_VALOR_RE = re.compile(r"[ \t\r\n]*<value(?:[ \t\r\n][^<>/]*)?>", re.IGNORECASE | re.ASCII)
+
+
+_XML_ATRIBUTO_RE = re.compile(
+    r"""(?<![A-Za-z0-9_:.-])(?P<nombre>[A-Za-z_][A-Za-z0-9_:.-]*)[ \t\r\n]*=[ \t\r\n]*(?P<valor>"[^"]*"|'[^']*')""", re.ASCII)
+_XML_NOMBRE_DE_CLAVE_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]{2,127}", re.ASCII)
+
+
+def _fin_de_los_atributos(texto, cierres, desde):
+    """Dónde acaba la lista de atributos que sigue a `desde`: el `>` siguiente, sin los espacios ni la `/` de un cierre `/>`."""
+    k = bisect_left(cierres, desde)
+    if k >= len(cierres):
+        return None
+    fin = cierres[k]
+    while fin > desde and texto[fin - 1] in " \t\r\n":
+        fin -= 1
+    if fin > desde and texto[fin - 1] == "/":
+        fin -= 1
+    return fin
+
+
+def _corta_la_serie(texto, desde, hasta):
+    """Dos atributos entrecomillados siguen en la misma serie si entre ellos solo hay espacio, otros atributos (`a=1`, `/`) o una
+    comilla prematura: nada de `<` ni `>` (otra etiqueta), a cualquier distancia."""
+    hueco = texto[desde:hasta]
+    return "<" in hueco or ">" in hueco
+
+
+def _formas_xml_en_serie(texto):
+    """`key="NOMBRE"`/`name="NOMBRE"` con su `value="..."`, antes o después, dentro de una MISMA serie de atributos entrecomillados:
+    también fuera de una etiqueta o con `<` y `>` dentro de otros valores. Una sola pasada lineal: cada atributo se lee una vez y
+    cada valor se empareja con a lo sumo una clave secreta (no se recorre el tramo entre ambos por cada clave)."""
+    anterior = None
+    serie = []
+    series = []
+    for token in _XML_ATRIBUTO_RE.finditer(texto):
+        if anterior is not None and _corta_la_serie(texto, anterior.end(), token.start()):
+            series.append(serie)
+            serie = []
+        serie.append(token)
+        anterior = token
+    if serie:
+        series.append(serie)
+    cierres = None
+    for serie in series:
+        valores = [tk for tk in serie if tk["nombre"].lower() == "value"]
+        if not valores:
+            continue
+        posiciones = [tk.start() for tk in valores]
+        usados, con_resto = set(), set()
+        for clave in serie:
+            if clave["nombre"].lower() not in ("key", "name"):
+                continue
+            desde, hasta = clave.start("valor") + 1, clave.end("valor") - 1
+            if not _XML_NOMBRE_DE_CLAVE_RE.fullmatch(texto, desde, hasta):
+                continue
+            if _nombre_sensible(texto, clave.start("valor"), desde, hasta) is None:
+                continue
+            candidatos = []
+            siguiente = bisect_left(posiciones, clave.end())
+            if siguiente < len(valores):
+                candidatos.append((siguiente, clave.start("valor")))
+            if posiciones[0] < clave.start():
+                candidatos.append((0, valores[0].start("nombre")))
+            for indice, comienzo in candidatos:
+                if indice in usados:
+                    continue
+                usados.add(indice)
+                valor = valores[indice]
+                yield comienzo, desde, hasta, valor.start("valor"), "="
+                final = valor.end()
+                if indice not in con_resto and final < len(texto) and texto[final] not in " \t\r\n/>":
+                    # una comilla prematura: el resto de los atributos es parte del valor
+                    con_resto.add(indice)
+                    if cierres is None:
+                        cierres = [m.start() for m in re.finditer(">", texto)]
+                    fin = _fin_de_los_atributos(texto, cierres, final)
+                    if fin is not None and fin > final + 1 and texto[fin - 1] == valor["valor"][0]:
+                        fin -= 1            # la comilla que cierra el atributo se queda: las comillas siguen emparejadas
+                    if fin is not None and fin > final:
+                        yield final - 1, desde, hasta, final, ("x", fin)
+
+
+def _formas_xml_por_cercania(texto):
+    """Como `_formas_xml_en_serie`, pero sin leer todos los atributos: busca las claves `key=`/`name=` secretas y los `value=` por
+    separado y empareja cada clave con el valor más cercano, antes o después, SI entre los dos no hay `<` ni `>` (misma etiqueta). No
+    depende de que las comillas de los demás atributos tengan pareja ni de su forma (`x=1`). Lineal: una pasada por tipo y `bisect`."""
+    valores = [m for m in _XML_ATRIBUTO_VALOR_RE.finditer(texto)]
+    if not valores:
+        return
+    posiciones = [m.start() for m in valores]
+    angulos = [m.start() for m in re.finditer("[<>]", texto)]
+    usados = set()
+
+    def misma_etiqueta(desde, hasta):
+        k = bisect_left(angulos, desde)
+        return k >= len(angulos) or angulos[k] >= hasta
+
+    for clave in _XML_ATRIBUTO_CLAVE_RE.finditer(texto):
+        desde, hasta = clave.start("name"), clave.end("name")
+        if _nombre_sensible(texto, clave.start("quote"), desde, hasta) is None:
+            continue
+        siguiente = bisect_left(posiciones, clave.end())
+        anterior = bisect_left(posiciones, clave.start()) - 1
+        opciones = []
+        if siguiente < len(valores):
+            opciones.append((siguiente, clave.end(), valores[siguiente].start(), clave.start("quote")))
+        if anterior >= 0:
+            opciones.append((anterior, valores[anterior].end(), clave.start(), valores[anterior].start()))
+        for indice, a, b, comienzo in opciones:
+            if indice in usados or not misma_etiqueta(a, b):
+                continue
+            usados.add(indice)
+            yield comienzo, desde, hasta, valores[indice].end(), "="
+
+
+def _formas_xml_con_atributos(texto):
+    """El texto de un elemento nombrado por su atributo `key`/`name`: `<entry key="n"/>texto</entry>`, `<password key="n">texto
+    </password>` y `<property name="n"><value>texto</value></property>`. Una forma por etiqueta, para su primera clave secreta."""
+    for etiqueta in _XML_ETIQUETA_RE.finditer(texto):
+        desplazamiento = etiqueta.start("attributes")
+        atributos = etiqueta["attributes"]
+        for atributo in _XML_ATRIBUTO_CLAVE_RE.finditer(atributos):
+            desde, hasta = atributo.start("name") + desplazamiento, atributo.end("name") + desplazamiento
+            if _nombre_sensible(texto, desde - 1, desde, hasta) is None:
+                continue
+            siguiente = texto.find("<", etiqueta.end())
+            nombre = etiqueta["tag"]
+            cerrada = bool(siguiente >= 0 and texto.startswith("/", siguiente + 1)
+                           and texto.startswith(nombre, siguiente + 2)
+                           and _XML_FIN_CIERRE_RE.match(texto, siguiente + 2 + len(nombre)))
+            # `<property name="n"><value>v</value></property>`: el valor es el texto del hijo `<value>`.
+            hijo = None if cerrada or atributos.endswith("/") else _XML_HIJO_VALOR_RE.match(texto, etiqueta.end())
+            if cerrada:
+                yield etiqueta.end() - 1, desde, hasta, etiqueta.end(), ">"
+            elif hijo:
+                yield hijo.end() - 1, desde, hasta, hijo.end(), ">"
+            break
+
+
+def _formas_con_nombre(texto):
+    """Nombres cuyo valor sigue a una llamada, un índice, una orden de shell o XML: `(comienzo, inicio, desde, hasta, operador)`."""
+    formas = []
+    patrones = []
+    if "[" in texto:
+        patrones.append(_FORMA_INDICE_RE)
+    if "(" in texto:
+        patrones.append(_FORMA_LLAMADA_RE)
+    for patron in patrones:
+        for m in patron.finditer(texto):
+            formas.append((m.start("quote"), m.end(), m.start("name"), m.end("name"), "="))
+    if "set" in texto:
+        for patron in (_FORMA_SET_RE, _FORMA_SET_BANDERA_RE):
+            for m in patron.finditer(texto):
+                formas.append((m.start("name"), m.end(), m.start("name"), m.end("name"), "="))
+    if ":" in texto:
+        for m in _FORMA_ENV_ITEM_RE.finditer(texto):
+            formas.append((m.start("name"), m.end(), m.start("name"), m.end("name"), "="))
+    if "</" in texto or "<![CDATA[" in texto:
+        for m in _FORMA_XML_ELEMENTO_RE.finditer(texto):
+            formas.append((m.start(), m.end(), m.start("name"), m.end("name"), ">"))
+    if "=" in texto:
+        for generador in (_formas_xml_en_serie, _formas_xml_por_cercania):
+            for comienzo, desde, hasta, inicio, operador in generador(texto):
+                formas.append((comienzo, inicio, desde, hasta, operador))
+        if "<" in texto:
+            for comienzo, desde, hasta, inicio, operador in _formas_xml_con_atributos(texto):
+                formas.append((comienzo, inicio, desde, hasta, operador))
+    formas.sort(key=lambda forma: forma[0])
+    return formas
+
+
+def _nombres_con_formas_para(texto):
+    """Los nombres de `_nombres_para` y las formas con nombre, en orden de comienzo, con su operador (`""`, `=` o `>`)."""
+    base = ((*nombre, "") for nombre in _nombres_para(texto))
+    formas = _formas_con_nombre(texto)
+    return merge(base, formas, key=lambda nombre: nombre[0]) if formas else base
+
+
 def _redactar_secuencias_yaml(texto, marcador):
     if "-" not in texto or not _YAML_BREAK.search(texto) or not _POSIBLE_SECUENCIA_YAML_RE.search(texto):
         return texto
@@ -1563,18 +1834,187 @@ def _es_null_json(texto, nombre, valor, marcador):
     return anterior >= 0 and (texto[anterior] in "{," or texto.endswith(marcador, 0, anterior + 1))
 
 
+def _nombre_sensible(texto, comienzo, desde_nombre, hasta_nombre):
+    """Si el nombre hallado en `texto` es el de un secreto; devuelve el nombre normalizado o None."""
+    nombre = texto[desde_nombre:hasta_nombre]
+    normalizado = _normalizar_nombre_secreto(nombre)
+    es_java = nombre.startswith("D") and texto[comienzo] == "-"
+    if _es_nombre_normalizado_secreto(normalizado) or es_java and es_nombre_secreto(nombre[1:]):
+        return normalizado
+    return None
+
+
+# ---- el valor sin comillas con una sustitución de comando o una cadena pegada (`password=$(cat x)tail`, `password=abc"tail"`) ------
+_SUSTITUCION_RE = re.compile(r"\$\(|`")
+_TOKEN_SUSTITUCION_RE = re.compile(r"""\"(?:[^"\\]|\\.)*"|'[^']*'|\\.|[()]""", re.DOTALL)
+_NOMBRE_ENTRECOMILLADO_DELANTE_RE = re.compile(
+    r"""["'](?:[A-Za-z0-9_.-]|\\+u[0-9a-fA-F]{4}){3,128}\\*["'][ \t\r\n\f\v]*(?:=>|[=:])""")
+_CIERRES_DE_COMILLA = frozenset(" \t\r\n\f\v,;&}])>|:<\\")
+_APERTURA_COMILLA_RE = re.compile(r"""(\\*)(["'])""")
+
+
+def _fin_sustitucion(texto, sustitucion, faltan):
+    """Dónde acaba la sustitución de comando que empieza en `sustitucion` (`$(...)` o una pareja de comillas inversas), o -1."""
+    inicio = sustitucion.end()
+    if inicio >= faltan.get(sustitucion[0], len(texto) + 1):
+        return -1
+    if sustitucion[0] == "`":
+        fin = texto.find("`", inicio)
+        fin = fin + 1 if fin >= 0 else -1
+    else:
+        nivel, fin = 1, -1
+        for token in _TOKEN_SUSTITUCION_RE.finditer(texto, inicio):
+            if token[0] in "()":
+                nivel += 1 if token[0] == "(" else -1
+                if not nivel:
+                    fin = token.end()
+                    break
+    if fin < 0:
+        faltan[sustitucion[0]] = inicio
+    return fin
+
+
+def _clave_sin_cierre(barras, comilla, triple):
+    """La clave UNICA de la cache de comillas sin cierre: las barras que la preceden y su delimitador (`\"\"\"` si es triple)."""
+    return barras, comilla * (3 if triple else 1)
+
+
+def _fin_cadena_pegada(texto, inicio, fin, sin_cierre):
+    """Dónde acaba la cadena pegada a un valor sin comillas, para la comilla que está en `fin`: hasta su comilla de cierre.
+
+    Una comilla simple sin cierre deja el valor hasta el siguiente separador; una escapada sin cierre es el final de otra cadena
+    exterior y no abre ninguna: None, el valor se queda donde estaba."""
+    apertura = _APERTURA_COMILLA_RE.match(texto, max(inicio, _inicio_barras(texto, fin)))
+    barras, comilla = apertura.groups()
+    triple = not barras and texto.startswith(comilla * 2, apertura.end())
+    clave = _clave_sin_cierre(len(barras), comilla, triple)
+    cierre = -1
+    if clave not in sin_cierre:
+        if triple:
+            cierre = texto.find(comilla * 3, apertura.end() + 2)
+        else:
+            try:
+                cierre = _fin_entrecomillado(texto, apertura.end(), len(barras), comilla)
+            except RedaccionInvalida:
+                cierre = -1
+        if cierre < 0:
+            sin_cierre.add(clave)
+    if cierre >= 0:
+        return cierre + (3 if triple else len(barras) + 1)
+    if barras:
+        return None
+    parada = _comprobador()._FIELD_END.search(texto, apertura.end())
+    return parada.start() if parada else len(texto)
+
+
+def _extender_valor_pegado(texto, inicio, fin, faltan, sin_cierre):
+    """El fin de un valor sin comillas cuando lleva una sustitución de comando o una cadena pegada: sigue hasta el separador
+    que viene detrás (`password=$(cat x)tail`, `password=abc"tail" next`)."""
+    busqueda = inicio
+    while True:
+        sustitucion = _SUSTITUCION_RE.search(texto, busqueda, fin)
+        if sustitucion:
+            cerrada = _fin_sustitucion(texto, sustitucion, faltan)
+            if cerrada >= 0:
+                busqueda = cerrada
+                fin = _fin_sin_comillas(texto, cerrada)
+                continue
+            # Una sustitución que no cierra llega hasta el final de la línea.
+            linea = _FIN_LINEA_RE.search(texto, sustitucion.end())
+            return linea.start() if linea else len(texto)
+        if fin < len(texto) and texto[fin] in "\"'":
+            if _NOMBRE_ENTRECOMILLADO_DELANTE_RE.match(texto, fin):
+                return fin
+            if fin + 1 == len(texto) or texto[fin + 1] in _CIERRES_DE_COMILLA:
+                return fin
+            pegado = _fin_cadena_pegada(texto, inicio, fin, sin_cierre)
+            if pegado is not None:
+                busqueda = pegado
+                fin = _fin_sin_comillas(texto, pegado)
+                continue
+        return fin
+
+
+def _valor_tras_esquema_fuera(texto, inicio, posicion, nombre_normalizado):
+    """Una cabecera `Authorization` dentro de lo ya sustituido cuyo valor, tras su esquema (`Basic `, `Bearer `, `Token `), empieza fuera."""
+    if inicio >= posicion or not nombre_normalizado.lower().endswith("authorization"):
+        return False
+    esquema = _BASIC_PARA_RE.match(texto, inicio) or _BEARER_PARA_RE.match(texto, inicio)
+    return esquema is not None and esquema.end() >= posicion
+
+
+def _comilla_cierra(texto, comilla, sin_cierre):
+    """Si la comilla que abre un valor tiene su cierre (sin lanzar): una cabecera reabierta no puede fallar por una comilla suelta."""
+    barras, delimitador = len(comilla.group(1)), comilla.group(2)
+    inicio = comilla.end()
+    triple = not barras and texto.startswith(delimitador * 2, inicio)
+    clave = _clave_sin_cierre(barras, delimitador, triple)
+    if clave in sin_cierre:
+        return False
+    if triple:
+        cierra = texto.find(delimitador * 3, inicio + 2) >= 0
+    else:
+        try:
+            _fin_entrecomillado(texto, inicio, barras, delimitador)
+            cierra = True
+        except RedaccionInvalida:
+            cierra = False
+    if not cierra:
+        sin_cierre.add(clave)
+    return cierra
+
+
 def _asignaciones_para(texto, marcador):
     """Sustituye por el marcador cada valor de una asignación sensible."""
     partes, posicion = [], 0
     lineas = _LineasYaml(texto)
-    for comienzo, inicio, desde_nombre, hasta_nombre in _nombres_para(texto):
+    zona = None   # `(inicio, fin)` del último valor sustituido: la zona donde puede haber cabeceras ajenas
+    faltan, sin_cierre = {}, set()      # sustituciones de comando y comillas sin cierre ya vistas: cada una se busca una vez
+    for comienzo, inicio, desde_nombre, hasta_nombre, operador in _nombres_con_formas_para(texto):
+        reabierta = False
+        inicio_entrada = inicio
         if comienzo < posicion:
-            continue
+            # La cabecera de OTRA asignación sensible quedó dentro de un valor ya sustituido. Lo consumido sigue siendo lo que se
+            # redactaba antes (el valor exterior llega a su fin natural: una cabecera pegada a él es parte de su secreto), pero
+            # el valor de esa cabecera, si empieza ya fuera de lo consumido, no puede quedarse en claro.
+            if not (zona is not None and zona[0] <= comienzo and posicion == zona[1]):
+                continue
+            reabierta = True
         nombre = texto[desde_nombre:hasta_nombre]
-        nombre_normalizado = _normalizar_nombre_secreto(nombre)
-        es_java = nombre.startswith("D") and texto[comienzo] == "-"
-        if not (_es_nombre_normalizado_secreto(nombre_normalizado)
-                or es_java and es_nombre_secreto(nombre[1:])):
+        nombre_normalizado = _nombre_sensible(texto, comienzo, desde_nombre, hasta_nombre)
+        if nombre_normalizado is None:
+            continue
+        if reabierta and not (inicio >= posicion or operador == ">" or isinstance(operador, tuple)
+                              or _valor_tras_esquema_fuera(texto, inicio, posicion, nombre_normalizado)):
+            continue
+        if isinstance(operador, tuple):
+            # Resto de un `value="..."` con una comilla prematura: todo hasta el final de los atributos es el valor.
+            if operador[1] > max(inicio, posicion) and not _es_valor_seguro(texto[max(inicio, posicion):operador[1]], marcador):
+                partes.extend((texto[posicion:max(inicio, posicion)], marcador))
+                posicion = operador[1]
+                zona = (inicio_entrada, posicion)
+            continue
+        if operador == ">":
+            # El texto de un elemento XML con nombre de secreto, hasta su etiqueta de cierre: solo lo salva ser
+            # entero un valor seguro (o un booleano de un `*_pass`).
+            if texto.startswith("<![CDATA[", inicio):
+                # El contenido de una sección CDATA es el valor; sin cierre, todo el resto lo es.
+                inicio += 9
+                fin = texto.find("]]>", inicio)
+                fin = len(texto) if fin < 0 else fin
+            else:
+                fin = texto.find("<", inicio)
+            if reabierta and inicio < posicion:
+                # Su texto empieza dentro de lo ya sustituido: solo importa lo que llega más allá (el fin se mide desde SU inicio).
+                if fin <= posicion:
+                    continue
+                inicio = posicion
+            valor = texto[inicio:fin]
+            es_pass = nombre_normalizado.lower().endswith("_pass")
+            if (fin > inicio and valor.strip(_ASCII_SPACE) and not _es_valor_seguro(valor, marcador)
+                    and not (es_pass and valor.lower() in ("true", "false"))):
+                partes.extend((texto[posicion:inicio], marcador))
+                posicion = fin
             continue
         separador = texto[hasta_nombre:inicio].rstrip()
         fin_cabecera = inicio
@@ -1597,7 +2037,7 @@ def _asignaciones_para(texto, marcador):
                 # El separador ASCII ya basta. El relleno Unicode no forma parte del encabezado.
                 hueco_mixto = True
                 cabecera_envio = cabecera[:ancho_ascii]
-        if cabecera_envio != cabecera:
+        if cabecera_envio != cabecera and not reabierta:
             partes.extend((texto[posicion:hasta_nombre], cabecera_envio))
             posicion = fin_cabecera
         if secuencia:
@@ -1618,9 +2058,20 @@ def _asignaciones_para(texto, marcador):
         if es_pass and _PASS_BOOLEAN_RE.match(texto, inicio):
             continue
         comilla = _COMILLA_VALOR_RE.match(texto, inicio)
-        esquema = None
+        if reabierta and inicio < posicion and (comilla or texto.startswith(("[", "{"), inicio)):
+            continue        # un valor entrecomillado o un contenedor que empieza dentro de lo ya sustituido va entero en ello
+        if reabierta and comilla and inicio < posicion and not _comilla_cierra(texto, comilla, sin_cierre):
+            continue        # una comilla suelta DENTRO de lo ya sustituido no abre un valor; fuera de ello falla cerrado como siempre
+        esquema = inicio_sin_comillas = None
         if nombre_normalizado.lower().endswith("authorization"):
-            esquema = _BASIC_PARA_RE.match(texto, inicio) or _BEARER_PARA_RE.match(texto, inicio)
+            esquema = _BASIC_PARA_RE.match(texto, inicio) or _comprobador()._BASIC_SCHEME.match(texto, inicio)
+            if esquema and esquema[0].strip().lower() in _comprobador()._LINE_SCHEMES:
+                corte = _FIN_LINEA_RE.search(texto, esquema.end())
+                fin = corte.start() if corte else len(texto)
+                partes.extend((texto[posicion:max(inicio, posicion)], marcador))
+                posicion = fin
+                zona = (inicio_entrada, fin)
+                continue
         if comilla:
             barras = len(comilla.group(1))
             inicio = comilla.end()
@@ -1636,7 +2087,7 @@ def _asignaciones_para(texto, marcador):
                 except RedaccionInvalida:
                     if hueco_mixto and texto[inicio:inicio + 1] in ("", "\r", "\n", ",", "}", "]", ")", ";", "&"):
                         # Una comilla final tras el relleno cierra el contexto, no abre otro valor.
-                        partes.append(marcador)
+                        partes.extend((texto[posicion:comilla.start()], marcador))
                         posicion = comilla.start()
                         continue
                     if not separador.endswith("=>"):
@@ -1656,16 +2107,29 @@ def _asignaciones_para(texto, marcador):
             inicio_valor = esquema.end() if esquema else inicio
             seguro = _PREFIJO_SEGURO_RE.match(texto, inicio_valor) if esquema else None
             fin = seguro.end() if seguro else _fin_sin_comillas(texto, inicio_valor)
+            if not seguro:
+                fin = _extender_valor_pegado(texto, inicio_valor, fin, faltan, sin_cierre)
+            if texto[fin:fin + 1] in (",", ";") and not reabierta:
+                fin = max(fin, _comprobador()._line_value_end(texto, desde_nombre, inicio, separador.strip()))
+            inicio_sin_comillas = inicio_valor
             if esquema and esquema.re is _BASIC_PARA_RE and fin > inicio_valor:
                 while texto[fin - 1] != "=" and (continuacion := _BASIC_CONTINUACION_RE.match(texto, fin)):
                     sangria, cuerpo = continuacion.groups()
                     if len(cuerpo) % 4 or (not sangria and not cuerpo.endswith("=")):
                         break
                     fin = continuacion.end()
-        if fin <= inicio or _es_valor_seguro(texto[inicio:fin], marcador):
+        desde_valor = max(inicio, posicion)
+        if fin <= desde_valor or _es_valor_seguro(texto[inicio:fin], marcador):
             continue
-        partes.extend((texto[posicion:inicio], marcador))
+        partes.extend((texto[posicion:desde_valor], marcador))
         posicion = fin
+        if comilla and not barras and not operador and separador.strip() == "=":
+            cierre = fin + (3 if inicio == comilla.end() + 2 else 1)
+            siguiente = texto[cierre:cierre + 1]
+            if siguiente and (siguiente.isalnum() or siguiente in "_\"'$"):
+                partes.append(texto[fin:cierre])
+                posicion = _comprobador()._shell_word_end(texto, cierre)
+        zona = (inicio_entrada, posicion)
     partes.append(texto[posicion:])
     return "".join(partes)
 
@@ -1794,7 +2258,7 @@ def _entropia_para(texto, marcador):
         if referencia and referencia.start() <= m.start() and m.end() <= referencia.end():
             continue
         antes = (cola + texto[max(posicion, m.start() - _ENTROPIA_VENTANA):m.start()])[-_ENTROPIA_VENTANA:]
-        ventana = antes[antes.rfind("\n") + 1:]
+        ventana = antes[antes.rfind("\n") + 1:].replace(marcador, " ")      # el marcador no es una palabra de contexto
         if _ENTROPIA_CONTEXTO_RE.search(ventana) and _parece_clave(m.group()):
             partes.extend((texto[posicion:m.start()], marcador))
             cola = (antes + marcador)[-_ENTROPIA_VENTANA:]
@@ -1874,19 +2338,183 @@ def _crudo_para(texto, marcador):
     return _entropia_para(texto, marcador)
 
 
-def _texto_para(texto, marcador, anidamiento):
-    """Repite la redacción hasta que el texto se estabiliza, con un tope fijo de pasadas."""
+def _validar_entrada(texto, marcador):
+    """Lo que se decide sobre la entrada ORIGINAL de un texto, antes de redactar nada: su tamaño (un texto mayor que el tope del
+    comprobador del servidor no se puede comprobar contra él) y el comprobador del servidor mismo (`_comprobar_en_el_servidor`)."""
+    if len(texto) > _comprobador().MAX_TEXT:
+        raise RedaccionInvalida("texto_excede", "el texto supera el tamaño que el servidor puede comprobar")
+
+
+_ORDEN_DEL_ENVIO = ("title", "content", "problem", "correction", "evidence", "tags", "facts")
+_CAMPOS_DE_UN_HECHO = ("subject", "predicate", "object", "evidence_quote")
+_CODIGOS_PROPIOS = {"invalid_private_block": "bloque_privado", "invalid_private_key_block": "pem_incompleto"}
+
+
+def _validar_arbol(valor):
+    """Acota incluso los hijos secretos antes de escanear o copiar cualquier contenedor."""
+    pendientes = [(valor, 0)]
+    nodos = 0
+    while pendientes:
+        actual, profundidad = pendientes.pop()
+        nodos += 1
+        _comprobar_limites(nodos, profundidad)
+        if isinstance(actual, (dict, list, tuple)) and actual:
+            _comprobar_limites(nodos + len(pendientes) + len(actual), profundidad + 1)
+            hijos = actual.values() if isinstance(actual, dict) else actual
+            pendientes.extend((hijo, profundidad + 1) for hijo in hijos)
+
+
+def _normalizar_tuplas(valor):
+    """El comprobador solo recorre listas y diccionarios dentro de miembros secretos."""
+    if isinstance(valor, dict):
+        return {k: _normalizar_tuplas(v) for k, v in valor.items()}
+    if isinstance(valor, (list, tuple)):
+        return [_normalizar_tuplas(v) for v in valor]
+    return valor
+
+
+def _comprobar_cadenas(valor, comprobador, orden=()):
+    """Escanea cada cadena con su presupuesto, compartiendo solo el ámbito de bloques privados."""
+    if isinstance(valor, str):
+        _validar_entrada(valor, None)
+        return comprobador._sanitize_text(valor)
+    elif isinstance(valor, dict):
+        claves = [k for k in orden if k in valor] + [k for k in valor if k not in orden]
+        for clave in claves:
+            nombre = str(clave)
+            _validar_entrada(nombre, None)
+            comprobador._sanitize_key(nombre)
+            hijo = valor[clave]
+            if comprobador._secret_member(nombre, hijo) or comprobador._entropy_member(nombre, hijo):
+                comprobador._open_in_redacted(hijo)
+            else:
+                _comprobar_cadenas(hijo, comprobador, _CAMPOS_DE_UN_HECHO if clave == "facts" else ())
+    elif isinstance(valor, (list, tuple)):
+        inicio = comprobador._curl_argument_start(valor)
+        secretos = {} if inicio is None else {
+            i: pos for i, pos, _ in comprobador._curl_arg_passwords(enumerate(valor[inicio:], inicio))}
+        for i, hijo in enumerate(valor):
+            if i in secretos:
+                _validar_entrada(hijo, None)
+                comprobador._sanitize_text(hijo, budget_only=True)
+                comprobador._open_in_redacted(hijo[secretos[i]:])
+            else:
+                _comprobar_cadenas(hijo, comprobador, orden)
+
+
+def _comprobar_en_el_servidor(valor):
+    """Regla estructural sobre la entrada ORIGINAL de TODA ruta de envío, con el comprobador del servidor vendorizado y su propia
+    lógica (decodificación JSON, `\\u003c`, anidamiento, claves, argv de curl, miembros secretos):
+    (i) lo que el servidor RECHAZA se rechaza aquí con su mismo código (lo traduce a su nombre solo el de los bloques privados y PEM);
+    (ii) un `<private>` sin cerrar que el servidor trataría como bloque oculto hasta el final falla cerrado con `bloque_privado`.
+    Lo que el servidor acepta sin ocultar nada pasa."""
+    comprobador = _comprobador()
+    alcance = comprobador._PrivateScope()
+    ficha = comprobador._SCOPE.set(alcance)
+    try:
+        resultado = _comprobar_cadenas(valor, comprobador, _ORDEN_DEL_ENVIO if isinstance(valor, dict) else ())
+    except RedaccionInvalida:
+        raise
+    except _ErrorDelComprobador as exc:
+        raise RedaccionInvalida(_CODIGOS_PROPIOS.get(exc.code, exc.code), str(exc)) from exc
+    except (RecursionError, ValueError) as exc:
+        raise RedaccionInvalida("comprobador_rechaza", "el comprobador de privacidad no puede analizar el texto") from exc
+    finally:
+        comprobador._SCOPE.reset(ficha)
+    if alcance.hidden:
+        raise RedaccionInvalida("bloque_privado", "un bloque <private> sin cerrar oculta el resto del texto")
+    return resultado
+
+
+def _texto_para(texto, marcador, anidamiento, *, previa=None):
+    """Repite la redacción hasta que el texto se estabiliza, con un tope fijo de pasadas.
+
+    Cuando el texto es estable pasa por el comprobador vendorizado del servidor: si detecta algo se usa su
+    texto saneado y se vuelven a pasar los motores propios (cierra la CLASE de fugas, no una forma)."""
     if anidamiento > _JSON_ANIDAMIENTO_MAX:
         raise RedaccionInvalida("estructura_excede", "texto JSON anidado más allá del tope")
+    _validar_entrada(texto, marcador)
     for _ in range(_PASADAS_MAX):
         nuevo = _pasada_para(texto, marcador, anidamiento)
         if nuevo == texto:
-            return nuevo
+            nuevo = _red_de_seguridad(texto, marcador, previa)
+            if nuevo == texto:
+                return texto
+        # Solo el original idéntico puede reutilizar la primera pasada del comprobador.
+        previa = None
         texto = nuevo
     raise RedaccionInvalida("redaccion_inestable", "el texto no se estabiliza al redactarlo")
 
 
-_PASADAS_MAX = 4
+_PASADAS_MAX = 6
+
+# ---- red de seguridad: el comprobador de privacidad del servidor de memoria, vendorizado ------------------------------------
+# `redact_comprobador.py` es una copia byte a byte (finales de línea LF) del comprobador del servidor, fijada por su sha256 en
+# `fixtures/redaction-server-copy.json` y vigilada por `test_redact_propiedad.py`. Su única dependencia (`.errors.MemoryError`) se
+# sustituye por una excepción propia. Garantiza la propiedad: lo que el servidor detecta en la entrada ya no se detecta en la salida,
+# así que el servidor nunca reescribe lo que este cliente envió (la reescritura cambiaría el hash y chocaría al reintentar).
+_COMPROBADOR = None
+
+
+class _ErrorDelComprobador(Exception):
+    def __init__(self, code, message, status_code=400):
+        super().__init__(message)
+        self.code = code
+
+
+def _comprobador():
+    global _COMPROBADOR
+    if _COMPROBADOR is None:
+        ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "redact_comprobador.py")
+        try:
+            import importlib.util
+            import types
+            paquete = types.ModuleType("redact_comprobador_paquete")
+            paquete.__path__ = []
+            errores = types.ModuleType("redact_comprobador_paquete.errors")
+            errores.MemoryError = _ErrorDelComprobador
+            sys.modules[paquete.__name__] = paquete
+            sys.modules[errores.__name__] = errores
+            spec = importlib.util.spec_from_file_location("redact_comprobador_paquete.privacy", ruta)
+            modulo = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(modulo)
+        except (OSError, ImportError, SyntaxError, AttributeError) as exc:
+            raise RedaccionInvalida("comprobador_ausente", f"falta el comprobador de privacidad vendorizado: {exc}") from exc
+        _COMPROBADOR = modulo
+    return _COMPROBADOR
+
+
+_PASADAS_DE_LA_RED = 64
+
+
+def _red_de_seguridad(texto, marcador, previa=None):
+    """El texto saneado por el comprobador del servidor si aún detecta algo en `texto`; si no, `texto` tal cual."""
+    comprobador = _comprobador()
+    if len(texto) > comprobador.MAX_TEXT:
+        # Ninguna salida se salta la red: si el texto que iría al comprobador (el original, o uno que cabía y CRECE al sustituir cada
+        # valor por el marcador) pasa de su tope, que cuenta caracteres como `len(texto)`, se falla cerrado.
+        raise RedaccionInvalida("texto_excede", "el texto supera el tamaño que el servidor puede comprobar")
+    # Fusionar marcadores también es progreso. Si aún detecta algo y devuelve
+    # el mismo texto, repetir la comprobación no puede resolverlo.
+    trabajo, cambiado = texto, False
+    for _ in range(_PASADAS_DE_LA_RED):
+        try:
+            limpio, detectado = previa if previa is not None else comprobador._sanitize_text(trabajo)
+            previa = None
+        except _ErrorDelComprobador as exc:
+            raise RedaccionInvalida(exc.code, str(exc)) from exc
+        except (RecursionError, ValueError) as exc:
+            raise RedaccionInvalida("comprobador_rechaza", "el comprobador de privacidad no puede analizar el texto") from exc
+        if not detectado:
+            break
+        if len(limpio) > comprobador.MAX_TEXT or limpio == trabajo:
+            raise RedaccionInvalida("redaccion_inestable", "la red no converge dentro del límite del comprobador")
+        trabajo, cambiado = limpio, True          # el servidor puede ir sustituyendo una palabra por pasada (`ENV NOMBRE a b c`)
+    else:
+        raise RedaccionInvalida("redaccion_inestable", "el comprobador de privacidad no deja de encontrar valores")
+    if not cambiado:
+        return texto
+    return trabajo.replace(comprobador.REDACTED, marcador).replace(comprobador.PRIVATE, marcador)
 
 
 def _pasada_para(texto, marcador, anidamiento):
@@ -1930,8 +2558,10 @@ def redactar_para(texto, marcador):
     o reescaneo: nunca devuelve texto parcial."""
     _validar_marcador(marcador)
     texto = str(texto)
+    _validar_entrada(texto, marcador)
+    previa = _comprobar_en_el_servidor(texto)
     _validar_reescaneo(texto)
-    limpio = _texto_para(texto, marcador, 0)
+    limpio = _texto_para(texto, marcador, 0, previa=previa)
     if limpio != texto:
         _validar_reescaneo(limpio)
     return limpio
@@ -2034,7 +2664,7 @@ class _Recorrido:
 
 def _ocultar_miembro(clave, hijo, marcador):
     nombre = _normalizar_nombre_secreto(clave)
-    if not (_NOMBRE_SECRETO_RE.search(nombre) and nombre.lower() not in _NOMBRES_NO_SECRETOS):
+    if nombre.lower() != "_auth" and not (_NOMBRE_SECRETO_RE.search(nombre) and nombre.lower() not in _NOMBRES_NO_SECRETOS):
         return False
     if hijo is None or hijo == "":
         return False
@@ -2120,6 +2750,9 @@ def redactar_estructura_para(obj, marcador):
     redacta. No muta la entrada y es determinista. Lanza `RedaccionInvalida` si pasa los topes de
     nodos, profundidad o reescaneo o si un texto no se puede redactar sin riesgo."""
     _validar_marcador(marcador)
+    _validar_arbol(obj)
+    obj = _normalizar_tuplas(obj)
+    _comprobar_en_el_servidor(obj)
     _validar_reescaneo(obj, acotar_texto=True)
     limpio = _visitar(obj, _Recorrido(marcador), 0, 0)
     _validar_reescaneo(limpio, acotar_texto=True)

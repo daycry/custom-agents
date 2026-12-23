@@ -360,6 +360,8 @@ _TERMINOS_RED_PROHIBIDOS = (
 # scripts y lo que invocan (`journal.py -> outbox.py`, gap 181) se sigue recorriendo.
 _ALLOWLIST_USOS_LOCALES_DE_RED = {
     "agent-kits/shared/redact.py": frozenset({"curl"}),
+    # La copia del comprobador del servidor reconoce `curl` en sus regex.
+    "agent-kits/shared/redact_comprobador.py": frozenset({"curl"}),
     "agent-kits/shared/journal.py": frozenset({"curl"}),
 }
 
@@ -640,20 +642,21 @@ def test_mutante_hook_con_curl_en_subcarpeta_muere(tmp_path):
     assert ofensores == [(os.path.join("sub", "malo.sh"), "curl")]
 
 
-def test_allowlist_por_par_no_apaga_el_resto_ni_el_seguimiento(tmp_path):
-    """Mutante: el par (`redact.py`, `curl`) de la allowlist no tapa OTRO término en el mismo script
+@pytest.mark.parametrize("script", ["redact.py", "redact_comprobador.py"])
+def test_allowlist_por_par_no_apaga_el_resto_ni_el_seguimiento(tmp_path, script):
+    """Mutante: el par (`script`, `curl`) de la allowlist no tapa OTRO término en el mismo script
     ni corta el seguimiento de lo que ese script invoca (gap 181)."""
     shared = tmp_path / "agent-kits" / "shared"
     shared.mkdir(parents=True)
-    (shared / "redact.py").write_text('import socket\nPROGRAMA = "curl"\nSIGUIENTE = "outbox.py"\n',
+    (shared / script).write_text('import socket\nPROGRAMA = "curl"\nSIGUIENTE = "outbox.py"\n',
                                       encoding="utf-8")
     (shared / "outbox.py").write_text("import urllib.request\n", encoding="utf-8")
     hooks = tmp_path / "hooks"
     hooks.mkdir()
-    (hooks / "captura.sh").write_text('#!/bin/sh\npython3 "$SHARED/redact.py"\n', encoding="utf-8")
+    (hooks / "captura.sh").write_text(f'#!/bin/sh\npython3 "$SHARED/{script}"\n', encoding="utf-8")
     ofensores = _ofensores_de_red_en_hooks(str(hooks), root=str(tmp_path))
-    assert ("agent-kits/shared/redact.py", "curl") not in ofensores
-    assert ("agent-kits/shared/redact.py", "socket") in ofensores
+    assert (f"agent-kits/shared/{script}", "curl") not in ofensores
+    assert (f"agent-kits/shared/{script}", "socket") in ofensores
     assert ("agent-kits/shared/outbox.py", "urllib") in ofensores
 
 

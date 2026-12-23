@@ -118,6 +118,7 @@ _CITAS_POR_NOMBRE = {
     ("hooks/run-hook.mjs", "file-context.py"): "agent-kits/shared/file-context.py",
     ("hooks/run-hook.mjs", "ledger-post.py"): "hooks/ledger-post.py",
     ("hooks/run-hook.mjs", "session-context.py"): "hooks/session-context.py",
+    ("hooks/session-context.py", "captura-delegada.py"): "agent-kits/shared/captura-delegada.py",
     ("hooks/session-context.py", "journal.py"): "agent-kits/shared/journal.py",
     ("hooks/session-context.py", "skill-index.py"): "agent-kits/shared/skill-index.py",
     ("hooks/session-context.py", "progress-report.py"): "agent-kits/shared/progress-report.py",
@@ -151,8 +152,8 @@ _CARGAS_LOCALES_REVISADAS = {
                          "agent-kits/shared/knowledge-find.py", "agent-kits/shared/redact.py"),
     },
     "hooks/session-context.py": {
-        "sha256_lf": "88d4e200e2bbd8399ad109c55611855db2c79d66a4c4014b269e98bff87f8d53",   # T-35: cambia el formato y el recorte, sin cargas nuevas;  plugin-audit-2 T-24: carga perezosa (los mismos cuatro modulos, solo si existe lo que leen); revisado el diff: sin imports ni cargas nuevas y sin red; T-20 650b2c3: solo pasa --solo-cabecera al modulo ya declarado; mismas cargas locales, sin red; f4fix3 (gaps 1 y 5): modo `drain` (solo replay); token SHAREDKIT neutralizado salvo tras `$` (expansión, no asignación); el token SHAREDKIT del consumidor se neutraliza sin distinguir mayúsculas ni forma; f4fix2 (gap 1): el texto del consumidor se neutraliza (`neutralise_kit_text`), solo vale la línea del hook; f4fix1 (gaps 1 y 17): la línea «Kit activo» va entre comillas simples (CWE-78) y también con el bloque vacío; T-19 (H-45): línea «Kit activo» con la ruta local del bundle; T-13 (H-28): título y corpus de la memoria sin releer; mismas cargas locales, sin red
-        "dependencies": ("agent-kits/shared/journal.py", "agent-kits/shared/skill-index.py",
+        "sha256_lf": "028767e00192b051ed61983a30db5747e0618c2fa62ab403f006a53bb48aa8a1",   # T-41 fix1: el replay corre siempre y el detector solo decide la reinyección; mismas cargas. Lo que journal.py pregunta a otro plugin lo vigila test_sesion_capturada_por_otro_plugin.py. T-41: detección local acotada, sin procesos ni red. T-35: cambia el formato y el recorte, sin cargas nuevas;  plugin-audit-2 T-24: carga perezosa (los mismos cuatro modulos, solo si existe lo que leen); revisado el diff: sin imports ni cargas nuevas y sin red; T-20 650b2c3: solo pasa --solo-cabecera al modulo ya declarado; mismas cargas locales, sin red; f4fix3 (gaps 1 y 5): modo `drain` (solo replay); token SHAREDKIT neutralizado salvo tras `$` (expansión, no asignación); el token SHAREDKIT del consumidor se neutraliza sin distinguir mayúsculas ni forma; f4fix2 (gap 1): el texto del consumidor se neutraliza (`neutralise_kit_text`), solo vale la línea del hook; f4fix1 (gaps 1 y 17): la línea «Kit activo» va entre comillas simples (CWE-78) y también con el bloque vacío; T-19 (H-45): línea «Kit activo» con la ruta local del bundle; T-13 (H-28): título y corpus de la memoria sin releer; mismas cargas locales, sin red
+        "dependencies": ("agent-kits/shared/captura-delegada.py", "agent-kits/shared/journal.py", "agent-kits/shared/skill-index.py",
                          "agent-kits/shared/progress-report.py", "agent-kits/shared/knowledge-find.py"),
     },
     "hooks/ledger-post.py": {
@@ -193,6 +194,33 @@ _EGRESS_OPT_IN_DECLARADO = {
         "decision": "ADR-010 revisado / ADR-013; design.md, enmienda fix2 Fase 4",
     },
 }
+# Excepcion NOMINAL al escaneo TEXTUAL (no al del AST): `redact_comprobador.py` es la copia vendorizada del comprobador de privacidad
+# del servidor de memoria; sus regex reconocen `curl ...` en el texto que analizan, pero no lanza nada. Solo vale para ESTE fichero,
+# mientras (a) su sha256 con LF sea el de `fixtures/redaction-server-copy.json` y (b) su AST no importe ningun modulo de red o de
+# procesos ni llame a `os.system`/`os.popen`: si cambia o aparece una, la excepcion deja de aplicarse y la puerta se pone roja.
+_COPIA_VENDORIZADA_SIN_RED = "agent-kits/shared/redact_comprobador.py"
+_MODULOS_QUE_LA_COPIA_NO_PUEDE_IMPORTAR = ("socket", "urllib", "http", "httpx", "requests", "aiohttp", "ssl", "ftplib",
+                                           "smtplib", "telnetlib", "subprocess", "multiprocessing", "asyncio")
+
+
+def _copia_vendorizada_problemas(texto):
+    """Lo que ROMPE la excepcion de la copia vendorizada del comprobador (vacio = se sostiene)."""
+    problemas = []
+    esperado = json.load(open(os.path.join(SHARED, "fixtures", "redaction-server-copy.json"), encoding="utf-8"))["sha256"]
+    if hashlib.sha256(texto.replace("\r\n", "\n").encode("utf-8")).hexdigest() != esperado:
+        problemas.append("su sha256 ya no es el fijado en `fixtures/redaction-server-copy.json`")
+    for nodo in ast.walk(ast.parse(texto)):
+        nombres = []
+        if isinstance(nodo, ast.Import):
+            nombres = [a.name for a in nodo.names]
+        elif isinstance(nodo, ast.ImportFrom) and nodo.module:
+            nombres = [nodo.module]
+        elif isinstance(nodo, ast.Call) and _nombre_llamada(nodo) in ("__import__", "import_module", "system", "popen"):
+            problemas.append("llama a %s" % _nombre_llamada(nodo))
+        problemas += ["importa %s" % n for n in nombres if n.split(".")[0] in _MODULOS_QUE_LA_COPIA_NO_PUEDE_IMPORTAR]
+    return problemas
+
+
 _FLAGS_QUE_CARGAN_ADAPTADOR = ("--intent", "--backends-dir")
 _SCRIPTS_CON_RED = ("knowledge-sync.py", "capabilities.py")
 
@@ -822,7 +850,9 @@ def _ofensores_de_red(root=ROOT, excepciones=None):
         texto = _codigo_red_python(ruta, texto)
         bajo = texto.lower()
         propios = []
-        for termino in _TERMINOS_RED:
+        escaneo_textual = not (etiqueta == _COPIA_VENDORIZADA_SIN_RED and ruta
+                               and not _copia_vendorizada_problemas(_texto(ruta)))
+        for termino in _TERMINOS_RED if escaneo_textual else ():
             if termino in bajo:
                 propios.append(termino)
         modulos = _modulos_importados(ruta) if ruta else set()
@@ -912,7 +942,7 @@ def test_unreviewed_combined_loader_change_fails_closed(tmp_path):
 
 def test_context_dependencies_are_scanned_for_egress(tmp_path):
     files = {"hooks/session-context.py": _texto(os.path.join(ROOT, "hooks", "session-context.py"))}
-    for name in ("journal.py", "skill-index.py", "progress-report.py", "knowledge-find.py"):
+    for name in ("captura-delegada.py", "journal.py", "skill-index.py", "progress-report.py", "knowledge-find.py"):
         files["agent-kits/shared/" + name] = "pass\n"
     files["agent-kits/shared/knowledge-find.py"] = "import socket\n"
     root = _repo_minimo(tmp_path, hooks_json=_hook_que_lanza("hooks/session-context.py"), ficheros=files)
@@ -921,7 +951,7 @@ def test_context_dependencies_are_scanned_for_egress(tmp_path):
 
 def test_unreviewed_context_loader_change_fails_closed(tmp_path):
     files = {"hooks/session-context.py": _texto(os.path.join(ROOT, "hooks", "session-context.py")) + "\n# Unreviewed owner change\n"}
-    for name in ("journal.py", "skill-index.py", "progress-report.py", "knowledge-find.py"):
+    for name in ("captura-delegada.py", "journal.py", "skill-index.py", "progress-report.py", "knowledge-find.py"):
         files["agent-kits/shared/" + name] = "pass\n"
     root = _repo_minimo(tmp_path, hooks_json=_hook_que_lanza("hooks/session-context.py"), ficheros=files)
     _reachable, unresolved = _recorrido_hooks(root)
@@ -1103,6 +1133,22 @@ def test_el_egress_del_journal_es_una_excepcion_nominal_y_condicionada():
     assert [o for o in crudos if o[0] != "agent-kits/shared/journal.py"] == [], crudos
     real = _texto(os.path.join(SHARED, "journal.py"))
     assert _egress_del_journal_sin_condicion(real) == [], _egress_del_journal_sin_condicion(real)
+
+
+def test_la_copia_vendorizada_del_comprobador_esta_exenta_solo_del_escaneo_textual_y_se_sostiene():
+    real = _texto(os.path.join(SHARED, "redact_comprobador.py"))
+    assert _copia_vendorizada_problemas(real) == []
+    # sin la excepcion el detector textual SI ve `curl ` en sus regex: la exencion es real y nominal
+    assert "curl " in _TERMINOS_RED and "curl " in real.lower()
+    assert [o for o in _ofensores_de_red(ROOT, excepciones={}) if o[0] == _COPIA_VENDORIZADA_SIN_RED] == []
+
+
+def test_la_copia_vendorizada_con_un_import_de_red_o_distinta_del_original_pierde_la_excepcion():
+    real = _texto(os.path.join(SHARED, "redact_comprobador.py"))
+    assert any("importa socket" in p for p in _copia_vendorizada_problemas("import socket\n" + real))
+    assert any("importa subprocess" in p for p in _copia_vendorizada_problemas(real + "\nfrom subprocess import run\n"))
+    assert any("llama a system" in p for p in _copia_vendorizada_problemas(real + "\nimport os\nos.system('x')\n"))
+    assert any("sha256" in p for p in _copia_vendorizada_problemas(real + "\n# cambio\n"))
 
 
 def test_journal_sin_la_condicion_sesion_resumen_rompe_la_excepcion():
@@ -1942,4 +1988,37 @@ def test_activity_unrelated_namespace_declaration_keeps_local_quiet_data(tmp_pat
 
 
 # ====================================================================== auditoría 2026-11-09 (H-5)
+
+
+def _repo_con_copia_vendorizada(tmp_path, texto):
+    """Un arbol de hooks que alcanza `redact_comprobador.py` con el `texto` dado."""
+    return _repo_minimo(tmp_path, hooks_json=_hook_que_lanza(_COPIA_VENDORIZADA_SIN_RED),
+                        ficheros={_COPIA_VENDORIZADA_SIN_RED: texto})
+
+
+def _ofensores_de_la_copia(root):
+    return sorted({m for e, m in _ofensores_de_red(root) if e == _COPIA_VENDORIZADA_SIN_RED})
+
+
+@pytest.mark.parametrize("alteracion,esperado", [
+    ("original", []),
+    ("import socket\n", ["import socket"]),
+    ("sha", ["curl "]),
+], ids=["original", "import-de-red", "otro-sha256"])
+def test_el_escaneo_de_egress_pierde_la_excepcion_de_la_copia_vendorizada_si_cambia(tmp_path, alteracion, esperado):
+    """Minor 1: el mutante se ejecuta por el ESCANEO (`_ofensores_de_red` sobre un arbol de hooks con la copia alterada), no solo por
+    `_copia_vendorizada_problemas`: una exencion incondicional no sobrevive."""
+    real = _texto(os.path.join(SHARED, "redact_comprobador.py")).replace("\r\n", "\n")
+    if alteracion == "original":
+        texto = real
+    elif alteracion == "sha":
+        texto = real + "\n# cambio que rompe el sha256 fijado\n"
+    else:
+        texto = alteracion + real
+    ofensores = _ofensores_de_la_copia(_repo_con_copia_vendorizada(tmp_path, texto))
+    for motivo in esperado:
+        assert motivo in ofensores, (alteracion, ofensores)
+    if not esperado:
+        assert ofensores == [], ofensores
+
 

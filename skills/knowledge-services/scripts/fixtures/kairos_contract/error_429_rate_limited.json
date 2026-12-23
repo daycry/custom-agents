@@ -1,0 +1,25 @@
+{
+  "origen": {
+    "commit": "6d8590b",
+    "repositorio": "kairos",
+    "procedencia": "contrato acordado con la sesión kairos el 2026-12-16 sobre 6d8590b"
+  },
+  "peticion": {
+    "metodo": "POST",
+    "ruta": "/mcp/"
+  },
+  "respuesta": {
+    "status": 429,
+    "headers": {
+      "Content-Type": "application/json",
+      "Retry-After": "30"
+    },
+    "cuerpo": {
+      "error": {
+        "code": "rate_limited",
+        "message": "mensaje ficticio",
+        "retry_after": 30
+      }
+    }
+  }
+}

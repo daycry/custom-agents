@@ -16,7 +16,7 @@ Custom Agents lleva el mismo flujo de trabajo a Claude Code, Codex y OpenCode.
 | Codex | `npx @daycry/custom-agents install -p codex` |
 | OpenCode | `npx @daycry/custom-agents install -p opencode` |
 
-Usa `npx @daycry/custom-agents install` para elegir un runtime. Cada release llega a npm tras aprobarse en staging. Consulta los requisitos y las demás opciones en la [guía de instalación](docs/INSTALL.md).
+Usa `npx @daycry/custom-agents install` para elegir un runtime. Cada release llega a npm tras aprobarse en staging y puede ir por detrás; en ese caso, [instala desde la release de GitHub](docs/INSTALL.md#vía-0--instalador-npx-claude-code-codex-y-opencode). Consulta los requisitos y las demás opciones en la [guía de instalación](docs/INSTALL.md) y, si vas a actualizar, [Migrar a la 5.0.0](docs/guides/migration-5.0.md).
 
 ### El flujo en 60 segundos
 
@@ -278,7 +278,7 @@ flowchart LR
 | `/plugin-catalog` | Abre la consola común de proyectos con sesiones/chat nativos, planes y kanban, o exporta un inventario de capacidades. |
 | `/work-context` | Guías pertinentes y extensiones seleccionadas explícitamente para la tarea. |
 | `/work-resume` | Ledger actual e historial de sesión seleccionado en un dossier acotado de solo lectura. [Selección y límites](docs/WORK-RESUME.md). |
-| `/doctor` | Diagnóstico determinista de la instalación: herramientas, plugin/hooks, statusline, configs de `.claude/`, estado del trabajo — veredicto ✅/⚠️/❌ con el arreglo por línea, solo lectura, sin red. |
+| `/doctor` | Diagnóstico determinista de la instalación: herramientas, plugin/hooks, statusline, configs de `.claude/`, estado del trabajo — veredicto ✅/⚠️/❌ con el arreglo por línea, solo lectura, sin red salvo la de las capacidades opcionales que actives. |
 
 Tus agentes, skills, personas, fuentes de tools y MCP permanecen en las carpetas
 nativas del proyecto/usuario. El descubrimiento conserva tus archivos y distingue

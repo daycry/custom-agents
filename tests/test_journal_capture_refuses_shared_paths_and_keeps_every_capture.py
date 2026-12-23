@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 import importlib.util
 import json
 import os
@@ -222,17 +223,11 @@ def test_first_prompts_survive_the_atomic_link_publication_window(tmp_path, monk
     assert [r['decisiones'] for r in mod.capturas(str(root), 'second-link')] == [['Decidimos synthetic second']]
 
 
-@pytest.mark.skipif(os.name != 'nt', reason='native Windows exclusive file sharing')
-@pytest.mark.parametrize('lock_point', ['entry-read', 'index-publication'])
-def test_temporary_entry_lock_keeps_envelope_retryable(tmp_path, monkeypatch, lock_point):
+@contextmanager
+def exclusive_windows_lock():
     import ctypes
     from ctypes import wintypes
     import time
-    mod = load('journal'); root = project(tmp_path)
-    assert mod.capture_end(str(root), {'session_id': 'existing', 'reason': 'other'})
-    assert mod.replay(str(root), ia='no')['materializados'] == 1
-    entry_path = mod.entradas(str(root))[0]['_path']
-    assert mod.capture_end(str(root), {'session_id': 'pending', 'reason': 'other'})
     kernel = ctypes.WinDLL('kernel32', use_last_error=True)
     kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
         wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
@@ -247,24 +242,56 @@ def test_temporary_entry_lock_keeps_envelope_retryable(tmp_path, monkeypatch, lo
             time.sleep(.01); handle = kernel.CreateFileW(str(path), 0x80000000, 0, None, 3, 0x80, None)
         assert handle not in invalid, ctypes.get_last_error()
         handles.append(handle)
-    if lock_point == 'entry-read':
-        lock(entry_path)
-    else:
-        write = mod.JIO.write
-        def occupied_at_publication(path, *args, **kwargs):
-            if Path(path).name == 'README.md' and not handles:
-                lock(path)  # Real sharing conflict AFTER _check_index succeeds.
-            return write(path, *args, **kwargs)
-        monkeypatch.setattr(mod.JIO, 'write', occupied_at_publication)
     try:
-        blocked = mod.replay(str(root), ia='no')
-        assert blocked['reintentados'] == 1 and blocked['dead_letter'] == 0, blocked
+        yield lock, handles
     finally:
         for handle in handles: assert kernel.CloseHandle(handle)
     assert len(handles) == 1
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='native Windows exclusive file sharing')
+@pytest.mark.parametrize('lock_point', ['entry-read', 'index-publication'])
+def test_temporary_entry_lock_keeps_envelope_retryable(tmp_path, monkeypatch, lock_point):
+    mod = load('journal'); root = project(tmp_path)
+    assert mod.capture_end(str(root), {'session_id': 'existing', 'reason': 'other'})
+    assert mod.replay(str(root), ia='no')['materializados'] == 1
+    entry_path = mod.entradas(str(root))[0]['_path']
+    assert mod.capture_end(str(root), {'session_id': 'pending', 'reason': 'other'})
+    # The entry cache is process-local. Each hook starts in a new process.
+    mod = load('journal')
+    with exclusive_windows_lock() as (lock, handles):
+        if lock_point == 'entry-read':
+            lock(entry_path)
+        else:
+            write = mod.JIO.write
+            def occupied_at_publication(path, *args, **kwargs):
+                if Path(path).name == 'README.md' and not handles:
+                    lock(path)  # Real sharing conflict AFTER _check_index succeeds.
+                return write(path, *args, **kwargs)
+            monkeypatch.setattr(mod.JIO, 'write', occupied_at_publication)
+        blocked = mod.replay(str(root), ia='no')
+        assert blocked['reintentados'] == 1 and blocked['dead_letter'] == 0, blocked
     assert mod.replay(str(root), ia='no')['materializados'] == 0, 'Backoff must remain effective.'
     assert mod.replay(str(root), ia='no', reintentar_ahora=True)['materializados'] == 1
     assert {e['session_id'] for e in mod.entradas(str(root))} == {'existing', 'pending'}
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='native Windows exclusive file sharing')
+def test_replay_keeps_unchanged_locked_entry_in_index_with_warm_cache(tmp_path):
+    mod = load('journal'); root = project(tmp_path)
+    assert mod.capture_end(str(root), {'session_id': 'existing', 'reason': 'other'})
+    assert mod.replay(str(root), ia='no')['materializados'] == 1
+    entry_path = Path(mod.entradas(str(root))[0]['_path'])
+    assert mod.capture_end(str(root), {'session_id': 'pending', 'reason': 'other'})
+    with exclusive_windows_lock() as (lock, _):
+        lock(entry_path)
+        result = mod.replay(str(root), ia='no')
+        assert result['materializados'] == 1 and result['reintentados'] == result['dead_letter'] == 0, result
+        index = (entry_path.parent / 'README.md').read_text(encoding='utf8')
+    entries = {e['session_id']: Path(e['_path']) for e in mod.entradas(str(root))}
+    assert entries['existing'] == entry_path
+    assert f']({entry_path.name})' in index
+    assert f"]({entries['pending'].name})" in index
 
 
 @pytest.mark.parametrize('operation', ['read', 'write', 'update'])

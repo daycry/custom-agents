@@ -57,15 +57,29 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONSOLE_MARK = 'reconfigure(encoding="utf-8", errors="replace")'
 
 
-def es_pieza(rel):
+def es_pieza(rel, root=None):
     """¿`rel` es una pieza del plugin a la que aplican las reglas de consola (CONVENTIONS 8)?
 
     Fuera del criterio, y solo esto:
       - las suites: basename que empieza por `test_` (no imprimen a la consola de nadie);
       - cualquier ruta con un segmento de directorio `fixtures`: es código del proyecto CONSUMIDOR
-        simulado (lo que ejecutan los evals), no una pieza nuestra, y su salida no es nuestra.
+        simulado (lo que ejecutan los evals), no una pieza nuestra, y su salida no es nuestra;
+      - el comprobador vendorizado, solo si coincide con el SHA-256 LF de su ficha.
     """
     partes = rel.replace("\\", "/").split("/")
+    if partes == ["agent-kits", "shared", "redact_comprobador.py"]:
+        import hashlib
+        from pathlib import Path
+
+        base = Path(root) if root is not None else Path(__file__).resolve().parents[1]
+        copia = base.joinpath(*partes)
+        try:
+            ficha = copia.parent / "fixtures" / "redaction-server-copy.json"
+            esperado = json.loads(ficha.read_text(encoding="utf-8"))["sha256"]
+            contenido = copia.read_bytes().replace(b"\r\n", b"\n")
+        except (OSError, ValueError, KeyError, TypeError):
+            return True
+        return hashlib.sha256(contenido).hexdigest() != esperado
     return not partes[-1].startswith("test_") and "fixtures" not in partes[:-1]
 
 
@@ -276,7 +290,7 @@ def versionados(root):
     if r.returncode != 0:
         return None
     rels = [x for x in r.stdout.decode("utf-8", "replace").split("\0") if x]
-    return sorted(rel for rel in rels if es_pieza(rel))
+    return sorted(rel for rel in rels if es_pieza(rel, root))
 
 
 def _no_ascii(path):
@@ -341,6 +355,7 @@ SIN_SIMBOLOS_EN_LA_SALIDA = {
     # session-end-durable-capture T-01/T-02: módulos SIN `__main__` (los consume `journal.py` por
     # `importlib`, no tienen CLI propia) — arrancados sin argumentos no imprimen nada, ni ASCII ni
     # símbolos; entran en SCRIPTS porque su docstring/comentarios tienen no-ASCII (í, ó, «»).
+    "agent-kits/shared/captura-delegada.py": "sin `__main__`: al arrancar no ejecuta nada ni imprime nada",
     "agent-kits/shared/outbox.py": "sin `__main__`: al arrancar no ejecuta nada ni imprime nada",
     "agent-kits/shared/redact.py": "sin `__main__`: al arrancar no ejecuta nada ni imprime nada",
     # session-end-durable-capture T-07: mide `journal.py capture-end` e imprime percentiles
@@ -422,6 +437,12 @@ def _modos():
             )], (0,), None)],
         "skills/knowledge-services/scripts/backend-config.py":
             [("configuration help", lambda w: ["--help"], (0,), None)],
+        "tests/integration/kairos_delegacion.py":
+            [("report an unreadable credential file", lambda w: ["-c", (
+                "import os, runpy, sys; phase = runpy.run_path(sys.argv[1]); "
+                "os.environ.update(dict.fromkeys(phase['ENV_DELEGACION'], 'missing')); "
+                "sys.exit(phase['fase_delegacion'](None, 'nonce'))"
+            )], (1,), None)],
         "tests/integration/kairos-it.py":
             [("integration prerequisites", lambda w: ["--help"], (0,), None)],
         "tests/integration/privacy-oracle-drift.py":
@@ -573,6 +594,8 @@ def _modos():
         # Plan en seco (no escribe): imprime «→», «·» y cabeceras con tildes del ledger real.
         "agent-kits/shared/ledger-archive.py":
             [("plan en seco", lambda w: [os.path.dirname(L)], (0,), None)],
+        "agent-kits/shared/captura-delegada.py":
+            [("importar sin CLI", lambda w: [], (0,), None)],
         "agent-kits/shared/outbox.py":
             [("importar sin CLI", lambda w: [], (0,), None)],
         "skills/knowledge-services/backends/__init__.py":
@@ -1107,7 +1130,7 @@ def test_el_descubridor_encuentra_los_scripts_conocidos():
     assert not any(ord(c) > 127 for c in cuerpo), (
         "el cuerpo de pick_asset.py debe seguir siendo ASCII puro: es lo que hace de este caso la "
         "prueba de que el criterio no puede depender del fuente")
-    # El criterio no tiene lista de excluidos: `es_pieza` saca por FORMA (basename `test_*`, o
+    # Además de la copia fijada por SHA, `es_pieza` saca por FORMA (basename `test_*`, o
     # cualquier segmento `fixtures`), así que un fixture nuevo bajo otro `…/fixtures/` también queda
     # fuera — antes solo estaba fuera la ruta hardcodeada `evals/fixtures/project/src/app.py` (T-04).
     assert "evals/fixtures/project/src/app.py" not in SCRIPTS, "el fixture del proyecto ajeno queda fuera"
@@ -1633,3 +1656,21 @@ def test_commit_selection_emite_veredicto_ascii_sin_payload(encoding, taller):
     assert result.returncode in exits
     assert result.stderr == b''
     assert result.stdout == b'{"valido":false,"motivos":[{"code":"invalid_snapshot"}]}\n'
+
+
+def test_exencion_solo_para_el_comprobador_fijado_por_sha(tmp_path, monkeypatch):
+    from pathlib import Path
+    rel = "agent-kits/shared/redact_comprobador.py"
+    copia = tmp_path / rel
+    ficha = copia.parent / "fixtures/redaction-server-copy.json"
+    ficha.parent.mkdir(parents=True)
+    shutil.copyfile(Path(ROOT) / rel, copia)
+    shutil.copyfile(Path(ROOT) / ficha.relative_to(tmp_path), ficha)
+    otro = "scripts/redact_comprobador.py"
+    (tmp_path / "scripts").mkdir()
+    shutil.copyfile(copia, tmp_path / otro)
+    listado = subprocess.CompletedProcess([], 0, (rel + "\0" + otro + "\0").encode())
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: listado)
+    assert versionados(tmp_path) == [otro]
+    copia.write_bytes(copia.read_bytes() + b"# mutante\n")
+    assert versionados(tmp_path) == [rel, otro]

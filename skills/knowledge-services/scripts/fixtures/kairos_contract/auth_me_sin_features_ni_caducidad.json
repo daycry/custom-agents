@@ -1,0 +1,39 @@
+{
+  "origen": {
+    "commit": "6d8590b",
+    "repositorio": "kairos",
+    "procedencia": "contrato acordado con la sesión kairos el 2026-12-16 sobre 6d8590b"
+  },
+  "ilustrativo": [
+    "El tipo del campo `actor` (aquí un texto) es ilustrativo: el contrato recibido no lo fija."
+  ],
+  "peticion": {
+    "metodo": "GET",
+    "ruta": "/v1/auth/me"
+  },
+  "respuesta": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "cuerpo": {
+      "actor": "actor-ficticio",
+      "csrf_token": "csrf-ficticio",
+      "key": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "clave-ficticia",
+        "prefix": "mpo_ficticio"
+      },
+      "capabilities": {
+        "actions": [
+          "users.list",
+          "users.manage",
+          "account.sessions"
+        ],
+        "delegate": true,
+        "delegate_keys": true
+      }
+    }
+  },
+  "nota": "Forma anterior a K0: sin features, key.project_ids ni key.scopes."
+}

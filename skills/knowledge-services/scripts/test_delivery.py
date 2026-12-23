@@ -79,6 +79,30 @@ def test_un_delete_bloqueado_despues_de_completar_no_aborta_el_drenaje(
     assert not list(tmp_path.glob("dead-letter/*.json"))
 
 
+@pytest.mark.parametrize("ahora", ["solo_conciliar", "cuota", "credencial_rechazada"])
+def test_un_rechazo_deja_de_contarse_cuando_lo_que_frena_el_registro_es_otra_causa(motor, reloj, tmp_path, ahora):
+    primero, segundo = registro(), registro("otra-entrada")
+    for orden, cuerpo in enumerate((primero, segundo)):
+        os.utime(motor.encolar(tmp_path, identidad(cuerpo), cuerpo), (reloj.time() + orden,) * 2)
+    consumidor = ConsumidorFalso()
+    rechazo = {"status": "configuracion", "causa": "No se acepta", "codigo": "usage", "solo_registro": True}
+    consumidor.programar("enviar", identidad(segundo), rechazo)
+    consumidor.programar("enviar", identidad(primero), PENDIENTE,
+                         {"status": "transitorio", "error_code": "quota_exceeded", "retry_after": 7200})
+    drenar = lambda **mas: motor.drenar(tmp_path, consumidor, CFG, reloj, max_registros=10, max_segundos=5, **mas)
+    drenar()
+    estado = motor.estado(tmp_path, reloj)
+    assert (estado["rechazadas"], estado["codigo"]) == (1, "usage")
+    reloj.avanzar(3600)
+    if ahora == "credencial_rechazada":
+        consumidor.programar("estado", identidad(primero), PENDIENTE)
+        consumidor.programar("estado", identidad(segundo), {"status": "credencial_rechazada"})
+    elif ahora == "cuota":
+        consumidor.programar("estado", identidad(primero), AUSENTE)
+    drenar(solo_conciliar=ahora == "solo_conciliar")
+    assert motor.estado(tmp_path, reloj)["rechazadas"] == 0
+
+
 @pytest.fixture
 def reloj(outbox, monkeypatch):
     reloj = Reloj()

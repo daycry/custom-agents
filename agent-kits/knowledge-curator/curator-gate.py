@@ -136,6 +136,7 @@ def cargar_candidato(ruta, ki):
     if not os.path.isfile(ruta):
         return {}, "", _error(f"no existe el candidato `{ruta}`", ruta, "$")
     try:
+        # Modo texto: CRLF llega como LF. La recertificacion compara cuerpos normalizados a LF por ambos lados.
         with open(ruta, "r", encoding="utf-8-sig") as f:
             texto = f.read()
     except OSError as e:
@@ -172,7 +173,61 @@ def detectar_denylist(*args, **kwargs):
     return _rules().detectar_denylist(*args, **kwargs)
 
 
-def detectar_colision(ki, root, categoria, fichero, fm, id_override=None):
+def _registros_de_recibos(root):
+    """Los recibos de curacion legibles del proyecto (solo lectura); uno ilegible no avala nada."""
+    carpeta = os.path.join(root or ".", "docs", "knowledge", "candidates", ".curation", "receipts")
+    registros = []
+    try:
+        nombres = sorted(n for n in os.listdir(carpeta) if n.endswith(".json"))
+    except OSError:
+        return registros
+    for nombre in nombres[:4096]:
+        try:
+            with open(os.path.join(carpeta, nombre), "rb") as f:
+                registros.append(json.loads(f.read(1024 * 1024).decode("utf-8-sig")))
+        except (OSError, ValueError):
+            continue
+    return registros
+
+
+def _colision_de_recertificacion(ki, fichero, fm, cuerpo, ruta_destino, indice, root=None):
+    """Errores de un candidato de recertificacion: la entrada aprobada debe existir en la ruta de destino."""
+    if not os.path.isfile(ruta_destino):
+        return [_error(f"no existe la entrada aprobada `{ruta_destino}` que el candidato dice recertificar",
+                       fichero, _rules().RECERTIFICA)]
+    try:
+        with open(ruta_destino, "rb") as f:
+            raw = f.read()
+        texto = raw.decode("utf-8-sig")
+    except (OSError, UnicodeDecodeError) as e:
+        return [_error(f"no se pudo leer la entrada aprobada: {e}", ruta_destino, "$")]
+    fm_aprobado = ki._frontmatter(texto)  # noqa: SLF001
+    cuerpo_aprobado = ki._FRONTMATTER_RE.sub("", texto, count=1)  # noqa: SLF001
+    # El candidato se lee con los mismos bytes y la misma decodificación que `apply` (sin traducir finales de
+    # línea): un CR suelto del cuerpo no puede dar un veredicto distinto en el gate y en la aplicación.
+    try:
+        with open(fichero, "rb") as f:
+            texto_candidato = f.read().decode("utf-8-sig")
+    except (OSError, UnicodeDecodeError) as e:
+        return [_error(f"no se pudo leer el candidato: {e}", fichero, "$")]
+    fm = ki._frontmatter(texto_candidato)  # noqa: SLF001
+    cuerpo = ki._FRONTMATTER_RE.sub("", texto_candidato, count=1)  # noqa: SLF001
+    relativa = os.path.relpath(ruta_destino, root or ".").replace("\\", "/")
+    _, errores_recibo = _rules().errores_de_recibo(
+        _rules().estado_de_recibos(_registros_de_recibos(root), relativa, raw), fichero)
+    if errores_recibo:
+        return errores_recibo
+    errores = _rules().validar_recertificacion(fm, cuerpo if cuerpo is not None else "", raw,
+                                               fm_aprobado, cuerpo_aprobado, fichero,
+                                               texto_candidato=texto_candidato, texto_aprobado=texto)
+    otro = indice.get(fm.get("id"))
+    if otro and os.path.realpath(otro["ruta"]) != os.path.realpath(ruta_destino):
+        errores.append(_error(f"ya existe otra entrada aprobada con el id `{fm.get('id')}` (`{otro['ruta']}`)",
+                              fichero, "id"))
+    return errores
+
+
+def detectar_colision(ki, root, categoria, fichero, fm, id_override=None, cuerpo=None):
     """(errores, avisos) de COLISION al aprobar (gap 50): `knowledge-index.py` nunca escanea
     `candidates/**` (T-03), asi que no puede por si solo detectar que un candidato pisaria una
     entrada ya `approved/` — ni por `id` duplicado ni por nombre de fichero repetido en la misma
@@ -193,6 +248,13 @@ def detectar_colision(ki, root, categoria, fichero, fm, id_override=None):
     avisos = []
     indice, _errores_indice = ki.build_index(root)
     id_candidato = fm.get("id") or id_override
+    folder = categoria.get("folder") or ""
+    nombre = os.path.basename(fichero)
+    ruta_destino = os.path.join(root or ".", "docs", "knowledge", "approved", folder, nombre)
+    if _rules().RECERTIFICA in fm:
+        # Recertificacion (`knowledge-curation.py recertify`): solo concede un recibo a la entrada aprobada
+        # que YA vive en la ruta de destino, con los mismos bytes, id y cuerpo. No hay colision que resolver.
+        return _colision_de_recertificacion(ki, fichero, fm, cuerpo, ruta_destino, indice, root), avisos
     if id_candidato:
         if id_candidato in indice:
             errores.append(_error(
@@ -204,9 +266,6 @@ def detectar_colision(ki, root, categoria, fichero, fm, id_override=None):
             "sin `id` en el frontmatter ni `--id`: la colision de id no se ha comprobado "
             "(pasa `--id <el-que-vas-a-asignar>` antes de escribirlo en disco)",
             fichero, "id"))
-    folder = categoria.get("folder") or ""
-    nombre = os.path.basename(fichero)
-    ruta_destino = os.path.join(root or ".", "docs", "knowledge", "approved", folder, nombre)
     if os.path.isfile(ruta_destino) and os.path.realpath(ruta_destino) != os.path.realpath(fichero):
         errores.append(_error(
             f"ya existe un fichero con el mismo nombre en `{ruta_destino}`: renombra el candidato "
@@ -287,7 +346,7 @@ def evaluar(ruta_candidato, decision, category_override=None, root=None, id_over
     niveles_por_defecto = ks.default_taxonomy().get("evidence_levels")
     errores = validar_aprobacion(fm, cuerpo, categoria, config, ruta_candidato, niveles_por_defecto, ruta_taxonomia)
     errores.extend(errores_id_override)
-    errores_colision, avisos_colision = detectar_colision(ki, root, categoria, ruta_candidato, fm, id_efectivo)
+    errores_colision, avisos_colision = detectar_colision(ki, root, categoria, ruta_candidato, fm, id_efectivo, cuerpo)
     errores.extend(errores_colision)
     avisos = list(avisos_colision)
     if not (fm.get("category") or fm.get("categoria")):
@@ -300,6 +359,14 @@ def evaluar(ruta_candidato, decision, category_override=None, root=None, id_over
             f"`category` viene de --category (`{categoria['key']}`) y no está en el frontmatter "
             f"del candidato: escríbela en el fichero al mover a `approved/` (P4)",
             ruta_candidato, "category"))
+    for ruta_evidencia in _rules().fuentes_de_evidencia(fm.get("fuentes"), ruta_candidato)[0]:
+        # La carpeta de evidencia es una fuente: debe existir y se REDACTA antes de aceptarla; el original
+        # no se copia (lo hace `knowledge-curation.py` al aprobar, con el mismo `redact.py`).
+        if os.path.isfile(os.path.join(root or ".", ruta_evidencia)):
+            avisos.append(_error(f"la evidencia `{ruta_evidencia}` se redactara antes de aceptarla; el original no se copia",
+                                  ruta_candidato, "fuentes"))
+        else:
+            errores.append(_error(f"la evidencia `{ruta_evidencia}` no existe en `{root or '.'}`", ruta_candidato, "fuentes"))
     veredicto = {"decision": decision, "categoria": categoria["key"], "errores": errores, "avisos": avisos}
     return veredicto, (1 if errores else 0)
 

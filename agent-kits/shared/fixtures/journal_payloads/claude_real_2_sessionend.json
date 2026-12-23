@@ -1,0 +1,24 @@
+{
+  "origen": {
+    "real": true,
+    "tipo": "captura-controlada",
+    "fuente": "sesiones controladas con `claude -p` en un perfil de prueba limpio, Claude Code 2.1.353, 2026-12-21",
+    "consultada": "2026-12-21"
+  },
+  "runtime": "claude",
+  "evento": "SessionEnd",
+  "caso": "principal",
+  "marca": {
+    "campo": "agent_id",
+    "presente": false
+  },
+  "payload": {
+    "session_id": "00000000-0000-4000-8000-000000000002",
+    "transcript_path": "<RUTA-REDACTADA>",
+    "cwd": "<RUTA-REDACTADA>",
+    "scratchpad_dir": "<RUTA-REDACTADA>",
+    "prompt_id": "10000000-0000-4000-8000-000000000003",
+    "hook_event_name": "SessionEnd",
+    "reason": "other"
+  }
+}

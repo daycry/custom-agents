@@ -11,7 +11,7 @@ description: "Diagnostica instalación, herramientas, hooks, configuración y jo
 
 ## Alcance y activación
 
-Solo lee; no toca nada. Sin red salvo la comprobación en vivo de capacidades opcionales activadas en `taxonomy.json`, acotada a hosts locales/privados y a un tope total de tiempo (p. ej. un backend de `knowledge-services` que el proyecto enchufe; `training` retirada: solo avisa).
+Solo lee: no cambia la configuración, la memoria ni los sobres pendientes. El programa de un backend puede renovar su propia caché de permisos al consultarlo. Sin red salvo la comprobación en vivo de capacidades opcionales activadas en `taxonomy.json`, acotada a hosts locales/privados (o al remoto que autorices con `allow_remote: true`) y a un tope total de tiempo (p. ej. un backend de `knowledge-services` que el proyecto enchufe; `training` retirada: solo avisa).
 
 `--panel-json` solicita una proyección portable para plugin-panel; es excluyente
 con `--json`. Conserva fecha UTC, alcance por clave de ruta, estados, títulos

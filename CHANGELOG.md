@@ -11,6 +11,23 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Added — `kairos-cliente` initiative (2026-12-16)
+
+- With `kairos-mem` installed, sessions are no longer duplicated when it confirms in time that it captured them. `custom-agents` always saves the session and discards its copy with that confirmation, or if `kairos-mem` is enabled and has capture turned off; none is lost if that plugin is enabled but did not run. When there is no time to ask at startup, the session waits at most 3 days, and `episodic-sync` counts the ones it does not send, with the reason. `/doctor` says who captures, also without an external memory configured.
+- The MCP client sends an identifiable `custom-agents/<version>` User-Agent instead of `Python-urllib`, and explains its errors by their real cause (credential, permission, proxy, limit or permanent rejection). An unknown 422 is not retried.
+- `knowledge-curation.py recertify <id>` gives a receipt to an old approved entry through the curator's normal path, without editing the store by hand, and `knowledge-sync` names that command when it warns about an entry without a receipt.
+- The session journal no longer fills with subagent sessions, an app's internal requests or turns without changes, and a session without an initiative gets a deterministic summary of counts and file names. `journal.py depurar` lists candidates without deleting them and leaves deletion to `kairos-mem`.
+- `/setup` proposes the ID prefix that dominates `approved/` and warns when it differs from the configured one, `--check` no longer fails because of disabled optional capabilities, and `episodic-sync --dry-run --verbose` explains why each milestone is sent or discarded.
+- Milestones reach Kairos with a readable title, initiative tags and the matching category, and carry deterministic relations (initiative, task, file, artifact, source) that Kairos turns into facts. Evidence can live in `docs/knowledge/evidence/<date>-<slug>/` and is redacted before it is accepted.
+- The `kairos` adapter detects `kairos-mem` (`KAIROS_MEM_BIN`, `PATH`, `~/.kairos/install.json`), checks its CLI contract v1 and makes every call with `kairos-mem call`, and each exit code has its own behavior: retry, dead-letter with its reason, reconcile or explain the remedy. The plugin never uses `kairos-mem token` and stores no credentials; without `kairos-mem` the error says how to install it. `/doctor` and `--check` show the session, the permissions, the project and the `temporal_projection` notice, and warn 14 days before the session expires. The path with `mp_` keys and the own MCP client stays until the `memoria-proveedor` initiative, which also moves session capture and episodic memory to `kairos-mem`.
+- `episodic-sync --status` summarizes by initiative the closed tasks that predate the milestone log, and `--marcar-historico` marks them as historic without touching the ledger.
+- Automated checks prove that no secret or personal path leaves through the arguments, the standard input, the queue, the logs, `/doctor`, `--check` or the errors of `kairos-mem`, and that no hook touches the network.
+
+### Fixed
+
+- With `kairos-mem`, `/doctor` asks for the project link before the login with the `kairos-mem setup` command, reads the permissions from the server, and no longer reports unknown permissions as missing access or milestones as broken when session capture is off. An exit code 64 names its likely causes and a daily quota only stops writes. `/doctor` does not contact a remote server without `allow_remote`, the link command shows the preview first, and deliveries that `kairos-mem` does not accept are counted with their cause without holding back the others.
+- The remedies in `/doctor` and `episodic-sync` no longer copy text from the repository, the server or `kairos-mem`: the servers that do not match are shown as data, and with an environment credential you are asked to review the link instead of changing its destination. Milestones and documents do not leave if `kairos-mem` is linked to another instance, or to a remote one without `allow_remote`; they stay local or in the queue, and are retried on the next sync.
+
 ## [4.2.0] - 2026-12-16
 
 ### Added

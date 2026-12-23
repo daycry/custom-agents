@@ -255,6 +255,10 @@ def compose(payload, *, runtime='claude', root=None):
         # After the replay: it may have just written the first entries of `docs/knowledge/journal/`.
         roadmap, knowledge_dir = has('docs', 'roadmap'), has('docs', 'knowledge')
         history = (source or 'startup') in ('startup', 'resume') and has('docs', 'knowledge', 'journal')
+        if history:
+            # Another plugin enabled here already shows its own summary: only the presentation depends on it.
+            detector = _load('captura', 'captura-delegada.py')
+            history = detector is None or detector.delegada(root, runtime) is None
         progress = _load('progress', 'progress-report.py') if roadmap or history else None
         knowledge = _load('knowledge', 'knowledge-find.py') if roadmap and knowledge_dir else None
         # T-20: Claude Code ya enseña su listado nativo de skills; aquí solo la cabecera del índice.

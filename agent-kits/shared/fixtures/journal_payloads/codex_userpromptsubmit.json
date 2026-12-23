@@ -1,0 +1,26 @@
+{
+  "origen": {
+    "real": false,
+    "tipo": "derivada-de-la-tabla-de-campos",
+    "fuente": "https://developers.openai.com/codex/hooks",
+    "consultada": "2026-12-17",
+    "nota": "Campos comunes y de UserPromptSubmit de la tabla de Codex; los hooks de subagente usan el `session_id` del padre."
+  },
+  "runtime": "codex",
+  "evento": "UserPromptSubmit",
+  "caso": "principal",
+  "marca": {
+    "campo": "agent_id",
+    "presente": false
+  },
+  "payload": {
+    "session_id": "abc123",
+    "transcript_path": "<RUTA-REDACTADA>",
+    "cwd": "<RUTA-REDACTADA>",
+    "hook_event_name": "UserPromptSubmit",
+    "model": "<MODELO>",
+    "turn_id": "turn-abc123",
+    "permission_mode": "default",
+    "prompt": "<TEXTO-REDACTADO>"
+  }
+}

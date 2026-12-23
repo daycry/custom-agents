@@ -11,7 +11,8 @@ import tempfile
 
 import pytest
 
-from test_ledger_lint import ronda_con_registro
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # también cuando otra suite carga este fichero
+from test_ledger_lint import ronda_con_registro  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "ledger-archive.py")
@@ -1284,3 +1285,73 @@ def test_archiva_hasta_el_fin_del_ledger_sin_inventar_un_salto_de_linea(tmp_path
     assert [entrada["bloque"] for entrada in plan["evidencias"]] == [bloque]
     assert plan["final"].endswith(archivo.PUNTERO_EVIDENCIA)
     assert archivo.verificar(plan) is None
+
+
+# ------------------------------------------------ revisión sin veredicto ya superada ----
+
+PENDIENTE = "Pendiente de revisión; sin veredicto."
+
+
+def _ledger_con_revision_abierta(alcance, *posteriores):
+    """Fase 1 cerrada (T-01 y T-02) con una revisión registrada, con un hallazgo pendiente, que
+    nadie llegó a cerrar, y sus posteriores. Devuelve (ledger, sección abierta)."""
+    ronda = ronda_con_registro(_lint_mod(), 1, alcance[0], "gaps", alcance=alcance)
+    abierta = re.sub(r"\*\*Veredicto del plugin\*\*: [^\n]*", PENDIENTE, ronda, count=1)
+    assert PENDIENTE in abierta
+    base = FC_CABECERA.format(e01="completado", x01="x", c01="- **Cerrada**: 2026-01-02\n", f1=2)
+    return base + "\n" + abierta + "".join(posteriores) + FC_RC, abierta
+
+
+def _limpia(intento, tarea):
+    return ronda_con_registro(_lint_mod(), intento, tarea, "limpio")
+
+
+@pytest.mark.parametrize("alcance, tareas, veredictos", [
+    pytest.param(["T-01"], ["T-01"], {"T-01": "aprobado (intento 2)"}, id="una-tarea"),
+    pytest.param(["T-01", "T-02"], ["T-01", "T-02"],
+                 {"T-01": "aprobado (intento 2)", "T-02": "aprobado (intento 3)"}, id="dos-tareas"),
+])
+def test_una_revision_abierta_superada_en_todas_sus_tareas_se_archiva_entera(
+        tmp_path, alcance, tareas, veredictos):
+    cierres = [_limpia(n, t) for n, t in enumerate(tareas, 2)]
+    texto, abierta = _ledger_con_revision_abierta(alcance, *cierres)
+    carpeta = _carpeta(tmp_path, texto)
+
+    informe = run_json(carpeta, "--fases-cerradas", "--apply")
+
+    vivo = leer(os.path.join(carpeta, "tasks.md")).decode("utf-8")
+    historico = leer(os.path.join(carpeta, "execution-history.md")).decode("utf-8")
+    assert len(informe["secciones"]) == 1 + len(cierres), informe["fases_cerradas"]
+    assert PENDIENTE not in vivo and FC_RC in vivo
+    assert all(bloque in historico for bloque in (abierta, *cierres))
+    assert informe["fases_cerradas"]["veredictos"] == veredictos
+    assert all(f"{t} {v}" in vivo for t, v in veredictos.items())
+
+
+@pytest.mark.parametrize("alcance, posteriores", [
+    pytest.param(["T-01"], [], id="es-la-ultima"),
+    pytest.param(["T-01", "T-02"], [(2, "T-01")], id="solo-una-de-sus-tareas-superada"),
+])
+def test_una_revision_abierta_sin_superar_en_todas_sus_tareas_se_queda(tmp_path, alcance, posteriores):
+    texto, abierta = _ledger_con_revision_abierta(alcance, *(_limpia(n, t) for n, t in posteriores))
+    carpeta = _carpeta(tmp_path, texto)
+
+    informe = run_json(carpeta, "--fases-cerradas", "--apply")
+
+    assert abierta in leer(os.path.join(carpeta, "tasks.md")).decode("utf-8")
+    motivos = " ".join(f["motivo"] for f in informe["fases_cerradas"]["omitidas"] if "Fase 1" in f["fase"])
+    assert alcance[-1] in motivos and informe["fases_cerradas"]["veredictos"] == {}
+
+
+def test_una_revision_abierta_cuya_posterior_no_tiene_veredicto_se_queda_y_el_informe_lo_dice(tmp_path):
+    # T-02 no tiene hallazgos en la abierta y su revisión posterior es una sección a mano sin
+    # veredicto del plugin: la decisión es limpia, pero nadie cerró la revisión abierta.
+    a_mano = "## Revisión de dos lentes — intento 3: Fase 1 (T-02) — sin gaps\n\nSin gaps.\n\n"
+    texto, abierta = _ledger_con_revision_abierta(["T-01", "T-02"], _limpia(2, "T-01"), a_mano)
+    carpeta = _carpeta(tmp_path, texto)
+
+    informe = run_json(carpeta, "--fases-cerradas", "--apply")
+
+    assert abierta in leer(os.path.join(carpeta, "tasks.md")).decode("utf-8")
+    motivos = [f["motivo"] for f in informe["fases_cerradas"]["omitidas"] if "Fase 1" in f["fase"]]
+    assert [m for m in motivos if "intento 1" in m and "sin veredicto" in m and "T-02" in m], motivos

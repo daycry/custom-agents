@@ -52,10 +52,10 @@ def _sha256_lf(ruta):
 
 def test_oraculo_vendorizado_entero_con_commit_y_sha256():
     assert SERVIDOR["origen"] == "repo knowledge-graphs, `server/memory_platform/privacy.py`"
-    assert SERVIDOR["commit"] == "a24d937d725e312c0f66ae69bec78cdbe424d4d1"
-    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "a24d937"
-    assert SERVIDOR["sha256_bytes_origen"] == "cd7bd0b2a1ab1159038c6c13eab806557c1eeb96da0a4aa838ac886495d50367"
-    assert SERVIDOR["sha256"] == "258edf55f948f41dfd5efc2600b98b42d26260cc7b91efd265dfec4dcc427897"
+    assert SERVIDOR["commit"] == "deb9f625e3303c51928a7f080d926df6776c3d20"
+    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "610fae7"
+    assert SERVIDOR["sha256_bytes_origen"] == "3e5a56892b23f2c58ebda733227b665c6bd72861dfa0d6f632820a68260dad80"
+    assert SERVIDOR["sha256"] == "0afc3866f5b19fdac00a520a3116ea3e2cc7dcc49f16932f5ca70db4de7d9d4c"
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", SERVIDOR["fecha"])
     assert _sha256_lf(_COPIA_ORACULO) == SERVIDOR["sha256"]
     assert {"has_sensitive", "_assignments", "_assignment_names", "_jwt_spans", "_sanitize_text"} <= set(vars(ORACULO))
@@ -72,13 +72,208 @@ def test_copias_del_cliente_y_del_contrato_con_sha256():
     copias = SERVIDOR["copias_adicionales"]
     assert set(copias) == {"privacy-client-copy.mjs", _CONTRATO.name}
     for nombre, sha256 in {
-        "privacy-client-copy.mjs": "e5ee6d78240d7641a285d6aa6d2dc6c1dd45e08c01ebc08aabdd1840a1c827ba",
-        _CONTRATO.name: "459f787eced6a40e8e931740b2e2d0b0f0282a36b0033a016e08cccd34c9b825",
+        "privacy-client-copy.mjs": "fa5272d7f0ed174700baa423809b5d98efdfa3cee7d910dda40070988f2e568b",
+        _CONTRATO.name: "9facd459a11a442ee58c4b03d8726bde8ae35df589c44d4e43f520a66ebf0ea5",
     }.items():
         assert _sha256_lf(FIXTURES / nombre) == copias[nombre]["sha256"] == sha256
         assert copias[nombre]["sha256_bytes_origen"] == sha256
     assert _CONTRATO_PRIVACIDAD["schema"] == "kairos/redaction-cases/v2"
-    assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"])
+    assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"]) == 1241
+    assert copias[_CONTRATO.name]["commit"] == "deb9f625e3303c51928a7f080d926df6776c3d20"
+    assert copias[_CONTRATO.name]["ultimo_cambio_del_fichero"] == "610fae7"
+    assert "1241 casos" in copias[_CONTRATO.name]["nota"] and "21 `payload_cases`" in copias[_CONTRATO.name]["nota"]
+
+
+# ---- `client_pending`: el corpus marca 415 casos que Kairos aún no cumplía en su propio cliente ----------------------
+# Hay 1170 salidas conformes y 5 errores previstos.
+# Se comprueban aparte las 52 sobre-redacciones autorizadas y los 14 de `<private>` SIN CERRAR (bloque sin cerrar, etiqueta cortada, bloque abierto dentro de
+# un secreto...): la semántica de kairos-mem (descartar hasta el final y ocultar lo posterior) no es de este cliente, que FALLA
+# CERRADO: un `<private>` sin cerrar en la ENTRADA lanza `RedaccionInvalida("bloque_privado")` antes de redactar nada, también
+# cuando está dentro de un valor secreto (donde la redacción se lo comería con todo lo posterior). Lista CERRADA con ese único
+# motivo y comprobada: cada caso lanza esa excepción, no basta con saltarlo.
+_PENDIENTES = [caso for caso in _CONTRATO_PRIVACIDAD["cases"] if "client_pending" in caso]
+_IDS_PRIVATE_SIN_CERRAR = [
+    "private-unclosed-to-end", "private-unclosed-only-tag", "private-closed-then-unclosed",
+    "private-nested-unclosed-inner-closed", "private-unclosed-in-json-string", "private-block-across-json-strings",
+    "private-unclosed-hides-later-json-array-values", "private-unclosed-hides-later-json-members",
+    "private-tag-cut-at-the-end", "private-tag-cut-with-spaces-at-the-end", "private-tag-cut-in-json-string",
+    "private-block-opened-inside-a-secret-json-member", "private-block-opened-inside-a-curl-password-argument",
+    "private-block-after-duplicate-json-members-in-document-order"]
+
+
+def _cumple_el_corpus(caso):
+    """True si `redactar_para` cumple el caso tal como lo pide el corpus."""
+    try:
+        salida = redact.redactar_para(caso["input"], MARCA)
+    except redact.RedaccionInvalida:
+        return False
+    return (all(fragmento not in salida for fragmento in caso["must_remove"])
+            and all(fragmento in salida for fragmento in caso["must_keep"]))
+
+
+def test_el_corpus_marca_415_casos_pendientes_y_todos_de_kairos_mem():
+    assert len(_PENDIENTES) == 415
+    assert {caso["client_pending"] for caso in _PENDIENTES} == {"kairos-mem"}
+
+
+def test_solo_se_salta_la_lista_cerrada_de_private_sin_cerrar_y_la_sobre_redaccion_autorizada():
+    incumplidos = [caso["id"] for caso in _PENDIENTES if "error" not in caso
+                   and caso["id"] not in _SOBRE_REDACCION and not _cumple_el_corpus(caso)]
+    assert incumplidos == _IDS_PRIVATE_SIN_CERRAR
+
+
+@pytest.mark.parametrize("caso_id", _IDS_PRIVATE_SIN_CERRAR)
+def test_cada_private_sin_cerrar_de_la_lista_cerrada_falla_cerrado_con_bloque_privado(caso_id):
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_para(_CASOS_CONTRATO[caso_id]["input"], MARCA)
+    assert error.value.codigo == "bloque_privado"
+
+
+# ---- `payload_cases` (sección opcional del corpus): payloads completos, con sus campos y su `structured` -------------
+# `redactar_estructura_para` redacta CADA cadena por separado y NO propaga un `<private>` abierto a lo posterior del payload
+# (título, contenido, evidencia, tags, facts, structured, en orden de documento) y aquí un `<private>` sin cerrar lanza: esa semántica de payload es de kairos-mem.
+# Lista CERRADA de los 15 que la piden, con ese único motivo; el resto se cumple (comparando con `expect`, con `[REDACTED]` y
+# `[PRIVATE]` normalizados al marcador) y los 2 que el servidor rechaza también los rechaza este cliente.
+_PAYLOADS = _CONTRATO_PRIVACIDAD["payload_cases"]
+_IDS_PAYLOADS_SALTADOS = [
+    "payload-open-block-in-title-hides-every-later-field", "payload-open-block-in-the-middle-keeps-what-precedes-it",
+    "payload-block-in-evidence-hides-tags-and-facts", "payload-block-opened-inside-a-secret-json-member",
+    "payload-block-opened-inside-a-curl-password-argument", "payload-tag-cut-at-the-end-of-the-title-hides-the-content",
+    "payload-duplicate-json-members-follow-document-order", "payload-open-block-hides-the-strings-of-structured",
+    "payload-open-block-in-the-facts-reaches-structured", "payload-key-with-a-token-opens-the-block",
+    "payload-first-of-two-equal-keys-opens-the-block", "payload-block-opened-inside-the-json-text-of-a-secret-member",
+    "payload-structured-keeps-keys-and-numbers-after-an-open-block",
+    "payload-first-of-two-equal-token-keys-opens-the-block", "payload-block-opened-two-json-texts-deep-in-a-secret-member"]
+
+
+def _cumple_el_payload(caso):
+    try:
+        limpio = redact.redactar_estructura_para(caso["payload"], MARCA)
+    except redact.RedaccionInvalida:
+        return "error" in caso
+    if "error" in caso:
+        return False
+    esperado = json.loads(json.dumps(caso["expect"], ensure_ascii=False).replace("[REDACTED]", MARCA).replace("[PRIVATE]", MARCA))
+    texto = json.dumps(limpio, ensure_ascii=False)
+    return limpio == esperado and all(fragmento not in texto for fragmento in caso["must_remove"])
+
+
+def test_el_corpus_trae_21_payloads_todos_de_kairos_mem():
+    assert len(_PAYLOADS) == 21 and {caso["client_pending"] for caso in _PAYLOADS} == {"kairos-mem"}
+
+
+def test_los_payloads_saltados_son_exactamente_los_15_de_bloque_abierto():
+    assert sorted(caso["id"] for caso in _PAYLOADS if not _cumple_el_payload(caso)) == sorted(_IDS_PAYLOADS_SALTADOS)
+    assert len(_IDS_PAYLOADS_SALTADOS) == 15
+
+
+@pytest.mark.parametrize("caso", _PAYLOADS, ids=lambda caso: caso["id"])
+def test_payload_cases_se_cumplen_o_fallan_cerrado_con_bloque_privado_si_traen_un_bloque_abierto(caso):
+    if caso["id"] in _IDS_PAYLOADS_SALTADOS:
+        # la semántica de kairos-mem (ocultar lo posterior del payload) no es de este cliente: aquí se falla cerrado
+        with pytest.raises(redact.RedaccionInvalida) as error:
+            redact.redactar_estructura_para(caso["payload"], MARCA)
+        assert error.value.codigo == "bloque_privado"
+        return
+    assert _cumple_el_payload(caso), caso["id"]
+
+
+# ---- El corpus ENTERO: nada queda fuera sin decirlo --------------------------------------------------------------
+# Cada caso del corpus se comprueba con `redactar_para`: lo pactado en `must_remove` desaparece, `must_keep` se conserva, el
+# resultado es estable (redactar dos veces no cambia nada) y un caso con `error` lo lanza. Las únicas excepciones son
+# estas listas, y un caso nuevo que no esté ni cubierto ni en ellas falla.
+
+# El cliente REDACTA DE MÁS que el servidor (es un superconjunto, lo que protege): estos casos piden conservar un texto que el
+# cliente prefiere quitar. `must_remove` sigue exigiéndose; solo se relaja `must_keep`. Kairos admite que el cliente redacte de más.
+_SOBRE_REDACCION = frozenset((
+    # El cliente interpreta -Force en PowerShell como primer valor.
+    "f5-ps-set-item-force-before-value",
+    # El cliente oculta el esquema Basic junto con la credencial.
+    "f5-proxy-authorization-basic",
+    # Las comillas pegadas o escapadas prolongan el valor hasta otro campo o cierre.
+    "f5-pasted-apostrophe-next-line",
+    "f5-pasted-double-quote-next-line",
+    "f5-pasted-unclosed-crlf",
+    "f5-pasted-after-heredoc-ends-at-line",
+    "f6-unclosed-string-ends-before-next-name",
+    # Las comillas invertidas se leen como sustitución de shell incluso dentro de Markdown.
+    "f13-mysql-code-span-then-text-in-quotes",
+    "f14-markdown-unquoted-assignment-in-a-code-span",
+    "f15-code-span-of-two-backticks-keeps-the-text-after-it",
+    "f15-code-span-of-one-backtick-ends-at-a-run-of-two-no-more",
+    "f16-value-starting-with-a-backtick-closes-at-the-last-one",
+    "f16-a-span-with-a-plain-value-keeps-the-text-after-it",
+    "f18-value-glued-after-an-empty-name-starts-with-a-slash",
+    # casos sueltos de sobre-redacción
+    "json-shadow-stable-text-utf8-bound",
+    "trailing-escaped-quote",
+    "yaml-sequence-form-feed-is-not-indentation",
+    "escaped-letter-remains-part-of-name",
+    "entropy-key-keeps-bom",
+    "entropy-no-context",
+    # placeholders en curl
+    "curl-argv-placeholder",
+    "curl-password-placeholder",
+    "curl-password-plain-placeholder",
+    # placeholders YAML
+    "yaml-placeholder-block",
+    # claves cortas con prefijo conocido
+    "sk-live-short",
+    "sk-test-short",
+    "rk-live-short",
+    "glpat-short",
+    "openai-31",
+    "openai-word-boundary",
+    # placeholders en Basic
+    "basic-placeholder-idempotent",
+    "basic-placeholder-with-comma",
+    # espacios Unicode como separador (U+001C a U+00A0)
+    "assignment-space-u001c",
+    "curl-option-space-u001c",
+    "assignment-space-u001d",
+    "curl-option-space-u001d",
+    "assignment-space-u001e",
+    "curl-option-space-u001e",
+    "assignment-space-u001f",
+    "curl-option-space-u001f",
+    "assignment-space-u0085",
+    "curl-option-space-u0085",
+    "assignment-space-u00a0",
+    "curl-option-space-u00a0",
+    # sufijos no ASCII del secreto
+    "non-ascii-secret-suffix-json",
+    "non-ascii-known-secret-json",
+    # secuencias YAML con líneas vacías, comentarios o anclas
+    "yaml-sequence-blank-and-comment-lines",
+    "yaml-sequence-after-anchor-and-tag",
+    "yaml-sequence-comment-after-empty-last-item",
+    "yaml-sequence-field-anchor-before-items",
+    "yaml-sequence-property-then-blanks",
+    "yaml-sequence-comment-on-the-next-line",
+))
+
+def _casos_del_corpus():
+    return [pytest.param(caso, id=caso["id"]) for caso in _CONTRATO_PRIVACIDAD["cases"]]
+
+
+def test_la_lista_de_excepciones_solo_nombra_casos_del_corpus():
+    assert _SOBRE_REDACCION <= set(_CASOS_CONTRATO) and len(_SOBRE_REDACCION) == 52
+    assert not [nombre for nombre in _SOBRE_REDACCION if _cumple_el_corpus(_CASOS_CONTRATO[nombre])]
+
+
+@pytest.mark.parametrize("caso", _casos_del_corpus())
+def test_corpus_entero_con_redactar_para(caso):
+    if caso["id"] in _IDS_PRIVATE_SIN_CERRAR:
+        return          # fallan cerrado con `bloque_privado`: lo comprueba `test_cada_private_sin_cerrar_de_la_lista_cerrada...`
+    if "error" in caso:
+        with pytest.raises(redact.RedaccionInvalida):
+            redact.redactar_para(caso["input"], MARCA)
+        return
+    salida = redact.redactar_para(caso["input"], MARCA)
+    assert all(fragmento not in salida for fragmento in caso["must_remove"]), salida
+    if caso["id"] not in _SOBRE_REDACCION:
+        assert all(fragmento in salida for fragmento in caso["must_keep"]), salida
+    assert redact.redactar_para(salida, MARCA) == salida, salida
 
 
 @pytest.mark.parametrize("caso_id", [
@@ -259,7 +454,8 @@ def test_valor_completo_esquema_incluido_y_valores_seguros(texto, esperado):
 def test_comilla_sin_cerrar_lanza_la_excepcion_propia(texto):
     with pytest.raises(redact.RedaccionInvalida) as exc:
         redact.redactar_para(texto, MARCA)
-    assert exc.value.codigo == "comilla_sin_cerrar"
+    # la regla (i) hace que el comprobador del servidor, que rechaza la entrada, ponga su propio codigo antes que el motor
+    assert exc.value.codigo in ("comilla_sin_cerrar", "invalid_secret_assignment")
     assert isinstance(exc.value, ValueError)
 
 
@@ -672,7 +868,7 @@ def _mejor_de_tres(reloj, texto):
 @pytest.mark.serie
 def test_coste_de_cadena_cr_en_frio():
     tiempos = []
-    for tamano in (128 * 1024, 1024 * 1024):
+    for tamano in (128 * 1024, 1024 * 1024 - 8):
         texto = "k\r" * (tamano // 2) + ": |"
         salida, segundos = _mejor_de_tres(time.perf_counter, texto)
         tiempos.append(segundos)
@@ -809,11 +1005,15 @@ def test_cadena_json_se_redacta_como_estructura():
     assert redact.redactar_para('{ "a": 1 }', MARCA) == '{ "a": 1 }'
 
 
+# Los topes de estructura los rechaza el propio servidor (regla i) con su codigo, o el motor con el suyo.
+_CODIGOS_DE_TOPE = ("estructura_excede", "invalid_capture_text", "capture_tree_too_large")
+
+
 @pytest.mark.parametrize("valor", [_anidar("x", 17), [{"k": i} for i in range(10001)]])
 def test_tope_de_profundidad_y_nodos(valor):
     with pytest.raises(redact.RedaccionInvalida) as exc:
         redact.redactar_estructura_para(valor, MARCA)
-    assert exc.value.codigo == "estructura_excede"
+    assert exc.value.codigo in _CODIGOS_DE_TOPE
 
 
 def test_cadena_json_demasiado_anidada():
@@ -822,7 +1022,7 @@ def test_cadena_json_demasiado_anidada():
         texto = json.dumps({"v": texto})
     with pytest.raises(redact.RedaccionInvalida) as exc:
         redact.redactar_para(texto, MARCA)
-    assert exc.value.codigo == "estructura_excede"
+    assert exc.value.codigo in _CODIGOS_DE_TOPE
 
 
 def test_preparar_envio_hashea_el_cuerpo_ya_redactado():
@@ -931,7 +1131,7 @@ def test_estructura_oraculo_valores_no_texto_bajo_nombre_de_secreto(valor):
 @pytest.mark.parametrize("texto,esperado", [
     ("(token=abcd)", "(token=[REDACTADO]"),
     ("password=hunter2.", "password=[REDACTADO]"),
-    ("token: ${TOKEN}x", "token: [REDACTADO]}x"),
+    ("token: ${TOKEN}x", "token: [REDACTADO]"),   # la llave de un ${NOMBRE} no termina el valor (servidor 9881e52)
     ("password=hunter2&user=x", "password=[REDACTADO]&user=x"),
     ("password=hunter2\nsigue", "password=[REDACTADO]\nsigue"),
     ("a={password=hunter2} b", "a={password=[REDACTADO]} b"),
@@ -1148,7 +1348,10 @@ def test_oraculo_sondas_de_la_revision(texto):
     except redact.RedaccionInvalida:
         return
     assert not oraculo_detecta(salida), salida
-    estructura = redact.redactar_estructura_para({"structured": {"nota": texto, texto: [texto]}}, MARCA)
+    try:
+        estructura = redact.redactar_estructura_para({"structured": {"nota": texto, texto: [texto]}}, MARCA)
+    except redact.RedaccionInvalida:
+        return                                  # el servidor rechaza la estructura: fallar cerrado es lo correcto (regla i)
     assert not oraculo_detecta(estructura), estructura  # el servidor recibe la estructura, no su forma en texto
 
 
@@ -1315,7 +1518,7 @@ def _decision_local(api, entrada):
     try:
         return True, getattr(redact, api)(entrada, MARCA)
     except redact.RedaccionInvalida as error:
-        assert error.codigo == "estructura_excede"
+        assert error.codigo in _CODIGOS_DE_TOPE
         return False, None
 
 
@@ -1501,13 +1704,15 @@ def test_coste_de_racha_de_escapes():
 
 @pytest.mark.serie
 def test_coste_y_fin_de_linea_yaml():
-    for linea in ("- password: a\n", "sig: |\n"):
-        _comprobar_coste_lineal(linea, 18)
+    _comprobar_coste_lineal("sig: |\n", 18)                                      # no crece al redactar: 1 MiB entero
+    _comprobar_coste_lineal("- password: a\n", 18, tamanos=(64 * 1024, 512 * 1024))   # crece x1,7: por debajo del tope de 1 MiB
     for entrada in ("sig: |\n  final", "password: a\n  final"):
         assert not redact.redactar_para(entrada, MARCA).endswith("\n"), repr(entrada)
 
 
-def _comprobar_coste_lineal(patron, limite_cpu, *, sin_cambios=False):
+def _comprobar_coste_lineal(patron, limite_cpu, *, sin_cambios=False, tamanos=(128 * 1024, 1024 * 1024)):
+    # `redactar_para` falla cerrado si el texto que crece al redactar pasa del tope de 1 MiB del comprobador: las formas que crecen
+    # (`- password: a`) se miden por debajo de el
     # Measure adjacent pairs so changes in CPU speed affect both sizes. Alternate
     # order and use the median pair by growth ratio, keeping both original limits.
     def measure(size):
@@ -1520,7 +1725,7 @@ def _comprobar_coste_lineal(patron, limite_cpu, *, sin_cambios=False):
             assert salida == entrada
         return segundos
 
-    small, large = 128 * 1024, 1024 * 1024
+    small, large = tamanos
     pairs = []
     for order in ((small, large), (large, small), (small, large)):
         sample = {size: measure(size) for size in order}
@@ -1576,3 +1781,85 @@ def test_opcion_con_espacio_ascii_y_unicode(espacio, cola):
     cuerpo, _ = redact.preparar_envio({"structured": {"argv": [entrada]}}, MARCA)
     assert json.loads(cuerpo)["structured"]["argv"] == [esperado]
     assert not oraculo_detecta(json.loads(cuerpo))
+
+
+@pytest.mark.parametrize("obj", [
+    {"ghp_AbCdEfGhIjKlMnOpQrStUvWxYz012345 <private>q": "v", "z": "AFTERSECRETTEXT"},
+    *[{campo: ["curl", "-u", r'user:{"x": "\u003cprivate>q"}', "AFTERSECRETTEXT"]}
+      for campo in ("facts", "evidence", "tags")],
+])
+def test_previa_claves_y_argv(obj):
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_estructura_para(obj, MARCA)
+    assert error.value.codigo == "bloque_privado"
+
+
+def test_previa_coste_nodos():
+    obj = ["password=abc x"] * 100_000
+    inicio = time.process_time()
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_estructura_para(obj, MARCA)
+    cpu = time.process_time() - inicio
+    print("nodos CPU", cpu)
+    assert error.value.codigo == "estructura_excede"
+    assert cpu < 0.5
+
+
+def test_previa_profundidad_antes_de_escanear():
+    obj = "<private>q"
+    for _ in range(17):
+        obj = [obj]
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_estructura_para(obj, MARCA)
+    assert error.value.codigo == "estructura_excede"
+
+
+def test_previa_preserva_texto_excede():
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_estructura_para({"content": "x" * 1_048_577}, MARCA)
+    assert error.value.codigo == "texto_excede"
+
+
+def test_previa_tope_por_cadena():
+    obj = {"structured": {"a": "x" * 619_000, "b": "y" * 619_000}}
+    assert not ORACULO.has_sensitive(obj)
+    assert redact.redactar_estructura_para(obj, MARCA) == obj
+
+
+def test_previa_coste_red_sin_progreso():
+    atributos = "".join(f' a{i}="1"' for i in range(90_000))
+    texto = f'ENV PASSWORD pre<add value="v"{atributos} key="k"/>'
+    inicio = time.process_time()
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.redactar_para(texto, MARCA)
+    cpu = time.process_time() - inicio
+    print("red CPU", cpu)
+    assert error.value.codigo == "redaccion_inestable"
+    assert cpu < 15
+
+
+@pytest.mark.parametrize("valor", ["abc", ["abc"], 123, {"x": "abc"}])
+def test_previa_auth_npm(valor):
+    obj = {"structured": {"_auth": valor}}
+    assert redact.redactar_estructura_para(obj, MARCA) == {"structured": {"_auth": MARCA}}
+
+
+@pytest.mark.parametrize("texto, esperado", [
+    ("password=<private>a</private><private>b</private> tail", "password=[REDACTADO] tail"),
+    ("password=[REDACTADO][REDACTADO] tail", "password=[REDACTADO] tail"),
+    ('{"note":"password=[REDACTADO][REDACTADO]"}', '{"note":"password=[REDACTADO]"}'),
+])
+def test_marcadores_contiguos_convergen_sin_redaccion_inestable(texto, esperado):
+    assert redact.redactar_para(texto, MARCA) == esperado
+
+
+def test_marcadores_contiguos_en_estructura_convergen():
+    obj = {"content": "password=[REDACTADO][REDACTADO] tail"}
+    assert redact.redactar_estructura_para(obj, MARCA) == {"content": "password=[REDACTADO] tail"}
+
+
+def test_private_sin_cerrar_en_tupla_de_clave_secreta_falla_cerrado():
+    obj = {"content": "c", "structured": {"password": ("<private>nota",), "after": "datos"}}
+    with pytest.raises(redact.RedaccionInvalida) as error:
+        redact.preparar_envio(obj, MARCA)
+    assert error.value.codigo == "bloque_privado"

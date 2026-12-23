@@ -11,6 +11,23 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Added — iniciativa `kairos-cliente` (2026-12-16)
+
+- Con `kairos-mem` instalado, las sesiones dejan de duplicarse cuando este confirma a tiempo que las capturó. `custom-agents` guarda siempre la sesión y descarta su copia con esa confirmación, o si `kairos-mem` está habilitado y tiene la captura apagada; no se pierde ninguna si ese plugin está habilitado pero no llegó a ejecutarse. Si no da tiempo a preguntar al arrancar, la sesión espera como mucho 3 días, y `episodic-sync` cuenta las que no envía, con su motivo. `/doctor` indica quién captura, también sin memoria externa configurada.
+- El cliente MCP envía un User-Agent identificable `custom-agents/<versión>` en lugar de `Python-urllib` y explica sus errores por la causa real (credencial, permiso, proxy, límite o rechazo permanente). Un 422 desconocido no se reintenta.
+- `knowledge-curation.py recertify <id>` da recibo a una entrada aprobada antigua por la vía normal del curador, sin editar el almacén a mano, y `knowledge-sync` nombra ese comando cuando avisa de una entrada sin recibo.
+- El journal de sesión deja de llenarse con sesiones de subagentes, peticiones internas de una app y turnos sin cambios, y una sesión sin iniciativa recibe un resumen determinista de recuentos y nombres de fichero. `journal.py depurar` lista las candidatas sin borrarlas y deja el borrado en manos de `kairos-mem`.
+- `/setup` propone el prefijo de ID que domina `approved/` y avisa si difiere del configurado, `--check` ya no falla por capacidades opcionales desactivadas y `episodic-sync --dry-run --verbose` explica por qué cada hito se envía o se descarta.
+- Los hitos llegan a Kairos con un título legible, etiquetas por iniciativa y la categoría que corresponde, y llevan relaciones deterministas (iniciativa, tarea, fichero, artefacto, fuente) que Kairos convierte en hechos. La evidencia puede vivir en `docs/knowledge/evidence/<fecha>-<slug>/` y se redacta antes de aceptarse.
+- El adaptador `kairos` detecta `kairos-mem` (`KAIROS_MEM_BIN`, `PATH`, `~/.kairos/install.json`), comprueba su contrato de CLI v1 y hace cada llamada con `kairos-mem call`, y cada código de salida tiene su comportamiento: reintentar, dead-letter con su motivo, conciliar o explicar el remedio. El plugin no usa nunca `kairos-mem token` ni guarda credenciales; sin `kairos-mem`, el error dice cómo instalarlo. `/doctor` y `--check` muestran la sesión, los permisos, el proyecto y el aviso de `temporal_projection`, y avisan 14 días antes de que caduque la sesión. El camino con claves `mp_` y el cliente MCP propio siguen hasta la iniciativa `memoria-proveedor`, que también pasa la captura de sesiones y la memoria episódica a `kairos-mem`.
+- `episodic-sync --status` resume por iniciativa las tareas cerradas anteriores al registro de hitos, y `--marcar-historico` las marca como históricas sin tocar el ledger.
+- Comprobaciones automáticas demuestran que ningún secreto ni ruta personal sale por los argumentos, la entrada estándar, la cola, los logs, `/doctor`, `--check` ni los errores de `kairos-mem`, y que ningún hook toca la red.
+
+### Corregido
+
+- Con `kairos-mem`, `/doctor` pide enlazar el proyecto antes de iniciar sesión con la orden `kairos-mem setup`, lee los permisos del servidor y ya no presenta permisos desconocidos como falta de acceso ni los hitos como rotos si la captura de sesiones está apagada. Una salida 64 nombra sus causas probables y la cuota diaria solo detiene las escrituras. `/doctor` no sale a un servidor remoto sin `allow_remote`, la orden de enlace enseña antes la vista previa y las entregas que `kairos-mem` no acepta se cuentan con su causa sin frenar las demás.
+- Los remedios de `/doctor` y `episodic-sync` ya no copian texto del repositorio, del servidor ni de `kairos-mem`: los servidores que no coinciden se enseñan como dato, y con una credencial de entorno se pide revisar el enlace en vez de cambiar su destino. Los hitos y documentos no salen si `kairos-mem` está enlazado a otra instancia o a una remota sin `allow_remote`; se quedan en local o en la cola, y se reintentan en la siguiente sincronización.
+
 ## [4.2.0] - 2026-12-16
 
 ### Añadido

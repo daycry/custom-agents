@@ -1,0 +1,26 @@
+{
+  "origen": {
+    "commit": "6d8590b",
+    "repositorio": "kairos",
+    "procedencia": "contrato acordado con la sesión kairos el 2026-12-16 sobre 6d8590b"
+  },
+  "ilustrativo": [
+    "El código `internal_error` es ilustrativo: el contrato recibido no fija el código de un 5xx (conjunto abierto)."
+  ],
+  "peticion": {
+    "metodo": "POST",
+    "ruta": "/mcp/"
+  },
+  "respuesta": {
+    "status": 500,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "cuerpo": {
+      "error": {
+        "code": "internal_error",
+        "message": "mensaje ficticio"
+      }
+    }
+  }
+}
