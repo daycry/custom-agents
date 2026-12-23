@@ -1316,6 +1316,100 @@ def test_estructura_sin_invitaciones_ni_secretos_de_google_en_valores_ni_claves(
     assert limpio == {"nota": f"usa {MARCA} aqui", MARCA: [MARCA], "corto": corto}
 
 
+# ---- la redacción local oculta los mismos secretos sueltos que el envío ------------------------------------------
+# Los prefijos salen de la copia vendorizada del comprobador: si una copia nueva trae uno que `redact.py` no cubre, esto falla.
+try:
+    from re import _parser as _analizador
+except ImportError:                             # Python < 3.11
+    import sre_parse as _analizador
+
+
+def _ejemplos_minimos(nodos):
+    """Los textos más cortos que casan con un patrón ya analizado: una variante por alternativa, letra de prefijo y trozo opcional."""
+    salida = [""]
+    for operacion, dato in nodos:
+        nombre = str(operacion)
+        if nombre == "LITERAL":
+            trozos = [chr(dato)]
+        elif nombre == "IN":
+            trozos = [chr(valor) if str(tipo) == "LITERAL" else chr(valor[0]) for tipo, valor in dato]
+        elif nombre == "BRANCH":
+            trozos = [texto for rama in dato[1] for texto in _ejemplos_minimos(rama)]
+        elif nombre == "SUBPATTERN":
+            trozos = _ejemplos_minimos(dato[-1])
+        elif nombre in ("MAX_REPEAT", "MIN_REPEAT"):
+            minimo, maximo, cuerpo = dato
+            unidades = _ejemplos_minimos(cuerpo)
+            trozos = [""] + unidades if (minimo, maximo) == (0, 1) else [unidades[0] * max(minimo, 1)]
+        elif nombre == "ASSERT_NOT":
+            continue
+        else:
+            raise AssertionError(f"el patrón vendorizado usa {nombre}: amplía este generador")
+        salida = [antes + trozo for antes in salida for trozo in trozos]
+    return salida
+
+
+def _secretos_de(patrones):
+    return [texto for patron in patrones for texto in _ejemplos_minimos(_analizador.parse(patron.pattern, patron.flags))]
+
+
+_PATRONES_DEL_SERVIDOR = [ORACULO._TOKEN_PREFIX] + [patron for patron, _ in ORACULO._TOKEN_PATTERNS]
+_CONTEXTOS = {"suelto": "{}", "en-frase": "usa {} aqui", "tras-%23": "https://a.example.com/x%23{}",
+              "tras-salto-escapado": r"linea\n{}\nfin", "clave-json": '{{"{}": 1}}'}
+
+
+def _sin_ocultar(secretos):
+    """(redacción, contexto, secreto) de lo que no sale oculto, o cambia al redactar otra vez."""
+    fallos = []
+    for secreto in secretos:
+        esquema = re.match(r"(?i)bearer[ \t]+", secreto)      # la redacción local conserva la palabra `Bearer`
+        cuerpo = secreto[esquema.end():] if esquema else secreto
+        for contexto, plantilla in _CONTEXTOS.items():
+            for nombre, redactar in (("local", redact.redactar), ("envio", lambda t: redact.redactar_para(t, MARCA))):
+                salida = redactar(plantilla.format(secreto))
+                if cuerpo in salida or redactar(salida) != salida:
+                    fallos.append((nombre, contexto, secreto[:14]))
+    return fallos
+
+
+def test_todo_prefijo_del_comprobador_vendorizado_sale_oculto_en_las_dos_redacciones():
+    secretos = _secretos_de(_PATRONES_DEL_SERVIDOR)
+    for conocido in ("mp_", "sk_live_", "sk_test_", "rk_live_", "glpat-", "hf_", "npm_", "AIza", "ghp_", "ghr_", "github_pat_",
+                     "xoxb-", "xoxs-", "sk-proj-", "AKIA", "kinv_", "GOCSPX-", "Bearer "):
+        assert any(secreto.startswith(conocido) for secreto in secretos), conocido
+    assert all(oraculo_detecta(secreto) for secreto in secretos)
+    assert not _sin_ocultar(secretos)
+
+
+def test_un_prefijo_nuevo_sin_cubrir_se_detecta_como_fuga_en_las_dos_redacciones():
+    nuevos = _secretos_de([re.compile(r"(?:zznuevo_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,})")])
+    assert {(nombre, secreto[:8]) for nombre, _, secreto in _sin_ocultar(nuevos)} == {("local", "zznuevo_"), ("envio", "zznuevo_")}
+
+
+@pytest.mark.parametrize("separador", _CONTRATO_PRIVACIDAD["token_boundaries"]["separators"])
+def test_la_redaccion_local_respeta_las_fronteras_de_token_del_contrato(separador):
+    for prefijo, fragmentos in _CONTRATO_PRIVACIDAD["token_boundaries"]["tokens"]:
+        if prefijo:                             # asignaciones (`password=`): la redacción local tiene su propia regla
+            continue
+        secreto = "".join(fragmentos)
+        salida = redact.redactar("log" + separador + secreto)
+        assert secreto.split()[-1] not in salida and redact.redactar(salida) == salida, salida
+
+
+_IDS_LIMITE = [caso_id for caso_id in _CASOS_CONTRATO if re.search(r"-(?:short|word-boundary|31)$", caso_id)]
+
+
+# Lista CERRADA: `redactar` ya tapaba estos formatos desde 16 caracteres; el envío también los tapa (`_SOBRE_REDACCION`).
+_LOCAL_MAS_CORTOS = {"glpat-short", "openai-31", "openai-word-boundary"}
+
+
+@pytest.mark.parametrize("caso_id", _IDS_LIMITE)
+def test_la_redaccion_local_no_tapa_de_mas_en_los_limites_del_contrato(caso_id):
+    caso = _CASOS_CONTRATO[caso_id]
+    salida = redact.redactar(caso["input"])
+    assert all(fragmento in salida for fragmento in caso["must_keep"]) == (caso_id not in _LOCAL_MAS_CORTOS), salida
+
+
 @pytest.mark.parametrize("texto", ["mp_utils", "import mp_config_loader", "hf_hub_download(repo)",
                                    "npm_install_dependencies", "npm_config_cache"])
 def test_mp_hf_npm_identificadores_no_se_tapan(texto):

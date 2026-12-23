@@ -90,3 +90,26 @@ Journal, evidencia, panel, exportadores y hooks usan `redactar` o `redactar_para
 **Límite declarado**
 
 - `redactar` (local) sigue sin reconocer sueltos otros formatos que el envío sí oculta: `mp_` (la clave de Kairos), `sk_live_`, `sk_test_`, `rk_live_`, `hf_`, `npm_` y `AIza`. Ya era así y queda fuera de este encargo.
+
+### T-02 — La redacción local oculta los mismos secretos sueltos que el envío
+
+- **Descripción**: `redactar` y `redactar_para` comparten la lista de formatos y los límites de token. La local solo se aparta en dos cosas: conserva la palabra `Bearer` y no tapa claves de Stripe más cortas que las reales.
+- **Changelog**: El journal de sesión oculta también las claves sueltas de Kairos, Stripe, Hugging Face, npm y Google, que antes solo se ocultaban al enviarlas a un servidor.
+- **Estado**: en-progreso
+- **Tipo**: fix
+- **Tiempo IA (ejec.)**: est. 1h · real —
+- **Dependencias**: T-01
+- **Archivos**: `agent-kits/shared/redact.py`, `agent-kits/shared/test_redact_para.py`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_redact.py agent-kits/shared/test_redact_para.py agent-kits/shared/test_redact_propiedad.py` → verde, incluidas las `serie`.
+  - `python scripts/lint_plugin.py` → sin errores.
+
+**Criterios de aceptación**
+
+- [ ] Una sola lista de formatos y límites para las dos redacciones.
+- [ ] Todo prefijo extraído del comprobador vendorizado sale oculto en las dos: suelto, tras `%23`, tras un salto de línea escapado y como clave JSON; uno nuevo sin cubrir pone la prueba en rojo.
+- [ ] `redactar` conserva los casos `*-short` y `*-word-boundary` del contrato, salvo los tres que ya tapaba.
+- [ ] Redactar dos veces da lo mismo y el coste sigue siendo lineal.
+
+RED: `agent-kits/shared/test_redact_para.py` falló con 30 failed, 23 passed: en la local pasan sueltos mp_, sk_live_, sk_test_, rk_live_, hf_, npm_, AIza y Bearer de 16 a 19 caracteres, y tras %23 o un salto escapado todos los formatos de la lista antigua · 2026-12-23.
+
