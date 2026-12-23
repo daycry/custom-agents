@@ -83,6 +83,7 @@
   }
 
   function lineaTareas(f) {
+    if (f.tareas && !f.tareas.total) { return 'Tareas: todas canceladas'; }
     if (f.tareas) { return 'Tareas: ' + f.tareas.completadas + '/' + f.tareas.total + ' tareas (' + f.tareas.pct + ' %)'; }
     if (f.ledger === 'fuera_de_tope') { return 'Tareas: sin datos (ledger fuera del tope de lectura)'; }
     if (f.ledger === 'sin_ledger') { return 'Tareas: sin datos (sin ledger)'; }
@@ -116,6 +117,7 @@
       var rev = el('p', 'revision-estado', textoRevision(resumenRevision[f.id]));
       lineasRevision[f.id] = rev; art.appendChild(rev);
     }
+    art.appendChild(el('p', '', 'Situación: ' + C().SITUACIONES[f.situacion]));
     art.appendChild(el('p', '', lineaTareas(f)));
     art.appendChild(el('p', '', lineaHoras(f)));
     art.appendChild(el('p', '', lineaCoste(f)));

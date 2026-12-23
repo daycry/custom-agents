@@ -78,7 +78,7 @@ def servidor(servicio, proyecto_plan):
 # --- proyección: panel_data.plan --------------------------------------------------------------------------------
 
 CLAVES_PLAN = {'version', 'source', 'status', 'complete', 'observed_at', 'id', 'slug', 'issues', 'vocabulario',
-               'omitidas', 'tareas'}
+               'omitidas', 'resumen', 'tareas'}
 CLAVES_FILA = {'id', 'titulo', 'fase_nombre', 'estado_tarea', 'literal', 'horas', 'gaps', 'cerrada'}
 
 

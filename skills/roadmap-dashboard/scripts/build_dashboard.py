@@ -497,6 +497,22 @@ def _scan_fase(rec):
     return "solo spec"
 
 
+def situacion(rec):
+    """La `fase` de una iniciativa en el vocabulario cerrado que muestran el panel y la consola:
+    `cerrada` · `activa` (con trabajo pendiente) · `por_preparar` · `cancelada` · `sin_datos` (no se pudo leer o el
+    ledger no permite derivarla). Única traducción de la fase: ninguna pantalla la recalcula desde los recuentos."""
+    fase = (rec or {}).get("fase")
+    if fase in (None, "no derivable"):
+        return "sin_datos"
+    if fase == "completada":
+        return "cerrada"
+    if fase == "cancelada":
+        return "cancelada"
+    if fase.startswith("en curso") or (rec.get("tareas") or {}).get("abiertas"):
+        return "activa"
+    return "por_preparar"
+
+
 def _scan_una(path):
     """Registro de una carpeta de iniciativa, o None si no lo es."""
     name = os.path.basename(path)

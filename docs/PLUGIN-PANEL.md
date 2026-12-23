@@ -104,8 +104,8 @@ abrir. Si el fichero no coincide con su huella, las páginas muestran solo las t
 
 Las tres páginas leen el roadmap con proyecciones de **solo lectura** y no recalculan
 cifras que ya tengan dueño: `roadmap-dashboard` (`scan` + `vista_json`) da la cartera,
-`progress-report.py` el «N de M tareas» y `agent-kits/shared/ledger-view.py` lo que dice
-el ledger de cada tarea. `skills/plugin-panel/scripts/panel_data.py` solo las proyecta y es
+con los recuentos de tareas y la situación de cada iniciativa; `progress-report.py` da la fase en
+curso y `agent-kits/shared/ledger-view.py` lo que dice el ledger de cada tarea. `skills/plugin-panel/scripts/panel_data.py` solo las proyecta y es
 también el dueño de la proyección pública: el saneador único (`_scrubbed`, `_scrub_memoria`,
 `_scrub_history`), los cuerpos acotados a 64 KiB, el progreso y las rutas de datos del panel servido,
 que usan igual el servidor, la copia exportada y la consola. `serve_panel.py` queda como transporte
@@ -123,13 +123,19 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
   ≤ 64 KiB). Cada iniciativa cae en UNA categoría de spec: los cuatro estados, `ilegible`,
   `sin_spec` (vía rápida) o `no_reconocido` (con su literal). El coste estimado se muestra
   como lo escribe `evaluation.md`; solo el primer importe en euros se extrae para sumar.
+- **Mismas cifras en el panel exportado, el servido y la consola**: las tareas canceladas no cuentan
+  ni como pendientes ni en el avance. Cada iniciativa trae su `situacion` (`cerrada`, `activa`,
+  `por_preparar`, `cancelada` o `sin_datos`), que sale de sus artefactos y de los estados de sus tareas:
+  una iniciativa cerrada sale como cerrada aunque su ledger pase de 256 KiB y sus tareas no se cuenten.
+  Un hallazgo de revisión cuenta como abierto si sigue pendiente tras la última revisión de su tarea,
+  con el mismo lector que decide el cierre; el que afecta a varias tareas cuenta una vez.
 - **Plan por id16**: `<id16>` son 16 hex del inventario de planes que el servidor publica;
   el navegador nunca envía una ruta. Una tarea trae horas IA reales y estimadas con su procedencia
   (`medido`/`estimado`), supervisión y humanas, criterios con su casilla, la `Verificación` y su
   salida, dependencias, la última revisión con sus gaps abiertos y la marca «archivado»
   (solo el enlace a `execution-history.md`; su contenido no se lee). El detalle se abre
   con clic o Enter, se anuncia en una región `aria-live` y Escape lo cierra devolviendo el foco.
-- **Gráficos**: avance por fase = completadas/total como las cuenta el ledger; horas por fase =
+- **Gráficos**: avance por fase = completadas/total sin las canceladas; horas por fase =
   suma de lo presente, «sin datos» si ninguna tarea trae el dato, con «(medido)», «(estimado)»
   o «(medido y estimado)». El **burndown** parte de las tareas no canceladas menos las cerradas
   hasta cada fecha, con solo las fechas de cierre reales; sin ninguna completada dice

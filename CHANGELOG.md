@@ -18,6 +18,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ### Fixed
 
+- The panel and the console no longer count cancelled tasks or resolved review findings as pending, and show closed initiatives as closed.
 - The 5.0.0 migration guide warns that `kairos-mem login` does not work yet with any published version of Kairos, and that you must keep using `mp_` keys until it does.
 - Twelve English guide and reference pages now cover everything their Spanish versions do, and both languages correct the task states, the closing order of an initiative, the module profiles, the release workflow and the Redmine adapter contract.
 

@@ -58,7 +58,7 @@
       ? 'Aviso: hay rangos de tareas sin expandir; alguna revisión puede no aparecer.' : '';
   }
 
-  var CLAVES_PLAN = 'complete,id,issues,observed_at,omitidas,slug,source,status,tareas,version,vocabulario';
+  var CLAVES_PLAN = 'complete,id,issues,observed_at,omitidas,resumen,slug,source,status,tareas,version,vocabulario';
   var CLAVES_FILA = 'cerrada,estado_tarea,fase_nombre,gaps,horas,id,literal,titulo';
   var CLAVES_ENVOLTURA = 'complete,id,issues,observed_at,omitidos,source,status,tarea,tarea_id,version';
   var CLAVES_TAREA = lista('id,titulo,fase_nombre,estado_tarea,literal,descripcion,criterios,verificacion,'
@@ -412,10 +412,10 @@
   function especificaciones(tareas) {
     var fs = fases(tareas);
     var avance = { id: 'grafico-avance-fase-spec', titulo: 'Avance por fase', tipo: 'bar', categoria: 'Fase',
-      descripcion: 'Tareas completadas y tareas totales de cada fase, como en el resumen de progreso del ledger.',
+      descripcion: 'Tareas completadas y tareas totales de cada fase, sin contar las canceladas.',
       origen: 'ledger (api/plan)', etiquetas: fs.map(function (f) { return f.nombre; }),
       series: [{ nombre: 'Completadas', valores: fs.map(function (f) { return f.tareas.filter(function (t) { return t.estado_tarea === 'completado'; }).length; }) },
-               { nombre: 'Total', valores: fs.map(function (f) { return f.tareas.length; }) }] };
+               { nombre: 'Total', valores: fs.map(function (f) { return f.tareas.filter(function (t) { return t.estado_tarea !== 'cancelado'; }).length; }) }] };
     var horasFase = { id: 'grafico-horas-fase-spec', titulo: 'Horas IA reales frente a estimadas, por fase', tipo: 'bar',
       categoria: 'Fase', unidad: 'h', origen: 'ledger (api/plan); real solo con medición o estimación declarada',
       descripcion: 'Suma de las horas IA reales y estimadas de cada fase; sin dato se dice «sin datos», nunca 0.',

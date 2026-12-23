@@ -1,4 +1,4 @@
-import {$,el,icon,button,badge,provider,providers,busy,relative,time,empty,loading,panel,progress,markdown,observedSessionCount,sessionCountLabel,focusById} from './console-dom.js'
+import {$,el,icon,button,badge,provider,providers,busy,relative,time,empty,loading,panel,progress,markdown,observedSessionCount,sessionCountLabel,focusById,situation} from './console-dom.js'
 
 const taskStates={'borrador':'Borrador','en-progreso':'En marcha','en-revision':'En revisión','completado':'Completada','cancelado':'Cancelada'}
 const activityOutcomes={
@@ -58,9 +58,9 @@ export function createContext(app){
   const prefix=portfolio&&!portfolio.complete?'≥ ':''
   const metrics=el('div',undefined,'metric-grid')
   metrics.append(metric('Planes con tareas',measured?prefix+rows.filter(r=>r.tareas).length:null,'Registro del proyecto','board'),
-   metric('Tareas pendientes',totals?prefix+Math.max(0,totals.total-totals.completadas):null,totals?totals.total+' tareas observadas':'Sin registro medible','clock'),
+   metric('Tareas pendientes',totals?prefix+Math.max(0,totals.total-totals.completadas):null,totals?totals.total+' tareas observadas, sin las canceladas':'Sin registro medible','clock'),
    metric('Sesiones del proyecto',sessionCount,'Sesiones observadas · incluidas externas','chat'),
-   metric('Entrega completada',totals?totals.pct+'%':null,totals?totals.completadas+' de '+totals.total+' tareas':'Sin datos de progreso','check'))
+   metric('Entrega completada',totals?.total?totals.pct+'%':null,totals?.total?totals.completadas+' de '+totals.total+' tareas':'Sin datos de progreso','check'))
   root.append(metrics)
   const grid=el('div',undefined,'overview-grid'),left=el('div'),right=el('div')
   const work=panel('Continúa donde lo dejaste.','Conversaciones de este proyecto',button('Ver sesiones',app.safe(()=>app.navigate('sessions')),'quiet','arrow'))
@@ -89,9 +89,10 @@ export function createContext(app){
    for(const plan of rows.slice(0,5)){
     const row=el('div',undefined,'compact-row'),copy=el('div',undefined,'row-copy')
     const open=button(plan.titulo||plan.slug,app.safe(()=>app.navigate('plan',{plan:plan.id})),'quiet');open.className='plan-title-button'
-    copy.append(open,el('small',plan.tareas?plan.tareas.completadas+' de '+plan.tareas.total+' tareas':'Por preparar'))
+    const status=situation(plan),counted=plan.tareas?.total>0
+    copy.append(open,el('small',counted?plan.tareas.completadas+' de '+plan.tareas.total+' tareas':plan.tareas?'Tareas canceladas':'Sin recuento de tareas'))
     const value=el('div',undefined,'compact-progress')
-    if(plan.tareas)value.append(progress(plan.tareas.pct),el('small',plan.tareas.pct+'%'));else value.append(badge('borrador'))
+    if(counted)value.append(progress(plan.tareas.pct),el('small',plan.tareas.pct+'%'));else value.append(badge(status.badge,status.label))
     row.append(copy,value);plans.append(row)
    }
   }else{

@@ -102,8 +102,8 @@ generating or opening. If the file does not match its fingerprint, pages show ta
 
 The three pages read the roadmap through **read-only** projections and never recompute figures
 that already have an owner: `roadmap-dashboard` (`scan` + `vista_json`) provides the portfolio,
-`progress-report.py` the "N of M tasks", and `agent-kits/shared/ledger-view.py` what the ledger
-says about each task. `skills/plugin-panel/scripts/panel_data.py` only projects them and also
+with the task counts and the situation of each initiative; `progress-report.py` provides the current
+phase, and `agent-kits/shared/ledger-view.py` what the ledger says about each task. `skills/plugin-panel/scripts/panel_data.py` only projects them and also
 owns the public projection: the single scrubber (`_scrubbed`, `_scrub_memoria`, `_scrub_history`),
 the bodies bounded to 64 KiB, the progress and the served panel's data routes, used alike by the
 server, the exported copy and the console. `serve_panel.py` stays as the HTTP transport and the
@@ -122,6 +122,13 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
   <= 64 KiB). Each initiative falls in ONE spec category: the four states, `ilegible`,
   `sin_spec` (fast path) or `no_reconocido` (with its literal). The estimated cost is shown as
   `evaluation.md` writes it; only the first euro amount is extracted for the sum.
+- **Same figures in the exported panel, the served panel and the console**: cancelled tasks count
+  neither as pending nor towards progress. Each initiative carries its `situacion` (`cerrada` closed,
+  `activa` with pending work, `por_preparar` to be prepared, `cancelada` cancelled or `sin_datos`
+  unreadable), derived from its artifacts and its task states: a closed initiative shows as closed even
+  when its ledger exceeds 256 KiB and its tasks are not counted. A review finding counts as open if it is
+  still pending after the latest review of its task, using the same reader that decides whether the task
+  can close; one that affects several tasks counts once.
 - **Plan by id16**: `<id16>` is 16 hex characters from the plan inventory the server publishes;
   the browser never sends a path. A task carries actual and estimated AI hours with their source
   (`medido`/`estimado`), supervision and human hours, criteria with their checkbox, the
@@ -129,7 +136,7 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
   "archived" mark (only the link to `execution-history.md`; its content is never read). The detail
   opens with a click or Enter, is announced in an `aria-live` region and Escape closes it,
   returning focus.
-- **Charts**: progress per phase = completed/total as the ledger counts them; hours per phase =
+- **Charts**: progress per phase = completed/total without the cancelled tasks; hours per phase =
   sum of what is present, "sin datos" if no task has the figure, labelled "(medido)",
   "(estimado)" or "(medido y estimado)". The **burndown** starts from the non-cancelled tasks
   minus those closed up to each date, using only real closing dates; with no completed task it

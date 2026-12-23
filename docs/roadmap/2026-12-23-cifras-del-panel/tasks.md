@@ -32,30 +32,36 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 - **Descripción**: El panel exportado, el servido y la consola toman los recuentos y la fase de una sola fuente. Una tarea cancelada no cuenta como pendiente ni en el avance, un hallazgo cuenta como abierto solo si sigue abierto tras la última revisión de su tarea, y una iniciativa cerrada sale como cerrada aunque su ledger sea grande.
 - **Changelog**: El panel y la consola dejan de contar como pendientes las tareas canceladas y los hallazgos de revisión ya resueltos, y muestran como cerradas las iniciativas cerradas.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
-- **Archivos**: `skills/plugin-panel/scripts/panel_data.py`, `skills/plugin-panel/assets/console-context.js`, `skills/plugin-panel/assets/console-plans.js`, `skills/plugin-panel/scripts/`, `skills/plugin-panel/assets/`, `skills/roadmap-dashboard/scripts/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `skills/plugin-panel/scripts/panel_data.py`, `skills/plugin-panel/assets/console-context.js`, `skills/plugin-panel/assets/console-plans.js`, `skills/plugin-panel/scripts/`, `skills/plugin-panel/assets/`, `skills/roadmap-dashboard/scripts/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/PLUGIN-PANEL.md`, `docs/en/PLUGIN-PANEL.md`
 - **Verificación**:
   - `python -m pytest -q skills/plugin-panel skills/roadmap-dashboard -k "panel or dashboard or console"` → verde.
   - `python scripts/lint_plugin.py` → sin errores.
 
 **Criterios de aceptación**
 
-- [ ] Con un ledger de tareas completadas y canceladas, pendientes es 0, el avance es 100 % y la iniciativa sale como cerrada en las tres superficies.
-- [ ] Un hallazgo de un intento anterior que la última revisión da por resuelto no cuenta; uno que sigue abierto sí.
-- [ ] Una iniciativa cuyo ledger supera el límite de lectura no sale como «Por preparar»: muestra su fase o dice que no se pudo leer.
-- [ ] Las tres superficies usan el mismo cálculo; una prueba falla si vuelven a divergir.
-
+- [x] Con un ledger de tareas completadas y canceladas, pendientes es 0, el avance es 100 % y la iniciativa sale como cerrada en las tres superficies.
+- [x] Un hallazgo de un intento anterior que la última revisión da por resuelto no cuenta; uno que sigue abierto sí.
+- [x] Una iniciativa cuyo ledger supera el límite de lectura no sale como «Por preparar»: muestra su fase o dice que no se pudo leer.
+- [x] Las tres superficies usan el mismo cálculo; una prueba falla si vuelven a divergir.
 
 RED: `tests/test_panel_cuenta_solo_el_trabajo_pendiente.py::test_las_canceladas_no_cuentan_como_pendientes_ni_en_el_avance` falló con AssertionError: {'total': 3, 'completadas': 2, 'pct': 67} != {'total': 2, 'completadas': 2, 'pct': 100} · 2026-12-23.
 
-
 RED: `tests/test_panel_cuenta_solo_el_trabajo_pendiente.py::test_un_hallazgo_resuelto_por_la_ultima_revision_no_cuenta_y_uno_abierto_cuenta_una_vez` falló con AssertionError: 1 == 0 · 2026-12-23.
 
-
 RED: `tests/test_panel_cuenta_solo_el_trabajo_pendiente.py::test_la_consola_coloca_cada_plan_segun_su_situacion` falló con AssertionError: el ledger grande cerrado sale en «Por preparar» y el de canceladas en «Trabajo pendiente» · 2026-12-23.
+
+**Verificación ejecutada (2026-12-23)**: las rutas del comando declarado no contienen pruebas (viven en `tests/`), así que se ejecutaron las suites equivalentes.
+
+- `pytest tests/test_panel_*.py tests/test_plugin_panel*.py tests/test_console_*.py tests/test_control_center*.py tests/test_dashboard*.py` → `4 failed, 2275 passed, 7 skipped`. Tres fallos eran contratos de claves exactas sin las nuevas `situacion` y `resumen`, ya puestos al día. El cuarto, el plazo de lectura del servidor, medía 2,75 s sobre un tope de 2,75 s con la máquina cargada.
+- Repetición de los tres ficheros con fallos, la prueba nueva y `tests/test_panel_data.py` → `209 passed`.
+- `node --test tests/console-live.test.mjs tests/console-inventory.test.mjs` → 98 pass, 0 fail.
+- Cartera de este repositorio: tareas 468/517 → 468/474, hallazgos abiertos 147 → 15, iniciativas cerradas en «Por preparar» 5 → 0.
+
+**Nota**: `Archivos` incluye además `docs/PLUGIN-PANEL.md` y su espejo, que describen estos recuentos.
 
 ### T-02 — Sin medir deja de valer cero y se retira la comparación de coste
 
