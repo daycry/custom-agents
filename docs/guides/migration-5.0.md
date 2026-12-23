@@ -13,6 +13,11 @@ una configuración de Kairos con claves `mp_` sigue funcionando.
 | Usas Kairos con claves `mp_` | Actualiza. Pásate a kairos-mem [cuando te convenga](#pasar-de-claves-mp_-a-kairos-mem) |
 | Quieres empezar a usar Kairos | Actualiza y [conecta un proyecto](#conectar-un-proyecto-con-kairos-mem) |
 
+> **El inicio de sesión de kairos-mem aún no funciona** (23 de diciembre de 2026). Ninguna versión publicada de
+> Kairos, incluida la 0.6.0, acepta todavía `kairos-mem login`. La memoria local de kairos-mem sí funciona. Para
+> conectar hoy con Kairos usa [claves `mp_`](../../skills/knowledge-services/references/kairos.md); si ya las usas,
+> **no quites todavía** `read_key_file` ni `write_key_file`.
+
 ## Actualizar
 
 - **Claude Code:** `/plugin marketplace update daycry`, `/plugin update custom-agents@daycry` y
@@ -91,7 +96,7 @@ no quedan en el journal. Activa kairos-mem entre sesiones, no a mitad de una.
 | Síntoma | Arreglo |
 |---|---|
 | `/doctor` no encuentra kairos-mem | Abre una sesión con el plugin activado o define `KAIROS_MEM_BIN` |
-| No hay sesión iniciada o ha caducado | `kairos-mem login` |
+| No hay sesión iniciada o ha caducado | `kairos-mem login`, cuando [tu Kairos lo admita](#migrar-a-la-500) |
 | Falta permiso de escritura | `kairos-mem login --scope write` |
 | El proyecto o la instancia no coinciden con el enlace | Compara `.kairos/project.json` con el `project_id` y el `base_url` del backend. No cambies `KAIROS_MEM_RESOURCE` para que coincida: llevaría tu credencial al servidor del enlace |
 | Los hitos no llegan a Kairos | `/custom-agents:doctor` dice la causa. Los nuevos se quedan en local y se reintentan en la siguiente sincronización; de los que ya estaban en la cola informa `episodic-sync.py --backend <id> --root . --status` |

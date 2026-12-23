@@ -110,3 +110,24 @@ def test_un_resto_dice_si_esta_en_el_servidor_o_no_se_sabe(fase, consulta, retir
     fase.arnes.cleanup_event = lambda *a: responder(retirada)
     (resto,) = fase.limpiar()
     assert texto in resto and "e1" in resto and fase.creado == ([evento] if creado else [])
+
+
+@pytest.mark.parametrize("despues,correcto", [({}, True), ({"outbox": 1, "done": 2}, False), ({"outbox": 1}, False),
+                                              ({"outbox": 1, "dead-letter": 1}, False)],
+                         ids=["intacta", "entregado", "perdido", "rechazado"])
+def test_con_el_servidor_caido_la_cola_queda_como_estaba_aunque_ya_hubiera_entregas(fase, despues, correcto):
+    antes = {"outbox": 2, "done": 1, "dead-letter": 0}
+    colas = iter([antes, {**antes, **despues}])
+    fase.cola = lambda: next(colas)
+    fase.hito = lambda nombre: ({}, {"event_id": "e"})
+    fase.enlazar = lambda *a: None
+    fase.salud = lambda **k: {}
+    fase.fila = lambda *a: {"estado": "degradado"}
+    fase.llamar = lambda *a: {"status": "transitorio"}
+    fase.sin_evento = lambda evento: None
+    fase.adaptador = SimpleNamespace(capturar=lambda *a: {"ok": True}, drenar_episodios=lambda cfg: {})
+    if correcto:
+        assert "2 sobres" in fase.servidor_caido_conserva_el_sobre()
+    else:
+        with pytest.raises(CheckFailed):
+            fase.servidor_caido_conserva_el_sobre()
