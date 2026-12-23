@@ -400,7 +400,9 @@ def test_una_sesion_cerrada_hace_mas_de_tres_dias_no_espera_y_se_guarda_sin_preg
 
 
 @CAMINOS
-def test_con_dos_cierres_por_arranque_la_espera_no_crece_sin_fin_ni_se_pierde_ninguna(proyecto, otro_plugin, camino):
+def test_con_dos_cierres_por_arranque_la_espera_no_crece_sin_fin_ni_se_pierde_ninguna(
+        proyecto, otro_plugin, camino, monkeypatch):
+    monkeypatch.setattr(os, "fsync", lambda fd: None)   # la durabilidad se prueba aparte y aquí cuesta minutos
     otro_plugin(3)   # cada pregunta gasta el tiempo de la siguiente: solo cabe una por arranque
     journal = cargar(SHARED / "journal.py")
     journal._git = lambda *a, **k: None

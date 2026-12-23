@@ -139,17 +139,17 @@ def test_el_secreto_del_stderr_no_aparece_en_la_respuesta_ni_en_el_error(kairos,
 
 
 def test_el_sobre_en_cola_se_envia_con_call_y_sus_argumentos(kairos, doble, tmp_path):
-    registro = doble({"call:remember": OK_BUSQUEDA})
+    registro = doble({"status": {"exit": 0, "stdout": STATUS}, "call:remember": OK_BUSQUEDA})
     mensaje = {"jsonrpc": "2.0", "id": 7, "method": "tools/call",
                "params": {"name": "remember", "arguments": {"project_id": PROYECTO, "event": {"a": 1}}}}
     cliente, huella = kairos._cliente_escritura(_cfg(tmp_path))
     kairos._enviar_sobre(cliente, _cfg(tmp_path), json.dumps(mensaje).encode(), mensaje)
-    assert json.loads(llamadas(registro)[0]["stdin"]) == mensaje["params"]["arguments"]
+    assert json.loads(llamadas(registro)[-1]["stdin"]) == mensaje["params"]["arguments"]
     assert isinstance(huella, str) and len(huella) == 64
 
 
 def test_sin_claves_el_cliente_de_escritura_ya_no_pide_ficheros_de_credenciales(kairos, doble, tmp_path):
-    doble({})
+    doble({"status": {"exit": 0, "stdout": STATUS}})
     cliente, _ = kairos._cliente_escritura(_cfg(tmp_path))
     assert type(cliente).__name__ == "ClienteKairosMem"
 

@@ -584,7 +584,9 @@ def flujo_mem_episodica(salida, codigo):
         politica = {"content": [{"type": "text", "text": "{}"}], "isError": False, "structuredContent": {
             "project_id": PROYECTO, "capture_mode": "summary", "capture_allowed": True}}
         respuestas = {"call:remember": _respuesta_con_secretos(salida, codigo), "call:capture_policy": {
-            "exit": 0, "stdout": politica}, "status": {"exit": 0, "stdout": STATUS_MEM}}
+            "exit": 0, "stdout": politica},
+            # Local: a un servidor remoto sin `allow_remote` no se envía nada y no habría entrega que comprobar.
+            "status": {"exit": 0, "stdout": {**STATUS_MEM, "resource": "http://127.0.0.1:1"}}}
         return _flujo_subproceso_mem(SCRIPTS / "episodic-sync.py", ("--backend", "integracion"), arnes, tmp_path,
                                      respuestas, sembrar=True)
     return flujo

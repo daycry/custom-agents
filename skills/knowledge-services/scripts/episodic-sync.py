@@ -250,7 +250,7 @@ def _informar_estado(raiz, cfg, adaptador, lector, lint, sanear):
     for slug, _, con_registro, sin_marcar, marcadas in _sin_hito(raiz, lector, lint):
         if sin_marcar and not con_registro:
             print(f"episodic-sync: {sanear(slug)} · {len(sin_marcar)} tareas cerradas anteriores al registro de hitos "
-                  f"(márcalas como históricas con --marcar-historico --iniciativa {sanear(slug)})")
+                  f"(márcalas como históricas con --marcar-historico --iniciativa <iniciativa>)")
         elif sin_marcar:
             for tarea in sin_marcar:
                 print(f"episodic-sync: tarea cerrada sin hito registrado · {sanear(slug)}/{sanear(tarea)}")
@@ -261,7 +261,7 @@ def _informar_estado(raiz, cfg, adaptador, lector, lint, sanear):
         estado = consultar(cfg)
         if estado.get("rechazadas"):
             print(f"episodic-sync: {estado['rechazadas']} entregas que no se aceptan y siguen en la cola "
-                  f"({sanear(estado['causa'])})")
+                  f"({sanear(estado.get('causa') or 'causa no reconocida')})")
         edad = estado.get("pendiente_mas_antiguo_s")
         if edad is not None:
             print(f"episodic-sync: entrega pendiente desde hace al menos {int(edad // 3600)} h")

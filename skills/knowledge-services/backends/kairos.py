@@ -111,8 +111,29 @@ _MEM_INSTALAR = ("instala kairos-mem: /plugin marketplace add daycry/kairos-mem 
                  "(en Codex u OpenCode, instala el plugin kairos-mem); también puedes fijar KAIROS_MEM_BIN")
 
 
+_MEM_REPARAR = ("Actualiza kairos-mem o reinstálalo; si ya lo está, configura KAIROS_MEM_BIN con la ruta absoluta de su .mjs "
+                "y comprueba que `node --version` responde")
+
+
 class KairosMemError(RuntimeError):
-    """kairos-mem falta o su contrato no es compatible; el mensaje incluye el remedio."""
+    """kairos-mem falta o su contrato no es compatible. `remedio` es lo que se propone hacer, sin datos ajenos."""
+
+    def __init__(self, mensaje, remedio=_MEM_REPARAR):
+        super().__init__(mensaje)
+        self.remedio = remedio
+
+
+class _EntregaFrenada(ValueError):
+    """No se puede entregar con la configuración actual; `codigo` es una clave de `_CAUSAS_ENTREGA`."""
+
+    def __init__(self, codigo, mensaje):
+        super().__init__(mensaje)
+        self.codigo = codigo
+
+
+def _frenada(error):
+    """El resultado para el motor de entrega de un error de configuración."""
+    return {"status": "configuracion", "causa": str(error), "codigo": getattr(error, "codigo", "configuracion")}
 
 
 def _cargar_detector():
@@ -439,7 +460,7 @@ def negociar_kairos_mem(env=None, home=None, *, deadline_at=None):
     hallado = localizar_kairos_mem(env, home, diagnostico)
     if hallado is None:
         raise KairosMemError("kairos-mem no está disponible: " + _MEM_INSTALAR
-                             + ("; " + "; ".join(diagnostico) if diagnostico else ""))
+                             + ("; " + "; ".join(diagnostico) if diagnostico else ""), _MEM_INSTALAR)
     plazo = _MEM_PLAZO_S if deadline_at is None else min(_MEM_PLAZO_S, deadline_at - time.monotonic())
     sin_respuesta = "kairos-mem no respondió a `version --json` ({}); reinstálalo o actualiza kairos-mem"
     if plazo <= 0:
@@ -490,11 +511,16 @@ _LOGIN = "Ejecuta `kairos-mem login`"
 _LOGIN_ESCRITURA = "Ejecuta `kairos-mem login --scope write`"
 _CODIGOS_MEM = {2: "not_logged_in", 3: "expired", 4: "resource_mismatch", 5: "transient",
                 6: "insufficient_scope", 7: "rejected", 8: "uncertain", 64: "usage"}
+# Lo que se propone ejecutar lleva marcadores, nunca valores: la configuración y el enlace vienen con el repositorio, y el
+# resto lo dicen el servidor o kairos-mem. Los valores van aparte, como dato (`_datos_enlace`).
+_SETUP = "`kairos-mem setup --url <URL de Kairos> --project <proyecto>`"
+_ENLAZAR = f"Ejecuta {_SETUP}, revisa la vista previa y repite con `--yes`"
+_REVISAR_ENLACE = f"Revisa el enlace en `.kairos/project.json`. Si no es el tuyo, ejecuta {_SETUP} y repite con `--yes`"
+_DESPUES_LOGIN = ". Después, `kairos-mem login`"
 _DEFINITIVOS_MEM = {"not_logged_in": (_LOGIN, "No hay sesión de Kairos para este proyecto"),
                     "expired": (_LOGIN, "La sesión de Kairos caducó o fue revocada"),
                     "insufficient_scope": (_LOGIN_ESCRITURA, "El acceso de kairos-mem no permite esta operación"),
-                    "resource_mismatch": ("{enlazar}. También puedes corregir `project_id` o apuntar "
-                                          "KAIROS_MEM_RESOURCE a la instancia enlazada",
+                    "resource_mismatch": (_REVISAR_ENLACE,
                                           "El proyecto o la instancia no coinciden con el enlace de kairos-mem; no se "
                                           "envió nada"),
                     "usage": ("Comprueba que `.kairos/project.json` es válido y que KAIROS_MEM_TOKEN y KAIROS_MEM_RESOURCE "
@@ -502,12 +528,28 @@ _DEFINITIVOS_MEM = {"not_logged_in": (_LOGIN, "No hay sesión de Kairos para est
                               "kairos-mem no aceptó la petición (salida 64)")}
 _LLAMADA_RECHAZADA = ("Actualiza kairos-mem y custom-agents: sus versiones no se entienden",
                       "kairos-mem no aceptó esta llamada (salida 64), aunque el enlace y la credencial son válidos")
+# código guardado en la cola → (motivo, remedio). Un código que no está aquí es una causa no reconocida.
+_CAUSAS_ENTREGA = {
+    **{codigo: (motivo, remedio) for codigo, (remedio, motivo) in _DEFINITIVOS_MEM.items()},
+    "call_rejected": (_LLAMADA_RECHAZADA[1], _LLAMADA_RECHAZADA[0]),
+    "instancia_distinta": ("kairos-mem está enlazado a otra instancia de la configurada en `base_url`; no se envió nada",
+                           _REVISAR_ENLACE),
+    "instancia_no_autorizada": ("La configuración no autoriza la instancia enlazada; no se envió nada",
+                                "Si confías en ella, usa HTTPS y activa `allow_remote` en `taxonomy.json`"),
+    "kairos_mem": ("kairos-mem no está listo", _MEM_REPARAR),
+    "acceso": ("Kairos no aceptó el acceso al proyecto",
+               "Comprueba con `/doctor` el proyecto, la clave de escritura y `base_url`"),
+    "configuracion": ("La configuración de la entrega no es válida", "Comprueba con `/doctor` la configuración del backend"),
+}
+_CAUSA_DESCONOCIDA = ("Causa no reconocida", "Vuelve a sincronizar para conocer la causa actual")
 _URL_LITERAL = re.compile(r"https?://[A-Za-z0-9.:\[\]_/-]+")
 _SERVER_CODE = re.compile(r"[a-z]+(?:_[a-z]+){0,5}")                 # forbidden, not_found, validation_error...
 
 
 def _instancia(url):
-    """La URL sin `/mcp`, barra final, mayúsculas ni puerto por defecto, para comparar; None si no es HTTP(S)."""
+    """La URL sin `/mcp`, barra final, mayúsculas ni puerto por defecto, y con un solo nombre para el equipo local.
+
+    Solo sirve para comparar: no decide a dónde se puede salir (`_validar_url`). None si no es HTTP(S)."""
     try:
         partes = urlsplit(url)
         puerto, host = partes.port, partes.hostname
@@ -516,7 +558,7 @@ def _instancia(url):
     if partes.scheme not in ("http", "https") or not host:
         return None
     puerto = "" if puerto in (None, 80 if partes.scheme == "http" else 443) else f":{puerto}"
-    host = f"[{host}]" if ":" in host else host
+    host = "localhost" if host in ("127.0.0.1", "::1") else f"[{host}]" if ":" in host else host
     return f"{partes.scheme}://{host}{puerto}{partes.path.rstrip('/').removesuffix('/mcp').rstrip('/')}"
 
 
@@ -532,40 +574,31 @@ def _mostrable(texto):
 _OCULTO = "otro, que no se muestra (consúltalo con `kairos-mem status --json`)"
 
 
-def _enlace_actual(datos):
-    """Servidor y proyecto del enlace que ya existe, según `status`; None si no hay."""
-    resource, proyecto = datos.get("resource"), datos.get("project_id")
-    if not resource and not proyecto:
-        return None
+def _como_dato(url, proyecto=None):
+    """Un servidor, con su proyecto si se da, para enseñarlo; `_OCULTO` si no se puede repetir tal cual."""
     try:
-        _validar_proyecto(proyecto)
-        if not isinstance(resource, str) or len(resource) > 200 or not _URL_LITERAL.fullmatch(resource):
+        if not isinstance(url, str) or len(url) > 200 or not _URL_LITERAL.fullmatch(url):
             raise ValueError
+        if proyecto is not None:
+            _validar_proyecto(proyecto)
     except ValueError:
         return _OCULTO
-    texto = f"{resource} (proyecto {proyecto})"
+    texto = url.rstrip("/").removesuffix("/mcp") + (f" (proyecto {proyecto})" if proyecto is not None else "")
     return texto if _mostrable(texto) else _OCULTO
 
 
-def _enlazar(cfg, datos=None):
-    """La orden de enlace con los valores de la configuración, sin `--yes`: el repositorio no decide por el usuario.
-
-    No se copia una URL que el shell pudiera interpretar o que la propia configuración no admita."""
-    url = cfg.get("base_url")
-    try:
-        if not isinstance(url, str) or not _URL_LITERAL.fullmatch(url):
-            raise ValueError
-        _validar_url(url, cfg.get("allow_remote") is True)
-        url = url.rstrip("/").removesuffix("/mcp")
-    except ValueError:
-        url = "<URL de Kairos>"
-    orden = (f"`kairos-mem setup --url {url} --project {cfg['project_id']}`: enseña la vista previa sin cambiar nada; "
-             "si es correcta, repite la orden con `--yes`")
-    actual = _enlace_actual(datos or {})
-    if actual is None:
-        return f"Enlaza este proyecto con {orden}"
-    return (f"El enlace actual es {actual} y la configuración del repositorio pide {url} (proyecto {cfg['project_id']}). "
-            f"Solo si quieres cambiarlo, usa {orden}")
+def _datos_enlace(cfg, datos=None):
+    """Los servidores que no coinciden: el del enlace, el configurado y el de la credencial del entorno, si la hay."""
+    datos, partes = datos or {}, []
+    if datos.get("resource") or datos.get("project_id"):
+        partes.append(f"Enlace: {_como_dato(datos.get('resource'), datos.get('project_id'))}")
+    pedido = (_como_dato(cfg["base_url"], cfg["project_id"]) if cfg.get("base_url")
+              else f"proyecto {cfg['project_id']}")
+    partes.append(f"configuración: {pedido}")
+    if os.environ.get("KAIROS_MEM_TOKEN") and os.environ.get("KAIROS_MEM_RESOURCE"):
+        partes.append(f"credencial del entorno: {_como_dato(os.environ['KAIROS_MEM_RESOURCE'])}")
+    texto = "; ".join(partes)
+    return texto[0].upper() + texto[1:]
 
 
 def _puede_escribir(cfg):
@@ -600,7 +633,7 @@ def _codigo_servidor(detalle):
     return codigo if _motor_entrega()._cargar_compartido("redact").redactar(codigo) == codigo else None
 
 
-def _traducir_error_mem(salida, datos, escritura, enlazar=lambda: "Enlaza este proyecto con `kairos-mem setup`"):
+def _traducir_error_mem(salida, datos, escritura):
     codigo = _CODIGOS_MEM.get(salida)
     detalle = datos.get("error") if isinstance(datos, dict) and isinstance(datos.get("error"), dict) else {}
     if codigo is None or detalle.get("code") not in (None, codigo):
@@ -609,8 +642,6 @@ def _traducir_error_mem(salida, datos, escritura, enlazar=lambda: "Enlaza este p
         codigo = "usage"
     if codigo in _DEFINITIVOS_MEM:
         remedio, motivo = _DEFINITIVOS_MEM[codigo]
-        if codigo == "resource_mismatch":
-            remedio = remedio.replace("{enlazar}", enlazar())
         return _fallo_mem(codigo, "configuracion", f"{motivo}. {remedio}", remedio=remedio)
     http = _entero_o_none(detalle.get("http_status"), 100, 599)
     servidor = _codigo_servidor(detalle)
@@ -661,8 +692,8 @@ class ClienteKairosMem:
     holgura_s = 10
 
     def __init__(self, raiz, proyecto, *, plazo_lectura_ms=_PLAZO_LECTURA_MS, plazo_escritura_ms=_PLAZO_ESCRITURA_MS,
-                 deadline_at=None, binario=None, enlazar=None):
-        self._enlazar = enlazar or (lambda datos=None: _enlazar({"project_id": proyecto}, datos))
+                 deadline_at=None, binario=None, base_url=None):
+        self._pedido = {"project_id": proyecto, "base_url": base_url}   # solo para nombrarlo al explicar un fallo
         self._binario = binario  # {ruta, nodo} ya resueltos y negociados: no se vuelve a localizar sin renegociar
         self._raiz, self._proyecto = str(raiz), proyecto
         self._plazos = (plazo_lectura_ms, plazo_escritura_ms)
@@ -675,12 +706,17 @@ class ClienteKairosMem:
         restante = (self._deadline_at - time.monotonic()) * 1000
         return None if restante < 1 else int(min(ms, restante))
 
-    def _ejecutar(self, argumentos, entrada, ms, escritura, *, plazo_propio=True):
-        """`plazo_propio`: la orden recibe --timeout-ms. Si no, el proceso no puede pasar del plazo total."""
+    def _ejecutar(self, argumentos, entrada, ms, escritura, *, plazo_propio=True, sin_credencial=False):
+        """`plazo_propio`: la orden recibe --timeout-ms. Si no, el proceso no puede pasar del plazo total.
+
+        `sin_credencial`: sin la del entorno, que hace fallar a `status` si es de otro servidor."""
         env = dict(os.environ)
+        if sin_credencial:
+            env.pop("KAIROS_MEM_TOKEN", None)
+            env.pop("KAIROS_MEM_RESOURCE", None)
         hallado = self._binario or localizar_kairos_mem(env)
         if hallado is None:
-            raise KairosMemError("kairos-mem no está disponible: " + _MEM_INSTALAR)
+            raise KairosMemError("kairos-mem no está disponible: " + _MEM_INSTALAR, _MEM_INSTALAR)
         ms = self._plazo_ms(ms)
         if ms is None:
             return _fallo_mem("timeout", "incierto" if escritura else "transitorio", "El plazo total ya venció")
@@ -714,19 +750,24 @@ class ClienteKairosMem:
         salida, datos = resultado
         if salida == 0:
             return _traducir_resultado_mem(datos)
-        return self._precisar(_traducir_error_mem(salida, datos, write, self._enlazar))
+        return self._precisar(_traducir_error_mem(salida, datos, write))
 
     def _precisar(self, fallo):
         """Las salidas 4 y 64 no dicen la causa: `status`, sin red, da el enlace actual o descarta que sea el entorno."""
         if fallo["error"] not in ("resource_mismatch", "usage"):
             return fallo
-        datos = self.status(online=False).get("datos")
-        if datos is None:
-            return fallo
+        estado = self.status(online=False)
         if fallo["error"] == "resource_mismatch":
-            return _traducir_error_mem(4, None, False, lambda: self._enlazar(datos))
+            return estado if estado.get("error") == "resource_mismatch" else self._con_enlace(estado.get("datos"))
+        if "datos" not in estado:
+            return fallo
         remedio, motivo = _LLAMADA_RECHAZADA
         return _fallo_mem("usage", "configuracion", f"{motivo}. {remedio}", remedio=remedio, solo_registro=True)
+
+    def _con_enlace(self, datos):
+        """La salida 4 con los servidores que no coinciden, como dato: nunca dice de cambiar la credencial de destino."""
+        fallo, quienes = _traducir_error_mem(4, None, False), _datos_enlace(self._pedido, datos)
+        return {**fallo, "detalle": quienes, "causa": f"{fallo['causa']}. {quienes}"}
 
     def initialize(self):
         """Sin sesión MCP que abrir: el primer error real llega con la llamada."""
@@ -736,14 +777,20 @@ class ClienteKairosMem:
         """`kairos-mem status --json [--online]`: {"datos": {...}} o el mismo error traducido.
 
         Sin `online` no usa la red: los permisos son los de la última consulta, o null si nunca la hubo."""
+        respuesta = self._status(online)
+        if respuesta.get("error") == "resource_mismatch":
+            return self._con_enlace(self._status(False, sin_credencial=True).get("datos"))
+        return respuesta
+
+    def _status(self, online, **opciones):
         orden = ["status", "--json", *(["--online"] if online else []), "--root", self._raiz]
-        resultado = self._ejecutar(lambda plazo: orden, None, self._plazos[0], False, plazo_propio=False)
+        resultado = self._ejecutar(lambda plazo: orden, None, self._plazos[0], False, plazo_propio=False, **opciones)
         if isinstance(resultado, dict):
             return resultado
         salida, datos = resultado
         if salida == 0 and isinstance(datos, dict):
             return {"datos": datos}
-        return _traducir_error_mem(salida, datos, False, self._enlazar) if salida else _fallo_mem(
+        return _traducir_error_mem(salida, datos, False) if salida else _fallo_mem(
             "invalid_response", "transitorio", "Respuesta de status no válida")
 
 
@@ -754,7 +801,7 @@ def _negociado_en_arranque(deadline_at=None):
     """Negocia el contrato una vez por binario; sin kairos-mem o con otro contrato, lanza KairosMemError."""
     hallado = localizar_kairos_mem()
     if hallado is None:
-        raise KairosMemError("kairos-mem no está disponible: " + _MEM_INSTALAR)
+        raise KairosMemError("kairos-mem no está disponible: " + _MEM_INSTALAR, _MEM_INSTALAR)
     try:
         firma = (hallado["ruta"], Path(hallado["ruta"]).stat().st_mtime_ns)
     except OSError:
@@ -779,7 +826,7 @@ def _cliente_kairos_mem(cfg, *, negociar=True, deadline_at=None, binario=None):
                             plazo_lectura_ms=int(min(lectura, _PLAZO_LECTURA_MS)),
                             plazo_escritura_ms=int(min(escritura, _PLAZO_ESCRITURA_MS)),
                             deadline_at=limite, binario=binario,
-                            enlazar=lambda datos=None: _enlazar(cfg, datos))
+                            base_url=cfg.get("base_url"))
 
 
 @lru_cache(maxsize=1)
@@ -1180,7 +1227,13 @@ def estado_episodico(cfg, *, deadline_at=float("inf")):
     """Estado local, sin consultar credenciales ni servidor."""
     _validar_proyecto(cfg.get("project_id"))
     cola = _cola_episodica(Path(cfg.get("_root", ".")), cfg)
-    return _motor_entrega().estado(cola, deadline_at=deadline_at)
+    estado = _motor_entrega().estado(cola, deadline_at=deadline_at)
+    return {**estado, "causa": _causa_entrega(estado)[0] if estado.get("rechazadas") else None}
+
+
+def _causa_entrega(estado):
+    """(motivo, remedio) del código que guarda la cola: su texto nunca se copia."""
+    return _CAUSAS_ENTREGA.get(estado["codigo"], _CAUSA_DESCONOCIDA)
 
 
 def _entrega_sin_comprobar():
@@ -1201,8 +1254,8 @@ def _fila_entrega(cfg, vencimiento):
                      "Revisa los permisos y el estado de la cola local")
     rechazadas = sum(estado.get("rechazadas", 0) for estado in estados)
     if rechazadas:
-        return _fila("entrega", f"Entregas que no se aceptan y siguen en la cola: {rechazadas}",
-                     next(estado["causa"] for estado in estados if estado.get("rechazadas")))
+        motivo, remedio = _causa_entrega(next(estado for estado in estados if estado.get("rechazadas")))
+        return _fila("entrega", f"Entregas que no se aceptan y siguen en la cola: {rechazadas}. {motivo}", remedio)
     edad = max((estado["pendiente_mas_antiguo_s"] for estado in estados
                 if estado["pendiente_mas_antiguo_s"] is not None), default=None)
     if edad is not None:
@@ -1247,7 +1300,7 @@ def _health_kairos_mem(cfg):
                                       binario={"ruta": negociado["ruta"], "nodo": negociado.get("nodo")})
         respuesta = cliente.status(online=False)
     except (KairosMemError, ValueError) as error:
-        fila = _fila("kairos-mem", str(error), str(error))
+        fila = _fila("kairos-mem", str(error), getattr(error, "remedio", _CAUSAS_ENTREGA["configuracion"][1]))
         return {"estado": "degradado", "detalle": "kairos-mem no est\u00e1 listo", "capacidades": [fila]}
     contratos = " \u00b7 ".join(f"{clave} {valor}" for clave, valor in negociado["contratos"].items())
     version = (f" (kairos-mem {negociado['version']})" if negociado.get("version")
@@ -1259,27 +1312,25 @@ def _health_kairos_mem(cfg):
         return {"estado": "degradado", "detalle": detalle, "capacidades": [fila, *avisos]}
 
     def sin_sesion(respuesta):
-        remedio = respuesta.get("remedio") or respuesta["causa"]
-        return degradada(respuesta["causa"], _fila("sesi\u00f3n", respuesta["causa"], remedio))
+        remedio = respuesta.get("remedio") or "Repite el diagnóstico; si sigue igual, ejecuta `kairos-mem status --json`"
+        return degradada(respuesta["causa"], _fila("sesi\u00f3n", respuesta.get("detalle") or respuesta["causa"], remedio))
 
     if "error" in respuesta:
         return sin_sesion(respuesta)
     datos = respuesta["datos"]
     proyecto_status = datos.get("project_id") if "project_id" in datos else cfg["project_id"]
-    login = ". Después, ejecuta `kairos-mem login`" if datos.get("logged_in") is False else ""
+    login = _DESPUES_LOGIN if datos.get("logged_in") is False else ""
     if proyecto_status != cfg["project_id"]:
         otro = isinstance(proyecto_status, str)
         enlace = ("el enlace de kairos-mem apunta a otro proyecto" if otro
                   else "este directorio no tiene enlace de kairos-mem")
-        remedio = _enlazar(cfg, datos) + (". También puedes corregir `project_id`" if otro else "") + login
         return degradada(f"El `project_id` configurado no coincide: {enlace}",
-                         _fila("proyecto", f"{enlace}; la configuraci\u00f3n usa {cfg['project_id']!r}", remedio))
+                         _fila("proyecto", f"{enlace}. {_datos_enlace(cfg, datos)}",
+                               (_REVISAR_ENLACE if otro else _ENLAZAR) + login))
     enlazada, configurada = _instancia(datos.get("resource")), _instancia(cfg.get("base_url"))
     if enlazada and configurada and enlazada != configurada:
         return degradada("kairos-mem está enlazado a otra instancia de Kairos",
-                         _fila("instancia", f"El enlace usa {enlazada if _mostrable(enlazada) else 'otra'} y la "
-                                            f"configuración, {configurada}",
-                               _enlazar(cfg, datos) + ". También puedes corregir `base_url`" + login))
+                         _fila("instancia", _datos_enlace(cfg, datos), _REVISAR_ENLACE + login))
     if datos.get("logged_in") is False:
         return degradada("Sin sesión de Kairos", _fila("sesión", "Sin sesión de Kairos", _LOGIN))
     sin_consultar = None
@@ -2784,7 +2835,8 @@ def politica_captura(cfg):
     try:
         cliente, _ = _cliente_escritura(_config_documental(cfg, escritura=True))
     except ValueError as error:
-        return {"permitida": False, "detalle": str(error)}
+        # Con código, la causa es de la entrega: se concilia para que lo que espera en la cola quede contado.
+        return {"permitida": False, "detalle": str(error), "conciliar": isinstance(error, _EntregaFrenada)}
     respuesta = cliente.call_tool("capture_policy", {"project_id": cfg["project_id"]})
     if "error" in respuesta:
         # Un fallo de configuración también frena lo que ya esperaba: se concilia para que quede contado.
@@ -2870,7 +2922,8 @@ def _drenar_documental(cola, cfg):
 def _drenar_cola(cola, cfg, *, sonda=None, solo_conciliar=False):
     try:
         opciones = _config_documental(cfg, escritura=True)
-        _, huella = _cliente_escritura(opciones)
+        opciones["_enlace"] = _EnlaceDelDrenaje()   # si no está autorizado, lo dice el primer registro y queda contado
+        _, huella = _cliente_escritura(opciones, comprobar=False)
     except ValueError as error:
         return {"motivo": "configuracion", "detalle": str(error)}
     consumidor = SimpleNamespace(probar_acceso=sonda, estado_remoto=estado_remoto, enviar=enviar)
@@ -2880,14 +2933,56 @@ def _drenar_cola(cola, cfg, *, sonda=None, solo_conciliar=False):
                                   solo_conciliar=solo_conciliar)
 
 
-def _cliente_escritura(cfg):
+class _EnlaceDelDrenaje:
+    """La comprobación del enlace, una por drenaje. Es un objeto y no un booleano: la configuración no puede traerlo."""
+    fallo = comprobado = None
+
+
+def _comprobar_enlace(cliente, cfg):
+    """Lanza `_EntregaFrenada` si kairos-mem no está enlazado a la instancia configurada o no se permite salir a ella.
+
+    Usa lo que `status` sabe sin red. El repositorio trae la configuración y puede traer el enlace: si no coinciden, o el
+    servidor es remoto y no se autorizó, no sale nada."""
+    respuesta = cliente.status(online=False)
+    if "error" in respuesta:
+        codigo = respuesta["error"] if respuesta["error"] in _CAUSAS_ENTREGA else "kairos_mem"
+        raise _EntregaFrenada(codigo, respuesta["causa"])
+    datos, codigo = respuesta["datos"], None
+    if not datos.get("resource"):
+        codigo = "resource_mismatch"
+    elif cfg.get("base_url") and _instancia(datos["resource"]) != _instancia(cfg["base_url"]):
+        codigo = "instancia_distinta"
+    else:
+        try:
+            _validar_url(datos["resource"], cfg.get("allow_remote") is True)
+        except ValueError:
+            codigo = "instancia_no_autorizada"
+    if codigo:
+        motivo, remedio = _CAUSAS_ENTREGA[codigo]
+        raise _EntregaFrenada(codigo, f"{motivo}. {remedio}. {_datos_enlace(cfg, datos)}")
+
+
+def _cliente_escritura(cfg, *, comprobar=True):
+    """(cliente, huella de la credencial). Con kairos-mem comprueba antes el enlace, una sola vez por drenaje."""
     proyecto = cfg.get("project_id")
     _validar_proyecto(proyecto)
     if _modo_mem(cfg):
         try:
             cliente = _cliente_kairos_mem(cfg)
         except KairosMemError as error:
-            raise ValueError(str(error)) from None
+            raise _EntregaFrenada("kairos_mem", str(error)) from None
+        memo = cfg.get("_enlace")
+        memo = memo if isinstance(memo, _EnlaceDelDrenaje) else _EnlaceDelDrenaje()
+        if comprobar and not memo.comprobado:
+            try:
+                _comprobar_enlace(cliente, cfg)
+            except _EntregaFrenada as error:
+                memo.fallo = error
+            except KairosMemError as error:
+                memo.fallo = _EntregaFrenada("kairos_mem", str(error))
+            memo.comprobado = True
+        if comprobar and memo.fallo:
+            raise memo.fallo
         return cliente, sha256(f"kairos-mem:{proyecto}".encode("ascii")).hexdigest()
     remota = cfg.get("allow_remote", False)
     if type(remota) is not bool:
@@ -2911,6 +3006,9 @@ def _fallo_documental(respuesta, herramienta, *, escritura=False):
     mensaje = respuesta.get("message", "")
     prefijo = f"Error executing tool {herramienta}: "
     resultado = {campo: respuesta[campo] for campo in ("http_status", "retry_after", "solo_registro") if campo in respuesta}
+    if estado == "configuracion":
+        resultado["codigo"] = ("call_rejected" if respuesta.get("solo_registro") else
+                               error if error in _DEFINITIVOS_MEM else "acceso")
     codigo = re.search(r"\[code=(rate_limited|quota_exceeded) retry_after=[1-9][0-9]*\]\Z", mensaje)
     if codigo and "retry_after" in resultado:
         resultado["error_code"] = codigo[1]
@@ -3048,7 +3146,7 @@ def probar_acceso(cfg):
     try:
         cliente, _ = _cliente_escritura(cfg)
     except ValueError as error:
-        return {"status": "configuracion", "causa": str(error)}
+        return _frenada(error)
     respuesta = cliente.call_tool("capture_policy", {"project_id": cfg["project_id"]})
     if "error" in respuesta:
         return _fallo_documental(respuesta, "capture_policy")
@@ -3106,7 +3204,7 @@ def estado_remoto(registro, cfg):
     try:
         cliente, huella = _cliente_escritura(cfg)
     except ValueError as error:
-        return {"status": "configuracion", "causa": str(error)}
+        return _frenada(error)
     proyecto = cfg["project_id"]
     episodico = registro.get("operacion") == "remember"
     try:
@@ -3158,7 +3256,7 @@ def enviar(registro, cfg):
     try:
         cliente, _ = _cliente_escritura(cfg)
     except ValueError as error:
-        return {"status": "configuracion", "causa": str(error)}
+        return _frenada(error)
     episodico = registro.get("operacion") == "remember"
     try:
         if episodico:

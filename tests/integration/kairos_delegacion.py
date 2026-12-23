@@ -98,8 +98,9 @@ class Delegacion:
         self.exigir(fila is not None, f"la salud no trae la fila «{nombre}»", salud)
         return fila
 
-    def cliente(self):
-        return self.adaptador._cliente_escritura(self.cfg)[0]
+    def cliente(self, cfg=None):
+        """Llama a kairos-mem sin la comprobación previa del adaptador: aquí se prueba lo que contesta él."""
+        return self.adaptador._cliente_escritura(cfg or self.cfg, comprobar=False)[0]
 
     def estado(self):
         """`status --online` real; un fallo se informa con su causa."""
@@ -152,10 +153,12 @@ class Delegacion:
         orden = re.search(r"`kairos-mem (setup [^`]+)`", fila["remedio"] or "")
         self.exigir(orden, "el remedio no trae la orden de enlace", fila)
         self.exigir("kairos-mem login" in fila["remedio"], "falta el inicio de sesión posterior", fila)
-        previa = json.loads(self.cli(*shlex.split(orden[1])))
+        # Los valores los pone quien ejecuta la orden: el remedio nunca copia los del repositorio.
+        orden = shlex.split(orden[1].replace("<URL de Kairos>", self.url).replace("<proyecto>", self.proyecto))
+        previa = json.loads(self.cli(*orden))
         self.exigir(previa.get("status") == "preview" and not (self.raiz / ".kairos").exists(),
                     "la orden del remedio cambia algo antes de confirmarlo", previa)
-        self.cli(*shlex.split(orden[1]), "--yes")
+        self.cli(*orden, "--yes")
         self.exigir((self.raiz / ".kairos/project.json").is_file(), "la orden del remedio no creó el enlace")
 
     def salud_sin_sesion(self):
@@ -226,8 +229,7 @@ class Delegacion:
         self.creado.append(evento)   # si la protección fallase, hay que retirarlo
         otro = {**self.cfg, "project_id": f"{self.proyecto[:50]}-otro"}
         with self.credencial():
-            cliente = self.adaptador._cliente_escritura(otro)[0]
-            respuesta = cliente.call_tool("remember", {"event": evento}, write=True)
+            respuesta = self.cliente(otro).call_tool("remember", {"event": evento}, write=True)
             salud = self.adaptador.health(otro)
             self.salidas.append(json.dumps([respuesta, salud], ensure_ascii=False))
             self.exigir(respuesta.get("error") == "resource_mismatch", "no se detecta", respuesta)

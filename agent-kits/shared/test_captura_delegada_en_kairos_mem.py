@@ -165,7 +165,7 @@ def test_que_el_plugin_este_habilitado_no_basta_para_no_enviar_la_sesion(kairos,
     evento = json.loads(sobre["cuerpo"])["params"]["arguments"]["event"]
     recibo = {clave: evento[clave] for clave in ("event_id", "item_id", "version")}
     cliente.call_tool.return_value = {"result": {"structuredContent": {**recibo, "status": "accepted"}}}
-    monkeypatch.setattr(kairos, "_cliente_escritura", lambda cfg: (cliente, None))
+    monkeypatch.setattr(kairos, "_cliente_escritura", lambda cfg, **_: (cliente, None))
     resultado = kairos.enviar(sobre, cfg)
     cliente.call_tool.assert_called_once_with("remember", {"event": evento}, write=True)
     assert resultado["status"] == "pendiente"

@@ -29,7 +29,7 @@ def fase(modulo, tmp_path):
     fase.raiz, fase.url, fase.proyecto, fase.clave, fase.nonce = tmp_path, "http://127.0.0.1:1", "demo", "clave", "n1"
     fase.salidas, fase.creado, fase.cfg = [], [], {"project_id": "demo"}
     fase.arnes = SimpleNamespace(CheckFailed=CheckFailed, monotonic=lambda: 0.0, EVENT_STATUS_TIMEOUT=0)
-    fase.cliente = lambda: None
+    fase.cliente = lambda *a: None
     return fase
 
 
@@ -77,7 +77,8 @@ def test_lo_que_no_debe_enviarse_se_registra_para_limpiarlo(fase, comprobacion):
     def fallar(*args, **kwargs):
         raise CheckFailed("x", "la protección falló")
 
-    fase.adaptador = SimpleNamespace(_cliente_escritura=fallar, capturar=fallar)
+    fase.adaptador = SimpleNamespace(capturar=fallar)
+    fase.cliente = fallar
     fase.llamar = fallar
     with pytest.raises(CheckFailed):
         getattr(fase, comprobacion)()

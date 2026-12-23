@@ -45,8 +45,8 @@ RESPUESTAS = {
     "otro_proyecto": {"status": _status(resource=AJENA, project_id=MARCA)},
     "sin_sesion": {"status": _status(resource=AJENA, project_id=MARCA, logged_in=False)},
     "remota": {"status": _status(resource=f"https://{MARCA}.example")},
-    "sin_permisos": {"status": _status(permissions=[MARCA], features={
-        "server_extraction": False, "fact_predicates": 1, "temporal_projection": False})},
+    "sin_permisos": {"status": {**_status(permissions=[MARCA], features={
+        "server_extraction": False, "fact_predicates": 1, "temporal_projection": False}), "fuera_de_contrato": True}},
     "no_coincide": {"status": error_cli("resource_mismatch", 4, message=FRASE)},
     "uso": {"status": error_cli("usage", 64, message=FRASE)},
     "rechazo": {"status": error_cli("rejected", 7, http_status=418, server_code=MARCA, message=FRASE)},

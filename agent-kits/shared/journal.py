@@ -1331,7 +1331,10 @@ def _ultimo_dead_letter(dir_):
         return None
     if not isinstance(d, dict):
         return None
-    return {"clave": ultimo[: -len(".causa.json")], "causa": d.get("causa"),
+    causa = d.get("causa")
+    if isinstance(causa, str):   # el fichero está dentro del proyecto: es un dato en una línea, no una orden
+        causa = re.sub(r"[\x00-\x1f\x7f-\x9f\u200e\u200f\u2028-\u202e\u2066-\u2069]+", " ", causa).replace("`", "'")[:300]
+    return {"clave": ultimo[: -len(".causa.json")], "causa": causa,
            "intentos": d.get("intentos"), "en": d.get("en")}
 
 
@@ -1372,10 +1375,7 @@ def status(root):
                       (f" hasta {proxima}" if proxima else "") +
                       " — remedio: `journal.py replay --reintentar-ahora`")
     if st.get("dead-letter"):
-        u = st.get("ultimo_dead_letter") or {}
-        avisos.append(f"{st['dead-letter']} en dead-letter" +
-                      (f" (último: {u.get('causa')})" if u.get("causa") else "") +
-                      " — remedio: `journal.py replay --reintentar-dead-letter`")
+        avisos.append(f"{st['dead-letter']} en dead-letter — remedio: `journal.py replay --reintentar-dead-letter`")
     if st.get("huerfanas"):
         avisos.append(f"{st['huerfanas']} sesión(es) huérfana(s) — remedio: `journal.py recover`")
     pendientes, invalidos, en_cuarentena = _clasificar_pendientes(root)

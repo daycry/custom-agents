@@ -1566,10 +1566,10 @@ def _marcadores(plugin_root, project):
     out = list(previas)
     for m in abiertos:
         edad = m.get("horas_desde_inicio")
-        det = f"`{m.get('artefacto')}` abierto" + (f" desde hace {edad} h" if edad is not None else "")
+        det = f"«{_dato(m.get('artefacto'))}» abierto" + (f" desde hace {edad} h" if edad is not None else "")
         out.append(linea(AVISO, "marcador huérfano", det,
-                         f"ciérralo: `python3 agent-kits/shared/usage-meter.py close --artefacto "
-                         f"{m.get('artefacto')}` (una ventana abierta reparte mal el coste del artefacto)"))
+                         "ciérralo: `python3 agent-kits/shared/usage-meter.py close --artefacto <artefacto>` "
+                         "(una ventana abierta reparte mal el coste del artefacto)"))
     return out
 
 
@@ -1815,6 +1815,19 @@ def _sanear_detalle(texto):
 # --8<-- fin sanear_detalle (funcion)
 
 
+def _sanear_remedio(texto):
+    """Como `_sanear_detalle`, pero si no cabe corta antes de la orden que quedaría a medias."""
+    remedio = _sanear_detalle(texto)
+    if remedio != str(texto) and remedio.count("`") % 2:
+        remedio = remedio[:remedio.rindex("`")].rstrip() + "…"
+    return remedio
+
+
+def _dato(texto):
+    """Texto de un fichero del proyecto para enseñarlo como dato: en una línea y sin nada que parezca una orden."""
+    return _sanear_detalle(texto).replace("`", "'")
+
+
 def _config_error_parts(fichero, detalle):
     """Keep the file's tail and validation field under separate bounded budgets."""
     try:
@@ -1925,7 +1938,7 @@ def _verificacion_incompleta(cap_id, verificacion, cfg_adaptador, aviso_verify):
     return linea(AVISO, f"{cap_id} (backend)",
                  f"verificación incompleta: {sin_confirmar} entrada(s) sin confirmar"
                  + (f" · {extra}" if extra else ""),
-                 _sanear_detalle(verificacion.get("remedio") or "")
+                 _sanear_remedio(verificacion.get("remedio") or "")
                  or "sube los topes de lectura del backend (`max_respuesta_kb`/"
                     "`max_episodes`) en `taxonomy.json` y vuelve a pasar /doctor")
 
@@ -1939,7 +1952,7 @@ def _linea_verificacion_backend(cap_id, verificacion, aviso_verify):
         return linea(INFO, f"{cap_id} (backend)",
                      "verificación no disponible: "
                      + (_sanear_detalle(verificacion.get("razon") or "") or "sin motivo detallado"),
-                     _sanear_detalle(verificacion.get("remedio") or "")
+                     _sanear_remedio(verificacion.get("remedio") or "")
                      or "normal si el backend no está en modo verificable; revisa su `config` "
                         "en `taxonomy.json` si esperabas verificación")
     if verificacion.get("ok", True):
@@ -1947,7 +1960,7 @@ def _linea_verificacion_backend(cap_id, verificacion, aviso_verify):
             # gap #133/#147: el `aviso` de un `verify` SIN desfase (p. ej. el remedio de
             # migracion `--rebuild` del gap #126) se tiraba: ningun consumidor lo mostraba.
             return linea(AVISO, f"{cap_id} (backend)", f"sano, sin desfase, con aviso: {aviso_verify}",
-                         _sanear_detalle(verificacion.get("remedio") or "")
+                         _sanear_remedio(verificacion.get("remedio") or "")
                          or "sigue el remedio que nombra el aviso del backend")
         return linea(OK, f"{cap_id} (backend)", "sano, sin desfase")
     if verificacion.get("razon") == "nunca_sincronizado":
@@ -1960,15 +1973,15 @@ def _linea_verificacion_backend(cap_id, verificacion, aviso_verify):
     primero = desfases[0] if desfases else {}
     extra = f" · … y {len(desfases) - 1} más" if len(desfases) > 1 else ""
     return linea(AVISO, f"{cap_id} (backend)",
-                 f"export atrasado ({len(desfases)} desfase(s)): {primero.get('motivo', 'sin motivo detallado')}{extra}",
-                 primero.get("remedio", "reindexa el backend externo"))
+                 f"export atrasado ({len(desfases)} desfase(s)): {_sanear_detalle(primero.get('motivo') or 'sin motivo detallado')}{extra}",
+                 _sanear_remedio(primero.get("remedio") or "reindexa el backend externo"))
 
 
 def _verificacion_backend(cap_id, adaptador, cfg_adaptador):
     try:
         verificacion = adaptador.verify(cfg_adaptador) or {}
     except Exception as e:       # noqa: BLE001
-        return linea(AVISO, f"{cap_id} (backend)", f"`verify()` lanzó {type(e).__name__}: {e}",
+        return linea(AVISO, f"{cap_id} (backend)", f"`verify()` lanzó {type(e).__name__}: {_sanear_detalle(e)}",
                      "revisa la configuración de red del backend en `taxonomy.json`")
     # gap #133 (Important, fix3 de la Fase 3 del ciclo en curso): `verify()` tiene TRES
     # veredictos, no dos. Con la ventana de lectura cortada (`estado: incompleto`), «sin
@@ -2017,7 +2030,7 @@ def _lineas_capacidades_backend(cap_id, capacidades):
                                "revisa el adaptador de este backend"))
             continue
         detalle = _sanear_detalle(capacidad.get("detalle") or estado)
-        remedio = _sanear_detalle(capacidad.get("remedio") or "")
+        remedio = _sanear_remedio(capacidad.get("remedio") or "")
         if estados[estado] == AVISO and not remedio:
             remedio = "revisa el estado del stack externo"
         filas.append(linea(estados[estado], etiqueta, detalle, remedio))
@@ -2136,7 +2149,7 @@ def _linea_capacidad(project, cap, backends_mod, backends_dir, tope_ms=CAPACIDAD
         # Regla GENÉRICA: una capacidad retirada cuya config antigua sigue en el proyecto avisa (nunca ❌)
         # con su propio texto y el arreglo que declara su `health` (p. ej. el exportador que la sustituye).
         return linea(AVISO, cap["id"], _sanear_detalle(cap.get("doctor") or "capacidad retirada"),
-                     _sanear_detalle(salud.get("arreglo", "")))
+                     _sanear_remedio(salud.get("arreglo", "")))
     if not cap.get("enabled"):
         return linea(INFO, cap["id"], "desactivado", "opcional: sigue el `setup_step` del registro si quieres activarla")
     if backends_mod is not None:
@@ -2679,7 +2692,7 @@ def _bloque_journal_lineas(plugin_root, project):
         u = st.get("ultimo_dead_letter") or {}
         detalle = f"{st['dead-letter']} envelope(s) descartado(s) — pérdida posible"
         if u.get("causa"):
-            detalle += f"; último: {u['causa']}"
+            detalle += f"; último, según el fichero: «{_dato(u['causa'])}»"
         out.append(linea(AVISO, "sesiones en dead-letter", detalle,
                          "recupera del log: `journal.py recover`, o reintenta el envelope: "
                          "`journal.py replay --reintentar-dead-letter`"))
