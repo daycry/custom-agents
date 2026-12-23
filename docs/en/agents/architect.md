@@ -6,7 +6,7 @@
 Make the decision that the chain left implicit: **how** an initiative is built. Between the approved
 spec and the plan, `architect` opens **2-3 design options** compared with the same criteria
 (complexity, risk, relative cost S/M/L, reversibility), presents them to the user **in digestible
-chunks** and fixes the chosen one **only after the user validates it**. It does not estimate (`evaluator`), does not break down into
+chunks** and records the chosen one **only after the user validates it**. It does not estimate (`evaluator`), does not break down into
 tasks (`planner`), does not implement (`implementer`).
 
 > **Measured cost:** it starts/closes `usage-meter.py` on `design.md`; the `generacion:` (generation) frontmatter records the real tokens (dates = context · tokens = measurement · hours = tokens × calibrated ratio). `/roadmap-status --metrics` aggregates it as process cost.
@@ -32,8 +32,8 @@ catches it. It can be disabled in `.claude/dev.json` `guardrails`; without `pyth
    `design.md` in `borrador` (`opcion_elegida: pendiente`, chosen option pending) and returns a structured summary (one line
    per option + recommended one + question); the **orchestrator** presents it in chunks (AskUserQuestion in
    Cowork / numbered list in CLI), collects the choice and **re-invokes** with `elegida: O<n>` (chosen) (*pass 2*:
-   fixes the option, proposal to the service, links, design `aprobado`). In manual mode (`@architect`) it does hold the dialogue itself, one option per
-   message. It never fixes the chosen option on its own.
+   records the option, proposal to the service, links, design `aprobado`). In manual mode (`@architect`) it does hold the dialogue itself, one option per
+   message. It never chooses the final option on its own.
 4. Writes `design.md` (`docs-style.md` style), proposes evidence to the service and writes the `design:` links in spec/plan. Validating the design does not approve knowledge.
 5. Handoff to `planner`: "respect option O<n>".
 

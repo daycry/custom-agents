@@ -196,7 +196,7 @@ in gap E3, and what `planner` copies from here when planning.
    be left empty: it is an executable command, or "gate pending: brought by T-XX", or "no gate
    (user's decision, <date>)". This is what the mechanical reading below checks.
 2. **The columns are fixed.** Nine, in the order of the header, and every edge row starts with
-   `| E`. `scripts/lint_plugin.py` reads this file (`comprobar_matriz_contratos`, T-16) and warns about
+   `| E`. `scripts/lint_plugin.py` reads the Spanish original, `docs/agents/CONTRACTS.md` (`comprobar_matriz_contratos`, T-16) and warns about
    three things: a row with an **empty** "Gate" column, a Gate that **names a script that does not
    exist**, and a row whose number of columns is not nine. Changing the order or the number of columns
    breaks that reading, and that is why the reading itself warns about it.
@@ -205,7 +205,7 @@ in gap E3, and what `planner` copies from here when planning.
    (`…/ledger-lint.py:179`) or attached to a command (`python3 agent-kits/…`) counts the same.
 
 **The gate of this matrix is the linter itself.** Since T-16, `python3 scripts/lint_plugin.py` does
-the three checks of rule 2 on this file, and also checks that the paths and
+the three checks of rule 2 on that file, and also checks that the paths and
 `/commands` cited by `agents/`, `commands/` and `skills/` exist (rules (a) and (b) of the
 «Linter + tests» row of `CLAUDE.md`, which is the gate of rule 3 just above). They start as a **warning**
 and are promoted to an error after one clean release. The two commands below are still valid as a quick
