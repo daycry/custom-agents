@@ -159,7 +159,7 @@ RED: `test_cancelada_es_lo_que_el_linter_da_por_cancelado (fix1)` falló con _ca
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: —
-- **Archivos**: `agent-kits/shared/scope-check.py`, `skills/adversarial-review/scripts/review-lens-select.py`, `agent-kits/shared/`, `skills/adversarial-review/`, `skills/unit-tests/scripts/coverage-gate.py` (añadido en fix1: la revisión pide que calcule la misma base), `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `agent-kits/shared/scope-check.py`, `skills/adversarial-review/scripts/review-lens-select.py`, `agent-kits/shared/`, `skills/adversarial-review/`, `skills/unit-tests/scripts/coverage-gate.py` y `skills/unit-tests/scripts/test_coverage_gate.py` (añadidos en fix1: la revisión pide que calcule la misma base), `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_scope_check.py skills/adversarial-review` → verde.
 
