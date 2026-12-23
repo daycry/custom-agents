@@ -32,7 +32,7 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 - **Descripción**: Los hooks cargan módulos por ruta y crean una instancia nueva cada vez, lo que recompila el mismo fichero en cada carga. Se memoriza el código compilado por ruta y contenido dentro del proceso, sin compartir instancias ni escribir ficheros `.pyc`.
 - **Changelog**: El arranque de sesión gasta menos CPU, porque deja de compilar los mismos ficheros varias veces.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -48,6 +48,9 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 - [ ] Cada carga conserva su propio estado y no se crea ningún `__pycache__` en el proyecto.
 - [ ] La medida de CPU antes y después queda en el ledger, en Windows y con el mismo método.
 - [ ] Funciona igual en Claude Code, Codex y OpenCode, y sin el supervisor de Windows.
+
+
+RED: `tests/test_hooks_compile_each_module_once.py` falló con 16 failed, 4 errors: local-read.py se compila 17 veces o mas en startup y resume, y ledger-lint.py se repite en los hooks del ledger · 2026-12-23.
 
 ### T-02 — La configuración antigua de Confluence apunta a la pieza que existe
 
