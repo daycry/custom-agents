@@ -81,3 +81,10 @@ def test_el_panel_dice_sin_datos_en_las_horas_que_nadie_midio(tmp_path):
     _iniciativa(tmp_path, '2026-04-01-sin-medir', '0 / 40h', '0 / 10h', '0 / 2h', '0 / 300k')
     fila = DATOS.cartera(tmp_path)['iniciativas'][0]
     assert fila['horas'] == {'real': None, 'est': 12.0, 'humanas': {'real': None, 'est': 40.0}}
+
+
+def test_el_panel_y_el_informe_comparan_las_mismas_horas_si_falta_una_medida(tmp_path):
+    _iniciativa(tmp_path, '2026-04-01-a-medias', '— / 40h', '3 (medido) / 2h', '0 / 10h', '— / 300k')
+    horas = DATOS.cartera(tmp_path)['iniciativas'][0]['horas']
+    assert (horas['real'], horas['est']) == (3.0, 2.0)
+    assert _informe(tmp_path)[1]['a-medias'][0] == '3 / 2h'

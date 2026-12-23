@@ -91,6 +91,9 @@ RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_la_desviacion_solo_comp
 
 RED: `tests/test_panel_iniciativas_ui.py::test_ninguna_pagina_enfrenta_el_coste_de_generar_documentos_con_el_del_trabajo` falló con AssertionError: inicio todavía trae el bloque de coste real frente al estimado · 2026-12-23.
 
+
+RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_el_panel_y_el_informe_comparan_las_mismas_horas_si_falta_una_medida` falló con AssertionError: (3.0, 12.0) == (3.0, 2.0) · 2026-12-23.
+
 ### T-03 — El índice del roadmap muestra las horas y el coste que existen
 
 - **Descripción**: El generador del índice escribe siempre «No estimado» y «No medido» en las filas nuevas. Pasa a tomar los datos de la evaluación y del ledger, y deja un guion si no existen. Se corrige el texto dañado de una fila y los enlaces a una carpeta no publicada.
