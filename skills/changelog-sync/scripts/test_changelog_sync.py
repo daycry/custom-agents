@@ -1180,7 +1180,8 @@ def con_canceladas(tmp, *estados):
 
 
 @pytest.mark.parametrize("linea", ["- **Estado**: cancelado", "-  **Estado** : Cancelado ❌",
-                                   "- **Estado**: ❌ cancelado", "- **Estado**: cancelado (la cubre T-01)"])
+                                   "- **Estado**: ❌ cancelado", "- **Estado**: _cancelado_",
+                                   "- **Estado**: **CANCELADO**", "- **Estado**: `cancelado`"])
 def test_una_tarea_cancelada_no_sale_en_ninguno_de_los_dos_idiomas(tmp_path, linea):
     root = con_canceladas(tmp_path, "- **Estado**: completado", linea)
     r = run(root=root)
@@ -1189,6 +1190,19 @@ def test_una_tarea_cancelada_no_sale_en_ninguno_de_los_dos_idiomas(tmp_path, lin
         texto = open(os.path.join(root, fn), encoding="utf-8").read()
         assert "Novedad 1." in texto
         assert "T-02" not in texto and "Novedad 2." not in texto, fn
+
+
+ESTADOS_ESCRITOS = ["cancelado", "Cancelado ❌", "_cancelado_", "**cancelado**", "~~cancelado~~", "`cancelado`",
+                    "cancelado.", "~~cancelado~~ completado", "~~completado~~ cancelado", "cancelado (la cubre T-01)",
+                    "cancelada", "no cancelado", "completado", "_completado_", "en progreso", "en_revision", "borrador", "—", ""]
+
+
+@pytest.mark.skipif(not os.path.isfile(LEDGER_LINT), reason="paquete portable: sin el kit shared")
+@pytest.mark.parametrize("escrito", ESTADOS_ESCRITOS)
+def test_cancelada_es_lo_que_el_linter_da_por_cancelado(escrito):
+    texto = f"## Fase 1 — x\n\n### T-01 — Una\n\n- **Estado**: {escrito}\n- **Estado**: cancelado\n"
+    esperado = _mod(LEDGER_LINT, "ledger_lint_e").parse_ledger(texto)["tareas"][0]["estado"] == "cancelado"
+    assert cs.tareas(texto)[0]["cancelada"] is esperado
 
 
 def test_una_cancelada_no_decide_la_categoria_ni_cuenta_como_deuda(tmp_path):

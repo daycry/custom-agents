@@ -125,6 +125,9 @@ RED: `skills/changelog-sync/scripts/test_changelog_sync.py` falló con 6 failed,
 - `cancelado (motivo)` también se omite, aunque `ledger-lint.py` rechaza esa forma.
 - En este repo hay 34 tareas canceladas en ledgers cerrados. Las entradas ya publicadas del CHANGELOG no se reescriben.
 
+
+RED: `test_cancelada_es_lo_que_el_linter_da_por_cancelado (fix1)` falló con _cancelado_ no se omite y ~~cancelado~~ completado sí (5 rojas) · 2026-12-24.
+
 ### T-04 — La comprobación de alcance usa el master más reciente
 
 - **Descripción**: `scope-check.py` y `review-lens-select.py` toman como base el `master` local. Si está atrasado respecto al remoto ya descargado, señalan ficheros que no son del cambio.
@@ -154,6 +157,9 @@ RED: `tests/test_diff_base_uses_the_newest_main_branch.py` falló con 6 failed, 
 - Con la rama principal puesta, la base sigue siendo `HEAD`, como antes: solo cuentan los cambios sin comitear.
 - Sin red: las pruebas borran la carpeta que hace de remoto antes de ejecutar los scripts, y estos solo usan `rev-parse`, `for-each-ref` y `merge-base`.
 - La función está repetida en los dos scripts, porque la skill puede instalarse sin el kit. Está declarada en `copias.json` y `tests/test_copias_declaradas.py` exige que las dos copias sean iguales.
+
+
+RED: `test_no_work_branch_can_be_the_base_whoever_follows_it (fix1)` falló con la base es la propia rama de trabajo y el diff sale vacío; coverage-gate elige otra base (43 rojas) · 2026-12-24.
 
 ## Revisión de dos lentes — intento 1: T-01, T-02, T-03 y T-04 (T-01, T-02, T-03, T-04)
 
