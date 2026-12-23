@@ -155,6 +155,9 @@ RED: `agent-kits/shared/test_redact_local_no_deja_colas.py` falló con 28 failed
 - `client_secret=<valor>&code=4/0…` sigue dejando `code` a la vista en el envío, con token o sin él. El comprobador vendorizado corta el valor en `&` y da ese texto por bueno: no se toca aquí y queda por tratar con Kairos. La local sí lo tapa.
 - En 2 de 24.000 textos, una cola sin forma de secreto tras `&` o `=` que antes caía por la heurística de entropía ahora queda visible; en 1.347 ocurre lo contrario.
 
+
+RED: `agent-kits/shared/test_redact_local_no_deja_colas.py` falló con 28 failed, 48 passed (fix2) con el codigo de fix1: la propiedad (a) tiene 183 casos, la (d) 76 y la (e) 70; tambien los casos minimos de la revision 2 y el coste con muchos tokens de AWS en una racha · 2026-12-23.
+
 ### T-03 — La prueba de integración con el servidor caído admite hitos ya entregados
 
 - **Descripción**: El arnés de delegación comparaba la cola con cero entregas. Si el servidor ya había procesado un hito anterior, daba un rojo falso. Ahora exige que la cola quede como estaba y sin nada descartado.
