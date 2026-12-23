@@ -34,6 +34,7 @@ LOCALES = [
     "http://[::1]", "http://[::1]:8080/", "https://[::1]/a", "::1", "[::1]", "[::1]:8080",
     "localhost", "localhost:8080", "127.0.0.1:65535", "miapp.test", "miapp.test:443", "https://miapp.test",
     "https://a.b-c.miapp.test/x", "http://impresora.local/", "http://app.localhost:5173/", "http://api.internal/",
+    "http://a_b.test/", "http://mi_app.test", "web_1.internal:8080", "http://_x_.y_.local/a",
     "http://xn--mi-app-0wa.test/", "http://host.docker.internal:8080/", "host.docker.internal",
     "http://localhost/@ejemplo.com", "http://localhost/?correo=a@example.com", "http://localhost?x=@example.com",
     "http://localhost#@example.com", "http://localhost/a%20b?c[]=1", "http://localhost//example.com/",
@@ -62,7 +63,7 @@ AJENOS = [
     "http://169.254.169.254/latest/meta-data/", "169.254.169.254", "http://metadata.google.internal/",
     "http://METADATA.google.internal/", "http://instance-data.ec2.internal/",
     # nombres mal formados
-    "http://a..test/", "http://-a.test/", "http://a-.test/", "http://a.-b.test/", "http://a_b.test/", "http://a.test./",
+    "http://a..test/", "http://-a.test/", "http://a-.test/", "http://a.-b.test/", "http://mi_app.evil.com/", "http://_/", "http://a.test./",
     "http://localhost./", "http://%6cocalhost/", "http://localhost%2eevil.com/", "http://" + "a" * 64 + ".test/",
     "http://" + "a." * 126 + "test/", "http://ｌocalhost/", "http://localhost。evil.com/", "http://ı.test/",
     # puertos
@@ -101,13 +102,13 @@ def es_local(host):
         direccion = ipaddress.ip_address(host)
     except ValueError:
         return (host in ("localhost", "host.docker.internal")
-                or bool(re.fullmatch(r"([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+(test|local|localhost|internal)", host)))
+                or bool(re.fullmatch(r"([a-z0-9_]([a-z0-9_-]*[a-z0-9_])?\.)+(test|local|localhost|internal)", host)))
     return any(direccion in red for red in _REDES if red.version == direccion.version)
 
 
 def url_generada(azar):
     """URL verosímil o torcida: mezcla piezas locales, ajenas y separadores ambiguos."""
-    hosts = ("localhost", "127.0.0.1", "10.0.0.7", "192.168.1.1", "172.20.0.2", "[::1]", "::1", "app.test", "x.local",
+    hosts = ("localhost", "127.0.0.1", "10.0.0.7", "192.168.1.1", "172.20.0.2", "[::1]", "::1", "app.test", "mi_app.test", "x.local",
              "example.com", "8.8.8.8", "evil.test.com", "10.evil.com", "127.1", "0x7f.1", "2130706433", "169.254.169.254",
              "10.0.0.%d" % azar.randrange(400), "%d.%d.%d.%d" % tuple(azar.randrange(300) for _ in range(4)),
              "172.%d.0.1" % azar.randrange(10, 40), "[::ffff:10.0.0.1]")
@@ -177,11 +178,35 @@ def test_refusal_exits_3_and_prints_no_control_characters(copia):
     assert r.returncode == 0 and b"sigue" in r.stdout
 
 
+@con_bash
+@pytest.mark.parametrize("copia,afirma", [("nemesis", "is NOT a local/private target"), ("qa", "NO es un objetivo local/privado")])
+def test_refusal_by_character_explains_how_to_encode_it(copia, afirma, tmp_path):
+    """El host no se ha evaluado: el mensaje no dice que sea local ni que no lo sea."""
+    casos = [("http://localhost/api?ids=1,2,3", ",", "%2C"), ("http://localhost/odata?$filter=a", "$", "%24"),
+             ("http://localhost/{id}", "{", "%7B"), ("http://example.com/a,b", ",", "%2C"),
+             ("http://localhost/a b", " ", "%20"), ("http://localhost/ñ", None, None), ("http://example.com/", None, "ajeno")]
+    entrada = tmp_path / "objetivos"
+    entrada.write_bytes(b"".join(o.encode("utf-8") + b"\0" for o, _, _ in casos))
+    guion = '. "$1"; while IFS= read -r -d "" o; do (guardrail_assert "$o") 2>&1; printf "exit %s\\0" "$?"; done < "$2"'
+    r = subprocess.run([BASH, "-c", guion, "_", COPIAS[copia].as_posix(), entrada.as_posix()],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+    salidas = r.stdout.split("\0")[:-1]
+    assert len(salidas) == len(casos), r.stderr
+    for (objetivo, caracter, codigo), salida in zip(casos, salidas):
+        assert salida.endswith("exit 3"), objetivo
+        assert (afirma in salida) == (codigo == "ajeno"), salida
+        if caracter:
+            assert f"'{caracter}'" in salida and codigo in salida, salida
+        elif codigo is None:
+            assert "UTF-8" in salida, salida
+
+
 # ------------------------------------------------------- escáneres con dobles ----
 
 HERRAMIENTAS = ("httpx", "wafw00f", "testssl", "nuclei", "nikto", "sqlmap", "curl")
 DOBLE = r"""#!/usr/bin/env bash
 { printf '%s\0' "@@${0##*/}" "$@"; printf 'proxy=%s\0' "${http_proxy:-}${HTTPS_PROXY:-}${ALL_PROXY:-}"
+  printf 'no_proxy=%s\0' "${NO_PROXY:-}${no_proxy:-}"
   case "${0##*/}" in httpx*) printf 'stdin=%s\0' "$(cat)";; esac; } >> "$REGISTRO"
 case "${0##*/}" in curl*) printf 'HTTP/1.1 302 Found\r\nLocation: http://example.com/\r\n\r\n';; esac
 exit 0
@@ -230,6 +255,8 @@ def test_external_tools_receive_the_checked_target_as_one_argument_and_do_not_fo
                            ("sqlmap", "--ignore-proxy")):
         assert opcion in por_nombre[nombre], (nombre, opcion)
     assert all("proxy=" in args for args in por_nombre.values())      # ningún proxy heredado del entorno
+    # Sin variables, requests y urllib leen el proxy del sistema (registro de Windows, macOS).
+    assert all("no_proxy=**" in args for args in por_nombre.values())
 
 
 @con_bash
