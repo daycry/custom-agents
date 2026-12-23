@@ -26,7 +26,7 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 ## Fase 1 — arranque más ligero y tres errores
 
-**Estado**: en-revision · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — El arranque de sesión compila cada módulo una sola vez
 
@@ -129,7 +129,7 @@ RED: `skills/changelog-sync/scripts/test_changelog_sync.py` falló con 6 failed,
 
 - **Descripción**: `scope-check.py` y `review-lens-select.py` toman como base el `master` local. Si está atrasado respecto al remoto ya descargado, señalan ficheros que no son del cambio.
 - **Changelog**: La comprobación de alcance ya no señala ficheros ajenos cuando la copia local de la rama principal está atrasada.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: —
@@ -154,3 +154,25 @@ RED: `tests/test_diff_base_uses_the_newest_main_branch.py` falló con 6 failed, 
 - Con la rama principal puesta, la base sigue siendo `HEAD`, como antes: solo cuentan los cambios sin comitear.
 - Sin red: las pruebas borran la carpeta que hace de remoto antes de ejecutar los scripts, y estos solo usan `rev-parse`, `for-each-ref` y `merge-base`.
 - La función está repetida en los dos scripts, porque la skill puede instalarse sin el kit. Está declarada en `copias.json` y `tests/test_copias_declaradas.py` exige que las dos copias sean iguales.
+
+## Revisión de dos lentes — intento 1: T-01, T-02, T-03 y T-04 (T-01, T-02, T-03, T-04)
+
+**Veredicto del plugin**: gaps (T-04)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02","T-03","T-04"],"hallazgos":[{"correccion":"fix1: exigir que la rama remota seguida sea exactamente la principal; prueba con un seguimiento a otra rama terminada en main","estado":"pendiente","evidencia":"agent-kits/shared/scope-check.py:306; skills/adversarial-review/scripts/review-lens-select.py:320","gap":"La copia remota de la rama principal se acepta mirando solo el último segmento del nombre: una rama de trabajo llamada wip/main pasa por ser la principal, el diff queda vacío y se apagan a la vez la puerta de alcance y la lente de seguridad (CWE-693)","grado":"Important","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"fix1: el mismo cálculo, declarado como copia","estado":"pendiente","evidencia":"skills/unit-tests/scripts/coverage-gate.py:337-350","gap":"La puerta de cobertura conserva el cálculo antiguo de la base y no coincide con las otras dos","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"fix1: la nota y la ayuda dicen el límite y remiten a --base","estado":"pendiente","evidencia":"agent-kits/shared/scope-check.py:303-309","gap":"La nota de cambios no dice que solo se mira la copia remota seguida o la de origin; con un fork atrasado siguen saliendo ficheros ajenos","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"fix1: leer el estado con la misma normalización que el linter","estado":"pendiente","evidencia":"skills/changelog-sync/scripts/changelog-sync.py:89","gap":"Una tarea con el estado en cursiva se publica como novedad aunque el linter la da por cancelada","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"fix1: dar un rango medido y describir los proyectos de la medida","estado":"pendiente","evidencia":"CHANGELOG.md:19; CHANGELOG.es.md:19","gap":"La cifra del 44 % depende de un proyecto sintético que no se describe; con otro proyecto pequeño se mide un 33 %","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"fix1: pegar las salidas","estado":"pendiente","evidencia":"tasks.md:33,41-42","gap":"Falta en la evidencia la salida del linter, de la prueba de procesos y del exportador","grado":"Minor","id":"H6","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R1:T-01,T-02,T-03,T-04","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"limpia","T-03":"limpia","T-04":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"ruta hooks/session-context.py"},"D":{"marcada":false,"motivo":"sin patrones de rendimiento"},"rango":"2703777..ba9ff36"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | La copia remota de la rama principal se acepta mirando solo el último segmento del nombre: una rama de trabajo llamada wip/main pasa por ser la principal, el diff queda vacío y se apagan a la vez la puerta de alcance y la lente de seguridad (CWE-693) (C) | T-04 | pendiente: fix1: exigir que la rama remota seguida sea exactamente la principal; prueba con un seguimiento a otra rama terminada en main | agent-kits/shared/scope-check.py:306; skills/adversarial-review/scripts/review-lens-select.py:320 |
+| 2 | Minor | La puerta de cobertura conserva el cálculo antiguo de la base y no coincide con las otras dos (B) | T-04 | pendiente: fix1: el mismo cálculo, declarado como copia | skills/unit-tests/scripts/coverage-gate.py:337-350 |
+| 3 | Minor | La nota de cambios no dice que solo se mira la copia remota seguida o la de origin; con un fork atrasado siguen saliendo ficheros ajenos (B) | T-04 | pendiente: fix1: la nota y la ayuda dicen el límite y remiten a --base | agent-kits/shared/scope-check.py:303-309 |
+| 4 | Minor | Una tarea con el estado en cursiva se publica como novedad aunque el linter la da por cancelada (B) | T-03 | pendiente: fix1: leer el estado con la misma normalización que el linter | skills/changelog-sync/scripts/changelog-sync.py:89 |
+| 5 | Minor | La cifra del 44 % depende de un proyecto sintético que no se describe; con otro proyecto pequeño se mide un 33 % (A) | T-01 | pendiente: fix1: dar un rango medido y describir los proyectos de la medida | CHANGELOG.md:19; CHANGELOG.es.md:19 |
+| 6 | Minor | Falta en la evidencia la salida del linter, de la prueba de procesos y del exportador (A) | T-01 | pendiente: fix1: pegar las salidas | tasks.md:33,41-42 |
+
+Selección (`review-lens-select`, `2703777..ba9ff36`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 5 Minor. Por tarea: T-01 limpia, T-02 limpia, T-03 limpia, T-04 con hallazgos.
+<!-- fin del registro de revisión -->
