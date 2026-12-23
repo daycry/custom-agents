@@ -80,7 +80,7 @@ RED: `tests/test_panel_cuenta_solo_el_trabajo_pendiente.py::test_la_consola_colo
 
 - **Descripción**: El generador del índice escribe siempre «No estimado» y «No medido» en las filas nuevas. Pasa a tomar los datos de la evaluación y del ledger, y deja un guion si no existen. Se corrige el texto dañado de una fila y los enlaces a una carpeta no publicada.
 - **Changelog**: El índice del roadmap muestra las horas y el coste estimados cuando existen, en lugar de decir siempre que no los hay.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: —
@@ -93,3 +93,12 @@ RED: `tests/test_panel_cuenta_solo_el_trabajo_pendiente.py::test_la_consola_colo
 - [ ] Una iniciativa con evaluación muestra su cifra; una sin ella, un guion.
 - [ ] Sincronizar dos veces no cambia el fichero, y las filas escritas a mano se conservan.
 - [ ] El índice de este repositorio no contiene texto dañado ni enlaces a rutas no publicadas.
+
+RED: `agent-kits/shared/test_roadmap_sync.py::test_la_fila_nueva_muestra_las_cifras_de_la_evaluacion_y_repetir_no_la_cambia` falló con AssertionError: la fila nueva dice «No estimado | No medido» con una evaluación de 144 h y 7.646 € · 2026-12-23.
+
+
+RED: `tests/test_roadmap_index.py::test_los_enlaces_del_indice_llevan_a_ficheros_publicados` falló con AssertionError: 4 enlaces del índice a docs/knowledge, que no está publicada · 2026-12-23.
+
+
+RED: `tests/test_roadmap_index.py::test_el_indice_no_tiene_caracteres_perdidos_por_una_codificacion_equivocada` falló con AssertionError: línea 31, «session-visibility ? sesiones» y «correcci?n» · 2026-12-23.
+

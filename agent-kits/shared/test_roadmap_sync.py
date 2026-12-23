@@ -228,8 +228,43 @@ def test_indice_anade_la_fila_que_falta(tmp_path):
     iniciativa(roadmap, "2026-01-05-nueva", spec=artefacto("spec", "borrador"))
     assert run(roadmap)[0] == 0
     texto = (roadmap / "README.md").read_text(encoding="utf-8")
-    assert ("| 2026-01-05 | nueva — Spec demo · estado: solo spec | No estimado | No medido | "
+    assert ("| 2026-01-05 | nueva — Spec demo · estado: solo spec | — | — | "
             "[spec](2026-01-05-nueva/spec.md) |") in texto
+
+
+EVALUACION = ("---\nevaluacion: demo\nestado: completado\n---\n\n# Evaluación\n\n| | |\n|---|---|\n"
+              "| **Esfuerzo humano** | {horas} |\n| **Coste** | {coste} |\n")
+TOTAL = ("\n## Resumen de progreso\n\n| Fase | Completadas | Total | Progreso | Humanas (real / est.) |\n"
+         "|---|---|---|---|---|\n| **TOTAL** | **1** | **2** | **50%** | **0 / {est}h** |\n")
+
+
+@pytest.mark.parametrize(("horas", "coste", "celdas"), [
+    ("144 h (120 h base +20 %)", "≈ 7.646 € (antes ≈ 5.486 €)", "144 h (estimado) | ≈ 7.646 € (estimado)"),
+    ("50h humanas", "2,500 EUR", "50 h (estimado) | 2,500 € (estimado)"),
+    ("no estimado", "no estimado", "— | —"),
+])
+def test_la_fila_nueva_muestra_las_cifras_de_la_evaluacion_y_repetir_no_la_cambia(tmp_path, horas, coste, celdas):
+    a_mano = fila("2026-01-01-hecha", "hecha · estado: solo spec", "[spec](2026-01-01-hecha/spec.md)")
+    roadmap = proyecto(tmp_path, filas_indice=a_mano)
+    iniciativa(roadmap, "2026-01-01-hecha", spec=artefacto("spec", "borrador"),
+               evaluation=EVALUACION.format(horas="9 h", coste="450 €"))
+    iniciativa(roadmap, "2026-01-05-nueva", spec=artefacto("spec", "borrador"),
+               evaluation=EVALUACION.format(horas=horas, coste=coste))
+    assert run(roadmap)[0] == 0
+    texto = (roadmap / "README.md").read_text(encoding="utf-8")
+    assert f"| 2026-01-05 | nueva — Spec demo · estado: evaluada | {celdas} | " in texto
+    assert "| 2026-01-01 | hecha · estado: evaluada | No estimado | No medido | " in texto   # sus cifras no se tocan
+    antes = snapshot(tmp_path)
+    assert run(roadmap)[0] == 0 and snapshot(tmp_path) == antes
+
+
+@pytest.mark.parametrize(("total", "horas"), [(TOTAL.format(est="184,5"), "184,5 h (estimado)"), ("", "—")])
+def test_sin_evaluacion_las_horas_salen_del_ledger_o_son_un_guion(tmp_path, total, horas):
+    roadmap = proyecto(tmp_path)
+    iniciativa(roadmap, "2026-01-05-nueva", tasks=ledger("en-progreso", ("en-progreso",)) + total)
+    assert run(roadmap)[0] == 0
+    texto = (roadmap / "README.md").read_text(encoding="utf-8")
+    assert f" · estado: en curso | {horas} | — | [tasks](2026-01-05-nueva/tasks.md) |" in texto
 
 
 # ---------------------------------------------------------------- --check
@@ -808,7 +843,7 @@ def test_indice_con_columna_slug(tmp_path):
             "[eval](2026-01-02-otra/evaluation.md) | — |") in lineas
     assert "| 2026-01-03 | sin-enlace | solo spec | — | [spec](2026-01-03-sin-enlace/spec.md) | — | — |" in lineas
     nuevas = [l for l in lineas if "2026-01-04-nueva/" in l]
-    assert nuevas == ["| 2026-01-04 | nueva | solo spec | No estimado | [spec](2026-01-04-nueva/spec.md) | — | — |"], nuevas
+    assert nuevas == ["| 2026-01-04 | nueva | solo spec | — | [spec](2026-01-04-nueva/spec.md) | — | — |"], nuevas
     assert all(l.count("|") == 8 for l in lineas if l.startswith("| 2026-")), lineas
     assert not any(" · estado: " in l for l in lineas)
     assert "Texto que no se toca." in lineas
