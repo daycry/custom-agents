@@ -171,9 +171,12 @@ def test_both_kit_copies_decide_the_same_for_every_form(tmp_path):
 def test_refusal_exits_3_and_prints_no_control_characters(copia):
     guion = '. "$1"; guardrail_assert "$2"; echo sigue'
     orden = [BASH, "-c", guion, "_", COPIAS[copia].as_posix()]
-    r = subprocess.run(orden + ["http://example.com/\x1b[2J"], capture_output=True, timeout=60)
-    assert r.returncode == 3 and b"sigue" not in r.stdout
-    assert b"GUARDRAIL" in r.stderr and b"\x1b" not in r.stderr
+    for objetivo in ("http://example.com/\x1b[2J", "http://example.com/\u009b2J", "http://example.com/\u202etset."):
+        r = subprocess.run(orden + [objetivo], capture_output=True, timeout=60)
+        assert r.returncode == 3 and b"sigue" not in r.stdout
+        eco = r.stderr.split(b"\n")[0].split(b"'")[1]                   # el objetivo, tal como se imprime
+        assert b"GUARDRAIL" in r.stderr and eco.startswith(b"http://example.com/")
+        assert all(32 <= octeto < 127 for octeto in eco), eco
     r = subprocess.run(orden + ["http://localhost:8080/"], capture_output=True, timeout=60)
     assert r.returncode == 0 and b"sigue" in r.stdout
 
@@ -184,7 +187,9 @@ def test_refusal_by_character_explains_how_to_encode_it(copia, afirma, tmp_path)
     """El host no se ha evaluado: el mensaje no dice que sea local ni que no lo sea."""
     casos = [("http://localhost/api?ids=1,2,3", ",", "%2C"), ("http://localhost/odata?$filter=a", "$", "%24"),
              ("http://localhost/{id}", "{", "%7B"), ("http://example.com/a,b", ",", "%2C"),
-             ("http://localhost/a b", " ", "%20"), ("http://localhost/ñ", None, None), ("http://example.com/", None, "ajeno")]
+             ("http://localhost/a b", " ", "%20"), ("http://localhost/ñ", None, None), ("http://example.com/", None, "ajeno"),
+             ("http://localhost/a\tb", None, "%09"), ("http://localhost/a\x7f", None, "%7F")]
+    control = {"nemesis": "a control character", "qa": "un carácter de control"}[copia]
     entrada = tmp_path / "objetivos"
     entrada.write_bytes(b"".join(o.encode("utf-8") + b"\0" for o, _, _ in casos))
     guion = '. "$1"; while IFS= read -r -d "" o; do (guardrail_assert "$o") 2>&1; printf "exit %s\\0" "$?"; done < "$2"'
@@ -199,6 +204,8 @@ def test_refusal_by_character_explains_how_to_encode_it(copia, afirma, tmp_path)
             assert f"'{caracter}'" in salida and codigo in salida, salida
         elif codigo is None:
             assert "UTF-8" in salida, salida
+        elif codigo != "ajeno":
+            assert control in salida and codigo in salida and "'?'" not in salida, salida
 
 
 # ------------------------------------------------------- escáneres con dobles ----
@@ -299,15 +306,22 @@ def test_own_scanner_never_leaves_the_checked_host(tmp_path):
 def test_end_to_end_runner_gets_the_rebuilt_url(tmp_path):
     """Ejecuta la orden que `agents/qa.md` da al agente, con `npx` doblado."""
     texto = (ROOT / "agents/qa.md").read_text(encoding="utf-8")
-    orden = re.search(r'(?s)(BASE="\$\(bash -c .*?npx playwright test \))', texto).group(1)
+    orden = re.search(r'(?s)(BASE="\$\(bash -c .*?npx playwright test \) \|\| true)', texto).group(1)
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    (bindir / "npx").write_text('#!/usr/bin/env bash\nprintf "%s" "$QA_BASE_URL" > recibida\n', encoding="utf-8", newline="\n")
+    (bindir / "npx").write_text('#!/usr/bin/env bash\nprintf "%s" "$QA_BASE_URL" > recibida\nexit 1\n', encoding="utf-8", newline="\n")
     (bindir / "npx").chmod(0o755)
     env = dict(os.environ, PATH=str(bindir) + os.pathsep + _NATIVE_PATH, CACHE=tmp_path.as_posix(),
                QAKIT=COPIAS["qa"].parent.as_posix(), DIR="salida")
     recibida = tmp_path / "recibida"
-    for objetivo, esperada in (("localhost:3000", "http://localhost:3000/"), ("http://example.com/@localhost", None)):
+    kit = env["QAKIT"]
+    for objetivo, qakit, esperada in (("localhost:3000", kit, "http://localhost:3000/"),
+                                      ("http://example.com/@localhost", kit, None),
+                                      ("http://localhost:3000", kit + "/no-existe", None)):
         recibida.unlink(missing_ok=True)
-        subprocess.run([BASH, "-s"], input=orden.replace("<URL>", objetivo).encode("utf-8"), env=env, cwd=tmp_path, timeout=120)
+        r = subprocess.run([BASH, "-s"], input=orden.replace("<URL>", objetivo).encode("utf-8"),
+                           env=dict(env, QAKIT=qakit), cwd=tmp_path, capture_output=True, timeout=120)
         assert (recibida.read_text(encoding="utf-8") if recibida.exists() else None) == esperada
+        # Un fallo de los tests no corta la orden; no poder comprobar la URL, sí, y lo dice.
+        assert r.returncode == (0 if esperada else 3), objetivo
+        assert esperada or b"no se ejecuta" in r.stderr, r.stderr
