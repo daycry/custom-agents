@@ -36,7 +36,7 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
-- **Archivos**: `hooks/`, `agent-kits/shared/`, `interop/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/observability.md`, `docs/en/observability.md` (añadidos al implementar: explican cómo cargan los hooks sus servicios)
+- **Archivos**: `hooks/`, `agent-kits/shared/`, `interop/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/observability.md`, `docs/en/observability.md` (añadidos al implementar: explican cómo cargan los hooks sus servicios), `docs/roadmap/README.md` (fila de la iniciativa, del commit que creó este ledger)
 - **Verificación**:
   - `python -m pytest -q tests/test_hook_processes.py` → verde.
   - `python scripts/lint_plugin.py` → sin errores.
