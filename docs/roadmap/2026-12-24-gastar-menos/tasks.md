@@ -27,7 +27,7 @@ test-plan: n/a (sin UI nueva)   # scripts e instrucciones; sin interfaz
 
 ## Fase 1 — scripts del bucle de revisión y del ledger
 
-**Estado**: en-revision · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — El tope de tres intentos se cuenta por tarea y desde su último veredicto limpio
 
@@ -82,7 +82,7 @@ RED: `agent-kits/shared/test_ledger_write_ciclo.py::test_un_ok_ajeno_no_perdona_
 
 - **Descripción**: Al crecer un ledger, el aviso y las instrucciones recomiendan archivar sin la opción que de verdad reduce el fichero. Un ledger de vía rápida recién creado recibe un aviso de tabla ausente que su plantilla no pide. El rechazo por evidencia no segura no dice qué hallazgo ni qué campo. La tabla de revisión escribe estados que la orden de registro no admite.
 - **Changelog**: Los avisos del registro de tareas dicen qué hallazgo y qué campo corregir, recomiendan el archivado que de verdad reduce el fichero y dejan de pedir una tabla a la vía rápida.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01
@@ -183,4 +183,23 @@ RED: `tests/test_hook_network_egress.py` falló con 2 failed: [('agent-kits/shar
 
 Selección (`review-lens-select`, `1578dfa..1a8b9d1`): C no marcada · D marcada.
 Lentes: A con hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Resultado: 0 Critical, 3 Important, 5 Minor. Por tarea: T-01 con hallazgos, T-02 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: T-01 y T-02 (T-01, T-02)
+
+**Veredicto del plugin**: gaps (T-02)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02"],"hallazgos":[{"correccion":"una fase cerrada cuyas tareas tienen cero rondas y cero ciclos siempre se puede archivar, y el cero se conserva ahora y con cierres futuros","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py:413-419; agent-kits/shared/ledger-lint.py:1173-1183,1204-1205; 286.308 bytes quedan en 284.338 en vez de 115.750","gap":"Un hallazgo que cruza de una fase a otra impide archivar fases enteras ya cerradas y limpias; un ledger grande se queda por encima del tope de lectura y el aviso repite una orden que no reduce nada","grado":"Important","id":"H1","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"un OK solo gasta ciclo de una tarea si lo ilegible la cita; si al límite se llega solo por lo ilegible, se pide OK","estado":"pendiente","evidencia":"agent-kits/shared/ledger-lint.py:1191-1203","gap":"Una sola sección ilegible hace que tareas ajenas gasten ciclos y lleguen al límite sin haber agotado ninguno","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"probar también ese corte: solo se acepta si el SHA-256 casa","estado":"pendiente","evidencia":"agent-kits/shared/ledger-lint.py:1128-1133; T-23 de plugin-audit-2 pasa de 1 a 16 rondas","gap":"Cuatro secciones archivadas y sin alterar salen ilegibles porque no se prueba el corte con el salto de línea final","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R2:T-01,T-02","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"con-hallazgos"},"seleccion":{"C":{"marcada":false,"motivo":"scripts locales sin entrada externa ni red"},"D":{"marcada":true,"motivo":"el ledger entero se lee en cada apertura de revisión"},"rango":"398ded8..7ec72e7"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Un hallazgo que cruza de una fase a otra impide archivar fases enteras ya cerradas y limpias; un ledger grande se queda por encima del tope de lectura y el aviso repite una orden que no reduce nada (A, B) | T-02 | pendiente: una fase cerrada cuyas tareas tienen cero rondas y cero ciclos siempre se puede archivar, y el cero se conserva ahora y con cierres futuros | agent-kits/shared/ledger-archive.py:413-419; agent-kits/shared/ledger-lint.py:1173-1183,1204-1205; 286.308 bytes quedan en 284.338 en vez de 115.750 |
+| 2 | Minor | Una sola sección ilegible hace que tareas ajenas gasten ciclos y lleguen al límite sin haber agotado ninguno (B) | T-01 | pendiente: un OK solo gasta ciclo de una tarea si lo ilegible la cita; si al límite se llega solo por lo ilegible, se pide OK | agent-kits/shared/ledger-lint.py:1191-1203 |
+| 3 | Minor | Cuatro secciones archivadas y sin alterar salen ilegibles porque no se prueba el corte con el salto de línea final (B) | T-01 | pendiente: probar también ese corte: solo se acepta si el SHA-256 casa | agent-kits/shared/ledger-lint.py:1128-1133; T-23 de plugin-audit-2 pasa de 1 a 16 rondas |
+
+Selección (`review-lens-select`, `398ded8..7ec72e7`): C no marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Resultado: 0 Critical, 1 Important, 2 Minor. Por tarea: T-01 limpia, T-02 con hallazgos.
 <!-- fin del registro de revisión -->
