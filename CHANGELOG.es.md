@@ -22,7 +22,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ### Fixed
 
-- La guía de migración a la 5.0.0 explica cómo iniciar sesión con Kairos 0.7.0 y kairos-mem 1.4.3 y cómo crear un token para CI. Kairos ya no crea claves `mp_`; las que tienes siguen valiendo.
+- La guía de migración a la 5.0.0 explica cómo iniciar sesión con Kairos 0.7.0 y kairos-mem 1.4.3 o posterior, y cómo crear un token para CI. Kairos ya no crea claves `mp_`; las que tienes siguen valiendo.
 - `/doctor` avisa 14 días antes de que caduque el token de un fichero de clave de Kairos, como ya hacía con la sesión de kairos-mem.
 - Cuando a tu credencial de Kairos le falta un permiso, `/doctor` dice qué revisar también con Kairos 0.7.0, y lo pendiente sigue en la cola como un problema de configuración. Lo mismo ocurre si el proyecto tiene la captura desactivada.
 - La guía de migración dice qué permiso necesita cada token de CI: `write_key_file` pide uno de lectura y escritura, también si solo capturas.
