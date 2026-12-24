@@ -105,6 +105,9 @@ GREEN: `python -m pytest -q agent-kits/shared -k "ledger_lint or ledger_write or
 
 RED: `agent-kits/shared/test_ledger_write_avisos.py y skills/jira-sync/scripts/test_jira_flow.py` falló con 3 failed (arreglo del intento 1): [] == ['pendiente'] con dos hallazgos iguales en una sección, y el mensaje de Jira manda escribir una palabra que record no admite · 2026-12-24.
 
+
+RED: `tests/test_hook_network_egress.py` falló con 2 failed: [('agent-kits/shared/ledger-lint.py', '$SHAREDKIT/ledger-archive.py')] == [] en test_toda_cita_de_script_desde_un_hook_resuelve_a_un_fichero_real y en test_activity_hook_closure_includes_real_local_modules; y 2 failed en test_ledger_write_avisos.py -k la_orden_del, porque la orden lleva la variable · 2026-12-24.
+
 ## Fase 2 — reglas del bucle e instrucciones más cortas
 
 **Estado**: borrador · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
