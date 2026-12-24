@@ -4,7 +4,7 @@ descripcion: >
   La auditoría posterior a la 5.0.0 mide que el gasto está en el bucle de corrección (29 de los 48 hallazgos Critical o Important
   de la segunda ronda en adelante los introdujo un arreglo) y en contexto que se relee. Se cuentan bien los intentos, se
   cambian las reglas del bucle y se acortan instrucciones, sin quitar puertas, pruebas ni lentes.
-estado: en-progreso     # borrador | en-progreso | completado | cancelado
+estado: completado     # borrador | en-progreso | completado | cancelado
 creado: 2026-12-24
 actualizado: 2026-12-24
 flujo: rapido             # vía rápida de /dev-cycle: sin spec/evaluación/plan; conserva verificación + revisión de dos lentes
@@ -17,7 +17,7 @@ test-plan: n/a (sin UI nueva)   # scripts e instrucciones; sin interfaz
 
 | | |
 |---|---|
-| **Estado** | en-progreso |
+| **Estado** | completado |
 | **Fecha** | 2026-12-24 |
 | **Plan** | n/a — **vía rápida** (sin spec, evaluación ni plan; ledger ligero, verificación y revisión de dos lentes) |
 
@@ -215,7 +215,7 @@ GREEN fix2: `python -m pytest -q agent-kits/shared/test_scope_check_codigo_proba
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-03
-- **Archivos**: `agents/implementer.md`, `agents/qa.md`, `agent-kits/implementer/`, `agent-kits/shared/ledger-write.md`, `agent-kits/shared/task-brief.py`, `agent-kits/shared/`, `CLAUDE.md`, `docs/`, `skills/`, `commands/`, `interop/`, `tests/`, `agent-kits/dev-cycle/references/phase3-subagents.md`, `CHANGELOG.md`, `CHANGELOG.es.md` (nota: el orquestador registra lo que devuelve el informe), `README.md`, `README.es.md`, `agent-kits/planner/templates/` (nota: también decían quién escribe el ledger)
+- **Archivos**: `agents/implementer.md`, `agents/qa.md`, `agent-kits/implementer/`, `agent-kits/shared/ledger-write.md`, `agent-kits/shared/task-brief.py`, `agent-kits/shared/`, `CLAUDE.md`, `docs/`, `skills/`, `commands/`, `interop/`, `tests/`, `agent-kits/dev-cycle/references/phase3-subagents.md`, `CHANGELOG.md`, `CHANGELOG.es.md` (nota: el orquestador registra lo que devuelve el informe), `README.md`, `README.es.md`, `agent-kits/planner/templates/` (nota: también decían quién escribe el ledger), `output/pdf/**` (manuales regenerados al cerrar, porque cambian dos de sus textos)
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_context_footprint.py agent-kits/shared/test_source_snapshot.py` → verde.
   - `python scripts/lint_plugin.py` → sin errores.
