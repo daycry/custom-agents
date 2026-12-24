@@ -1,4 +1,4 @@
-"""Validador del contrato congelado de Kairos (`main` 6d8590b) para fixtures y arnés.
+"""Validador del contrato congelado de Kairos (v0.7.0, commit 6227b5a) para fixtures y arnés.
 
 Sin dependencias ni red. Rechaza lo que se sale del contrato: así la deriva de
 Kairos se ve en un test o en la fase `contratos` del arnés, no en producción.
@@ -6,16 +6,20 @@ Kairos se ve en un test o en la fase `contratos` del arnés, no en producción.
 
 import re
 
-COMMIT = "6d8590b"
+COMMIT = "6227b5a"
 EVENT_TYPES = ("note", "summary", "learning", "correction", "session_start", "session_end", "delete")
-ACCIONES = frozenset({"account.password", "account.sessions", "projects.create", "users.list", "users.manage"})
 # 422 y 5xx son abiertos: cualquier código textual es válido.
 CODIGOS = {401: {"unauthorized"}, 403: {"forbidden"}, 404: {"not_found"}, 409: {"conflict"},
            429: {"rate_limited", "quota_exceeded", "too_many_streams"}}
-CAMPOS_ADITIVOS = frozenset({"key.project_ids", "key.scopes", "capabilities.features"})
+# `key.kind` y `capabilities.actions` son enumeraciones abiertas: un valor nuevo es válido.
+CAMPOS_ADITIVOS = frozenset({"key.project_ids", "key.scopes", "key.kind", "key.client_name", "capabilities.projects",
+                             "capabilities.features", "capabilities.project_quota"})
 _IDENTITY = {"actor", "csrf_token", "key", "capabilities"}
-_KEY = {"id", "name", "prefix", "expires_at", "project_ids", "scopes"}
-_CAPABILITIES = {"actions", "delegate", "delegate_keys", "features"}
+_ACTOR = {"id", "username", "scopes", "project_ids"}
+_KEY = {"id", "name", "prefix", "expires_at", "project_ids", "scopes", "kind", "client_name"}
+_CAPABILITIES = {"actions", "delegate", "delegate_keys", "projects", "features", "project_quota"}
+_PROYECTO = {"permissions", "share", "owner", "owner_offer", "can_accept_owner_offer"}
+_FEATURES = {"observation_state", "version", "server_extraction", "fact_predicates", "projects", "tool_profiles"}
 
 
 class ContratoInvalido(ValueError):
@@ -56,28 +60,39 @@ def _lista_de_textos(valor, campo):
 def validar_identidad(cuerpo):
     _solo(cuerpo, _IDENTITY, "Identity")
     actor = cuerpo.get("actor")
-    _exigir(_texto(actor) or (isinstance(actor, dict) and bool(actor)), "Identity sin actor (texto u objeto)")
-    _exigir(_texto(cuerpo.get("csrf_token")), "Identity sin csrf_token")
+    _solo(actor, _ACTOR, "Actor")
+    _exigir(_texto(actor.get("id")), "Actor sin id")
+    for campo in ("scopes", "project_ids"):
+        _lista_de_textos(actor.get(campo), f"actor.{campo}")
+    # Vacío para una clave o un token: solo una sesión del portal lo usa.
+    _exigir(isinstance(cuerpo.get("csrf_token"), str), "Identity sin csrf_token")
     if _presente(cuerpo, "key"):
         clave = cuerpo["key"]
         _solo(clave, _KEY, "KeyIdentity")
         for campo in ("id", "name", "prefix"):
             _exigir(_texto(clave.get(campo)), f"KeyIdentity sin {campo}")
-        _exigir(not _presente(clave, "expires_at") or _texto(clave["expires_at"]), "expires_at no es un texto")
+        for campo in ("expires_at", "kind", "client_name"):
+            _exigir(not _presente(clave, campo) or _texto(clave[campo]), f"{campo} no es un texto")
         for campo in ("project_ids", "scopes"):
             if _presente(clave, campo):
                 _lista_de_textos(clave[campo], f"key.{campo}")
     if _presente(cuerpo, "capabilities"):
         capacidades = cuerpo["capabilities"]
         _solo(capacidades, _CAPABILITIES, "Capabilities")
-        acciones = capacidades.get("actions")
-        _exigir(isinstance(acciones, list), "Capabilities sin actions")
-        fuera = sorted(set(map(str, acciones)) - ACCIONES)
-        _exigir(not fuera, f"actions fuera del conjunto cerrado: {', '.join(fuera)}")
+        _lista_de_textos(capacidades.get("actions"), "capabilities.actions")
         for campo in ("delegate", "delegate_keys"):
-            _exigir(isinstance(capacidades.get(campo), bool), f"{campo} no es booleano")
+            _exigir(isinstance(capacidades.get(campo), dict), f"{campo} no es un mapa por proyecto")
+            for permisos in capacidades[campo].values():
+                _lista_de_textos(permisos, campo)
+        if _presente(capacidades, "projects"):
+            _exigir(isinstance(capacidades["projects"], dict), "capabilities.projects no es un mapa")
+            for proyecto in capacidades["projects"].values():
+                _solo(proyecto, _PROYECTO, "ProjectCapabilities")
+                _lista_de_textos(proyecto.get("permissions"), "projects.permissions")
         if _presente(capacidades, "features"):
-            _lista_de_textos(capacidades["features"], "capabilities.features")
+            _solo(capacidades["features"], _FEATURES, "Features")
+        if _presente(capacidades, "project_quota"):
+            _solo(capacidades["project_quota"], {"used", "limit"}, "ProjectQuota")
 
 
 def _cabecera(cabeceras, nombre):
@@ -94,12 +109,15 @@ def validar_error(status, cuerpo, cabeceras):
             _exigir(isinstance(cuerpo.get("error_code"), int) and 1000 <= cuerpo["error_code"] < 2000,
                     "error_code de Cloudflare fuera de 1xxx")
         return
-    _exigir(isinstance(cuerpo, dict) and set(cuerpo) == {"error"}, "el cuerpo no es {\"error\": {...}}")
-    error = cuerpo["error"]
+    _solo(cuerpo, {"error", "request_id"}, "el cuerpo del error")
+    _exigir(isinstance(cuerpo.get("request_id", ""), str), "request_id no es un texto")
+    error = cuerpo.get("error")
     _exigir(isinstance(error, dict) and _texto(error.get("code")) and _texto(error.get("message")),
             "error sin code o message")
     if status in CODIGOS:
         _exigir(error["code"] in CODIGOS[status], f"código {error['code']} no admitido en {status}")
+    if status == 401:
+        _exigir(str(_cabecera(cabeceras, "www-authenticate") or "").startswith("Bearer"), "un 401 sin WWW-Authenticate: Bearer")
     if "retry_after" in error:
         _exigir(isinstance(error["retry_after"], (int, float)) and not isinstance(error["retry_after"], bool)
                 and error["retry_after"] >= 0, "retry_after no es un número")
