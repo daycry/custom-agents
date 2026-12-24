@@ -3,7 +3,7 @@ import { execFile, spawn } from 'node:child_process';
 import { accessSync, closeSync, constants, existsSync, lstatSync, openSync, readSync, realpathSync, statSync } from 'node:fs';
 import { lstat, open, readdir, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { delimiter, dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -99,22 +99,28 @@ const sameLocation = (a, b) => typeof a?.directory === 'string' && typeof b?.dir
 
 // The `node` that runs the hooks, by its path: only absolute PATH entries, and none inside the project. A project that
 // holds the user's home (the home itself, `/`) sets no limit: the user's own programs live there. The answer is kept
-// while PATH and the project stay the same and the file is still there, so a hook costs one `stat` more. This is the
-// host's process: its environment is never changed.
-const insideOf = (path, root) => path === root || path.startsWith(root.endsWith(sep) ? root : root + sep);
+// while PATH and the project stay the same and the file is still there, so a hook costs one `stat` more. Folders are
+// compared by identity, which needs no `realpath` (see above). The host's own environment is never changed.
+function insideOf(path, root) {
+  const id = dir => { try { return statSync(dir, { bigint: true }); } catch { return undefined; } };
+  const target = id(root), name = caseless(resolve(root));
+  for (let dir = resolve(path); ; dir = dirname(dir)) {
+    const info = target?.ino ? id(dir) : undefined;
+    if (caseless(dir) === name || (info && info.ino === target.ino && info.dev === target.dev)) return true;
+    if (dirname(dir) === dir) return false;
+  }
+}
 let nodeKey, nodePath;
 function nodeOutside(project) {
   const windows = process.platform === 'win32', path = process.env.PATH ?? '', key = `${path}\0${project}`;
   if (key === nodeKey && existsSync(nodePath)) return nodePath;
-  const forms = dir => [caseless(resolve(dir)), canonical(dir).value];
-  const owner = process.env.HOME || process.env.USERPROFILE, homes = owner ? forms(owner) : [];
-  const roots = forms(project).filter(root => !homes.some(dir => insideOf(dir, root)));
+  const owner = process.env.HOME || process.env.USERPROFILE, bounded = !owner || !insideOf(owner, project);
   for (const entry of path.split(delimiter)) {
     const dir = entry.trim().replace(/^"|"$/g, '');
     if (!(windows ? /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(dir) : isAbsolute(dir))) continue;
     const file = join(dir, windows ? 'node.exe' : 'node');
     try { accessSync(file, constants.X_OK); if (!statSync(file).isFile()) continue; } catch { continue; }
-    if (forms(dir).some(form => roots.some(root => insideOf(form, root)))) continue;
+    if (bounded && insideOf(dir, project)) continue;
     nodeKey = key; nodePath = file;
     return file;
   }

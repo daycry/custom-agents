@@ -387,12 +387,20 @@ def test_the_opencode_adapter_starts_the_node_of_the_path(proyecto, variante):
     assert (proyecto / ".claude/session-prompts-demo.log").exists(), "el hook de verdad no corrió"
 
 
-def test_the_opencode_adapter_skips_a_path_folder_inside_the_project(proyecto):
+@pytest.mark.parametrize("hogar", ["fuera", "dentro"])
+def test_the_opencode_adapter_skips_a_path_folder_inside_the_project(proyecto, hogar):
+    """Salvo que el proyecto contenga la carpeta personal: ahí viven los programas del usuario."""
     env = _entorno("path-normal")
     env["CUSTOM_AGENTS_PYTHON"] = sys.executable
-    env["PATH"] = str(proyecto) + os.pathsep + env["PATH"]
+    dentro = proyecto / "herramientas"
+    dentro.mkdir()
+    _senuelo(dentro, "node")
+    env["PATH"] = str(dentro) + os.pathsep + env["PATH"]
+    if hogar == "dentro":
+        env["HOME"] = env["USERPROFILE"] = str(proyecto)
     _adaptador(proyecto, env)
     assert _marcados(proyecto) == []
+    assert _marcados(dentro) == (["node"] if hogar == "dentro" else [])
 
 
 @pytest.mark.parametrize("variante", VARIANTES)
