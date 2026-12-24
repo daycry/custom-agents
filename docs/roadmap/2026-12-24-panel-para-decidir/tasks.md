@@ -158,6 +158,17 @@ Garantía del paréntesis: da cifra solo si sus cantidades suman el total (con s
 
 RED: `tests/test_panel_portada_dice_que_necesita_tu_atencion.py` falló con 24 failed: KeyError 'atencion' en la cartera, 0 filas donde se esperaban 5 y la consola no sabe abrir el documento pendiente · 2026-12-24.
 
+**Garantías de la corrección de la revisión 1 (2026-12-24)**, escritas antes de tocar el código. El hallazgo 10 está rebatido.
+
+- **Lo que no se sabe se dice** (1, 3, 6 y 8): «Nada pendiente de ti» exige haber leído la situación de todas las iniciativas del escaneo y la última lectura. Con cualquier fuente caída, recortada, no reconocida u omitida, o sale su fila o no sale esa frase. Lo decide siempre `panel_attention.py`.
+- **Una iniciativa no tapa a las demás** (2): lo que falle al leer o presentar una cuenta como esa iniciativa sin leer, y el resto sale igual en la cartera, la copia exportada y la consola.
+- **La situación no depende de la lista** (3): el tope de 64 decide qué se lista, con las abiertas primero, y no lo que se sabe. Una carpeta que no es una iniciativa no cuenta.
+- **Ocultar, recortar y medir, en ese orden** (5 y 12): un solo punto publica la cartera y ningún texto se corta antes de pasar por él.
+- **Lo pintado no engaña** (7 y 9): un sondeo fallido cambia la frase y conserva filas y foco; una fila solo abre lo suyo si la persona sigue en el sitio al que llevaba.
+
+
+RED: `tests/test_panel_portada_no_calla_lo_que_no_sabe.py` falló con revisión 1: 60 failed, 81 passed: con horas desmesuradas no hay cartera (InvalidOperation), con 70 cerradas la portada no llega a decir que no hay nada, un recálculo fallido lo sigue diciendo y la consola borra las filas · 2026-12-24.
+
 ### T-04 — El panel exportado lleva solo lo que se comparte
 
 - **Descripción**: El exportado tiene siete entradas de menú. «Agentes en vivo» no puede tener datos en una copia estática, «Diagnóstico» sin informe solo da instrucciones, el índice de planes repite Iniciativas y el catálogo repite la consola. La biblioteca de gráficos se carga también donde no hay gráficos.
@@ -182,6 +193,11 @@ RED: `tests/test_panel_portada_dice_que_necesita_tu_atencion.py` falló con 24 f
 
 RED: `tests/test_panel_exporta_solo_lo_compartible.py` falló con 9 failed, 1 passed: el menú lleva siete entradas, un proyecto vacío exporta siete páginas, la iniciativa sin plan da KeyError en la copia y 404 en el servido, SystemExit 2 porque no hay opción para el catálogo y las páginas retiradas siguen en la carpeta · 2026-12-24.
 
+**Garantías de la corrección de la revisión 1 (2026-12-24)**, escritas antes de tocar el código:
+
+- **Toda iniciativa abierta con tareas tiene su página** (4), esté o no entre las 64 de la lista, y cada sitio que lista planes dice cuántas cerradas quedan fuera.
+- **Lo que el panel generó y sigue en la carpeta sigue en su manifiesto** (11): se vuelve a intentar borrar en cada exportación y el aviso dice por qué no se pudo.
+
 **Verificación ejecutada (2026-12-24)**:
 
 - `python -m pytest -q tests -k "panel"`, dentro de una pasada con `-n 4` que añade consola, dashboard, interop, documentación, red de los hooks y cifras publicadas → `5 failed, 3553 passed, 9 skipped in 1283.98s`. Cuatro fallos pedían declarar `panel_attention.py` en la prueba de codificación de consola; el quinto era un tiempo agotado de `test_project_pieces.py` con la máquina cargada. Declarado el módulo y repetidas esas pruebas → `88 passed in 62.79s`.
@@ -191,6 +207,9 @@ RED: `tests/test_panel_exporta_solo_lo_compartible.py` falló con 9 failed, 1 pa
 - Copia de este repositorio: 3 entradas de menú, 66 páginas, ningún enlace roto, y se abren 63 de las 64 iniciativas mostradas; antes, las 28 con plan. Ocupa 2,1 MB, porque hay 35 páginas más.
 
 **Notas**: lo que generó el panel es lo que lista `export-manifest.json` con su SHA-256; un fichero de esa lista que haya cambiado se conserva, sin enlazar, con un aviso. El catálogo (`--with-catalog`) y el diagnóstico (`--diagnostics-report`) se enlazan desde Inicio, así que el menú no pasa de cuatro. `tiene_plan` del progreso servido pasa a llamarse `tiene_pagina`, que es lo que dice. Una exportación sin `--project` ni `--with-catalog` lleva solo Inicio y avisa.
+
+
+RED: `tests/test_panel_portada_no_calla_lo_que_no_sabe.py` falló con revisión 1: la abierta que no cabe entre las 64 no tiene página, plan.html no dice cuántas quedan fuera y la página que no se pudo borrar sale del manifiesto · 2026-12-24.
 
 ## Revisión de dos lentes — intento 1: T-01 y T-02 (T-01, T-02)
 
