@@ -57,6 +57,20 @@ GREEN: `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py a
 
 **Comprobado aparte**: las mismas aperturas con el writer anterior y el nuevo dan ledgers idénticos byte a byte (11 cabeceras), y `ledger-lint.py` da la misma salida antes y después en los 101 ledgers del repositorio y de las pruebas.
 
+**Garantía del arreglo del intento 1** (declarada antes del código):
+
+1. Lo que cuenta es lo que se lee. El writer compone la cabecera, la lee con el mismo lector que luego la cuenta y solo la escribe si nombra exactamente las tareas pedidas y lleva un OK de ciclo si y solo si se pasó `--new-cycle-ok`.
+2. El ledger manda. Lo archivado se cuenta por sus punteros. El histórico solo aporta el cuerpo de un puntero cuyo SHA-256 casa. Sin cuerpo legible, la revisión es una ronda para las tareas de su cabecera y nunca perdona. La numeración sale de las secciones vivas y de los punteros, sin mirar el histórico.
+3. Una ronda solo se perdona si se demuestra anterior al cierre: intento menor y, entre dos secciones vivas, escrita antes; si alguna está archivada, con una tarea común en las dos cabeceras, que es lo que ordena el writer. El orden de archivado no se usa.
+4. Archivar no cambia `{rondas, ciclos}` de ninguna tarea, ni ahora ni cuando llegue el cierre siguiente. Lo calcula el mismo lector, sección a sección al elegir y con los ficheros resultantes antes de escribir. La sección que lo cambiaría se queda y el informe dice por qué.
+5. Un OK perdona solo a las tareas que estaban en el tope al pedirlo. Se deduce recorriendo los cierres por número de intento.
+6. La cabecera es la del writer anterior siempre que este admitiría la apertura: el ciclo 2 en el intento 4 y el 3 en el 7.
+
+Con solo el writer y el archivador, la cuenta es exacta y nunca pide un OK de más. Con el histórico perdido o alterado puede pedir uno de más, nunca uno de menos.
+
+
+RED: `agent-kits/shared/test_ledger_write_ciclo.py` falló con 23 failed, 23 passed (arreglo del intento 1): 'ok' != 'summary_claims_cycle_ok' con el resumen que empieza por la raya, 'ok' == 'review_sequence' al reabrir en el intento 1 con el histórico perdido, 'ok' == 'new_cycle_ok_required' tras archivar un hallazgo cruzado y 'review_cycle_limit' == 'new_cycle_ok_required' en la tarea que acompaña · 2026-12-24.
+
 ### T-02 — Los avisos del ledger dicen qué hacer y no piden lo que no aplica
 
 - **Descripción**: Al crecer un ledger, el aviso y las instrucciones recomiendan archivar sin la opción que de verdad reduce el fichero. Un ledger de vía rápida recién creado recibe un aviso de tabla ausente que su plantilla no pide. El rechazo por evidencia no segura no dice qué hallazgo ni qué campo. La tabla de revisión escribe estados que la orden de registro no admite.
@@ -82,6 +96,11 @@ RED: `agent-kits/shared/test_ledger_write_avisos.py` falló con 13 failed, 3 pas
 GREEN: `python -m pytest -q agent-kits/shared -k "ledger_lint or ledger_write or ledger_archive"` → `402 passed`. Suites afectadas (ledger, brief, Jira, roadmap, retro, progreso, panel, interop, documentación y casos exportados) → `2632 passed, 16 skipped`.
 
 **Notas**: el recibo lista los Minor pendientes y toda deuda aceptada de lo que se archiva, con su último estado registrado. Un Minor corregido sin que ninguna revisión posterior lo anote sigue saliendo como pendiente. Una fase con un Minor `pendiente` en su última revisión se sigue sin archivar: esa puerta no cambia. En los 101 ledgers del repositorio y de las pruebas la salida de `ledger-lint.py` solo cambia en la orden del aviso de tamaño (26) y en el aviso de tabla ausente de los ledgers rápidos (7).
+
+**Garantía del arreglo del intento 1** (declarada antes del código): un hallazgo sale del recibo solo si una revisión posterior trae otro con el mismo texto y tarea. Dentro de una misma sección, cada fila cuenta por separado. Las órdenes que mandan escribir un estado usan las palabras que admite `record`.
+
+
+RED: `agent-kits/shared/test_ledger_write_avisos.py y skills/jira-sync/scripts/test_jira_flow.py` falló con 3 failed (arreglo del intento 1): [] == ['pendiente'] con dos hallazgos iguales en una sección, y el mensaje de Jira manda escribir una palabra que record no admite · 2026-12-24.
 
 ## Fase 2 — reglas del bucle e instrucciones más cortas
 

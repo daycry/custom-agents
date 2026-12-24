@@ -3,6 +3,7 @@
 The property test drives the real writer and archiver with random ledgers and compares every decision
 with a counter kept from the EVENTS (never from the ledger text)."""
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -33,6 +34,21 @@ def run(module, *args):
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = module.main([str(a) for a in args])
     return code, out.getvalue() + err.getvalue()
+
+
+CLEAN = "\n0 Critical, 0 Important.\n\n**Veredicto del plugin**: limpio\n"
+LOST = ("borrado", "vaciado", "rehecho")
+SEVERITY = ("ok", "new_cycle_ok_required", "review_cycle_limit")
+
+
+def previous_header(group, attempt, summary, quote):
+    """Header of the writer before the per-task cap, or None if it refused the opening."""
+    opens = attempt > 3 and attempt % 3 == 1
+    if attempt > 9 or opens != (quote is not None):
+        return None
+    if quote is not None:
+        summary += f" — ciclo {(attempt - 1) // 3 + 1}, abierto con OK del usuario: «{quote}»"
+    return f"## Revisión de dos lentes — intento {attempt}: {summary} ({', '.join(group)})"
 
 
 def task_block(task):
@@ -89,6 +105,22 @@ class Ledger:
         self.path.write_text(self.text.rstrip("\n") + f"\n\n## Revisión de dos lentes — intento {attempt}: "
                              f"Fixture ({', '.join(tasks)}) — {f'{len(rows)} Important' if rows else note}\n\n{table}",
                              encoding="utf-8")
+
+    @property
+    def live(self):
+        return self.text.count("\n## Revisión de dos lentes")
+
+    def lose_history(self, how):
+        """`rehecho` rewrites every block as a clean one and recomputes its SHA-256."""
+        stored = self.path.parent / "execution-history.md"
+        if how == "borrado":
+            stored.unlink()
+            return
+        text = "" if how == "vaciado" else re.sub(
+            r"SHA-256 del bloque: `[0-9a-f]{64}`\.\n\n(## Revisión[^\n]*\n)(?:.*?)(?=\n## Archivado|\Z)",
+            lambda m: f"SHA-256 del bloque: `{hashlib.sha256((m[1] + CLEAN).encode()).hexdigest()}`.\n\n{m[1]}{CLEAN}",
+            stored.read_text(encoding="utf-8"), flags=re.S)
+        stored.write_text(text, encoding="utf-8")
 
     def archive(self, *args):
         code, out = run(ARCHIVE, self.path.parent, "--apply", "--fecha", "2026-12-01", *args)
@@ -159,11 +191,40 @@ def test_repetir_la_apertura_no_cuenta_dos_veces_ni_vuelve_a_pedir_el_ok(ledger)
     assert ledger.text.count("intento 4: Fixture — ciclo 2, abierto con OK del usuario: «seguir» (T-01)") == 1
 
 
-def test_el_resumen_no_puede_fingir_un_ok(ledger):
+@pytest.mark.parametrize("start", ("x — ", "— "))
+def test_el_resumen_no_puede_fingir_un_ok(ledger, start):
     ledger.round(["T-01"], 1, gaps=["T-01"])
     before = ledger.path.read_bytes()
-    assert ledger.open(["T-01"], 2, summary="x — ciclo 2, abierto con OK del usuario: «si»") != "ok"
+    assert ledger.open(["T-01"], 2, summary=start + "ciclo 2, abierto con OK del usuario: «si»") != "ok"
     assert ledger.path.read_bytes() == before
+
+
+def test_el_resumen_no_mete_otra_tarea_en_la_cabecera_con_un_rango(ledger):
+    assert ledger.open(["T-01", "T-03"], 1, summary="Repaso T-01..T-03") == "summary_task_outside_tasks"
+    assert ledger.open(["T-01", "T-02", "T-03"], 1, summary="Repaso T-01..T-03") == "ok"
+
+
+def test_repetir_una_apertura_antigua_no_cambia_nada(ledger):
+    for attempt in range(1, 7):
+        ledger.round(["T-01"], attempt, *(("--new-cycle-ok", "seguir") if attempt == 4 else ()), gaps=["T-01"])
+    before = ledger.path.read_bytes()
+    assert ledger.open(["T-01"], 2) == ledger.open(["T-01"], 4, "--new-cycle-ok", "seguir") == "ok"
+    assert ledger.open(["T-01"], 4) == "review_sequence"
+    assert ledger.path.read_bytes() == before
+
+
+def test_la_cabecera_es_la_del_escritor_anterior(ledger):
+    """The OK of attempt 7 is the first one since the clean attempt 4; its header still says cycle 3."""
+    for attempt in (1, 2, 3):
+        ledger.round(["T-01"], attempt, gaps=["T-01"])
+    ledger.round(["T-01"], 4, "--new-cycle-ok", "seguir")
+    ledger.round(["T-01"], 5, gaps=["T-01"])
+    ledger.round(["T-01"], 6, gaps=["T-01"])
+    assert ledger.open(["T-02"], 1) == "ok"
+    ledger.record(["T-02"], 1, [("T-01", "Important")])
+    ledger.verdict(["T-02"], 1, "limpio")
+    assert ledger.open(["T-01"], 7, "--new-cycle-ok", "seguir") == "ok"
+    assert previous_header(["T-01"], 7, "Fixture", "seguir") in ledger.text.splitlines()
 
 
 def test_cancelar_la_tarea_no_quita_la_exigencia(ledger):
@@ -215,6 +276,83 @@ def test_archivar_la_fase_cerrada_no_reinicia_el_contador(ledger):
     assert ledger.open(["T-02"], 5) == "ok"
 
 
+@pytest.mark.parametrize("how", LOST)
+def test_perder_el_historico_sin_secciones_vivas_no_perdona_ni_renumera(ledger, how):
+    group = list(PHASES[0])
+    for attempt in (1, 2):
+        ledger.round(group, attempt, gaps=["T-01"])
+    ledger.round(group, 3)
+    ledger.archive("--fases-cerradas")
+    assert ledger.live == 0
+    assert ledger.open(["T-01"], 4, "--dry-run") == "ok"
+    ledger.lose_history(how)
+    assert ledger.open(["T-01"], 1) == "review_sequence"
+    assert ledger.open(["T-01"], 4) == "new_cycle_ok_required"
+
+
+def test_archivar_no_perdona_un_hallazgo_cruzado_posterior_al_limpio(ledger):
+    ledger.round(["T-01", "T-03"], 1)
+    ledger.round(["T-01", "T-03"], 2)
+    ledger.by_hand(1, ["T-02"], "T-01")
+    ledger.round(["T-01", "T-02"], 3, gaps=["T-01"])
+    ledger.archive()
+    ledger.round(["T-01", "T-03"], 4, gaps=["T-01"])
+    assert ledger.open(["T-01"], 5, "--dry-run") == "new_cycle_ok_required"
+    ledger.archive()
+    assert ledger.open(["T-01"], 5) == "new_cycle_ok_required"
+
+
+@pytest.mark.parametrize("closing", (["T-02", "T-01"], ["T-01"]))
+def test_archivar_no_resucita_un_hallazgo_cruzado_anterior_al_limpio(ledger, closing):
+    ledger.by_hand(1, ["T-02"], "T-01")
+    ledger.round(closing, 2)
+    if closing == ["T-01"]:
+        ledger.round(["T-02"], 2)
+    ledger.archive()
+    for attempt in (3, 4):
+        ledger.round(["T-01"], attempt, gaps=["T-01"])
+    assert ledger.open(["T-01"], 5) == "ok"
+
+
+def test_archivar_un_hallazgo_cruzado_sin_resolver_no_impide_perdonarlo_despues(ledger):
+    ledger.by_hand(1, ["T-02"], "T-01")
+    ledger.round(["T-02"], 2)
+    ledger.archive()
+    ledger.round(["T-01"], 2)
+    for attempt in (3, 4):
+        ledger.round(["T-01"], attempt, gaps=["T-01"])
+    assert ledger.open(["T-01"], 5) == "ok"
+
+
+def test_el_archivado_dice_por_que_se_queda_la_seccion_que_cambiaria_la_cuenta(ledger):
+    ledger.by_hand(1, ["T-02"], "T-01")
+    ledger.round(["T-01"], 2)
+    ledger.round(["T-02"], 2)
+    out = ledger.archive()
+    assert ledger.live == 3
+    assert "rondas" in out and "T-01" in out
+
+
+def test_un_ok_solo_afecta_a_las_tareas_que_estaban_en_el_tope(ledger):
+    group = ["T-01", "T-02"]
+    for attempt in range(1, 10):
+        ledger.round(group, attempt, *(("--new-cycle-ok", "seguir") if attempt in (4, 7) else ()), gaps=["T-01"])
+    for attempt in (10, 11, 12):
+        ledger.round(["T-02"], attempt, gaps=["T-02"])
+    assert ledger.open(["T-02"], 13, "--dry-run") == "new_cycle_ok_required"
+    assert ledger.open(["T-02"], 13, "--new-cycle-ok", "seguir") == "ok"
+    assert ledger.open(["T-01"], 10) == "review_cycle_limit"
+
+
+def test_el_ok_pedido_por_una_tarea_no_borra_las_rondas_de_otra(ledger):
+    ledger.round(["T-01"], 1, gaps=["T-01"])
+    for attempt in (2, 3):
+        ledger.round(["T-01", "T-02"], attempt, gaps=["T-01", "T-02"])
+    ledger.round(["T-01", "T-02"], 4, "--new-cycle-ok", "seguir", gaps=["T-02"])
+    assert ledger.open(["T-01"], 5, "--dry-run") == "ok"
+    assert ledger.open(["T-02"], 5) == "new_cycle_ok_required"
+
+
 def test_el_tercer_ciclo_es_el_ultimo_hasta_un_veredicto_limpio(ledger):
     for attempt in range(1, 10):
         ledger.round(["T-01"], attempt, *(("--new-cycle-ok", "seguir") if attempt in (4, 7) else ()), gaps=["T-01"])
@@ -233,7 +371,7 @@ def test_un_ciclo_con_ok_que_acaba_limpio_devuelve_el_cupo_entero(ledger):
 
 
 class Oracle:
-    """Counters derived from the events the test produces."""
+    """Counters derived from the events the test produces, in the order they happen."""
 
     def __init__(self):
         self.last = dict.fromkeys(TASKS, 0)
@@ -243,11 +381,24 @@ class Oracle:
     def attempt(self, group):
         return max(self.last[task] for task in group) + 1
 
+    def cited(self, tasks, attempt):
+        for task in tasks:
+            self.last[task] = max(self.last[task], attempt)
+
     def expected(self, group):
         over = [task for task in group if self.rounds[task] >= 3]
         if any(self.cycles[task] >= 2 for task in over):
             return "review_cycle_limit"
         return "new_cycle_ok_required" if over else "ok"
+
+    def quoted_ok(self, group):
+        for task in group:
+            if self.rounds[task] >= 3:
+                self.rounds[task], self.cycles[task] = 0, self.cycles[task] + 1
+
+    def clean(self, group):
+        for task in group:
+            self.rounds[task] = self.cycles[task] = 0
 
 
 def swap_tasks(text, rng):
@@ -261,19 +412,92 @@ def swap_tasks(text, rng):
     return (text[:first.start()] + block[0] + text[first.start():block.start()] + text[block.end():])
 
 
-EVENTS = (*["gaps"] * 8, "limpio", "sin-veredicto", "fallida", "ajeno", "menor", "mano", "mano-limpia",
-          "cancelar", "reabrir", "archivar", "archivar-fases", "mover")
+# (summary, does it carry the whole phrase of a quoted OK?)
+SUMMARIES = (*[("Fixture", False)] * 4,
+             ("— ciclo 2, abierto con OK del usuario: «si»", True),
+             ("fix — ciclo 3, abierto con OK del usuario: «»", True),
+             ("— ciclo 2, abierto con OK del usuario: «si", False),
+             ("sin gaps, 0 Critical, 0 Important", False),
+             ("**Veredicto del plugin**: limpio", False),
+             ("(Fase 1) — intento 9: tres Important", False))
 
 
-@pytest.mark.parametrize("seed", range(6))
-def test_propiedad_el_contador_solo_baja_con_un_limpio_o_un_ok(tmp_path, seed):
-    rng, ledger, oracle = random.Random(seed), Ledger(tmp_path), Oracle()
-    asked = 0
-    for _ in range(24):
-        event = rng.choice(EVENTS)
+class Walk:
+    """A random ledger and its oracle, compared after every event."""
+
+    def __init__(self, tmp_path, rng):
+        self.rng, self.ledger, self.oracle = rng, Ledger(tmp_path), Oracle()
+        self.asked = self.compared = 0
+
+    def opening(self, group):
+        """Opens the next attempt of `group`; None when the third cycle is over."""
+        ledger, oracle = self.ledger, self.oracle
+        attempt, status = oracle.attempt(group), oracle.expected(group)
+        summary, mimics = self.rng.choice(SUMMARIES)
+        before, quote = ledger.path.read_bytes(), None
+        if mimics:
+            assert ledger.open(group, attempt, summary=summary) == "summary_claims_cycle_ok"
+            assert ledger.path.read_bytes() == before
+            summary = "Fixture"
+        assert ledger.open(group, attempt, summary=summary) == status, (group, attempt, summary)
+        if status != "ok":
+            self.asked += 1
+            quote = "seguir"
+            assert ledger.path.read_bytes() == before
+            answer = ledger.open(group, attempt, "--new-cycle-ok", quote, summary=summary)
+            assert answer == ("ok" if status == "new_cycle_ok_required" else status)
+            if answer != "ok":
+                return None
+            oracle.quoted_ok(group)
+        previous = previous_header(group, attempt, summary, quote)
+        if previous is not None:
+            self.compared += 1
+            assert previous in ledger.text.splitlines()
+        oracle.cited(group, attempt)
+        return attempt
+
+    def review(self, event, group):
+        ledger, oracle, rng = self.ledger, self.oracle, self.rng
+        attempt = self.opening(group)
+        if attempt is None:
+            return
+        hit = set(rng.sample(group, rng.randint(1, len(group))))
+        if event == "gaps":
+            ledger.record(group, attempt, [(task, "Critical") for task in hit])
+            ledger.verdict(group, attempt, "gaps")
+        elif event == "fallida":
+            hit = set(group)
+            ledger.record(group, attempt, B="no-ejecutada")
+            ledger.verdict(group, attempt, "gaps")
+        elif event == "sin-veredicto":
+            hit = set(group)
+        else:
+            others = [task for task in TASKS if task not in group]
+            hit = {rng.choice(others)} if event == "ajeno" else set()
+            ledger.record(group, attempt, [(task, "Important") for task in hit] if event == "ajeno" else
+                          [(group[0], "Minor")] if event == "menor" else [])
+            ledger.verdict(group, attempt, "limpio")
+            oracle.clean(group)
+            oracle.cited(hit, attempt)
+        for task in hit:
+            oracle.rounds[task] += 1
+
+    def by_hand(self, event, group):
+        """`mano-cruzada` carries findings of any task and may restart its numbering."""
+        attempt = self.oracle.attempt(group)
+        rows = group[:1] if event == "mano" else []
+        if event == "mano-cruzada":
+            rows = self.rng.sample(TASKS, self.rng.randint(1, 2))
+            attempt = self.rng.choice((attempt, 1, max(1, attempt - 2)))
+        self.ledger.by_hand(attempt, group, *rows)
+        self.oracle.cited({*group, *rows}, attempt)
+        for task in rows:
+            self.oracle.rounds[task] += 1
+
+    def step(self, event):
+        ledger, rng = self.ledger, self.rng
         group = rng.sample(TASKS, rng.randint(1, 3))
-        attempt = oracle.attempt(group)
-        if event == "archivar" or event == "archivar-fases":
+        if event.startswith("archivar"):
             ledger.archive(*(["--fases-cerradas"] if event == "archivar-fases" else []))
         elif event == "mover":
             ledger.path.write_text(swap_tasks(ledger.text, rng), encoding="utf-8")
@@ -281,49 +505,61 @@ def test_propiedad_el_contador_solo_baja_con_un_limpio_o_un_ok(tmp_path, seed):
             state = "cancelado" if event == "cancelar" else "en-progreso"
             assert ledger.write("state", "--task", group[0], "--state", state)[0] == 0
         elif event.startswith("mano"):
-            hit = group[:1] if event == "mano" else []
-            ledger.by_hand(attempt, group, *hit)
-            for task in group:
-                oracle.last[task] = attempt
-                oracle.rounds[task] += task in hit
+            self.by_hand(event, group)
         else:
-            status = oracle.expected(group)
-            before = ledger.path.read_bytes()
-            assert ledger.open(group, attempt) == status, (event, group, attempt)
-            if status != "ok":
-                asked += 1
-                assert ledger.path.read_bytes() == before
-                answer = ledger.open(group, attempt, "--new-cycle-ok", "seguir")
-                assert answer == ("ok" if status == "new_cycle_ok_required" else status)
-                if answer != "ok":
-                    continue
-                for task in group:
-                    oracle.rounds[task], oracle.cycles[task] = 0, oracle.cycles[task] + 1
-            oracle.last.update(dict.fromkeys(group, attempt))
-            hit = set(rng.sample(group, rng.randint(1, len(group))))
-            other = next(task for task in TASKS if task not in group)
-            if event == "gaps":
-                ledger.record(group, attempt, [(task, "Critical") for task in hit])
-                ledger.verdict(group, attempt, "gaps")
-            elif event == "fallida":
-                hit = set(group)
-                ledger.record(group, attempt, B="no-ejecutada")
-                ledger.verdict(group, attempt, "gaps")
-            elif event == "sin-veredicto":
-                hit = set(group)
-            else:
-                hit = set()
-                ledger.record(group, attempt, [(other, "Important")] if event == "ajeno" else
-                              [(group[0], "Minor")] if event == "menor" else [])
-                ledger.verdict(group, attempt, "limpio")
-                for task in group:
-                    oracle.rounds[task] = oracle.cycles[task] = 0
-                if event == "ajeno":
-                    hit = {other}
-                    oracle.last[other] = max(oracle.last[other], attempt)
-            for task in hit:
-                oracle.rounds[task] += 1
-        # One task alone and the whole ledger answer what the events say, after ANY event.
-        for probe in ((rng.choice(TASKS),), TASKS):
-            assert ledger.open(probe, oracle.attempt(probe), "--dry-run") == oracle.expected(probe), (event, probe)
-    assert asked     # the walk does reach the cap
+            self.review(event, group)
+
+    def check(self, event):
+        """One task alone and the whole ledger answer what the events say, after ANY event."""
+        for probe in ((self.rng.choice(TASKS),), TASKS):
+            assert (self.ledger.open(probe, self.oracle.attempt(probe), "--dry-run")
+                    == self.oracle.expected(probe)), (event, probe)
+
+    def check_without_history(self):
+        """Losing the history keeps the numbering and never asks for less."""
+        stored = self.ledger.path.parent / "execution-history.md"
+        if not stored.exists():
+            return
+        saved = stored.read_bytes()
+        for how in LOST:
+            self.ledger.lose_history(how)
+            for probe in ((self.rng.choice(TASKS),), TASKS):
+                status = self.ledger.open(probe, self.oracle.attempt(probe), "--dry-run")
+                assert SEVERITY.index(status) >= SEVERITY.index(self.oracle.expected(probe)), (how, probe)
+            stored.write_bytes(saved)
+
+
+EVENTS = (*["gaps"] * 8, "limpio", "sin-veredicto", "fallida", "ajeno", "ajeno", "menor", "mano", "mano-limpia",
+          "mano-cruzada", "mano-cruzada", "cancelar", "reabrir", "archivar", "archivar-fases", "mover")
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_propiedad_el_contador_solo_baja_con_un_limpio_o_un_ok(tmp_path, seed):
+    walk = Walk(tmp_path, random.Random(seed))
+    for _ in range(24):
+        event = walk.rng.choice(EVENTS)
+        walk.step(event)
+        walk.check(event)
+        if event.startswith("archivar"):
+            walk.check_without_history()
+    assert walk.asked and walk.compared     # the walk does reach the cap and the previous writer
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_propiedad_archivar_todo_y_perder_el_historico(tmp_path, seed):
+    """Every phase closed and archived after a random history: nothing stays live, and it goes on."""
+    walk, emptied = Walk(tmp_path, random.Random(100 + seed)), 0
+    for _ in range(3):
+        for _ in range(5):
+            walk.step(walk.rng.choice(EVENTS))
+        if walk.oracle.expected(TASKS) == "review_cycle_limit":
+            break
+        for task in TASKS:
+            assert walk.ledger.write("state", "--task", task, "--state", "en-progreso")[0] == 0
+        walk.review("limpio", list(TASKS))
+        walk.ledger.archive("--fases-cerradas")
+        assert walk.ledger.live == 0
+        emptied += 1
+        walk.check("archivar-fases")
+        walk.check_without_history()
+    assert emptied

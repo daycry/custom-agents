@@ -74,6 +74,16 @@ def test_el_recibo_del_archivado_lista_los_menores_que_quedan(ledger):
     assert "nombre confuso" in printed and "sin límite" in printed and "mensaje sin clave" not in printed
 
 
+@pytest.mark.parametrize("states", (("pendiente", "corregido"), ("corregido", "pendiente"), ("deuda", "rebatido")))
+def test_un_hallazgo_solo_lo_cierra_otro_de_una_revision_posterior(ledger, states):
+    """Two findings with the same text and task in one review: the closed one does not hide the other."""
+    same = [finding(gap="repetido", estado=state) for state in states]
+    closed_phase(ledger, [finding(grado="Important"), *same], [])
+    receipt = json.loads(run(ARCHIVE, ledger.path.parent, "--fases-cerradas", "--json")[1])
+    left = [m["estado"] for m in receipt["hallazgos_sin_cerrar"]]
+    assert left == [state for state in states if state in ("pendiente", "deuda")]
+
+
 def test_el_recibo_lista_los_menores_de_una_tabla_antigua(ledger):
     group = list(PHASES[0])
     ledger.by_hand(1, group, "T-01")
