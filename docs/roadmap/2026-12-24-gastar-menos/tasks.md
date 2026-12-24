@@ -27,13 +27,14 @@ test-plan: n/a (sin UI nueva)   # scripts e instrucciones; sin interfaz
 
 ## Fase 1 — scripts del bucle de revisión y del ledger
 
-**Estado**: en-revision · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
+**Estado**: completado · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — El tope de tres intentos se cuenta por tarea y desde su último veredicto limpio
 
 - **Descripción**: `ledger-write.py review` usa el intento máximo del grupo: la primera revisión de una tarea nueva junto a otra ya limpia exige abrir un ciclo con el OK del usuario. El tope pasa a contar las rondas con hallazgos de cada tarea desde su último veredicto limpio. La numeración visible de los intentos no cambia, porque la usa la identidad de los hitos que se envían a la memoria.
 - **Changelog**: El tope de tres intentos de revisión se cuenta por tarea, así que ya no se te pide permiso para abrir otro ciclo solo por revisar juntas una tarea nueva y otra ya aprobada.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: —
@@ -103,7 +104,8 @@ GREEN: ciclo, avisos, transiciones, archivado, linter, vista y progreso → `548
 
 - **Descripción**: Al crecer un ledger, el aviso y las instrucciones recomiendan archivar sin la opción que de verdad reduce el fichero. Un ledger de vía rápida recién creado recibe un aviso de tabla ausente que su plantilla no pide. El rechazo por evidencia no segura no dice qué hallazgo ni qué campo. La tabla de revisión escribe estados que la orden de registro no admite.
 - **Changelog**: Los avisos del registro de tareas dicen qué hallazgo y qué campo corregir, recomiendan el archivado que de verdad reduce el fichero y dejan de pedir una tabla a la vía rápida.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01
@@ -235,4 +237,23 @@ Lentes: A con hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Re
 
 Selección (`review-lens-select`, `398ded8..7ec72e7`): C no marcada · D marcada.
 Lentes: A con hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Resultado: 0 Critical, 1 Important, 2 Minor. Por tarea: T-01 limpia, T-02 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: T-01 y T-02 (T-01, T-02)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02"],"hallazgos":[{"correccion":"de una fase cerrada solo se queda la sección que cita la fase abierta, y el consejo es algo que se puede hacer en ese estado","estado":"deuda","evidencia":"agent-kits/shared/ledger-archive.py:357,378,400: 262142 bytes sin reducción y consejo circular","gap":"Un ledger a menos de 4 KB del tope, con una fase cerrada que comparte revisión con otra abierta, no se puede reducir ni cerrar con las herramientas; es previo","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"un OK con tres rondas anteriores demostradas gasta su ciclo y las perdona","estado":"deuda","evidencia":"agent-kits/shared/ledger-lint.py:1242-1247: 5 rondas y 0 ciclos hasta el siguiente limpio","gap":"Con revisiones en paralelo y un hallazgo cruzado, un OK válido deja de contar y se vuelve a pedir","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"el sello depende de la identidad de la sección y no del texto libre de su resumen","estado":"deuda","evidencia":"agent-kits/shared/ledger-lint.py:1120,1182,1215","gap":"Retocar a mano la cabecera de una revisión viva después de archivar devuelve rondas ya limpias","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R3:T-01,T-02","intento":3,"lentes":{"A":"sin-hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"lectura de ledger e histórico del consumidor"},"D":{"marcada":true,"motivo":"recuento de todas las secciones en cada escritura"},"rango":"beb6ed3..c810232"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | Un ledger a menos de 4 KB del tope, con una fase cerrada que comparte revisión con otra abierta, no se puede reducir ni cerrar con las herramientas; es previo (B) | T-02 | deuda: de una fase cerrada solo se queda la sección que cita la fase abierta, y el consejo es algo que se puede hacer en ese estado | agent-kits/shared/ledger-archive.py:357,378,400: 262142 bytes sin reducción y consejo circular |
+| 2 | Minor | Con revisiones en paralelo y un hallazgo cruzado, un OK válido deja de contar y se vuelve a pedir (B) | T-01 | deuda: un OK con tres rondas anteriores demostradas gasta su ciclo y las perdona | agent-kits/shared/ledger-lint.py:1242-1247: 5 rondas y 0 ciclos hasta el siguiente limpio |
+| 3 | Minor | Retocar a mano la cabecera de una revisión viva después de archivar devuelve rondas ya limpias (B) | T-01 | deuda: el sello depende de la identidad de la sección y no del texto libre de su resumen | agent-kits/shared/ledger-lint.py:1120,1182,1215 |
+
+Selección (`review-lens-select`, `beb6ed3..c810232`): C marcada · D marcada.
+Lentes: A sin hallazgos · B con hallazgos · C sin hallazgos · D sin hallazgos. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-01 limpia, T-02 limpia.
 <!-- fin del registro de revisión -->
