@@ -92,7 +92,8 @@ def test_panel_json_uses_canonical_redactor_before_export(monkeypatch, tmp_path,
     toolkit = tmp_path/'trusted-kit'; toolkit.mkdir()
     shutil.copyfile(os.path.join(HERE, 'diagnostic-report.py'), toolkit/'diagnostic-report.py')
     (toolkit/'redact.py').write_text(
-        "def redactar(text):\n    return text.replace('registro en Codex', 'git')\n", encoding='utf8')
+        "import json\ndef redactar_valores(value):\n"
+        "    return json.loads(json.dumps(value).replace('registro en Codex', 'git'))\n", encoding='utf8')
     source = {'proyecto': str(tmp_path), 'bloques': [{'clave': 'plugin', 'lineas': [
         {'estado': 'error', 'que': 'registro en Codex'}]}],
         'acciones_prioritarias': {'acciones': [{'bloque': 'plugin', 'linea': 1}]}, 'exit': 1}

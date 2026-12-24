@@ -33,11 +33,11 @@ test-plan: n/a (sin UI)   # bibliotecas y documentación, con pruebas de comport
 
 - **Descripción**: Se vendorizan el comprobador, su equivalente del cliente y el contrato de casos de v0.7.0. `redactar_para`, `redactar_estructura_para` y `redactar` ocultan `mpo_` con 43 o más caracteres. Una clave privada sin su línea END se busca antes que los tokens: el envío la rechaza y la redacción local la oculta hasta el final. La regla vive solo en `redact.py`.
 - **Changelog**: Los tokens que emite Kairos 0.7.0 se ocultan en el journal, en el panel y en todo lo que se envía a un servidor de memoria. Una clave privada incompleta se oculta también, aunque lleve otra clave pegada delante.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
-- **Archivos**: `agent-kits/shared/redact.py`, `agent-kits/shared/redact_comprobador.py`, `agent-kits/shared/journal-prompt.py`, `agent-kits/shared/agent-activity-store.py`, `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/privacy-client-copy.mjs`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/fixtures/oraculo_privacidad.py`, `agent-kits/shared/test_redact.py`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/test_redact_propiedad.py`, `agent-kits/shared/test_redact_local_no_deja_colas.py`, `agent-kits/shared/test_tokens_y_claves_privadas_ocultos_en_cada_destino.py`, `skills/knowledge-services/scripts/test_kairos_episodios.py`, `tests/test_hook_network_egress.py` (huella revisada), `docs/roadmap/README.md` (fila de la iniciativa), `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `agent-kits/shared/redact.py`, `agent-kits/shared/redact_comprobador.py`, `agent-kits/shared/journal-prompt.py`, `agent-kits/shared/agent-activity-store.py`, `agent-kits/shared/fixtures/privacy-oracle-copy.py`, `agent-kits/shared/fixtures/privacy-client-copy.mjs`, `agent-kits/shared/fixtures/redaction-cases-copy.json`, `agent-kits/shared/fixtures/redaction-server-copy.json`, `agent-kits/shared/fixtures/oraculo_privacidad.py`, `agent-kits/shared/test_redact.py`, `agent-kits/shared/test_redact_para.py`, `agent-kits/shared/test_redact_propiedad.py`, `agent-kits/shared/test_redact_local_no_deja_colas.py`, `agent-kits/shared/test_tokens_y_claves_privadas_ocultos_en_cada_destino.py`, `skills/knowledge-services/scripts/test_kairos_episodios.py`, `tests/test_hook_network_egress.py` (huella revisada), `docs/roadmap/README.md` (fila de la iniciativa), `CHANGELOG.md`, `CHANGELOG.es.md`, `agent-kits/shared/README.md`, `agent-kits/shared/code-context.py`, `agent-kits/shared/context-footprint.py`, `agent-kits/shared/doctor.py`, `agent-kits/shared/journal.py`, `agent-kits/shared/knowledge-curation.py`, `agent-kits/shared/knowledge-write.md`, `agent-kits/shared/plan-review.py`, `agent-kits/shared/source-snapshot.py`, `agent-kits/shared/test_doctor.py`, `agent-kits/shared/test_inventario_de_consumidores_del_redactor.py`, `agent-kits/shared/test_lo_que_se_guarda_o_se_aprueba_no_se_recorta_en_silencio.py`, `docs/PLUGIN-PANEL.md`, `docs/en/PLUGIN-PANEL.md`, `skills/jira-sync/scripts/jira-flow.py`, `skills/knowledge-category-template/references/project-contract.md`, `skills/knowledge-category-template/scripts/category-template.py`, `skills/plugin-panel/assets/console-plans.js`, `skills/plugin-panel/assets/console-sessions.js`, `skills/plugin-panel/assets/control-center.js`, `skills/plugin-panel/assets/panel-review.js`, `skills/plugin-panel/references/control-center.md`, `skills/plugin-panel/scripts/console_common.py`, `skills/plugin-panel/scripts/console_service.py`, `skills/plugin-panel/scripts/console_sessions.py`, `skills/plugin-panel/scripts/console_state.py`, `skills/training-data-services/scripts/export-cases.py`, `tests/test_agent_activity_store.py`, `tests/test_console_rejects_text_it_would_cut.py`, `tests/test_panel_review_ui.py`
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_redact.py agent-kits/shared/test_redact_para.py agent-kits/shared/test_redact_propiedad.py agent-kits/shared/test_redact_local_no_deja_colas.py agent-kits/shared/test_tokens_y_claves_privadas_ocultos_en_cada_destino.py` → verde.
   - `python scripts/lint_plugin.py` → sin errores.
@@ -74,11 +74,39 @@ Un texto que se guarda de forma duradera, se entrega a un agente o se somete a a
 - Quien guarda, ejecuta o hace aprobar pregunta antes y rechaza con el estado `text_would_be_cut`, sin escribir ni borrar nada. Nadie más busca BEGIN.
 - Cada función que llama al redactor está clasificada en `agent-kits/shared/test_inventario_de_consumidores_del_redactor.py`. Una función nueva sin clasificar rompe la prueba.
 
+Inventario de consumidores (`git grep` y análisis del código; la lista completa por función, con su clase, está en la prueba):
+
+| Qué hace con el texto | Quién | Si se recortaría |
+|---|---|---|
+| Guarda conocimiento | `knowledge-curation.py`: propuesta, evidencia, decisión, motivo, metadatos y sustitución | Rechaza; el candidato queda intacto |
+| Exporta conocimiento aprobado | `knowledge-curation.py`: paquete | Rechaza ante cualquier redacción |
+| Guarda una plantilla | `category-template.py`: `configure` | Rechaza; al revisar una categoría, solo falla ese documento |
+| Hace aprobar | consola: permiso y pregunta del agente; `plan-review.py`: plan | Solo denegar o cancelar; el plan solo admite pedir cambios |
+| Entrega a un agente o guarda lo que escribe la persona | consola: título, mensaje, respuesta, nota y preparación de tarea; `plan-review.py`: comentarios | Rechaza y conserva lo escrito |
+| Escribe en el ledger, cita el journal, resuelve la integración o emite un recibo de fuentes | `ledger-write.py`, `knowledge-view.py`, `integration-route.py`, `source-snapshot.py` | Ya rechazaban ante cualquier redacción |
+| No puede rechazar | `journal.py` (entrada de sesión), `jira-flow.py` (comentario), `export-cases.py` (casos), notas guardadas por una versión anterior | Avisa de que falta texto |
+| Guarda un extracto corto | captura del turno, continuidad del journal, resumen de actividad | No aplica: no es el texto entero |
+| Envía a un servidor de memoria | `kairos.py`, `_projection.py`, `jira-flow.py` | `redactar_para` lanza un error |
+| Solo muestra | panel, consola, `/doctor`, informes y búsquedas | La marca queda a la vista |
+
+**Evidencia de la corrección** · 2026-12-24
+
+- Los siete hallazgos de esta tarea (1, 2, 3, 5, 7 y 8, más el hueco entre BEGIN y END) se reproducen con las pruebas en rojo; ninguno era falso. El 9 queda como deuda.
+- Contra `2703777`: 40 000 mezclas de claves privadas de cuatro clases, líneas a medias, tokens y JSON; ninguna oculta menos, y redactar dos veces da lo mismo. La búsqueda es lineal: 320 000 caracteres en menos de 0,05 s.
+- El comprobador copiado de Kairos sigue cerrando con el END de cualquier clase. No se edita: nuestra regla va antes y es más estricta, y ningún caso del contrato mezcla clases.
+- El informe JSON se redacta ya valor a valor también en `code-context.py`, `context-footprint.py`, `source-snapshot.py` y `doctor.py`, que tenían el mismo defecto.
+- La huella de `agent-activity-store.py` se renueva: las 32 cargas de módulos y ficheros son idénticas a las de `a09b2c2`.
+- GREEN: conocimiento, consola, panel, journal, revisión del plan, Jira, hooks y salida de datos, `4974 passed, 49 skipped, 1 failed`; el fallo es un plazo con la máquina al 100 % (`test_un_backend_agota_su_plazo_y_el_acierto_del_otro_se_conserva`) y pasa tres veces repetido solo. `node --test` de la consola, `98` de 98.
+- `/doctor`: `291 passed, 1 failed`; el fallo era el redactor falso de la prueba, que no tenía `redactar_valores`. Corregido y repetido: `5 passed`.
+- En las `serie` de redacción, journal y conocimiento, `43 passed, 1 failed`: `test_coste_de_cadena_cr_en_frio` pasa de su tope de 5 s con la máquina cargada. En tiempo de proceso cuesta lo mismo que en `a09b2c2`: 3,0 s por MiB.
+- Las `serie` de actividad, panel, plan, casos y router: `23 passed, 1 failed`. Falla `test_real_opencode_v2_adapter_location_and_idle`, que espera 2,5 s a un proceso real. Con la máquina al 100 %, esa prueba y la del tope de 5 s fallan también con el código de `a09b2c2`: hay que repetirlas en una máquina libre o en la CI.
+- Límites: una clave PGP o cifrada con cabeceras no se puede comprobar, así que cuenta como otro texto y se rechaza. Un valor delimitado oculto (`token=…`) sigue siendo aprobable, con la marca a la vista.
+
 ### T-02 — La guía de migración dice que el inicio de sesión funciona y desde qué versión
 
 - **Descripción**: La guía de la 5.0.0 y su espejo retiran el aviso de que `kairos-mem login` no funciona, fijan Kairos 0.7.0 y kairos-mem 1.4.3 y explican los tokens de CI. `/doctor` avisa de la caducidad de un token usado como fichero de clave.
 - **Changelog**: La guía de migración explica cómo iniciar sesión en Kairos 0.7.0 y cómo crear un token para CI, y `/doctor` avisa cuando el token de un fichero de clave está a punto de caducar.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -105,6 +133,13 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 - El ancla `connect-by-signing-in-without-a-key` existe en `docs/install.md` de v0.7.0 y tiene edición en español; cada guía enlaza la suya.
 - El código no comprobaba el prefijo de las claves: `mpo_` ya se aceptaba y ahora lo fija una prueba. `/doctor` pregunta la fecha a `GET /v1/auth/me` con cada credencial que el servidor ha aceptado; sin fecha no hay aviso ni error.
 - Los manuales en PDF no incluyen estas páginas: `check-handbook.py` los da por vigentes.
+
+**Evidencia de la corrección** · 2026-12-24
+
+- Hallazgos 4 y 6 confirmados. La política de captura exige lectura, así que un token de solo escritura no sirve en `write_key_file`: lo dicen las dos guías, la referencia, la ayuda del campo y el remedio de `/doctor`.
+- La caducidad se consulta al final, con un tope de 1 s: colgada, la cola conserva sus 5 s enteros.
+- GREEN: knowledge-services completas y las siete suites de redacción, `4000 passed, 8 skipped`; espejos, documentación, manuales e interop, `451 passed, 1 skipped`.
+- La guía instala kairos-mem 1.5.0 (dato del coordinador, sin comprobar aquí por falta de red). El mínimo sigue siendo 1.4.3 y la copia del contrato no cambia.
 
 ### T-03 — Los contratos copiados de Kairos y kairos-mem corresponden a las versiones publicadas
 
@@ -140,6 +175,11 @@ RED: `skills/knowledge-services/scripts/test_kairos_salud.py` falló con 1 faile
 - Transversales: `1757 passed, 17 skipped, 6 failed` en la primera pasada; cuatro fallos eran la huella revisada de `agent-activity-store.py`, renovada tras comprobar que carga los mismos módulos, y dos fueron por carga de la máquina. Repetidas con la documentación, el diagnóstico y el paquete npm: `806 passed, 1 skipped` en journal, captura, actividad, curación, salida a red y línea roja de la cola.
 - `lint_plugin.py`: 0 errores, 0 avisos. `evals/check.py`: 0 errores. `export-interop.py --check`: 86 ficheros al día. `scope-check.py`: 0 fuera de alcance.
 - Sin comprobar: un servidor de Kairos 0.7.0 real, el inicio de sesión de kairos-mem y las pruebas en Linux.
+
+**Evidencia de la corrección** · 2026-12-24
+
+- Hallazgo 10 confirmado; la regla está en `skills/knowledge-services/backends/kairos_assets/errores.json`, no en la ruta que cita la tabla. Acepta el texto con y sin `[code=capture_disabled]`, y ningún otro sufijo.
+- GREEN: dentro de las `4000 passed` de T-02.
 
 ## Revisión de dos lentes — intento 1: T-01, T-02 y T-03 (T-01, T-02, T-03)
 
