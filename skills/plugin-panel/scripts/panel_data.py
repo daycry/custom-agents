@@ -467,7 +467,7 @@ def cartera(project):
             fila['coste'] = _coste(dashboard, rec)
             fila['procedencia'] = {'medidos': rec['medidos'], 'estimados': rec['estimados'],
                                    'desconocidos': rec['generacion_otros']}
-        if fila['horas']['est'] is None and fila['horas']['humanas']['est'] is None \
+        if fila['situacion'] in ('activa', 'por_preparar') and fila['horas']['est'] is None and fila['horas']['humanas']['est'] is None \
                 and not re.search(r'\d', fila['coste']['est_texto'] or ''):
             alertas.append({'codigo': 'sin_estimacion', 'n': 1})
         fila['alertas'] = alertas
@@ -557,7 +557,7 @@ def _fila_plan(t):
             'estado_tarea': t['estado'], 'literal': _limpio(t['literal'], 'literal'),
             'horas': {'real': t['horas']['ia']['real'], 'est': t['horas']['ia']['est'],
                       'fuente': t['horas']['ia']['fuente']},
-            'gaps': len(t['gaps']), 'cerrada': t['cerrada'], 'bloqueo': _bloqueo(t)}
+            'gaps': len(t['gaps']), 'ronda': t['revision']['intento'] if t['gaps'] else None, 'cerrada': t['cerrada'], 'bloqueo': _bloqueo(t)}
 
 
 def plan(project, ident):
@@ -1564,7 +1564,7 @@ def progress_snapshot(project, scrub=None):
                 summary, parsed = _sin_lectura(relative, read['text'], progress, dashboard), {'tareas': []}
             else:
                 parsed = progress.parse_ledger(read['text'])
-                summary = _resumen_vivo(relative, read['text'], parsed, progress, dashboard)
+                summary = progress.resumir(relative, text=read['text'], parsed=parsed)
                 summary['situacion'] = _situacion(project, folder, read['text'], dashboard)
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             issue('malformed'); continue
@@ -1595,16 +1595,6 @@ def progress_snapshot(project, scrub=None):
     while len(_encoded(result)) > MAX_RESPONSE_BYTES and result['initiatives']:
         result['initiatives'].pop(); issue('output_budget'); result['status'] = 'partial'
     return result
-
-
-def _resumen_vivo(relative, text, parsed, progress, dashboard):
-    """`progress-report.resumir` over the live tasks only: a cancelled task is neither pending work nor progress,
-    so it cannot hold the current phase either. The counts are the ones of `_recuento`."""
-    alive = [t for t in parsed['tareas'] if t['estado'] != 'cancelado']
-    phases = [dict(f, tareas=[t for t in f['tareas'] if t['estado'] != 'cancelado']) for f in parsed['fases']]
-    summary = progress.resumir(relative, text=text, parsed=dict(parsed, tareas=alive, fases=phases) if alive else parsed)
-    return dict(summary, fase=summary['fase'] if alive else None,
-                **_recuento(dashboard, [t['estado'] for t in parsed['tareas']]))
 
 
 def _sin_lectura(relative, text, progress, dashboard):

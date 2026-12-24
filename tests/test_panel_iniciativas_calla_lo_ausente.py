@@ -208,7 +208,7 @@ assert.match(texto,/Minor \(intento 1\) · gap 1/);assert.match(texto,/Minor \(i
     ('120 h (97 h base +20 %; antes 104,4 h)', 'h', '120'), ('6.118 € (antes ≈ 5.486 €)', 'eur', '6.118'),
     ('1.340 € (1.116,60 € base; 1.320 € horas + ~20 € tokens con margen)', 'eur', '1.340'),
     ('2.729 € (referencia humana 2.640 € + tokens 89 €)', 'eur', '2.729'), ('2,800 EUR — antes 2,400 EUR', 'eur', '2,800'),
-    ('300 €', 'eur', '300'),
+    ('300 €', 'eur', '300'), ('90 h (75 h base + 15 h de margen)', 'h', '90'),
 ])
 def test_un_desglose_con_forma_conocida_conserva_la_cifra(texto, unidad, numero):
     assert (DATOS._dashboard().estimacion_unica(texto, unidad) or (None, None))[1] == numero

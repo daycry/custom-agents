@@ -899,12 +899,21 @@ def _cuerpo_iniciativas():
     """Esqueleto de Iniciativas: lo rellena `page-iniciativas.js` con la cartera (api/cartera o el JSON incrustado)."""
     return (
         '<p id="cartera-estado" class="filter-note" role="status" aria-live="polite">Leyendo la cartera…</p>'
-        '<section id="iniciativas-kanban"><div class="section-head"><div><h2>Iniciativas por estado de spec</h2>'
-        '<p>Solo lectura: una columna por estado y una tarjeta por iniciativa. La tarjeta con plan lleva a su Plan.</p></div></div>'
+        '<section id="iniciativas-kanban"><div class="section-head"><div><h2>Iniciativas abiertas por estado de spec</h2>'
+        '<p>Solo lectura: una tarjeta por iniciativa, con lo que se sabe de ella. La que tiene plan lleva a su Plan.</p></div></div>'
+        '<div id="iniciativas-controles" class="iniciativas-controles" hidden>'
+        '<label for="iniciativas-buscar">Buscar por nombre o título<input type="search" id="iniciativas-buscar" autocomplete="off"></label>'
+        '<label for="iniciativas-filtro">Situación<select id="iniciativas-filtro"><option value="todas">Todas</option>'
+        '<option value="activa">Con trabajo pendiente</option><option value="por_preparar">Por preparar</option>'
+        '<option value="cerrada">Cerradas</option><option value="cancelada">Canceladas</option>'
+        '<option value="sin_datos">No se pudieron leer</option></select></label></div>'
+        '<p id="iniciativas-resultado" class="filter-note" role="status" aria-live="polite"></p>'
+        '<p id="iniciativas-ausentes" class="filter-note" hidden></p>'
         '<div id="kanban-iniciativas" class="kanban"></div>'
+        '<details id="iniciativas-cerradas" hidden><summary id="iniciativas-cerradas-titulo">Cerradas y canceladas</summary></details>'
         '<noscript><p>Sin JavaScript no se leen las iniciativas.</p></noscript></section>'
         '<section id="iniciativas-graficos"><div class="section-head"><div><h2>Horas por iniciativa</h2>'
-        '<p>Real frente a estimado. Una iniciativa sin datos aparece en la tabla como «sin datos» y no en las barras.</p></div></div>'
+        '<p>Real frente a estimado, de las iniciativas que declaran alguna hora.</p></div></div>'
         '<div id="grafico-horas"></div></section>')
 
 

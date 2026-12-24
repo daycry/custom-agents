@@ -96,7 +96,8 @@ def nombre_fase(nombre):
 
 
 def resumir(path, *, text=None, parsed=None):
-    """Resume un ledger; con texto suministrado no accede al sistema de archivos."""
+    """Resume un ledger; con texto suministrado no accede al sistema de archivos. Una tarea cancelada no es trabajo
+    pendiente ni avance: no entra en `total`, `pct` ni `fase` (con todas canceladas, total 0 y sin fase)."""
     if text is None:
         try:
             with open(path, encoding="utf-8-sig", errors="replace") as source:
@@ -109,7 +110,8 @@ def resumir(path, *, text=None, parsed=None):
     if not tareas:
         raise ValueError("sin tareas `### T-XX` reconocibles")
 
-    total = len(tareas)
+    vivas = [t for t in tareas if t["estado"] != "cancelado"]
+    total = len(vivas)
     completadas = sum(1 for t in tareas if t["estado"] == "completado")
     pct = round(100 * completadas / total) if total else 0
 
@@ -117,13 +119,16 @@ def resumir(path, *, text=None, parsed=None):
 
     fases = parsed["fases"]
     fase = None
-    if fases:
+    if fases and vivas:
         idx = None
         if en_curso is not None:
             idx = next((i for i, f in enumerate(fases) if en_curso in f["tareas"]), None)
         if idx is None:
             idx = next((i for i, f in enumerate(fases)
-                        if any(t["estado"] != "completado" for t in f["tareas"])), len(fases) - 1)
+                        if any(t["estado"] not in ("completado", "cancelado") for t in f["tareas"])), None)
+        if idx is None:                     # todo hecho: la última fase con alguna tarea viva
+            idx = max((i for i, f in enumerate(fases) if any(t["estado"] != "cancelado" for t in f["tareas"])),
+                      default=len(fases) - 1)
         fase = {"indice": idx + 1, "total": len(fases), "nombre": nombre_fase(fases[idx]["nombre"])}
 
     # Horas IA: solo cuentan como «real» las NO marcadas «(estimado)»; si todas las que hay
@@ -176,8 +181,8 @@ def _tramo_bloqueadas(bloqueadas):
 
 
 def linea(r):
-    partes = [f"📋 {r['slug']}",
-              f"T-{r['completadas']:02d}/{r['total']} completadas ({r['pct']}%)"]
+    avance = f"T-{r['completadas']:02d}/{r['total']} completadas ({r['pct']}%)" if r["total"] else "todas sus tareas están canceladas"
+    partes = [f"📋 {r['slug']}", avance]
     if r["fase"]:
         partes.append(f"fase {r['fase']['indice']}/{r['fase']['total']} «{r['fase']['nombre']}»")
     if r["en_curso"]:

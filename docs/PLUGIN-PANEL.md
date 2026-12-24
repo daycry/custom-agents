@@ -115,9 +115,12 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
 | Página | Qué muestra | API servida |
 |---|---|---|
 | Inicio | Iniciativas por estado de spec (gráfico + tabla) y avance global | `api/cartera` |
-| Iniciativas | Kanban de solo lectura, una columna por estado de spec (`borrador`, `aprobada`, `implementada`, `obsoleta`) y una tarjeta por iniciativa con sus alertas en texto; gráfico de horas con su tabla. El coste estimado del trabajo y el de generar los documentos van en líneas separadas. La tarjeta con plan es un enlace a `plan-<id16>.html` | `api/cartera` |
+| Iniciativas | Kanban de solo lectura con las iniciativas abiertas, por estado de spec, y sus alertas en texto; las cerradas y canceladas van en un desplegable que se abre con teclado. Buscar o filtrar por situación mira en las dos partes y despliega las cerradas si alguna coincide. Gráfico de horas con su tabla plegada. El coste estimado del trabajo y el de generar los documentos van en líneas separadas. La tarjeta con plan es un enlace a `plan-<id16>.html` | `api/cartera` |
 | Plan (`plan-<id16>.html`) | Kanban de las tareas del ledger con las cinco columnas del vocabulario (`borrador`, `en-progreso`, `en-revision`, `completado`, `cancelado`) y una franja «Estado no reconocido» con el literal; detalle de tarea; gráficos de avance y horas por fase y burndown | `api/plan-<id16>`, `api/plan-<id16>-<T-XX>` |
 
+- **Lo ausente se dice una vez**: una tarjeta solo lleva las líneas que tienen dato. Un resumen encima del
+  kanban cuenta, de todas las iniciativas, cuántas no tienen tareas, plan, fecha, horas o coste, y dice que
+  no son ceros. «Sin estimación» solo avisa en las abiertas. Un ledger ilegible o fuera de tope sí se dice en su tarjeta.
 - **`api/cartera`**: iniciativas de `docs/roadmap/` (lee hasta 4.096 nombres, los ordena de la más nueva a la más antigua y recorre como mucho 128 carpetas;
   las demás se cuentan en `recorte.omitidas` por nombre de carpeta de iniciativa (fecha delante, sin extensión), sin tocar el disco; el progreso recorre hasta 1.024 carpetas con nombre de iniciativa y para a las 64 filas; 64 filas, respuesta
   ≤ 64 KiB). Cada iniciativa cae en UNA categoría de spec: los cuatro estados, `ilegible`,
@@ -184,7 +187,8 @@ python agent-kits/shared/ledger-view.py docs/roadmap/<fecha>-<slug> --json
 
 Proyección pura de un `tasks.md` (carpeta o fichero): fases, tareas, estado (del vocabulario o
 `literal` si no casa), horas, criterios, descripción, verificación, dependencias, `archivado`,
-`cerrada`, `bloqueo`, `notas`, `revision` y `gaps`. No valida (es de `ledger-lint.py`), no resume (es de
+`cerrada`, `bloqueo`, `notas`, `revision` y `gaps`. `revision` nombra la ronda que dejó el último hallazgo
+abierto y, sin ninguno, la última del ledger que cita la tarea: manda su posición, no el número de intento. No valida (es de `ledger-lint.py`), no resume (es de
 `progress-report.py`) y reutiliza sus parsers. `status`: `ok`, `fuera_de_tope` (> 256 KiB, sin
 cifras), `ilegible`, `sin_ledger`, `sin_tareas` o `sin_lectura`. Exit 0 con ruta utilizable, 2 por uso incorrecto.
 

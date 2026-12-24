@@ -77,7 +77,7 @@ export function createPlans(app){
     node.append(el('small',task.id+' · '+(task.fase_nombre||'Sin fase')),el('strong',task.titulo))
     if(task.bloqueo)node.append(el('span',blocked(task.bloqueo),'gap-item'))
     const footer=el('span',undefined,'task-card-footer')
-    footer.append(el('span',task.gaps?task.gaps+' hallazgos pendientes':'Ver detalle'),icon('arrow'));node.append(footer)
+    footer.append(el('span',task.gaps?task.gaps+(task.gaps===1?' hallazgo pendiente':' hallazgos pendientes')+' (intento '+task.ronda+')':'Ver detalle'),icon('arrow'));node.append(footer)
     node.addEventListener('click',app.safe(()=>openTask(task.id)));column.append(node)
    }
    if(!items.length)column.append(el('p','Sin tareas en este estado.','column-empty'));kanban.append(column)
@@ -176,7 +176,7 @@ export function createPlans(app){
   if(task.ejecutada)root.append(el('p','Ejecutada: '+task.ejecutada,'small-muted'))
   if(task.salida)root.append(markdown(task.salida))
   if(task.revision)root.append(el('p','Revisión · intento '+task.revision.intento+' · '+task.revision.abiertos+' hallazgos abiertos.','small-muted'))
-  for(const gap of task.gaps||[])root.append(el('p',gap.grado+': '+gap.gap,'gap-item'))
+  for(const gap of task.gaps||[])root.append(el('p',gap.grado+' (intento '+gap.intento+'): '+gap.gap,'gap-item'))
   const actions=el('div',undefined,'integration-actions')
   actions.append(button('Trabajar en esta tarea',app.safe(async()=>{app.closeDialog('task-dialog');await app.run(plan,'continue',id)}),'secondary','arrow'),
    button('Solicitar revisión',app.safe(async()=>{app.closeDialog('task-dialog');await app.run(plan,'review',id)}),'secondary','check'))

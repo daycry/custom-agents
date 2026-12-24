@@ -59,7 +59,7 @@
   }
 
   var CLAVES_PLAN = 'complete,id,issues,observed_at,omitidas,resumen,slug,source,status,tareas,version,vocabulario';
-  var CLAVES_FILA = 'bloqueo,cerrada,estado_tarea,fase_nombre,gaps,horas,id,literal,titulo';
+  var CLAVES_FILA = 'bloqueo,cerrada,estado_tarea,fase_nombre,gaps,horas,id,literal,ronda,titulo';
   var CLAVES_ENVOLTURA = 'complete,id,issues,observed_at,omitidos,source,status,tarea,tarea_id,version';
   var CLAVES_TAREA = lista('id,titulo,fase_nombre,estado_tarea,literal,descripcion,criterios,verificacion,'
     + 'verificacion_recortada,ejecutada,salida,dependencias,archivado,cerrada,horas,revision,gaps,bloqueo,notas');
@@ -77,7 +77,7 @@
   function validaFila(f, vistos) {
     if (!objeto(f) || claves(f) !== CLAVES_FILA || typeof f.id !== 'string' || !/^T-\d{1,4}$/.test(f.id) || vistos[f.id]) { return false; }
     vistos[f.id] = true;
-    return texto(f.titulo, 160) && textoONulo(f.fase_nombre, 160) && textoONulo(f.literal, 48) && entero(f.gaps)
+    return texto(f.titulo, 160) && textoONulo(f.fase_nombre, 160) && textoONulo(f.literal, 48) && entero(f.gaps) && (f.ronda === null || entero(f.ronda))
       && estadoValido(f.estado_tarea) && horasValidas(f.horas) && fechaCierre(f.cerrada)
       && bloqueoValido(f.bloqueo);
   }
@@ -229,7 +229,8 @@
     }
     if (t.gaps.length) {
       var ul = el('ul', 'gaps');
-      t.gaps.forEach(function (g) { ul.appendChild(el('li', '', g.grado + ' · ' + g.gap + ' · Corrección: ' + (g.correccion || 'sin datos'))); });
+      t.gaps.forEach(function (g) { ul.appendChild(el('li', '', g.grado + ' (intento ' + g.intento + ') · ' + g.gap
+        + (g.correccion ? ' · Corrección: ' + g.correccion : ''))); });
       b.appendChild(ul);
     }
     cont.appendChild(b);
@@ -354,7 +355,7 @@
     if (t.estado_tarea === null) { art.appendChild(el('p', '', 'Estado: ' + (t.literal ? '«' + t.literal + '»' : 'sin estado'))); }
     art.appendChild(el('p', '', 'Fase: ' + (t.fase_nombre || 'sin datos')));
     art.appendChild(el('p', '', lineaHoras('Horas IA', t.horas, true)));
-    art.appendChild(el('p', '', 'Gaps de revisión abiertos: ' + t.gaps));
+    art.appendChild(el('p', '', 'Gaps de revisión abiertos: ' + t.gaps + (t.gaps ? ' (intento ' + t.ronda + ')' : '')));
     return { clave: JSON.stringify(t), art: art, boton: abre };
   }
 

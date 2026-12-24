@@ -79,7 +79,7 @@ def servidor(servicio, proyecto_plan):
 
 CLAVES_PLAN = {'version', 'source', 'status', 'complete', 'observed_at', 'id', 'slug', 'issues', 'vocabulario',
                'omitidas', 'resumen', 'tareas'}
-CLAVES_FILA = {'id', 'titulo', 'fase_nombre', 'estado_tarea', 'literal', 'horas', 'gaps', 'cerrada', 'bloqueo'}
+CLAVES_FILA = {'id', 'titulo', 'fase_nombre', 'estado_tarea', 'literal', 'horas', 'gaps', 'cerrada', 'bloqueo', 'ronda'}
 
 
 def test_plan_proyecta_solo_lo_del_kanban_con_su_contrato(datos, proyecto_plan):
@@ -347,7 +347,8 @@ def _plan_con(plan, tareas, **cambios):
 
 def _fila(ident, estado, titulo='t', literal=None, real=None, est=None, fuente=None, gaps=0, fase='Fase 1', cerrada=None):
     return {'id': ident, 'titulo': titulo, 'fase_nombre': fase, 'estado_tarea': estado, 'literal': literal,
-            'horas': {'real': real, 'est': est, 'fuente': fuente}, 'gaps': gaps, 'cerrada': cerrada, 'bloqueo': None}
+            'horas': {'real': real, 'est': est, 'fuente': fuente}, 'gaps': gaps, 'cerrada': cerrada, 'bloqueo': None,
+            'ronda': 1 if gaps else None}
 
 
 def test_el_kanban_tiene_exactamente_las_cinco_columnas_del_vocabulario_y_una_tarjeta_por_tarea(tmp_path, plan_alfa):

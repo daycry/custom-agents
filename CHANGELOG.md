@@ -21,6 +21,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 - The scope check, the review lens selector and the coverage gate for changed files no longer count files that are already merged when your local main branch is behind the remote copy you have downloaded. They only look at the remote main branch that yours follows, or at `origin`; if that copy is behind too, as with an outdated fork, use `--base`.
 - Starting a session uses less CPU, because the hooks no longer compile the same files several times: between 24 % and 44 % less in our Windows measurements, depending on the project.
 - A task can be declared blocked with its date, its reason and who unblocks it, and the panel, the console and the progress line show it. The task detail also shows its notes and dependencies.
+- The initiatives page only shows what there is: what is missing is summarised once, closed initiatives come folded, and you can search and filter. The progress line no longer counts cancelled tasks, and a task card says which review round left its finding open.
 
 ## [5.0.2] - 2026-12-23
 

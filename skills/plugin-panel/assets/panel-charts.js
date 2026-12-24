@@ -112,7 +112,8 @@
   /* Dibuja `spec` dentro de `contenedor`.
      spec: { id, titulo, descripcion?, tipo: 'bar'|'line', categoria?, unidad?, etiquetas: [], origen?,
              series: [{ nombre, valores: [número|null] }], parcial?: { presentes, total, origen? },
-             sinDatos?: [etiqueta] (filas que solo van a la tabla, como «sin datos») }
+             sinDatos?: [etiqueta] (filas que solo van a la tabla, como «sin datos»),
+             tablaPlegada?: true (con gráfico, la tabla va en un desplegable; sin él, a la vista) }
      opciones: { chartDisponible: false } fuerza el modo solo tabla. */
   function dibujar(contenedor, spec, opciones) {
     var opts = opciones || {};
@@ -121,6 +122,7 @@
     figura.appendChild(el('figcaption', '', spec.titulo));
     var origen = spec.origen;
     var dibujable = hayValores(spec);
+    var conLienzo = false;
 
     if (spec.parcial) {
       nucleo().renderAusencia(figura, { estado: 'parcial', presentes: spec.parcial.presentes,
@@ -141,6 +143,7 @@
         try {
           new raiz.Chart(canvas, configuracion(spec));
           figura.appendChild(envoltorio);
+          conLienzo = true;
         } catch (e) {
           puedeChart = false;
         }
@@ -151,7 +154,14 @@
         figura.appendChild(avisoChart);
       }
     }
-    figura.appendChild(tabla(spec));
+    var equivalente = tabla(spec);
+    if (spec.tablaPlegada && conLienzo) {
+      var pliegue = el('details', 'tabla-plegada');
+      pliegue.appendChild(el('summary', '', 'Ver los datos del gráfico en una tabla'));
+      pliegue.appendChild(equivalente);
+      equivalente = pliegue;
+    }
+    figura.appendChild(equivalente);
     contenedor.appendChild(figura);
     return figura;
   }

@@ -274,16 +274,32 @@ _UNIDAD_ESTIMADA = {"h": r"h(?:oras)?(?:\s+humanas)?", "eur": r"(?:€|EUR\b|eur
 def estimacion_unica(texto, unidad):
     """(«~»/«≈» o «», número tal como está escrito) de una estimación de `evaluation.md` que es UNA cifra; None si no.
 
-    Lista cerrada: la cifra con su unidad («h» o «eur») y, si acaso, un paréntesis que la desglosa con cantidades de la
-    misma unidad («(120 h base +20 %)», «(2.640 € + tokens 89 €)») o su valor anterior («— antes 48h»). Un cálculo, un
-    rango, dos alternativas o un texto no dan cifra, tampoco si están en el paréntesis."""
+    Lista cerrada: la cifra con su unidad («h» o «eur») y, si acaso, un paréntesis con su desglose (`_es_desglose`) y su
+    valor anterior («— antes 48h»). Un cálculo, un rango, dos alternativas o un texto no dan cifra, tampoco si están en
+    el paréntesis."""
     if len(texto or "") > 400:
         return None                   # una cifra con su desglose cabe de sobra; acota también el coste del patrón
     cantidad = rf"[~≈]?\s*{_IMPORTE}\s*{_UNIDAD_ESTIMADA[unidad]}"
-    m = re.fullmatch(rf"([~≈]?)\s*({_IMPORTE})\s*{_UNIDAD_ESTIMADA[unidad]}"
-                     rf"(?:\s*\((?!\s*[+±]|[^()]*(?:·|±|\bo\b|\d\s*[-–]\s*[~≈]?\d))(?=[^()]*{cantidad})[^()]*\))?"
+    m = re.fullmatch(rf"([~≈]?)\s*({_IMPORTE})\s*{_UNIDAD_ESTIMADA[unidad]}(?:\s*\(([^()]*)\))?"
                      rf"(?:\s*—\s*antes\s+{cantidad})?", (texto or "").strip(), re.I)
-    return (m.group(1), m.group(2)) if m else None
+    if not m or (m.group(3) is not None and not _es_desglose(m.group(3), cantidad)):
+        return None
+    return m.group(1), m.group(2)
+
+
+# Qué puede nombrar cada cantidad de un desglose. Una palabra que no esté aquí deja la estimación sin cifra.
+_ROL = r"(?:base|horas|(?:de\s+)?(?:tokens|margen)|human[ao]s|referencia\s+humana)"
+
+
+def _es_desglose(dentro, cantidad):
+    """¿Es `dentro` (el texto del paréntesis) un desglose? Tramos separados por «;», y cada uno es el valor anterior
+    («antes 48h») o una suma de cantidades con su rol y su margen («10 h base +20 %», «2.640 € + tokens 89 €»). Una
+    cantidad sola, sin rol ni suma, no desglosa nada: puede ser otra alternativa."""
+    sumando = rf"(?:{_ROL}\s+)?{cantidad}(?:\s+{_ROL})?(?:\s+con\s+margen)?"
+    suma = rf"{sumando}(?:\s*\+\s*{sumando})*(?:\s*\+\s*\d{{1,3}}\s*%)?"
+    return all(re.fullmatch(rf"antes\s+{cantidad}", tramo, re.I)
+               or (re.fullmatch(suma, tramo, re.I) and re.search(rf"\+|\b{_ROL}\b", tramo, re.I))
+               for tramo in map(str.strip, dentro.split(";")))
 
 
 def parse_progress_totals(text):

@@ -113,9 +113,12 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
 | Page | What it shows | Served API |
 |---|---|---|
 | Inicio (Home) | Initiatives by spec state (chart + table) and overall progress | `api/cartera` |
-| Iniciativas (Initiatives) | Read-only kanban, one column per spec state (`borrador`, `aprobada`, `implementada`, `obsoleta`) and one card per initiative with its alerts as text; hours chart with its table. The estimated cost of the work and the cost of generating the documents are on separate lines. A card with a plan links to `plan-<id16>.html` | `api/cartera` |
+| Iniciativas (Initiatives) | Read-only kanban with the open initiatives, by spec state, and their alerts as text; closed and cancelled ones go in a disclosure that opens with the keyboard. Searching or filtering by situation looks in both parts and opens the closed ones if any matches. Hours chart with its table folded. The estimated cost of the work and the cost of generating the documents are on separate lines. A card with a plan links to `plan-<id16>.html` | `api/cartera` |
 | Plan (`plan-<id16>.html`) | Kanban of the ledger tasks with the five vocabulary columns (`borrador`, `en-progreso`, `en-revision`, `completado`, `cancelado`) and an "unrecognised state" strip showing the literal; task detail; progress and hours per phase charts and a burndown | `api/plan-<id16>`, `api/plan-<id16>-<T-XX>` |
 
+- **What is missing is said once**: a card only has the lines that have data. A summary above the kanban
+  counts, over all the initiatives, how many lack tasks, plan, date, hours or cost, and says they are not
+  zeros. "Sin estimación" only warns on open ones. An unreadable or over-limit ledger is still stated on its card.
 - **`api/cartera`**: initiatives of `docs/roadmap/` (reads up to 4,096 names, sorts them newest first and walks at most 128 folders; the others are
   counted in `recorte.omitidas` by initiative folder name (date first, no extension) without touching the disk;
   progress walks up to 1,024 initiative-named folders and stops at 64 rows; 64 rows, response
@@ -185,7 +188,8 @@ python agent-kits/shared/ledger-view.py docs/roadmap/<date>-<slug> --json
 
 Pure projection of a `tasks.md` (folder or file): phases, tasks, state (from the vocabulary or
 `literal` if it does not match), hours, criteria, description, verification, dependencies,
-`archivado`, `cerrada`, `bloqueo`, `notas`, `revision` and `gaps`. It does not validate (that is `ledger-lint.py`),
+`archivado`, `cerrada`, `bloqueo`, `notas`, `revision` and `gaps`. `revision` names the round that left the last open
+finding and, with none, the last one in the ledger that cites the task: its position counts, not its attempt number. It does not validate (that is `ledger-lint.py`),
 does not summarise (that is `progress-report.py`) and reuses their parsers. `status`: `ok`,
 `fuera_de_tope` (> 256 KiB, no figures), `ilegible`, `sin_ledger`, `sin_tareas` or `sin_lectura`.
 Exit 0 for a usable path, 2 for incorrect usage.

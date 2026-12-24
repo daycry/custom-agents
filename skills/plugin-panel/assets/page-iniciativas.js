@@ -1,14 +1,19 @@
-/* Página Iniciativas: kanban de SOLO LECTURA con una columna por estado de spec y una tarjeta por iniciativa,
-   con sus alertas en texto, más el gráfico de horas por iniciativa (con su tabla).
-   Las cifras salen de la cartera (`api/cartera` o el JSON incrustado) y aquí no se recalculan. Un dato ausente
-   se dice («sin datos»); nunca se pinta como 0. Sin arrastre, sin controles que escriban y sin HTML insertado:
+/* Página Iniciativas, de SOLO LECTURA: las abiertas en un kanban por estado de spec, las cerradas y canceladas en un
+   desplegable, búsqueda y filtro sobre las dos, y el gráfico de horas (con su tabla).
+   Las cifras salen de la cartera (`api/cartera` o el JSON incrustado) y aquí no se recalculan. Una tarjeta enseña lo
+   que hay; lo que falta se cuenta una vez, en el resumen, y nunca se pinta como 0. Sin arrastre y sin HTML insertado:
    todo el texto entra por textContent. La tarjeta con plan es un enlace nativo a `plan-<id16>.html`. */
 (function (raiz) {
   'use strict';
 
   var C = function () { return raiz.PanelCartera; };
-  var ESTADOS_FIJOS = ['borrador', 'aprobada', 'implementada', 'obsoleta'];
+  /* Columnas que salen aunque estén vacías; las demás, solo si tienen alguna iniciativa abierta. */
+  var ESTADOS_FIJOS = ['borrador', 'aprobada'];
   var vistaPintada = null;
+  var fichas = {};            // id -> { nodo, enlace, clave }: una tarjeta que no cambia conserva su nodo
+  var columnasVista = [];     // { nodo, titulo, nombre, filas }
+  var desplegadaAMano = false;
+  var buscando = false;
   var graficosPintados = {};
   var chartjsDisponible = true;
   /* Estado de revisión (solo servido con --review-panel): texto idéntico al de la cabecera del Plan (panel-review.js). */
@@ -21,17 +26,18 @@
   var resumenNoDisponible = false;
   function textoRevision(fila) {
     if (!fila && resumenNoDisponible) { return 'Revisión: no disponible'; }
-    if (!fila || typeof fila.estado !== 'string') { return 'Revisión: sin datos'; }
+    if (!fila || typeof fila.estado !== 'string') { return ''; }
     if (fila.estado === 'aprobada') {
       return 'Revisión: aprobada v' + (Number.isSafeInteger(fila.version_ordinal) && fila.version_ordinal > 0 ? fila.version_ordinal : 1);
     }
-    return 'Revisión: ' + (Object.prototype.hasOwnProperty.call(TEXTOS_REVISION, fila.estado) ? TEXTOS_REVISION[fila.estado] : 'sin datos');
+    return 'Revisión: ' + (Object.prototype.hasOwnProperty.call(TEXTOS_REVISION, fila.estado) ? TEXTOS_REVISION[fila.estado] : 'estado no reconocido');
   }
   function pintarRevisiones() {
     Object.keys(lineasRevision).forEach(function (id) {
       var texto = textoRevision(resumenRevision[id]);
-      if (avisoResumen) { texto += ' · no se pudo actualizar; se conserva el último estado'; }
+      if (texto && avisoResumen) { texto += ' · no se pudo actualizar; se conserva el último estado'; }
       lineasRevision[id].textContent = texto;
+      lineasRevision[id].hidden = !texto;
     });
   }
   function activaRevision() {
@@ -82,36 +88,65 @@
     return 'Cartera derivada de docs/roadmap.' + fecha;
   }
 
+  /* Cada línea devuelve '' cuando no hay dato: la tarjeta la omite y el resumen (`AUSENCIAS`) la cuenta. */
   function lineaTareas(f) {
     if (f.tareas && !f.tareas.total) { return 'Tareas: todas canceladas'; }
     if (f.tareas) { return 'Tareas: ' + f.tareas.completadas + '/' + f.tareas.total + ' tareas (' + f.tareas.pct + ' %)'; }
-    if (f.ledger === 'fuera_de_tope') { return 'Tareas: sin datos (ledger fuera del tope de lectura)'; }
-    if (f.ledger === 'sin_ledger') { return 'Tareas: sin datos (sin ledger)'; }
-    return 'Tareas: sin datos (ledger no legible)';
+    return f.ledger === 'ilegible' || f.ledger === 'sin_lectura' ? 'Tareas: el ledger no se pudo leer' : '';
   }
   function lineaHoras(f) {
-    return 'Horas (IA + supervisión): real ' + C().horas(f.horas.real)
-      + ' · estimado ' + C().horas(f.horas.est);
+    var partes = [];
+    if (f.horas.real !== null) { partes.push('real ' + C().horas(f.horas.real)); }
+    if (f.horas.est !== null) { partes.push('estimado ' + C().horas(f.horas.est)); }
+    return partes.length ? 'Horas (IA + supervisión): ' + partes.join(' · ') : '';
   }
   /* Dos costes de naturaleza distinta, cada uno con su nombre y en su línea: el humano estimado del trabajo y los
      tokens de generar spec, evaluación, plan y ledger. No se comparan ni se restan. */
+  function costeEstimado(f) {
+    if (f.coste.est_eur !== null) { return C().eur(f.coste.est_eur); }
+    return /\d/.test(f.coste.est_texto || '') ? f.coste.est_texto : '';
+  }
   function lineaCoste(f) {
-    return 'Coste estimado del trabajo: '
-      + (f.coste.est_eur !== null ? C().eur(f.coste.est_eur) : (f.coste.est_texto || 'sin datos'));
+    var coste = costeEstimado(f);
+    return coste && 'Coste estimado del trabajo: ' + coste;
   }
   function lineaDocumentos(f) {
-    return 'Generar los documentos: '
-      + (f.coste.real_eur === null ? 'sin coste medido' : C().eur(f.coste.real_eur) + (f.coste.real_parcial ? ' (parcial)' : ''))
-      + ' · procedencia: ' + f.procedencia.medidos + ' medidos · ' + f.procedencia.estimados + ' estimados · '
-      + f.procedencia.desconocidos + ' desconocidos';
+    var p = f.procedencia, partes = [];
+    if (f.coste.real_eur !== null) { partes.push(C().eur(f.coste.real_eur) + (f.coste.real_parcial ? ' (parcial)' : '')); }
+    if (p.medidos || p.estimados) {
+      partes.push('procedencia: ' + [[p.medidos, 'medidos'], [p.estimados, 'estimados'], [p.desconocidos, 'sin procedencia']]
+        .filter(function (o) { return o[0] > 0; }).map(function (o) { return o[0] + ' ' + o[1]; }).join(', '));
+    }
+    return partes.length ? 'Generar los documentos: ' + partes.join(' · ') : '';
+  }
+  function cerrada(f) { return f.situacion === 'cerrada' || f.situacion === 'cancelada'; }
+
+  var AUSENCIAS = [
+    ['tareas', function (f) { return f.tareas === null; }],
+    ['plan', function (f) { return !f.tiene_plan; }],
+    ['fecha', function (f) { return !f.fecha; }],
+    ['horas reales', function (f) { return f.horas.real === null; }],
+    ['horas estimadas', function (f) { return f.horas.est === null; }],
+    ['coste estimado del trabajo', function (f) { return !costeEstimado(f); }],
+    ['coste de los documentos', function (f) { return f.coste.real_eur === null; }]
+  ];
+  function resumenAusentes(filas) {
+    var faltan = AUSENCIAS.map(function (a) { return [a[0], filas.filter(a[1]).length]; })
+      .filter(function (a) { return a[1] > 0; })
+      .map(function (a) { return a[0] + ' (' + a[1] + ')'; });
+    return faltan.length ? 'Lo que falta, de ' + filas.length + ' iniciativas: ' + faltan.join(', ')
+      + '. Un dato que falta no es un cero: la tarjeta lo omite.' : '';
   }
 
-  function tarjeta(f) {
+  function ficha(f) {
+    var clave = JSON.stringify(f);
+    var previa = fichas[f.id];
+    if (previa && previa.clave === clave) { return previa; }
     var art = el('article', 'card');
     art.dataset.id = f.id;
-    var titulo = el('h3');
+    var titulo = el('h3'), enlace = null;
     if (f.tiene_plan) {
-      var enlace = el('a', 'enlace-tarjeta', f.slug);
+      enlace = el('a', 'enlace-tarjeta', f.slug);
       enlace.setAttribute('href', 'plan-' + f.id + '.html');
       titulo.appendChild(enlace);
     } else {
@@ -119,72 +154,144 @@
     }
     art.appendChild(titulo);
     art.appendChild(el('p', 'tarjeta-titulo', f.titulo));
-    art.appendChild(el('p', '', 'Spec: ' + C().categoriaTexto(f)));
-    art.appendChild(el('p', '', 'Fecha: ' + (f.fecha || 'sin datos') + (f.tiene_plan ? '' : ' · sin plan')));
+    art.appendChild(el('p', '', 'Spec: ' + C().categoriaTexto(f) + (f.fecha ? ' · ' + f.fecha : '')));
     if (activaRevision()) {
-      var rev = el('p', 'revision-estado', textoRevision(resumenRevision[f.id]));
+      var texto = textoRevision(resumenRevision[f.id]);
+      var rev = el('p', 'revision-estado', texto);
+      rev.hidden = !texto;
       lineasRevision[f.id] = rev; art.appendChild(rev);
     }
     art.appendChild(el('p', '', 'Situación: ' + C().SITUACIONES[f.situacion]));
-    art.appendChild(el('p', '', lineaTareas(f)));
-    art.appendChild(el('p', '', lineaHoras(f)));
-    art.appendChild(el('p', '', lineaCoste(f)));
-    art.appendChild(el('p', '', lineaDocumentos(f)));
+    [lineaTareas(f), lineaHoras(f), lineaCoste(f), lineaDocumentos(f)].forEach(function (linea) {
+      if (linea) { art.appendChild(el('p', '', linea)); }
+    });
     if (f.alertas.length) {
       var lista = el('ul', 'alertas');
       f.alertas.forEach(function (a) { lista.appendChild(el('li', '', C().alertaTexto(a))); });
       art.appendChild(lista);
     }
-    return art;
+    return { nodo: art, enlace: enlace, clave: clave };
   }
 
+  function porId(id) { return raiz.document.getElementById(id); }
+
   function dibujarKanban(d) {
-    var tablero = raiz.document.getElementById('kanban-iniciativas');
+    var tablero = porId('kanban-iniciativas');
     if (!tablero) { return; }
     var clave = hayDatos(d) ? JSON.stringify(d.iniciativas) : 'sin-datos';
     if (clave === vistaPintada) { return; }
     vistaPintada = clave;
-    lineasRevision = {};
-    if (!hayDatos(d)) {
-      tablero.replaceChildren(el('p', 'ausencia', 'Sin datos: no hay lectura de la cartera.'));
-      return;
+    columnasVista = [];
+    var filas = hayDatos(d) ? d.iniciativas : [];
+    var enfocada = Object.keys(fichas).filter(function (id) {
+      return fichas[id].enlace && fichas[id].enlace === raiz.document.activeElement;
+    })[0];
+    var nuevas = {};
+    filas.forEach(function (f) { nuevas[f.id] = ficha(f); });
+    Object.keys(lineasRevision).forEach(function (id) { if (!nuevas[id]) { delete lineasRevision[id]; } });
+    fichas = nuevas;
+    if (hayDatos(d)) {
+      C().CATEGORIAS.forEach(function (c) {
+        var suyas = filas.filter(function (f) { return f.categoria === c[0] && !cerrada(f); });
+        if (!suyas.length && ESTADOS_FIJOS.indexOf(c[0]) === -1) { return; }
+        var seccion = el('section', 'columna'), titulo = el('h2');
+        seccion.appendChild(titulo);
+        if (!suyas.length) { seccion.appendChild(el('p', 'columna-vacia', 'Ninguna iniciativa abierta.')); }
+        suyas.forEach(function (f) { seccion.appendChild(fichas[f.id].nodo); });
+        columnasVista.push({ nodo: seccion, titulo: titulo, nombre: c[1], filas: suyas });
+      });
     }
-    var columnas = [];
-    C().CATEGORIAS.forEach(function (c) {
-      var filas = d.iniciativas.filter(function (f) { return f.categoria === c[0]; });
-      if (!filas.length && ESTADOS_FIJOS.indexOf(c[0]) === -1) { return; }
-      var seccion = el('section', 'columna');
-      seccion.appendChild(el('h2', '', c[1] + ' (' + filas.length + ')'));
-      if (!filas.length) { seccion.appendChild(el('p', 'columna-vacia', 'Ninguna iniciativa.')); }
-      filas.forEach(function (f) { seccion.appendChild(tarjeta(f)); });
-      columnas.push(seccion);
+    tablero.replaceChildren.apply(tablero, hayDatos(d) ? columnasVista.map(function (c) { return c.nodo; })
+      : [el('p', 'ausencia', 'Sin datos: no hay lectura de la cartera.')]);
+    pintarCerradas(filas.filter(cerrada));
+    var falta = resumenAusentes(filas), resumen = pongo('iniciativas-ausentes', falta);
+    if (resumen) { resumen.hidden = !falta; }
+    filtrar(false);
+    if (enfocada && fichas[enfocada] && fichas[enfocada].enlace) { fichas[enfocada].enlace.focus(); }
+  }
+
+  /* El desplegable es un <details> nativo (se abre con teclado); su lista se crea una vez y se rellena aquí. */
+  var listaCerradas = null, filasCerradas = [];
+  function pintarCerradas(filas) {
+    var pliegue = porId('iniciativas-cerradas');
+    filasCerradas = filas;
+    if (!pliegue) { filasCerradas = []; return; }
+    if (!listaCerradas) { listaCerradas = el('div', 'kanban'); pliegue.appendChild(listaCerradas); }
+    listaCerradas.replaceChildren.apply(listaCerradas, filas.map(function (f) { return fichas[f.id].nodo; }));
+  }
+
+  function llano(texto) { return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+
+  /* Oculta lo que no coincide. `consulta` = la persona acaba de cambiar la búsqueda o el filtro: solo entonces se
+     despliegan las cerradas (si alguna coincide) o vuelven a como la persona las dejó. */
+  function filtrar(consulta) {
+    var buscador = porId('iniciativas-buscar'), filtro = porId('iniciativas-filtro'), pliegue = porId('iniciativas-cerradas');
+    var palabras = llano(buscador && buscador.value || '').split(/\s+/).filter(Boolean);
+    var situacion = filtro && filtro.value || 'todas';
+    buscando = palabras.length > 0 || situacion !== 'todas';
+    function visibles(filas) {
+      return filas.filter(function (f) {
+        var texto = llano(f.slug + ' ' + f.titulo);
+        var si = (situacion === 'todas' || f.situacion === situacion)
+          && palabras.every(function (p) { return texto.indexOf(p) !== -1; });
+        fichas[f.id].nodo.hidden = !si;
+        return si;
+      }).length;
+    }
+    var total = filasCerradas.length, vistas = visibles(filasCerradas), encontradas = vistas;
+    columnasVista.forEach(function (c) {
+      var n = visibles(c.filas);
+      encontradas += n; total += c.filas.length;
+      c.nodo.hidden = buscando && !n;
+      c.titulo.textContent = c.nombre + ' (' + n + ')';
     });
-    tablero.replaceChildren.apply(tablero, columnas);
+    if (pliegue) {
+      pliegue.hidden = !vistas;
+      pongo('iniciativas-cerradas-titulo', 'Cerradas y canceladas (' + vistas + ')');
+      if (consulta) { pliegue.open = buscando ? vistas > 0 : desplegadaAMano; }
+    }
+    var controles = porId('iniciativas-controles');
+    if (controles) { controles.hidden = !total; }
+    var texto = !buscando || !total ? '' : (encontradas || 'Ninguna') + ' de ' + total + ' iniciativas.';
+    var resultado = porId('iniciativas-resultado');
+    if (resultado && resultado.textContent !== texto) { resultado.textContent = texto; }
+  }
+
+  function prepararControles() {
+    var pliegue = porId('iniciativas-cerradas');
+    [['iniciativas-buscar', 'input'], ['iniciativas-filtro', 'change']].forEach(function (c) {
+      var control = porId(c[0]);
+      if (control) { control.addEventListener(c[1], function () { filtrar(true); }); }
+    });
+    if (pliegue) { pliegue.addEventListener('toggle', function () { if (!buscando) { desplegadaAMano = pliegue.open; } }); }
   }
 
   /* Un gráfico real frente a estimado por iniciativa. `leer(fila)` devuelve [real, est] (null si falta). Las
-     iniciativas sin ningún valor van solo a la tabla («sin datos»); un valor ausente nunca se pinta como 0. */
+     iniciativas sin ningún valor no entran: las cuenta el resumen. Un valor ausente nunca se pinta como 0. */
   function dibujarPareja(id, d, def) {
     var contenedor = raiz.document.getElementById(id);
     if (!contenedor || !raiz.PanelCharts) { return; }
-    var etiquetas = [], reales = [], estimados = [], sinDatos = [];
+    var etiquetas = [], reales = [], estimados = [];
     if (hayDatos(d)) {
       d.iniciativas.forEach(function (f) {
         var par = def.leer(f);
-        if (par[0] === null && par[1] === null) { sinDatos.push(f.slug); return; }
+        if (par[0] === null && par[1] === null) { return; }
         etiquetas.push(f.slug); reales.push(par[0]); estimados.push(par[1]);
       });
     }
-    var clave = hayDatos(d) ? JSON.stringify([etiquetas, reales, estimados, sinDatos]) : 'sin-datos';
+    var clave = hayDatos(d) ? JSON.stringify([etiquetas, reales, estimados]) : 'sin-datos';
     if (graficosPintados[id] === clave) { return; }
     graficosPintados[id] = clave;
+    var pliegue = contenedor.querySelector && contenedor.querySelector('details');
+    var desplegada = !!pliegue && pliegue.open;
     contenedor.replaceChildren();
     raiz.PanelCharts.dibujar(contenedor, {
       id: def.id, titulo: def.titulo, descripcion: def.descripcion, tipo: 'bar', categoria: 'Iniciativa',
       unidad: def.unidad, origen: 'api/cartera (build_dashboard.py --json y progress-report.py)',
-      etiquetas: etiquetas, sinDatos: sinDatos,
+      etiquetas: etiquetas, tablaPlegada: true,
       series: [{ nombre: def.real, valores: reales }, { nombre: def.est, valores: estimados }]
     }, { chartDisponible: chartjsDisponible });
+    if (desplegada && contenedor.querySelector('details')) { contenedor.querySelector('details').open = true; }
   }
 
   function dibujarGraficos(d) {
@@ -206,6 +313,7 @@
     var nodo = raiz.document.getElementById('panel-data');
     try { chartjsDisponible = JSON.parse(nodo.textContent).chartjs_disponible !== false; } catch (e) { chartjsDisponible = false; }
     var previo = null;
+    prepararControles();
     C().iniciar(function (cartera) { previo = cartera; dibujar(cartera); },
       function (hayPrevio, motivo) {
         if (hayPrevio && previo) {
