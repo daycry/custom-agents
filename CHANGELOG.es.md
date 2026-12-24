@@ -11,6 +11,10 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Changed
+
+- El tope de tres intentos de revisión se cuenta por tarea, así que ya no se te pide permiso para abrir otro ciclo solo por revisar juntas una tarea nueva y otra ya aprobada.
+
 ### Fixed
 
 - El índice del roadmap muestra las horas y el coste estimados en cuanto existen, cada uno en su columna, en lugar de decir siempre que no los hay. Lo que hayas escrito a mano en una fila no se toca.

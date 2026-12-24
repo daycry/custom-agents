@@ -36,6 +36,9 @@ ERROR_DETAILS = {
     "summary_task_outside_tasks": "--summary solo admite IDs de tarea declarados en --tasks.",
     "review_indeterminate": "La traza de revisión de la tarea está incompleta (indeterminada): hace falta una revisión posterior completa.",
     "record_after_verdict": "El registro de una revisión con veredicto no se reescribe; abre el intento siguiente.",
+    "summary_claims_cycle_ok": "El OK de un ciclo nuevo se cita con --new-cycle-ok, no en --summary.",
+    "new_cycle_ok_unexpected": ("Ninguna tarea del grupo lleva tres rondas con hallazgos: abre el intento "
+                                "sin --new-cycle-ok."),
     "review_record_missing": ("verdict limpio exige el registro estructurado de la revisión: ejecuta antes "
                               "`ledger-write.py record` con las lentes A y B, la selección de "
                               "review-lens-select y el resultado de las lentes C/D que marcó."),
@@ -429,6 +432,15 @@ def record(text, known, tasks, args):
     return text[:section["inicio"]] + body + text[section["fin"]:]
 
 
+def cycle_state(text, history, tasks, attempt):
+    """({task: rounds} of the tasks that need the user's OK, quoted cycles they already used). Only
+    what precedes `attempt` counts, so repeating the opening of a review decides the same."""
+    sections = [s for s in LINT.secciones_de_ciclo(text, history) if s["intento"] < attempt]
+    state = {task: LINT.ciclo_de_tarea(sections, task) for task in tasks}
+    over = {task: row["rondas"] for task, row in state.items() if row["rondas"] >= LINT.RONDAS_POR_CICLO}
+    return over, max((state[task]["ciclos"] for task in over), default=0)
+
+
 def handoff_current(text, args):
     """Inspect the target without projecting or validating unrelated tasks."""
     start, stop, clean = task_range(text, args.task)
@@ -491,20 +503,16 @@ def transform(text, parsed, args):
         return record(text, known, tasks, args)
     summary = single_line(args.summary, 512)
     need(LINT.ids_de_tarea(summary) <= set(tasks), "summary_task_outside_tasks")
-    # H-24: each review CYCLE has three attempts. «Seguir» after the third opens the next cycle
-    # (attempts 4-6, then 7-9) only with the user's OK quoted in the header; inside a cycle the
-    # sequence goes on without repeating it, and an OK anywhere else is rejected.
-    opens_cycle = args.attempt > 3 and args.attempt % 3 == 1
+    need(not LINT.OK_CICLO_RE.search(summary), "summary_claims_cycle_ok")
+    history = LINT.leer_historial(args.path)
+    over, cycles = cycle_state(text, history, tasks, args.attempt)
     if args.new_cycle_ok is not None:
-        need(opens_cycle, "new_cycle_ok_unexpected")
         quote = single_line(args.new_cycle_ok, 200)
         need(bool(quote.strip()) and not any(c in quote for c in "«»()"), "invalid_new_cycle_ok")
         # B3: un `T-NN` citado no es una tarea de este intento; el guion se cambia por U+2011
         # (se lee igual y `ids_de_tarea` no lo cuenta).
         quote = re.sub(r"\bT-(\d+)", "T\u2011\\1", quote.strip())
-        summary += f" — ciclo {(args.attempt - 1) // 3 + 1}, abierto con OK del usuario: «{quote}»"
-    else:
-        need(not opens_cycle, "new_cycle_ok_required", 1)
+        summary = LINT.resumen_con_ok(summary, cycles + 2, quote)
     header = f"## Revisión de dos lentes — intento {args.attempt}: {summary} ({', '.join(tasks)})"
     sections = LINT.secciones_revision(text)
     if any(section["cabecera"] == header for section in sections):
@@ -512,11 +520,20 @@ def transform(text, parsed, args):
     prior = LINT.ultimo_intento_para(sections, set(tasks))
     # T-44: a task whose reviews were archived with its closed phase keeps its numbering; only a
     # pointer whose SHA-256 is in this folder's execution-history.md counts (T-44-fix1).
-    history = LINT.leer_historial(args.path)
     archived = [v["intento"] for task, v in LINT.veredictos_archivados(text, history).items()
                 if task in tasks]
-    prior = max([prior or 0, *archived]) or None
-    need(args.attempt == (prior or 0) + 1, "review_sequence", 1)
+    following = max([prior or 0, *archived]) + 1
+    need(args.attempt == following, "review_sequence", 1,
+         f"El intento siguiente de {', '.join(tasks)} es el {following}.")
+    # H-24 + gastar-menos T-01: three rounds with findings per task and cycle. «Seguir» opens the next
+    # cycle only with the user's OK quoted in the header; an OK that no task needs is rejected.
+    named = ", ".join(f"{task} ({rounds} rondas)" for task, rounds in over.items())
+    need(not over or cycles + 1 < LINT.CICLOS_MAX, "review_cycle_limit", 1,
+         f"{named}: {LINT.CICLOS_MAX} ciclos sin un veredicto limpio. Re-planifica o acepta la deuda.")
+    need(not over or args.new_cycle_ok is not None, "new_cycle_ok_required", 1,
+         f"{named} sin un veredicto limpio ni un OK citado posterior: pregunta al usuario y repite con "
+         "--new-cycle-ok \"<su OK>\".")
+    need(over or args.new_cycle_ok is None, "new_cycle_ok_unexpected")
     text = set_states(text, parsed, {task: "en-revision" for task in tasks
                                      if known[task]["estado"] != "cancelado"})
     return text + ("\n" if text.endswith("\n") else "\n\n") + header + "\n\n" + LINT._OPEN_REVIEW + "\n"
@@ -806,9 +823,9 @@ def main(argv=None):
         else:
             sub.add_argument("--task", required=name != "handoff")
         if name in ("review", "record", "verdict"):
-            sub.add_argument("--attempt", type=int, choices=range(1, 10), metavar="1-9", required=True)
+            sub.add_argument("--attempt", type=int, choices=range(1, 100), metavar="1-99", required=True)
         if name == "review":
-            sub.add_argument("--new-cycle-ok", help="user's OK quoted when attempt 4 or 7 opens a new cycle")
+            sub.add_argument("--new-cycle-ok", help="user's OK, quoted when a task already has three rounds with findings")
             sub.add_argument("--summary", required=True)
         if name == "state":
             sub.add_argument("--state", choices=sorted(LINT.ESTADOS), required=True)

@@ -11,6 +11,10 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Changed
+
+- The three-attempt review cap is now counted per task, so you are no longer asked to open another cycle just because a new task is reviewed together with one that is already approved.
+
 ### Fixed
 
 - The roadmap index shows the estimated hours and cost as soon as they exist, each in its own column, instead of always saying there are none. What you wrote by hand in a row is left alone.

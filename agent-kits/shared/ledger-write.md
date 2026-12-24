@@ -26,10 +26,16 @@ python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.m
   Registra el fallo observado antes del código; el script no ejecuta el test.
 - `review` abre la cabecera canónica, deja «sin veredicto» y mueve sus tareas a
   `en-revision` en la misma escritura. `--summary` admite solamente IDs ya declarados
-  en `--tasks` para que `verdict` identifique la misma cabecera. Conserva tres intentos por ciclo y la secuencia
-  por tareas; no cambies sus IDs para reiniciar el contador. Tras el 3.º con gaps,
-  «seguir» abre un ciclo nuevo solo con el OK del usuario citado:
-  `review --attempt 4 --new-cycle-ok "<cita>"` (intentos 4-6; el 7 abre el último).
+  en `--tasks` para que `verdict` identifique la misma cabecera. El intento es el
+  mayor del grupo más uno (`review_sequence` dice cuál). El tope no sale de ese número: cada tarea
+  cuenta sus rondas con hallazgos desde su último `limpio` u OK citado. Con tres, el
+  writer da `new_cycle_ok_required` y nombra la tarea; «seguir» abre un ciclo nuevo solo
+  con el OK del usuario citado: `review --attempt N --new-cycle-ok "<cita>"`. El tercer
+  ciclo sin un `limpio` es el último (`review_cycle_limit`). También cuentan la revisión
+  sin veredicto, la lente que no corrió, la sección escrita a mano con gaps y el
+  Critical/Important llegado desde la revisión de otra tarea. Una tarea que sale limpia de
+  un veredicto `gaps` ni suma ni reinicia. Agrupar, separar, reordenar, cancelar o
+  archivar no reduce la cuenta.
 - `record` escribe el registro estructurado de la revisión abierta. La entrada JSON
   (`--input <fichero>` o `-`) trae `lentes` (`A`-`D`: `sin-hallazgos`, `hallazgos`,
   `no-aplica` solo en C/D, `no-ejecutada` o `fallida`) y `hallazgos` (`grado`,

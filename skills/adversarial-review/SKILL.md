@@ -120,10 +120,11 @@ aplica sobre los gaps que sobreviven al rebate.
 
 Si quedan gaps Critical/Important: las tareas afectadas vuelven a `en-progreso`, el implementador
 corrige (ese tiempo es **implementación**, medido con clave `"<slug>/T-XX-fix<N>"`) y se
-**relanza la revisión sobre el nuevo diff** con contador explícito ("revisión, intento 2 de 3").
-**Máximo 3 intentos**; al 3.º con gaps, PARA y devuelve la decisión al orquestador/usuario (seguir /
-re-planificar / aceptar como deuda). «Seguir» abre un ciclo nuevo de hasta 3 intentos con el OK del
-usuario citado en la cabecera (`ledger-write.py review --attempt 4 --new-cycle-ok "<cita>"`). Los subagentes son de un solo uso, así que la memoria del
+**relanza la revisión sobre el nuevo diff** con contador explícito ("revisión, intento N").
+**Máximo 3 rondas con hallazgos por tarea** desde su último veredicto limpio (el nº de intento no
+cuenta); a la 3.ª, PARA y devuelve la decisión al orquestador/usuario (seguir / re-planificar /
+aceptar como deuda). «Seguir» abre un ciclo nuevo de hasta 3 rondas con el OK del usuario citado en
+la cabecera (`ledger-write.py review --attempt <N> --new-cycle-ok "<cita>"`). Los subagentes son de un solo uso, así que la memoria del
 revisor se consigue **por traspaso**: al lanzar las lentes del intento N+1, pásales la **tabla
 completa de veredictos y gaps del intento N — incluidos los `descartado (rebatido)` con su
 evidencia** — con la instrucción "esto ya lo juzgaste así; re-evalúa SOLO lo corregido; no reabras
@@ -146,7 +147,7 @@ de la skill que lee el agente `reviewer`. Aplica también a la fusión.
   tabla `# · Grado · Gap · Tarea · Corrección · Evidencia` y los totales. La decisión por
   tarea (`limpia`, `con-hallazgos`, `indeterminada`) sale de ese registro, no de la cabecera.
   Al cerrar el bucle sin gaps pendientes, la revisión queda como evidencia para Curator;
-  **no** promueve estados de memoria ni aprueba candidatos. Con gaps tras el 3.º intento,
+  **no** promueve estados de memoria ni aprueba candidatos. Con gaps tras la 3.ª ronda,
   conserva la evidencia y las propuestas pendientes sin alterar el legado.
   Tras el registro, ejecuta `ledger-write.py verdict` con los mismos IDs e intento y
   `--result gaps` (las tareas que el registro no deja limpias) o `--result limpio`, que
@@ -182,7 +183,7 @@ de la skill que lee el agente `reviewer`. Aplica también a la fusión.
 - No da el verde de pruebas (`qa`/`qa-gate.py`) ni audita seguridad completa (`nemesis`).
 - No toca `docs/roadmap/` salvo la sección de revisión del `tasks.md`; no muta `docs/knowledge/` ni promueve conocimiento. Curator juzga y el servicio persiste.
 - No imputa horas: el worklog `[revisión]` por intento es del orquestador (`/dev-cycle`).
-- No decide qué hacer al 3.º intento con gaps: lo devuelve al orquestador/usuario.
+- No decide qué hacer a la 3.ª ronda con gaps: lo devuelve al orquestador/usuario.
 
 ## Degradación
 

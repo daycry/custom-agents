@@ -33,30 +33,35 @@ test-plan: n/a (sin UI nueva)   # scripts e instrucciones; sin interfaz
 
 - **Descripción**: `ledger-write.py review` usa el intento máximo del grupo: la primera revisión de una tarea nueva junto a otra ya limpia exige abrir un ciclo con el OK del usuario. El tope pasa a contar las rondas con hallazgos de cada tarea desde su último veredicto limpio. La numeración visible de los intentos no cambia, porque la usa la identidad de los hitos que se envían a la memoria.
 - **Changelog**: El tope de tres intentos de revisión se cuenta por tarea, así que ya no se te pide permiso para abrir otro ciclo solo por revisar juntas una tarea nueva y otra ya aprobada.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: —
-- **Archivos**: `agent-kits/shared/ledger-write.py`, `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/ledger-write.md`, `agent-kits/shared/`, `skills/adversarial-review/`, `interop/`, `docs/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `agent-kits/shared/ledger-write.py`, `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/ledger-write.md`, `agent-kits/shared/`, `skills/adversarial-review/`, `interop/`, `docs/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`, `commands/dev-cycle.md` (nota: describe el mismo tope)
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py` → verde.
   - `python scripts/lint_plugin.py` → sin errores.
 
 **Criterios de aceptación**
 
-- [ ] La primera revisión de una tarea junto a otra ya limpia no pide abrir ciclo, sea cual sea el número del intento.
-- [ ] Una tarea con tres rondas con hallazgos desde su último veredicto limpio sigue exigiendo el OK citado, también si se agrupa con otras o si sus revisiones están archivadas; una prueba intenta reiniciar el contador agrupando y no lo consigue.
-- [ ] La numeración y las cabeceras de los intentos no cambian: la identidad de los hitos es la misma antes y después.
-- [ ] Los ledgers existentes del repositorio siguen validando igual.
-
+- [x] La primera revisión de una tarea junto a otra ya limpia no pide abrir ciclo, sea cual sea el número del intento.
+- [x] Una tarea con tres rondas con hallazgos desde su último veredicto limpio sigue exigiendo el OK citado, también si se agrupa con otras o si sus revisiones están archivadas; una prueba intenta reiniciar el contador agrupando y no lo consigue.
+- [x] La numeración y las cabeceras de los intentos no cambian: la identidad de los hitos es la misma antes y después.
+- [x] Los ledgers existentes del repositorio siguen validando igual.
 
 RED: `agent-kits/shared/test_ledger_write_ciclo.py` falló con 35 failed, 8 passed: 'new_cycle_ok_required' == 'ok' en la primera revisión de T-02 junto a T-01 ya limpia (intento 4), y ningún intento por encima del 9 · 2026-12-24.
+
+GREEN: `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py agent-kits/shared/test_ledger_write_ciclo.py` junto con las suites de contexto, tamaño de skills y prosa de la revisión → `344 passed, 1 skipped`. `python scripts/lint_plugin.py` → `0 errores · 0 avisos`.
+
+**Notas**: garantía elegida: la cuenta de una tarea sale del conjunto de sus revisiones (vivas y archivadas con SHA verificado), no del grupo, del orden ni del estado; solo la bajan un `limpio` o un OK citado en una cabecera que la nombre y que se demuestre posterior. Cuenta como ronda toda revisión que nombra a la tarea y no demuestra que salió sin Critical/Important: sin veredicto, lente que no corrió, tabla a mano con gaps, hallazgo llegado desde la revisión de otra tarea o bloque archivado que no se puede verificar. No suma ni reinicia salir limpia de un veredicto `gaps` ni un cierre escrito a mano. Cancelar no cambia nada. El límite de tres ciclos pasa del intento 9 a tres ciclos por tarea sin un `limpio`. El barrido de la propiedad con 50 semillas encontró un fallo propio (el OK de un ciclo que acababa limpio seguía contando), que quedó corregido y con prueba.
+
+**Comprobado aparte**: las mismas aperturas con el writer anterior y el nuevo dan ledgers idénticos byte a byte (11 cabeceras), y `ledger-lint.py` da la misma salida antes y después en los 101 ledgers del repositorio y de las pruebas.
 
 ### T-02 — Los avisos del ledger dicen qué hacer y no piden lo que no aplica
 
 - **Descripción**: Al crecer un ledger, el aviso y las instrucciones recomiendan archivar sin la opción que de verdad reduce el fichero. Un ledger de vía rápida recién creado recibe un aviso de tabla ausente que su plantilla no pide. El rechazo por evidencia no segura no dice qué hallazgo ni qué campo. La tabla de revisión escribe estados que la orden de registro no admite.
 - **Changelog**: Los avisos del registro de tareas dicen qué hallazgo y qué campo corregir, recomiendan el archivado que de verdad reduce el fichero y dejan de pedir una tabla a la vía rápida.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01

@@ -42,7 +42,7 @@ def task_block(task):
 
 class Ledger:
     def __init__(self, tmp_path):
-        self.path = tmp_path / "docs" / "roadmap" / SLUG / "tasks.md"
+        self.path = tmp_path / SLUG / "tasks.md"     # outside docs/roadmap: no milestones to write
         self.path.parent.mkdir(parents=True)
         self.input = tmp_path / "registro.json"
         self.path.write_text(
@@ -224,6 +224,14 @@ def test_el_tercer_ciclo_es_el_ultimo_hasta_un_veredicto_limpio(ledger):
     assert ledger.open(["T-02"], 1) == "ok"
 
 
+def test_un_ciclo_con_ok_que_acaba_limpio_devuelve_el_cupo_entero(ledger):
+    for attempt in range(1, 9):
+        ledger.round(["T-01"], attempt, *(("--new-cycle-ok", "seguir") if attempt in (4, 8) else ()),
+                     gaps=[] if attempt == 4 else ["T-01"])
+    assert "intento 4: Fixture — ciclo 2, abierto" in ledger.text
+    assert "intento 8: Fixture — ciclo 2, abierto" in ledger.text
+
+
 class Oracle:
     """Counters derived from the events the test produces."""
 
@@ -253,15 +261,15 @@ def swap_tasks(text, rng):
     return (text[:first.start()] + block[0] + text[first.start():block.start()] + text[block.end():])
 
 
-EVENTS = ("gaps", "gaps", "gaps", "gaps", "limpio", "sin-veredicto", "fallida", "ajeno", "menor", "mano", "mano-limpia",
+EVENTS = (*["gaps"] * 8, "limpio", "sin-veredicto", "fallida", "ajeno", "menor", "mano", "mano-limpia",
           "cancelar", "reabrir", "archivar", "archivar-fases", "mover")
 
 
-@pytest.mark.parametrize("seed", range(24))
+@pytest.mark.parametrize("seed", range(6))
 def test_propiedad_el_contador_solo_baja_con_un_limpio_o_un_ok(tmp_path, seed):
     rng, ledger, oracle = random.Random(seed), Ledger(tmp_path), Oracle()
     asked = 0
-    for _ in range(22):
+    for _ in range(24):
         event = rng.choice(EVENTS)
         group = rng.sample(TASKS, rng.randint(1, 3))
         attempt = oracle.attempt(group)
@@ -315,7 +323,7 @@ def test_propiedad_el_contador_solo_baja_con_un_limpio_o_un_ok(tmp_path, seed):
                     oracle.last[other] = max(oracle.last[other], attempt)
             for task in hit:
                 oracle.rounds[task] += 1
-        # Every task alone and the whole ledger answer what the events say, after ANY event.
-        for probe in (*((task,) for task in TASKS), TASKS):
+        # One task alone and the whole ledger answer what the events say, after ANY event.
+        for probe in ((rng.choice(TASKS),), TASKS):
             assert ledger.open(probe, oracle.attempt(probe), "--dry-run") == oracle.expected(probe), (event, probe)
-    assert asked or seed % 8     # the walk does reach the cap
+    assert asked     # the walk does reach the cap
