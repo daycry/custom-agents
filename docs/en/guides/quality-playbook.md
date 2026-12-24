@@ -117,7 +117,7 @@ Agents are specialized responsibilities within the process. They are not additio
 | evaluator | Estimate effort, cost, risks and whether it is worth doing | `evaluation.md` with assumptions and verdict |
 | architect | Explore alternatives and technical limits | `design.md`, when this step was chosen |
 | planner | Turn the approved scope into verifiable work | `improvement-plan.md`, `tasks.md` and the applicable test plan |
-| implementer | Execute the approved tasks | Code and an updated ledger with evidence |
+| implementer | Execute the approved tasks | Code and evidence; the orchestrator writes the ledger when there is a brief, the implementer when there is none |
 | reviewer | Look for specific defects through an independent lens | Reviewed criteria and findings with scenario and source |
 | qa | Check E2E walkthroughs of the local app according to the plan | Report, evidence and the result of the corresponding gate |
 | documenter | Explain the implemented behavior | Navigable documentation that is consistent with the product |

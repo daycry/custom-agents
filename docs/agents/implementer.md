@@ -18,17 +18,19 @@ flowchart LR
 
 - Lee la iniciativa en `docs/roadmap/<fecha>-<slug>/` (`improvement-plan.md`, `tasks.md`, `test-plan.md` si hay UI) y `docs/CONSTITUTION.md` si existe (la respeta y la cita).
 - Trabaja sobre una **rama de trabajo** (`feature/<slug>`) — o, con `worktree: true` en `.claude/dev.json`, en un **worktree de git aislado** por iniciativa (degradación a rama normal si no hay soporte).
-- Implementa cada tarea `T-XX` cumpliendo sus criterios de aceptación. Con `tdd: true`, sigue **RED-GREEN-REFACTOR** con la **evidencia del rojo** registrada en el ledger (`RED: <test> falló con <error> · <fecha>`); tareas sin código testeable se declaran `TDD n/a`.
-- **Regenera lo generado antes de cerrar la tarea** (arista E2 de [`CONTRACTS.md`](CONTRACTS.md)): si tocó `commands/`, `agents/` o `hooks/`, ejecuta `python3 scripts/export-interop.py` y pega la evidencia de `python3 scripts/export-interop.py --check` (exit 0) en el ledger. La Lente A corre ese mismo `--check` por su cuenta, así que llegar a la revisión con `interop/` desincronizado es un gap seguro. Y actualiza en la MISMA tarea las piezas que **describen** lo tocado (arista E3), que el `planner` ya dejó en `Archivos`.
-- **Mide cada tarea** con `usage-meter.py` (tokens reales → horas-IA `(medido)` en el ledger, que son las que se imputan a Jira).
-- Registra en **tasks.md** los criterios comprobados y la evidencia. El despacho o **usage-meter start** mueve la tarea a `en-progreso` y **usage-meter close** la deja en `en-revision`. Un `ledger-write.py verdict` limpio, que exige antes el registro de lentes de `ledger-write.py record`, marca `completado` con los criterios verificados y escribe `Cerrada` (fecha del cierre vigente: reabrir la retira) para el burndown. Un veredicto con gaps reabre las tareas afectadas. El writer recalcula la fase y el resumen.
+- Implementa cada tarea `T-XX` cumpliendo sus criterios de aceptación. Con `tdd: true`, sigue **RED-GREEN-REFACTOR** con la **evidencia del rojo** (`RED: <test> falló con <error> · <fecha>`): en su informe con brief, en el ledger sin él; tareas sin código testeable se declaran `TDD n/a`.
+- **Regenera lo generado antes de cerrar la tarea** (arista E2 de [`CONTRACTS.md`](CONTRACTS.md)): si tocó `commands/`, `agents/` o `hooks/`, ejecuta `python3 scripts/export-interop.py` y registra la evidencia de `python3 scripts/export-interop.py --check` (exit 0): en su informe con brief, en el ledger sin él. La Lente A corre ese mismo `--check` por su cuenta, así que llegar a la revisión con `interop/` desincronizado es un gap seguro. Y actualiza en la MISMA tarea las piezas que **describen** lo tocado (arista E3), que el `planner` ya dejó en `Archivos`.
+- **Mide cada tarea** con `usage-meter.py` (tokens reales → horas-IA `(medido)` en el ledger, que son las que se imputan a Jira). Con brief, la medición la lleva el orquestador.
+- Aporta la evidencia y los criterios comprobados. **Con brief** los devuelve en su informe, junto a los ficheros no declarados que necesitó, y el orquestador los registra en **tasks.md** y repite `scope-check.py`; **sin brief** los registra él. El despacho o **usage-meter start** mueve la tarea a `en-progreso` y **usage-meter close** la deja en `en-revision`. Un `ledger-write.py verdict` limpio, que exige antes el registro de lentes de `ledger-write.py record`, marca `completado` con los criterios verificados y escribe `Cerrada` (fecha del cierre vigente: reabrir la retira) para el burndown. Un veredicto con gaps reabre las tareas afectadas. El writer recalcula la fase y el resumen.
 - Es el **dueño único de los commits** de tarea (`T-XX: …`) y de su procedimiento de selección exacta con `commit-selection.py` (P4 del prompt; [selección de commits](../COMMIT-SELECTION.md)). La Fase 6 de `/dev-cycle` solo lo verifica y lo reutiliza para los artefactos del orquestador.
 - Hace **handoff a `qa`** al terminar. La documentación (`documenter`) va después, solo si `qa` queda en verde.
 
 ## Ledger y perfil de ejecución
 
+El ledger tiene un solo escritor: el orquestador si hay brief, el implementer si no lo hay.
 Para estados, evidencias RED y cabeceras de revisión, usa `ledger-write.py` del
-shared según `ledger-write.md`: es preferente en normal y obligatorio en `lite`.
+shared según `ledger-write.md`: es preferente en normal y obligatorio en `lite`. Los casos raros
+(alias, migración, cerrojo, hitos) están en `references/ledger-write-detail.md`.
 El writer valida el ledger, conserva campos ajenos y publica tras bloqueo y
 comprobación de versión. Un conflicto exige releer; no sobrescribas su evidencia.
 El fallback manual de una instalación normal parcial conserva `ledger-lint.py`.
@@ -292,9 +294,9 @@ guardarraíles, ledger, reglas por tarea, commits, tabla de racionalización y D
 también el subagente despachado con brief, que no necesita más. Sin brief (invocación directa o
 fallback de un despacho), el agente lee además
 [`classic-flow.md`](../../agent-kits/implementer/references/classic-flow.md): contexto,
-constitución y memoria, rama o worktree, medición, integraciones, verificación de fase y
+constitución y memoria, rama o worktree, escritura del ledger, vista por fase, medición, integraciones, verificación de fase y
 handoff a qa. La referencia viaja en el payload común (`agent-kits/`) a Codex y OpenCode.
 
 ### Autoridad de cierre
 
-El implementador registra criterios y evidencias en `tasks.md`. El plugin mueve tareas y recalcula la fase en cada traspaso. `/dev-cycle` coordina los estados del plan y la spec; también cuando la implementación se invoca por separado se entrega un handoff. QA aporta evidencia, y la spec sólo pasa a `implementada` con la puerta de retro en verde.
+Quien escribe el ledger (el orquestador con brief, el implementer sin él) registra criterios y evidencias en `tasks.md`. El plugin mueve tareas y recalcula la fase en cada traspaso. `/dev-cycle` coordina los estados del plan y la spec; también cuando la implementación se invoca por separado se entrega un handoff. QA aporta evidencia, y la spec sólo pasa a `implementada` con la puerta de retro en verde.

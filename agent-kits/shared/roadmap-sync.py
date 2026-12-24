@@ -272,7 +272,7 @@ def analizar(carpeta, root, cerrar=False, presentes=None, previos=None, exenta=F
         nuevo = _subir(estados[clave], objetivo, rango)
         if nuevo and docs[clave].get("grande"):
             avisos.append({"iniciativa": nombre, "tipo": "no-escrito",
-                           "detalle": f"{FICHERO[clave]} > 256 KiB: debería ser `{nuevo}` (archívalo con ledger-archive.py)"})
+                           "detalle": f"{FICHERO[clave]} > 256 KiB: debería ser `{nuevo}` (archívalo con ledger-archive.py --fases-cerradas --apply)"})
         elif nuevo:
             nuevos[clave] = nuevo
             cambios.append({"iniciativa": nombre, "tipo": clave, "artefacto": FICHERO[clave],
@@ -295,7 +295,7 @@ def analizar(carpeta, root, cerrar=False, presentes=None, previos=None, exenta=F
     sin_derivar = None
     if ledger and ledger.get("grande") and estados["ledger"] not in ("completado", "cancelado"):
         sin_derivar = ("no-verificable", "tasks.md > 256 KiB sin cerrar: no se puede verificar; no se escribe ni se "
-                                         "propone nada de esta iniciativa (archívalo con ledger-archive.py)", "too_large")
+                                         "propone nada de esta iniciativa (archívalo con ledger-archive.py --fases-cerradas --apply)", "too_large")
     elif ledger_ilegible:
         sin_derivar = ("no-verificable", "tasks.md ilegible: no se escribe ni se propone nada de esta iniciativa",
                        "unreadable_ledger")
@@ -916,7 +916,7 @@ def sincronizar(objetivo, *, escribir=True, deadline=None, cerrar=False, exenta=
                                                                 "se puede verificar que todas las tareas estén cerradas")
             raise SyncError("not_found", 2)
         if plan["docs"]["ledger"].get("grande"):
-            raise SyncError("too_large", 1, detalle="ledger > 256 KiB: archívalo con ledger-archive.py antes de "
+            raise SyncError("too_large", 1, detalle="ledger > 256 KiB: archívalo con ledger-archive.py --fases-cerradas --apply antes de "
                                                     "cerrar (no se puede verificar que todas las tareas estén cerradas)")
         if not plan["cerrable"]:
             raise SyncError("open_tasks", 1)

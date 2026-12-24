@@ -70,7 +70,7 @@ Y **no se emite a ciegas**: `jira-flow.py` exige las dos evidencias y, si falta 
 
 1. **Revisión limpia en el ledger** — la **última** sección `## Revisión de dos lentes — intento N`
    no deja filas de gap **pendientes** para esas tareas: o no tiene filas ("sin gaps"), o todas
-   traen su corrección registrada / `descartado (rebatido)`.
+   traen su corrección registrada / `rebatido`.
 2. **`--qa-verde`** — el flag con el que el orquestador declara el verde de `qa`. Pásalo **solo tras
    leer el exit 0 de `agent-kits/qa/qa-gate.py`**; nunca por el resumen de nadie ni por impresión.
    (El ledger no tiene marca canónica de "qa verde": el veredicto vive en

@@ -182,6 +182,31 @@ The current `context-footprint.py` measurement for `agents/implementer.md` is 15
 
 The episodic sync note brings `commands/dev-cycle.md` to 22,963 characters. The estimated quick-path saving is now 7,697 tokens.
 
+## What each role always reads (24 December 2026)
+
+Same size method: UTF-8 characters with LF measured with `context-footprint.py`, before and after
+phase 2 of [spending less](../roadmap/2026-12-24-gastar-menos/tasks.md). It is not observed or billed
+consumption: that measurement was not made in this initiative and is declared as not measured.
+
+| Who, and what it opens | Before | After |
+|---|---|---|
+| Each session and subagent in this repository: `CLAUDE.md` | 29,621 | 16,747 (−12,874). The catalogue of pieces becomes pointers; the runtime already lists them. |
+| Whoever writes the ledger: `ledger-write.md` | 11,716 | 7,573 (−4,143). The rare cases, 6,563, are in `references/ledger-write-detail.md` and are opened by section. |
+| Implementer with a brief: `agents/implementer.md` and `read-discipline.md` | 16,654, or 28,370 if it also opened `ledger-write.md` | 16,206. With a brief it no longer opens `ledger-write.md`. |
+| Implementer without a brief: the above plus `classic-flow.md`, `ledger-write.md` and `output-discipline.md` | 36,876 | 34,078 (−2,798). `classic-flow.md` grows to 9,373 because it takes the ledger rules. |
+| One lens: `agents/reviewer.md`, `lentes.md` and the two disciplines | 13,815 | 14,147 (+332: incremental review and the verification rule). |
+| QA without a UI: `agents/qa.md`, `sin-ui.md` and the two disciplines | 21,979 | 22,503 (+524: how to read the ledger in parts). |
+| Orchestrator: `commands/dev-cycle.md` and `skills/adversarial-review/SKILL.md` | 40,637 | 40,816 (+179). `correction-loop.md`, 6,858, is opened only when there are findings, before qa and at the close. |
+
+`agents/implementer.md` now measures 15,098 characters, `commands/dev-cycle.md`, 22,979, and
+`skills/adversarial-review/SKILL.md`, 17,837. The estimated saving of the quick path is 7,657 tokens.
+
+QA and the implementer without a brief no longer read the whole ledger when it exceeds 60,000 bytes. QA reads the index of
+all the criteria and the view of the phases it tests, or the whole file if it has no `## Fase N` sections. That is the case for two of
+the 20 large ledgers in this repository. In the 20 ledgers of this repository above that size, the index
+takes 9% of the total. The saving depends on how many phases are tested: with all of them, index and views add up to almost the whole ledger.
+`ledger-lint.py` and `coverage-check.py` still read the complete file.
+
 ## Tool results and handoffs
 
 Keep full logs and exit codes while showing concise summaries and relevant

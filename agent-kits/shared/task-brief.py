@@ -921,8 +921,8 @@ def _sin_integraciones(carpeta):
 def _seccion_cabecera(tid, carpeta, tasks_p, fase):
     out = [f"# Brief de implementación — {tid}", ""]
     out.append(f"Iniciativa: `{carpeta}` · Ledger canónico: `{tasks_p}`. "
-               "**NO toques el ledger**: lo actualiza el orquestador; tú limítate a "
-               "reportar tu estado final (contrato de abajo).")
+               "**NO toques el ledger**: lo actualiza el orquestador; tú devuelve en tu "
+               "informe la evidencia y tu estado final (contrato de abajo).")
     kit = os.path.dirname(os.path.abspath(__file__)).replace(os.sep, "/")
     if os.path.isfile(os.path.join(kit, "ledger-lint.py")):
         # H-45: the active bundle's kit; a subagent without CLAUDE_PLUGIN_ROOT in Bash needs no `find`.
@@ -1493,7 +1493,8 @@ def main(argv=None):
             out[persona_insert_idx:persona_insert_idx] = ["", f"## Persona de dominio (tipo: {tipo})", "",
                     _PERSONA_INICIO, _neutraliza_encabezados(persona_contenido), _PERSONA_FIN, ""]
         out += ["## Perfil lite", "", "Lo ejecuta la identidad nativa `implementer` (su guardia aplica), en secuencia y sin paralelismo. "
-                "Usa ledger-write.py; revisión con contexto fresco secuencial y qa-gate obligatorios.", ""]
+                "El orquestador registra con ledger-write.py lo que devuelvas; revisión con contexto fresco secuencial "
+                "y qa-gate obligatorios.", ""]
         texto = chr(10).join(out) + chr(10)
         if len(texto) > profile["brief_max_chars"]:
             print(f"lite: contenido obligatorio={len(texto)} > 6000; divide la tarea o reduce su contexto explícito. "
