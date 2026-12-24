@@ -16,16 +16,18 @@ hasta que alguien la clasifique:
 import ast
 from pathlib import Path
 
+import pytest
+
 RAIZ = Path(__file__).resolve().parents[2]
 CARPETAS = ("agent-kits", "skills", "hooks", "scripts", "statusline", "install", "interop", "evals")
-REDACTOR = {"redactar", "redactar_para", "redactar_estructura_para", "redactar_valores", "preparar_envio", "scrub", "whole"}
-PREGUNTA = ("motivo_de_recorte", "whole(", "_entero(", "cut_reason(")
+REDACTOR = {"redactar", "redactar_para", "redactar_estructura_para", "redactar_valores", "preparar_envio", "revisar", "scrub", "approval_view", "whole"}
+PREGUNTA = ("motivo_de_recorte", "mensaje_de_recorte", "revisar(", "whole(", "_entero(", "cut_reason(", "approval_view(")
 PROPIOS = {"agent-kits/shared/redact.py", "agent-kits/shared/redact_comprobador.py"}
 PANEL = "skills/plugin-panel/scripts/"
 
 INVENTARIO = {
     "agent-kits/shared/agent-activity-store.py": {"extracto": "summarize"},
-    "agent-kits/shared/capability-route.py": {"muestra": "_redact"},
+    "agent-kits/shared/capability-route.py": {"muestra": "_redact main"},
     "agent-kits/shared/code-context.py": {"muestra": "main query_graph"},
     "agent-kits/shared/context-footprint.py": {"muestra": "main"},
     "agent-kits/shared/doctor.py": {"muestra": "_config_error_parts bloque_modelos_locales main"},
@@ -33,37 +35,38 @@ INVENTARIO = {
     "agent-kits/shared/integration-route.py": {"intacto": "route"},
     "agent-kits/shared/journal-prompt.py": {"extracto": "_texto_capturable redactar registro_heredado"},
     "agent-kits/shared/journal.py": {"avisa": "draft", "extracto": "<modulo> _parsear_ia continuidad_de", "muestra": "_public_entry public_text"},
-    "agent-kits/shared/knowledge-curation.py": {"rechaza": "_entero", "intacto": "export_package", "muestra": "_caught"},
+    "agent-kits/shared/knowledge-curation.py": {"rechaza": "_entero _evidence _payload apply_decision", "intacto": "export_package", "muestra": "_caught"},
     "agent-kits/shared/knowledge-find.py": {
         "muestra": "_consultar_backend _imprimir_resultado _normalizar_respuesta_generada acierto_remoto"},
     "agent-kits/shared/knowledge-view.py": {"muestra": "query.clean", "intacto": "journal_citations"},
     "agent-kits/shared/ledger-write.py": {"intacto": "single_line"},
-    "agent-kits/shared/plan-review.py": {"rechaza": "_whole _view"},
+    "agent-kits/shared/plan-review.py": {"rechaza": "_comments _feedback_text _view _whole"},
     "agent-kits/shared/project-pieces.py": {"muestra": "<modulo>"},
     "agent-kits/shared/source-snapshot.py": {"intacto": "collect", "muestra": "main"},
     "evals/run.py": {"muestra": "_texto_cleanup_seguro"},
-    "hooks/ledger-post.py": {"muestra": "process_payload"},
+    "hooks/ledger-post.py": {"muestra": "main process_payload"},
     "skills/jira-sync/scripts/jira-flow.py": {"avisa": "construir_plan", "envia": "_buscar_op _contexto_alta"},
     "skills/knowledge-category-template/scripts/category-template.py": {"rechaza": "_plan", "muestra": "main"},
-    "skills/knowledge-services/backends/_projection.py": {"envia": "clean"},
+    "skills/knowledge-services/backends/_projection.py": {"envia": "clean content"},
     "skills/knowledge-services/backends/kairos.py": {
-        "envia": "_aviso_documental _cambios_rebuild _documento _extracto_episodico _redactar_episodio",
+        "envia": "_aviso_documental _cambios_rebuild _documento _extracto_episodico _hechos_de_relaciones "
+                 "_identificador_episodico _payload_episodico _redactar_episodio",
         "muestra": "_codigo_servidor _mostrable"},
     "skills/knowledge-services/scripts/episodic-sync.py": {"muestra": "_breve _linea_verbosa main"},
-    "skills/outcome-evals/scripts/report_outcomes.py": {"muestra": "_redact.clean"},
+    "skills/outcome-evals/scripts/report_outcomes.py": {"muestra": "_redact.clean main"},
     "skills/training-data-services/scripts/export-cases.py": {"avisa": "_limpio"},
     PANEL + "build_panel.py": {"muestra": "_cartera_exportada _load_redactor _memoria_exportada _planes_exportados build_inventory main"},
     PANEL + "console_claude.py": {"muestra": "discover"},
     PANEL + "console_codex.py": {"muestra": "discover"},
     PANEL + "console_opencode.py": {"muestra": "discover"},
-    PANEL + "console_common.py": {"muestra": "scrub", "rechaza": "whole"},
+    PANEL + "console_common.py": {"muestra": "scrub", "rechaza": "approval_view whole"},
     PANEL + "console_service.py": {
         "rechaza": "Service.prepare",
         "muestra": "Service.activity Service.activity_run Service.catalog.compute Service.document Service.memory.compute "
                    "Service.memory_query Service.public Service.resolve_transitions"},
     PANEL + "console_sessions.py": {
-        "rechaza": "SessionManager.answer SessionManager.create SessionManager.emit SessionManager.send",
-        "muestra": "SessionManager.__init__ SessionManager.get"},
+        "rechaza": "SessionManager.answer SessionManager._request SessionManager.create SessionManager.send",
+        "muestra": "SessionManager.__init__ SessionManager.emit SessionManager.get"},
     PANEL + "console_state.py": {"rechaza": "Notes.add", "avisa": "Notes.list"},
     PANEL + "console_transport.py": {"muestra": "LineProcess._stderr"},
     PANEL + "console_workspaces.py": {"muestra": "Workspace.public"},
@@ -78,21 +81,58 @@ DECLARADO = {(fichero, funcion): clase for fichero, clases in INVENTARIO.items()
              for funcion in funciones.split()}
 
 
+def _nombra(nodo, alias=frozenset()):
+    """¿Nombra al redactor? Un atributo, un nombre leído, la palabra dada a `getattr` o un alias del fichero."""
+    if isinstance(nodo, ast.Name):
+        return isinstance(nodo.ctx, ast.Load) and (nodo.id in REDACTOR or nodo.id in alias)
+    if isinstance(nodo, ast.Attribute):
+        return nodo.attr in REDACTOR or (isinstance(nodo.value, ast.Name) and f"{nodo.value.id}.{nodo.attr}" in alias)
+    return isinstance(nodo, ast.Constant) and isinstance(nodo.value, str) and nodo.value in REDACTOR
+
+
+def _es_el_redactor(valor, alias):
+    """El valor ES el redactor, no lo que devuelve: `m.redactar`, `getattr(m, "redactar")`, `partial(m.redactar)` o una lambda."""
+    if isinstance(valor, ast.Lambda):
+        return isinstance(valor.body, ast.Call) and _nombra(valor.body.func, alias)
+    if isinstance(valor, ast.Call):
+        return not _nombra(valor.func, alias) and any(_nombra(argumento, alias) for argumento in valor.args)
+    return _nombra(valor, alias)
+
+
+def _alias_del_fichero(arbol):
+    """Los nombres del módulo (o `self.x` de sus clases) que valen lo mismo que el redactor: alias y envoltorios.
+
+    Un envoltorio es una función que devuelve tal cual lo que le da el redactor. Solo se mira dentro del fichero: si otro usa ese
+    envoltorio, como pasa con `scrub` y `whole`, hay que añadirlo a mano a `REDACTOR`."""
+    alias, antes = {a.asname for nodo in arbol.body if isinstance(nodo, ast.ImportFrom) for a in nodo.names
+                    if a.asname and a.name in REDACTOR}, None
+    cuerpos = [("", arbol.body), *(("self.", nodo.body) for nodo in arbol.body if isinstance(nodo, ast.ClassDef))]
+    while antes != alias:
+        antes = set(alias)
+        for prefijo, cuerpo in cuerpos:
+            for nodo in cuerpo:
+                if isinstance(nodo, ast.Assign) and _es_el_redactor(nodo.value, alias):
+                    alias.update(prefijo + destino.id for destino in nodo.targets if isinstance(destino, ast.Name))
+                elif isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(
+                        isinstance(n, ast.Return) and isinstance(n.value, ast.Call) and _nombra(n.value.func, alias) for n in ast.walk(nodo)):
+                    alias.add(prefijo + nodo.name)
+    return alias
+
+
 def consumidores(texto):
-    """`{función: código}` de lo que nombra al redactor: un atributo, un nombre leído o el nombre dado a `getattr`."""
-    hallados = {}
+    """`{función: código}` de lo que nombra al redactor, también con un alias o un envoltorio del mismo fichero."""
+    hallados, arbol = {}, ast.parse(texto)
+    alias = _alias_del_fichero(arbol)
 
     def visitar(nodo, ruta, dueno):
         for hijo in ast.iter_child_nodes(nodo):
             aqui, quien = ruta, dueno
             if isinstance(hijo, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 aqui, quien = f"{ruta}.{hijo.name}".lstrip("."), hijo
-            nombre = (hijo.attr if isinstance(hijo, ast.Attribute) else hijo.id if isinstance(hijo, ast.Name)
-                      and isinstance(hijo.ctx, ast.Load) else hijo.value if isinstance(hijo, ast.Constant) else None)
-            if isinstance(nombre, str) and nombre in REDACTOR:
+            if _nombra(hijo, alias):
                 hallados[aqui or "<modulo>"] = "" if quien is None else ast.get_source_segment(texto, quien)
             visitar(hijo, aqui, quien)
-    visitar(ast.parse(texto), "", None)
+    visitar(arbol, "", None)
     return hallados
 
 
@@ -121,8 +161,26 @@ def test_quien_guarda_ejecuta_o_hace_aprobar_pregunta_por_el_recorte():
 
 def test_un_consumidor_nuevo_se_detecta_en_cualquier_forma_de_llamada():
     for codigo in ("def nueva(t):\n    return modulo.redactar(t)", "def nueva(t):\n    f = redact.redactar\n    return f(t)",
-                   "def nueva(t):\n    return getattr(m, 'redactar')(t)", "class nueva:\n    x = redactar"):
-        assert set(consumidores(codigo)) == {"nueva"}
+                   "def nueva(t):\n    return getattr(m, 'redactar')(t)", "class nueva:\n    x = redactar",
+                   "from redact import redactar as ocultar\ndef nueva(t):\n    return ocultar(t)"):
+        assert "nueva" in consumidores(codigo), codigo
+
+
+@pytest.mark.parametrize("codigo", [
+    "from redact import redactar as ocultar\ndef nueva(t):\n    guardar(ocultar(t))",
+    "ocultar = m.redactar\ndef nueva(t):\n    guardar(ocultar(t))",
+    "ocultar = getattr(m, 'redactar')\ndef nueva(t):\n    guardar(ocultar(t))",
+    "ocultar = partial(m.redactar)\notro = ocultar\ndef nueva(t):\n    guardar(otro(t))",
+    "ocultar = lambda t: m.redactar(t)\ndef nueva(t):\n    guardar(ocultar(t))",
+    "def limpio(t):\n    return m.redactar(t)\ndef nueva(t):\n    guardar(limpio(t))",
+    "class A:\n    def limpio(self, t):\n        return m.redactar(t)\n    def nueva(self, t):\n        guardar(self.limpio(t))",
+])
+def test_un_alias_o_un_envoltorio_del_mismo_fichero_no_esconde_al_consumidor(codigo):
+    assert {"nueva", "A.nueva"} & set(consumidores(codigo)), codigo
+
+
+def test_llamar_al_redactor_y_usar_el_resultado_no_crea_un_alias():
+    assert set(consumidores("def a(t):\n    texto = m.redactar(t)\ndef b(texto):\n    return texto")) == {"a"}
 
 
 def test_ningun_otro_lenguaje_ni_fichero_decide_por_su_cuenta():

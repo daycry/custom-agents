@@ -11,6 +11,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -74,13 +75,13 @@ def test_una_clave_sin_su_cierre_es_un_recorte_hasta_el_final(texto):
     f"{CUERPO}\npoweroff", "no olvides avisar a Marta", "Comment: $(reboot)\n" + CUERPO, CUERPO + "\n" + CUERPO_CORTO,
 ])
 def test_lo_que_no_es_el_cuerpo_de_una_clave_entre_begin_y_end_es_un_recorte(dentro):
-    assert redact.motivo_de_recorte(f"echo a\n{ABRE}\n{dentro}\n{CIERRA}\necho b") == "bloque_privado_con_otro_texto"
+    assert redact.motivo_de_recorte(f"echo a\n{ABRE}\n{dentro}\n{CIERRA}\necho b") == "bloque_privado_sin_comprobar"
 
 
 def test_cada_motivo_dice_que_hacer_y_su_mensaje_no_se_oculta():
-    assert set(redact.RECORTES) == {"clave_privada_sin_cierre", "bloque_privado_con_otro_texto"}
+    assert set(redact.RECORTES) == {"clave_privada_sin_cierre", "bloque_privado_sin_comprobar", "valor_sin_delimitar"}
     for mensaje in redact.RECORTES.values():
-        assert "quita" in mensaje and redact.redactar(mensaje) == mensaje
+        assert re.search("qu[ií]t", mensaje) and redact.redactar(mensaje) == mensaje
 
 
 # ---- una clave solo se cierra con un END de su misma clase ----------------------------------------------------------------
@@ -139,6 +140,7 @@ tags: [area:testing]
 El caso reproducible conserva su referencia.
 """
 CITA = f"{TEXTO}\nEl error cita la linea {ABRE} del fichero.\n\n## Remedio\nRevisar el final.\n"
+JSON_ABIERTO = f'{TEXTO}\nEl error cita {{"token": "abc y no cierra.\n\n## Remedio\nRevisar el final.\n\nY dice "adios".\n'
 CON_ORDEN = f"{TEXTO}\n{ABRE}\nno es una clave\n{CIERRA}\n\n## Remedio\nRevisar.\n"
 META = {"id": "ca.gotcha.sample", "category": "GOTCHA", "version": 1, "estado": "aprobado"}
 PENDIENTE = "docs/knowledge/candidates/pending/sample.md"
@@ -165,11 +167,11 @@ def _arbol(raiz):
 def _es_recorte(respuesta):
     resultado, codigo = respuesta
     assert codigo and resultado["status"] == "text_would_be_cut", resultado
-    assert "quita" in resultado["errores"][0]["mensaje"], resultado
+    assert re.search("qu[ií]t", resultado["errores"][0]["mensaje"]) and "línea" in resultado["errores"][0]["mensaje"], resultado
     return True
 
 
-@pytest.mark.parametrize("texto", [CITA, CON_ORDEN], ids=["sin-cierre", "con-otro-texto"])
+@pytest.mark.parametrize("texto", [CITA, CON_ORDEN, JSON_ABIERTO], ids=["sin-cierre", "con-otro-texto", "json-abierto"])
 def test_proponer_un_texto_que_se_recortaria_se_rechaza_y_no_escribe(servicio, proyecto, texto):
     antes = _arbol(proyecto)
     assert _es_recorte(servicio.propose(str(proyecto), "sample.md", texto, producer="documenter"))
@@ -189,7 +191,7 @@ def _decidir(servicio, proyecto, sha, decision="approve", **extra):
 
 
 @pytest.mark.parametrize("decision", ["approve", "needs_changes", "reject"])
-@pytest.mark.parametrize("texto", [CITA, CON_ORDEN], ids=["sin-cierre", "con-otro-texto"])
+@pytest.mark.parametrize("texto", [CITA, CON_ORDEN, JSON_ABIERTO], ids=["sin-cierre", "con-otro-texto", "json-abierto"])
 def test_decidir_sobre_un_candidato_que_se_recortaria_lo_conserva_intacto(servicio, proyecto, decision, texto):
     sha = _pendiente(proyecto, texto)
     antes = _arbol(proyecto)
@@ -205,6 +207,27 @@ def test_lo_que_acompana_a_la_decision_tampoco_se_recorta(servicio, proyecto, ex
     antes = _arbol(proyecto)
     assert _es_recorte(_decidir(servicio, proyecto, sha, **extra))
     assert _arbol(proyecto) == antes
+
+
+def test_el_rechazo_dice_que_texto_hay_que_corregir(servicio, proyecto):
+    sha = _pendiente(proyecto, CITA)
+    linea = CITA[:CITA.index(ABRE)].count("\n") + 1
+
+    def mensaje(**extra):
+        resultado, codigo = _decidir(servicio, proyecto, sha, **extra)
+        assert _es_recorte((resultado, codigo))
+        return resultado["errores"][0]["mensaje"]
+    assert mensaje(replacement_text=TEXTO).startswith(f"En el candidato original, línea {linea}: ")
+    assert mensaje(replacement_text=CITA).startswith("En la sustitución, ")
+    assert mensaje(reason=f"Por {ABRE} y mas").startswith("En el motivo, línea 1: ")
+    assert mensaje(metadata={**META, "nota": f"{ABRE} y mas"}).startswith("En los metadatos, ")
+
+
+def test_una_nota_con_un_ejemplo_sin_contenido_o_una_clave_en_una_cita_se_guarda(servicio, proyecto):
+    cita = "\n".join("> " + linea for linea in (ABRE, *CUERPO.split("\n"), CIERRA))
+    texto = f"{TEXTO}\n{ABRE}\n<tu clave privada>\n{CIERRA}\n\n{cita}\n\n## Remedio\nRevisar el final.\n"
+    assert servicio.propose(str(proyecto), "sample.md", texto, producer="documenter")[1] == 0
+    assert "Revisar el final." in (proyecto / PENDIENTE).read_text(encoding="utf-8")
 
 
 def test_una_evidencia_que_se_recortaria_no_se_acepta(servicio, proyecto):
@@ -243,7 +266,7 @@ def plantillas():
 def test_una_plantilla_que_se_recortaria_se_rechaza_con_su_motivo(plantillas, proyecto):
     antes = _arbol(proyecto)
     resultado = plantillas.configure(proyecto, {"category": CATEGORIA, "template_text": f"---\ncategory: GOTCHA\n---\n# T\n{ABRE} aqui\n"})
-    assert resultado["status"] == "text_would_be_cut" and "quita" in resultado["errors"][0]["mensaje"], resultado
+    assert resultado["status"] == "text_would_be_cut" and "En la plantilla, línea 5" in resultado["errors"][0]["mensaje"], resultado
     assert _arbol(proyecto) == antes
 
 
@@ -262,7 +285,7 @@ def test_revisar_una_categoria_rechaza_solo_el_documento_que_se_recortaria(plant
     resultado = plantillas.check_category(proyecto, "GOTCHA", propose=True, expected_sha256=previa["expected_sha256"])
     filas = {Path(f["path"]).name: f for f in resultado["files"]}
     assert filas["a.md"]["state"] == "proposal_failed" and filas["a.md"]["issue"] == "text_would_be_cut", resultado
-    assert "quita" in filas["a.md"]["errors"][0]["mensaje"] and filas["b.md"]["state"] == "proposed", resultado
+    assert "línea" in filas["a.md"]["errors"][0]["mensaje"] and filas["b.md"]["state"] == "proposed", resultado
     assert (notas / "a.md").read_bytes() == CITA.encode()
 
 
@@ -295,9 +318,10 @@ def revision(tmp_path):
     return abrir, decidir
 
 
-def test_un_plan_con_el_final_oculto_no_se_puede_aprobar_pero_si_pedir_cambios(revision):
+@pytest.mark.parametrize("cita", [f"{ABRE} y sigue", '{"token": "abc y no cierra'], ids=["begin", "json-abierto"])
+def test_un_plan_con_el_final_oculto_no_se_puede_aprobar_pero_si_pedir_cambios(revision, cita):
     abrir, decidir = revision
-    r = abrir(f"# Plan\n\n## Alcance\nCita {ABRE} y sigue\n\n## Fase 2\nBorrar datos\n")
+    r = abrir(f'# Plan\n\n## Alcance\nCita {cita}\n\n## Fase 2\nBorrar datos\n\n## Fase 3\nDecir "adios"\n')
     assert decidir(r, "approve")["reason"] == "text_would_be_cut"
     nota = [{"comment_id": "uno", "section_id": r["sections"][-1]["section_id"], "text": "Quita esa linea"}]
     assert decidir(r, "request_changes", nota)["status"] == "ok"
