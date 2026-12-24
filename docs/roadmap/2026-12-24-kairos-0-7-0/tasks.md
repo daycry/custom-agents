@@ -123,6 +123,10 @@ Inventario de consumidores (`git grep` y análisis del código; la lista complet
 - Sigue en rojo aquí `test_redact_para.py::test_coste_de_cadena_cr_en_frio`: 5,7 s de reloj y su tope es 5. `redactar_para` gasta la misma CPU que en `a09b2c2` (2,98 y 2,88 s). Hay que repetirla con la máquina libre.
 - `lint_plugin.py`: 0 errores, 0 avisos. `evals/check.py`: 0 errores. `export-interop.py --check`: 86 ficheros al día. `check-handbook.py`: al día.
 
+**Decisión del usuario tras la revisión 3** · 2026-12-24
+
+La T-01 agotó sus tres intentos con la misma clase de defecto en la aprobación. El usuario abre un ciclo nuevo y elige «Ver la orden completa»: si una orden lleva algo oculto, «Permitir» queda desactivado hasta que la persona pulsa «Mostrar completa» y ve el texto exacto que se va a ejecutar, secreto incluido. Solo se muestra en el navegador, en local, y no se guarda. En las notas y los planes se corrige que no se pierda el servidor.
+
 ### T-02 — La guía de migración dice que el inicio de sesión funciona y desde qué versión
 
 - **Descripción**: La guía de la 5.0.0 y su espejo retiran el aviso de que `kairos-mem login` no funciona, fijan Kairos 0.7.0 y kairos-mem 1.4.3 y explican los tokens de CI. `/doctor` avisa de la caducidad de un token usado como fichero de clave.
