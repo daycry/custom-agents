@@ -33,7 +33,7 @@ test-plan: n/a (sin UI)   # bibliotecas y documentación, con pruebas de comport
 
 - **Descripción**: Se vendorizan el comprobador, su equivalente del cliente y el contrato de casos de v0.7.0. `redactar_para`, `redactar_estructura_para` y `redactar` ocultan `mpo_` con 43 o más caracteres. Una clave privada sin su línea END se busca antes que los tokens: el envío la rechaza y la redacción local la oculta hasta el final. La regla vive solo en `redact.py`.
 - **Changelog**: Los tokens que emite Kairos 0.7.0 se ocultan en el journal, en el panel y en todo lo que se envía a un servidor de memoria. Una clave privada incompleta se oculta también, aunque lleve otra clave pegada delante.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -106,7 +106,7 @@ Inventario de consumidores (`git grep` y análisis del código; la lista complet
 
 - **Descripción**: La guía de la 5.0.0 y su espejo retiran el aviso de que `kairos-mem login` no funciona, fijan Kairos 0.7.0 y kairos-mem 1.4.3 y explican los tokens de CI. `/doctor` avisa de la caducidad de un token usado como fichero de clave.
 - **Changelog**: La guía de migración explica cómo iniciar sesión en Kairos 0.7.0 y cómo crear un token para CI, y `/doctor` avisa cuando el token de un fichero de clave está a punto de caducar.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -145,7 +145,7 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 
 - **Descripción**: Los esquemas, los ejemplos y el contrato de línea de comandos se comparan con v0.7.0 y con kairos-mem 1.4.3. El contrato de identidad y errores se pone al día con las respuestas de v0.7.0, que traen `kind`, `client_name` y la cabecera `WWW-Authenticate`.
 - **Changelog**: Cuando a tu credencial de Kairos le falta un permiso, `/doctor` vuelve a decir qué revisar también con Kairos 0.7.0.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: chore
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: —
@@ -205,4 +205,27 @@ RED: `skills/knowledge-services/scripts/test_kairos_salud.py` falló con 1 faile
 
 Selección (`review-lens-select`, `2703777..3404720`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 4 Important, 6 Minor. Por tarea: T-01 con hallazgos, T-02 con hallazgos, T-03 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: T-01, T-02 y T-03 (T-01, T-02, T-03)
+
+**Veredicto del plugin**: gaps (T-01, T-02, T-03)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02","T-03"],"hallazgos":[{"correccion":"la decisión sale de los tramos que de verdad se ocultan: solo se aprueba si cada uno es un valor delimitado por lista blanca","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:49 y 174; skills/plugin-panel/scripts/console_sessions.py:218: vista previa sin las dos órdenes siguientes, choices allow y deny, truncated=False","gap":"CWE-451: la consola deja permitir una operación con líneas enteras ocultas cuando una asignación sin comillas (TOKEN=…) precede a un salto escapado","grado":"Important","id":"H1","origen":["C","B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"un valor entre comillas que cruza una línea nunca es un valor delimitado para quien guarda o aprueba","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:60 y 174; knowledge-curation.py:174; plan-review.py:184: status complete sin «Remedio»; plan aprobado sin su Fase 2","gap":"Una nota o un plan que cita una clave JSON con las comillas sin cerrar pierde párrafos enteros en silencio al aprobarse","grado":"Important","id":"H2","origen":["B","A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"patrón sin retroceso y prueba de coste con barras","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:142: 40.000 barras, 19,3 s","gap":"CWE-1333: motivo_de_recorte es cuadrático con barras invertidas entre BEGIN y END","grado":"Minor","id":"H3","origen":["B","C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"calcular los tramos de todas las reglas sobre el texto original y unirlos","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:504","gap":"CWE-532: redactar oculta menos que antes si el END que cierra está dentro de un valor secreto","grado":"Minor","id":"H4","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"admitir marcadores sin contenido por lista blanca y decir qué no se puede comprobar y en qué texto","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:151; knowledge-curation.py:179 y 782","gap":"Se rechazan ejemplos habituales de documentación y claves en un diff o una cita, con un mensaje a veces falso; con una sustitución limpia no se dice que la línea está en el original","grado":"Minor","id":"H5","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"seguir alias y envoltorios, o prometer menos","estado":"pendiente","evidencia":"agent-kits/shared/test_inventario_de_consumidores_del_redactor.py:81-90","gap":"La prueba del inventario no ve un alias de importación, un getattr ni un envoltorio del redactor","grado":"Minor","id":"H6","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"enlazar la 1.5.1 y recomendarla como mínimo en Windows","estado":"pendiente","evidencia":"docs/guides/migration-5.0.md:52; docs/en/guides/migration-5.0.md:52","gap":"CWE-426: las guías enlazan kairos-mem 1.5.0, que en Windows tiene un fallo corregido en la 1.5.1","grado":"Minor","id":"H7","origen":["A","C"],"reclasificado_desde":null,"tareas":["T-02"]}],"id":"R2:T-01,T-02,T-03","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-ejecutada"},"registro":"revision","resultado":{"T-01":"indeterminada","T-02":"indeterminada","T-03":"indeterminada"},"seleccion":{"C":{"marcada":true,"motivo":"redacción de secretos y aprobaciones"},"D":{"marcada":true,"motivo":"ruta: skills/training-data-services/scripts/export-cases.py (export); no se encargó en este intento"},"rango":"a09b2c2..498ab0d"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | CWE-451: la consola deja permitir una operación con líneas enteras ocultas cuando una asignación sin comillas (TOKEN=…) precede a un salto escapado (C, B) | T-01 | pendiente: la decisión sale de los tramos que de verdad se ocultan: solo se aprueba si cada uno es un valor delimitado por lista blanca | agent-kits/shared/redact.py:49 y 174; skills/plugin-panel/scripts/console_sessions.py:218: vista previa sin las dos órdenes siguientes, choices allow y deny, truncated=False |
+| 2 | Important | Una nota o un plan que cita una clave JSON con las comillas sin cerrar pierde párrafos enteros en silencio al aprobarse (B, A) | T-01 | pendiente: un valor entre comillas que cruza una línea nunca es un valor delimitado para quien guarda o aprueba | agent-kits/shared/redact.py:60 y 174; knowledge-curation.py:174; plan-review.py:184: status complete sin «Remedio»; plan aprobado sin su Fase 2 |
+| 3 | Minor | CWE-1333: motivo_de_recorte es cuadrático con barras invertidas entre BEGIN y END (B, C) | T-01 | pendiente: patrón sin retroceso y prueba de coste con barras | agent-kits/shared/redact.py:142: 40.000 barras, 19,3 s |
+| 4 | Minor | CWE-532: redactar oculta menos que antes si el END que cierra está dentro de un valor secreto (C) | T-01 | pendiente: calcular los tramos de todas las reglas sobre el texto original y unirlos | agent-kits/shared/redact.py:504 |
+| 5 | Minor | Se rechazan ejemplos habituales de documentación y claves en un diff o una cita, con un mensaje a veces falso; con una sustitución limpia no se dice que la línea está en el original (B) | T-01 | pendiente: admitir marcadores sin contenido por lista blanca y decir qué no se puede comprobar y en qué texto | agent-kits/shared/redact.py:151; knowledge-curation.py:179 y 782 |
+| 6 | Minor | La prueba del inventario no ve un alias de importación, un getattr ni un envoltorio del redactor (B) | T-01 | pendiente: seguir alias y envoltorios, o prometer menos | agent-kits/shared/test_inventario_de_consumidores_del_redactor.py:81-90 |
+| 7 | Minor | CWE-426: las guías enlazan kairos-mem 1.5.0, que en Windows tiene un fallo corregido en la 1.5.1 (A, C) | T-02 | pendiente: enlazar la 1.5.1 y recomendarla como mínimo en Windows | docs/guides/migration-5.0.md:52; docs/en/guides/migration-5.0.md:52 |
+
+Selección (`review-lens-select`, `a09b2c2..498ab0d`): C marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no ejecutada. Resultado: 0 Critical, 2 Important, 5 Minor. Por tarea: T-01 indeterminada, T-02 indeterminada, T-03 indeterminada.
 <!-- fin del registro de revisión -->
