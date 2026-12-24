@@ -27,7 +27,7 @@ test-plan: n/a (sin UI nueva)   # scripts e instrucciones; sin interfaz
 
 ## Fase 1 — scripts del bucle de revisión y del ledger
 
-**Estado**: en-progreso · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — El tope de tres intentos se cuenta por tarea y desde su último veredicto limpio
 
@@ -93,11 +93,17 @@ RED: `agent-kits/shared/test_ledger_write_ciclo.py` falló con 37 failed, 41 pas
 
 RED: `agent-kits/shared/test_ledger_write_ciclo.py::test_un_ok_archivado_sin_su_cuenta_no_deja_que_otro_ok_perdone_de_mas` falló con assert 1 >= 2 sobre el primer borrador del arreglo: con una cuenta borrada, un OK pedido por otra tarea perdonaba rondas que no tocaban. Lo encontró el barrido de semillas · 2026-12-24.
 
+GREEN: ciclo, avisos, transiciones, archivado, linter, vista y progreso → `548 passed, 1 failed`; el fallo es el plazo de 5 s del escritor (`'timeout' == 'ok'`) con la máquina al 100 %, y esa prueba repetida sola da `6 passed`. Jira, red de los hooks, cifras publicadas, briefs y resto del ledger → `583 passed, 13 skipped, 4 failed`; los 4 eran reales, están corregidos y repetidos en verde (ver T-02). Otras suites que citan estas piezas → `1349 passed, 10 skipped`.
+
+**Comprobado aparte (arreglo del intento 2)**: barrido de la propiedad fuera del repositorio con el código final → 200 recorridos, 615 archivados, 2.144 secciones y 2.338 mezclas sin fallos, con el histórico perdido, vaciado, rehecho e intacto y punteros con y sin `cuenta` mezclados. Antes había encontrado tres fallos, todos corregidos y con prueba propia. De 858 aperturas, las 297 que admiten el escritor de `1578dfa` y el nuevo dan ledgers idénticos byte a byte. En los 107 ledgers del repositorio y de las pruebas, el archivado saca exactamente las mismas secciones que `398ded8`; frente a la versión anterior vuelven a salir 4 en vez de 2 en `graphiti-memory`, `knowledge-services` y su copia de pruebas. De 1.342 tareas cambia la cuenta de seis: en `plugin-audit-2`, T-23 pasa de 16 rondas a 1 y T-07 de 5 a 1, porque sus bloques ya se leen; en la copia de pruebas sin histórico, T-23, T-32, T-40 y T-42 conservan sus rondas y dejan de contar ciclos que nadie puede demostrar.
+
+**Notas del arreglo del intento 2**: el escenario de la revisión pasa de 5.030 a 2.304 bytes sin secciones vivas, y uno de 313.030 bytes a 2.304. El archivador pierde `al_archivar` y `motivo_de_cuenta`. Una línea `cuenta` borrada a mano junto con el histórico deja sin saber qué hallazgo ajeno traía la sección: esa información no existe en ningún otro sitio.
+
 ### T-02 — Los avisos del ledger dicen qué hacer y no piden lo que no aplica
 
 - **Descripción**: Al crecer un ledger, el aviso y las instrucciones recomiendan archivar sin la opción que de verdad reduce el fichero. Un ledger de vía rápida recién creado recibe un aviso de tabla ausente que su plantilla no pide. El rechazo por evidencia no segura no dice qué hallazgo ni qué campo. La tabla de revisión escribe estados que la orden de registro no admite.
 - **Changelog**: Los avisos del registro de tareas dicen qué hallazgo y qué campo corregir, recomiendan el archivado que de verdad reduce el fichero y dejan de pedir una tabla a la vía rápida.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01
@@ -138,6 +144,10 @@ RED: `agent-kits/shared/test_ledger_write_avisos.py` falló con 5 failed, 19 pas
 
 
 RED: `agent-kits/shared/test_ledger_write_ciclo.py::test_la_revision_que_cierra_una_abierta_sale_con_ella` falló con assert 3 == 0 sobre el segundo borrador del arreglo: la revisión limpia que cerraba otra abierta salía antes, sola, y la abierta se quedaba para siempre. Lo encontró el barrido de semillas · 2026-12-24.
+
+GREEN: ver las tandas en T-01. Corregidos en este arreglo: dos pruebas de `tests/test_ledger_lint_cli.py` exigían la orden con `--apply` en un ledger con la fase abierta, donde no reduce nada, y ahora exigen lo contrario; y las cifras publicadas de `adversarial-review` y de la vía rápida llevaban atrasadas desde los primeros commits de T-01 y T-02.
+
+**Notas del arreglo del intento 2**: siguen quedándose, como antes de esta iniciativa, las revisiones que son evidencia viva: hallazgo pendiente en la última revisión, revisión sin veredicto que ninguna posterior cierra y revisión compartida con una fase abierta. El informe dice en cada caso qué la saca.
 
 ## Fase 2 — reglas del bucle e instrucciones más cortas
 
