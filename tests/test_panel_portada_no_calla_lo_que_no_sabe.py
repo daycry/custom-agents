@@ -7,7 +7,10 @@ Ejecutar: python -m pytest -q tests/test_panel_portada_no_calla_lo_que_no_sabe.p
 import decimal
 import itertools
 import json
+import os
+import random
 import re
+import sys
 import threading
 from types import SimpleNamespace
 
@@ -425,3 +428,166 @@ def test_una_pagina_retirada_y_editada_sigue_listada_y_solo_se_borra_si_vuelve_a
     (sitio / pagina).write_bytes(original)
     exportar(sitio, raiz)
     assert not (sitio / pagina).exists() and pagina not in listadas(sitio)
+
+
+# --- Revisión 2: escaneado, fichero o sin mirar; no hay un cuarto caso ----------------------------------------------------------
+
+NOMBRES = ['2025-01-01-kairos-5.0.0', '2025-01-01-con espacio', '2025-01-01-acentó.ñ', '.oculta', 'sin-fecha', 'v1.2', 'a.md', 'ÑU',
+           '2025-01-01-punto.', '2025-01-01-blanco ', '2025-01-01-🙂', '~temporal', '2025-01-01_guion.bajo']
+
+
+def _crear(ruta, ficheros):
+    """Carpeta con ese nombre exacto; el prefijo evita que Windows quite el punto o el espacio del final."""
+    base = ('\\\\?\\' if sys.platform == 'win32' else '') + str(ruta)
+    os.mkdir(base)
+    for nombre, texto in ficheros.items():
+        with open(os.path.join(base, nombre), 'w', encoding='utf8', newline='\n') as f:
+            f.write(texto)
+
+
+def _enlazar(ruta, destino):
+    if sys.platform == 'win32':
+        import _winapi
+        _winapi.CreateJunction(str(destino), str(ruta))
+    else:
+        os.symlink(destino, ruta, target_is_directory=True)
+
+
+@pytest.mark.parametrize('tope', [1, 128], ids=['fuera-del-escaneo', 'dentro'])
+@pytest.mark.parametrize('nombre', NOMBRES)
+def test_una_carpeta_con_cualquier_nombre_da_su_fila_o_se_dice_que_falta(tmp_path, monkeypatch, nombre, tope):
+    monkeypatch.setattr(DATOS, 'MAX_SCAN', tope)
+    raiz = proyecto(tmp_path, {'2026-06-01-a': CERRADA})
+    _crear(raiz / 'docs/roadmap' / nombre, BLOQUEO)
+    atencion = DATOS.cartera(raiz)['atencion']
+    assert NADA not in atencion['frase'] and (atencion['filas'] or iniciativas(atencion)['lectura'] == 'parcial')
+
+
+@pytest.mark.parametrize('tope', [1, 128], ids=['fuera-del-escaneo', 'dentro'])
+def test_una_union_o_un_enlace_a_una_carpeta_cuenta_como_sin_mirar(tmp_path, monkeypatch, tope):
+    monkeypatch.setattr(DATOS, 'MAX_SCAN', tope)
+    raiz = proyecto(tmp_path / 'p', {'2026-06-01-a': CERRADA})
+    _crear(tmp_path / 'fuera', BLOQUEO)
+    _enlazar(raiz / 'docs/roadmap/2025-01-01-v.1', tmp_path / 'fuera')
+    assert not DATOS.cartera(raiz)['atencion']['completa']
+
+
+def test_un_fichero_con_cualquier_nombre_no_cuenta_ni_gasta_escaneo(tmp_path, monkeypatch):
+    monkeypatch.setattr(DATOS, 'MAX_SCAN', 1)
+    raiz = proyecto(tmp_path, {'2026-06-01-a': CERRADA})
+    for nombre in ('README', 'zz.md', '2026-07-01-acta', '2025-01-01-v.1', '.oculto', 'con espacio'):
+        (raiz / 'docs/roadmap' / nombre).write_text('x', encoding='utf8')
+    datos = DATOS.cartera(raiz)
+    assert NADA in datos['atencion']['frase'] and datos['status'] == 'ok' and datos['recorte'] is None
+
+
+def test_todo_lo_listado_es_un_fichero_o_una_carpeta_que_cuenta():
+    azar = random.Random(7)
+    for _ in range(300):
+        nombres = list({''.join(azar.choices('ab0-_. ñ~🙂\u202e', k=azar.randint(1, 9))) for _ in range(azar.randint(0, 25))})
+        ficheros = [n for n in nombres if azar.random() < .4]
+        lector = SimpleNamespace(list_names=lambda *_, **__: {'status': 'ok', 'complete': True, 'names': nombres, 'files': ficheros})
+        _, carpetas = DATOS._carpetas_roadmap('.', lector)
+        assert sorted(carpetas + ficheros) == sorted(nombres) and carpetas == sorted(carpetas, reverse=True)
+
+
+def test_con_mas_de_128_carpetas_ninguna_superficie_calla_la_que_lleva_un_punto(tmp_path):
+    raiz = proyecto(tmp_path / 'p', {**cerradas(DATOS.MAX_SCAN), '2025-01-01-kairos-5.0.0': BLOQUEO})
+    exportada = _datos_pagina(paginas(exportar(tmp_path / 's', raiz))['iniciativas.html'])['cartera']
+    for datos in (exportada, servida(raiz), de_la_consola(raiz)):
+        assert NADA not in datos['atencion']['frase'] and '1 carpeta no se ha mirado' in iniciativas(datos['atencion'])['detalle']
+        assert datos['recorte']['sin_mirar'] == 1 and '1 carpeta sin mirar' in datos['recorte']['frase']
+
+
+def test_el_progreso_servido_no_descarta_una_carpeta_por_su_nombre(tmp_path):
+    raiz = proyecto(tmp_path, {'2026-06-01-kairos-5.0.0': BLOQUEO})
+    antes = DATOS._progress_firma(raiz)
+    datos = DATOS.progress_snapshot(raiz)
+    assert [f['id'] for f in datos['initiatives']] == [id16('2026-06-01-kairos-5.0.0')]
+    (raiz / 'docs/roadmap/2026-06-01-kairos-5.0.0/tasks.md').write_text(CERRADA['tasks.md'] + 'x', encoding='utf8')
+    assert DATOS._progress_firma(raiz) != antes
+
+
+# --- Revisión 2: nada se añade después de medir ----------------------------------------------------------------------------------
+
+def _al_tope(cartera, sobra):
+    """La misma cartera, de `MAX_RESPONSE_BYTES - sobra` bytes exactos."""
+    cartera = {**cartera, 'relleno': ''}
+    return {**cartera, 'relleno': 'x' * (DATOS.MAX_RESPONSE_BYTES - sobra - len(DATOS._encoded(cartera)))}
+
+
+@pytest.mark.parametrize('sobra', [0, 1, 40, 120, 400])
+def test_una_respuesta_caducada_tampoco_pasa_del_tope(tmp_path, monkeypatch, sobra):
+    puerta = threading.Event()
+    with servido(proyecto(tmp_path, {**cerradas(8), '2026-07-01-b': BLOQUEO})) as server:
+        server._cartera = DATOS._encoded(_al_tope(json.loads(server.cartera()), sobra))
+        assert len(server._cartera) == DATOS.MAX_RESPONSE_BYTES - sobra
+        monkeypatch.setattr(server, '_datos', lambda: SimpleNamespace(cartera=lambda _: puerta.wait(5) and 1 / 0, cartera_firma=lambda _: ('otra',)))
+        server._cartera_at -= 90
+        server._cartera_built -= 90
+        repitiendo = server.cartera()
+        puerta.set()
+        server._cartera_hilo.join(10)
+        fallida = server.cartera()
+    for cuerpo in (repitiendo, fallida):
+        datos = json.loads(cuerpo)
+        assert len(cuerpo) <= DATOS.MAX_RESPONSE_BYTES and datos['atencion']['filas'] and not datos['atencion']['completa']
+        assert len(datos['iniciativas']) + (datos['recorte'] or {'omitidas': 0})['omitidas'] == 9
+    assert {'status': 'recalculo_fallido'} in json.loads(fallida)['issues']
+
+
+def test_la_respuesta_de_la_consola_se_mide_con_sus_sesiones(tmp_path, monkeypatch):
+    raiz = proyecto(tmp_path, {**cerradas(40), '2026-07-01-b': BLOQUEO})
+    real = SERVICIO.DATA.cartera
+    monkeypatch.setattr(SERVICIO.DATA, 'cartera', lambda r: _al_tope({k: v for k, v in real(r).items() if k != 'paginas'}, 0))
+    datos = de_la_consola(raiz, *({**SESION, 'id': f'{n:032x}', 'title': 'Sesión ' * 14} for n in range(20)))
+    assert len(DATOS._encoded(datos)) <= DATOS.MAX_RESPONSE_BYTES and '21 asuntos' in datos['atencion']['frase']
+
+
+# --- Revisión 2: un solo punto de limpieza ---------------------------------------------------------------------------------------
+
+SUCIO = 'cla\u202eve\x07 \u2066de\u2069 pass\u202eword=Sup3rSecreta99'
+
+
+def _textos(valor):
+    if isinstance(valor, (dict, list)):
+        for v in valor.values() if isinstance(valor, dict) else valor:
+            yield from _textos(v)
+    elif isinstance(valor, str):
+        yield valor
+
+
+def test_ningun_texto_de_la_portada_lleva_controles_ni_inversion(tmp_path):
+    tareas = ledger('en-progreso', ('en-progreso', BLOQUEADA.format('2026-01-02').replace('clave', SUCIO).replace('equipo', SUCIO)))
+    raiz = proyecto(tmp_path, {'2026-06-01-a': {'spec.md': spec('aprobada', SUCIO), 'tasks.md': tareas.replace('Tarea 1', SUCIO)},
+                               '2026-06-02-b': {'spec.md': spec('borrador', SUCIO)}})
+    for datos in (DATOS.cartera(raiz), servida(raiz), de_la_consola(raiz, {**SESION, 'title': SUCIO})):
+        filas = datos['atencion']['filas']
+        assert {'bloqueo', 'decision'} <= {f['caso'] for f in filas} and any('clave' in t for t in _textos(filas))
+        assert [t for t in _textos(datos) if DATOS._CONTROLES.search(t)] == []
+    assert 'Sup3r' not in json.dumps(servida(raiz), ensure_ascii=False)
+
+
+# --- Revisión 2: el recuadro de planes de la consola ------------------------------------------------------------------------------
+
+def test_un_sondeo_fallido_de_la_consola_conserva_los_planes_y_dice_que_fallo(tmp_path):
+    raiz = proyecto(tmp_path / 'p', {'2026-06-01-a': BLOQUEO})
+    _consola(tmp_path, CONSOLA + '''
+const texto=()=>ids['overview-content'].textContent,primero=texto()
+assert.match(primero,/1 iniciativas observadas/);assert.match(primero,/0 de 1 tareas/)
+for(const caida of [Object.assign(new Error(),{code:'service_unavailable'}),{status:'unavailable',complete:false,iniciativas:[],totales:{},atencion:cartera.atencion}]){
+ actual=caida;await contexto.overview(true)
+ assert.match(texto(),/0 de 1 tareas/);assert.match(texto(),/No se pudo actualizar: estos son los últimos planes leídos/)
+ assert.doesNotMatch(texto(),/Una idea puede convertirse/)
+}
+actual=cartera;await contexto.overview(true);assert.equal(texto(),primero)
+''', de_la_consola(raiz))
+
+
+@pytest.mark.parametrize('estado, dice', [('unavailable', 'No se pudieron leer los planes'), ('calculating', 'Se están leyendo los planes')])
+def test_sin_ninguna_lectura_la_consola_no_presenta_los_planes_como_vacios(tmp_path, estado, dice):
+    datos = de_la_consola(proyecto(tmp_path / 'p', {'2026-06-01-a': BLOQUEO}), esperar=False)
+    _consola(tmp_path, CONSOLA + f"""
+assert.match(ids['overview-content'].textContent,/{dice}/)
+assert.doesNotMatch(ids['overview-content'].textContent,/Una idea puede convertirse/)
+""", {**datos, 'status': estado})

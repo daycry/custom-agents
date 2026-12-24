@@ -177,6 +177,16 @@ RED: `tests/test_panel_portada_no_calla_lo_que_no_sabe.py` falló con revisión 
 - Coste en este repositorio (82 iniciativas), con la máquina cargada: mirar las 18 que antes no se miraban añade 307 ms de mediana (de 1.971 a 2.218 ms), por encima de los 75–141 ms que estimó la revisión. Es abrir sus ficheros, a unos 14 ms cada uno en ese momento; la consola y el panel servido lo hacen en segundo plano.
 - Pruebas adaptadas: cuatro comprobaban el tope anterior (las 64 más nuevas) y dos medían los 64 KiB antes de recortar.
 
+**Garantías de la corrección de la revisión 2 (2026-12-24)**, escritas antes de tocar el código. Los cuatro hallazgos son ciertos.
+
+- **Una sola partición** (1): cada nombre de `docs/roadmap` es un fichero, según el tipo que da el propio listado, o una carpeta; y cada carpeta se escanea o cuenta como sin mirar. El nombre no decide nada. Vale también dentro del escaneo: una carpeta que el listado da y luego no se puede abrir cuenta como sin leer, y el progreso servido deja de descartar nombres con punto.
+- **Medir es lo último** (2): toda respuesta de la cartera, también la caducada y la de la consola con sus sesiones, sale del mismo ajuste de tamaño y después solo se codifica.
+- **Un solo punto de limpieza** (3): toda fila de la portada se construye en una función, que quita los controles antes de ocultar y recortar.
+- **Un fallo no es una lista vacía** (4): sin lectura nueva, el recuadro de planes conserva la última y dice que falló; sin ninguna, dice si se está leyendo o si no se pudo.
+
+
+RED: `tests/test_panel_portada_no_calla_lo_que_no_sabe.py` falló con revisión 2: 21 failed, 21 passed: con más carpetas que el escaneo «Nada pendiente de ti» calla las que llevan un punto y, dentro de él, las que acaban en punto o espacio; 65.652 bytes en la respuesta caducada, U+202E en la portada y el recuadro de planes vacío tras un sondeo fallido · 2026-12-24.
+
 ### T-04 — El panel exportado lleva solo lo que se comparte
 
 - **Descripción**: El exportado tiene siete entradas de menú. «Agentes en vivo» no puede tener datos en una copia estática, «Diagnóstico» sin informe solo da instrucciones, el índice de planes repite Iniciativas y el catálogo repite la consola. La biblioteca de gráficos se carga también donde no hay gráficos.
