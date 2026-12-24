@@ -4,7 +4,12 @@ cerradas salen plegadas y buscar o filtrar las encuentra; la tarjeta del Plan no
 Un roadmap sintético pasa por la proyección real y su respuesta por el JS real de la página, en Node.
 Ejecutar: python -m pytest -q tests/test_panel_iniciativas_calla_lo_ausente.py
 """
+import itertools
 import json
+from pathlib import Path
+import random
+import subprocess
+import sys
 
 import pytest
 
@@ -201,17 +206,75 @@ assert.match(texto,/Minor \(intento 1\) · gap 1/);assert.match(texto,/Minor \(i
 ''', datos_pagina=_exportado_con(plan, detalles={'T-01': _env(plan, 'T-01', tarea=tarea)}))
 
 
-# --- Coste: el desglose entre paréntesis tiene una forma cerrada ---------------------------------------------------
+# --- Coste: el desglose entre paréntesis tiene que cuadrar con el total ---------------------------------------------
+
+def _numero_de(texto, unidad):
+    return (DATOS._dashboard().estimacion_unica(texto, unidad) or (None, None))[1]
+
 
 @pytest.mark.parametrize('texto, unidad, numero', [
-    ('12 h (10 h base +20 %)', 'h', '12'), ('56h (46.7h base +20%) — antes 48h', 'h', '56'),
-    ('120 h (97 h base +20 %; antes 104,4 h)', 'h', '120'), ('6.118 € (antes ≈ 5.486 €)', 'eur', '6.118'),
+    ('12 h (10 h base +20 %)', 'h', '12'), ('56h (46.7h base +20%) — antes 48h', 'h', '56'), ('26h (22h base +20%)', 'h', '26'),
+    ('39.5h (33h base +20%) — antes 41h', 'h', '39.5'), ('116,4 h (97 h base +20 %; antes 104,4 h)', 'h', '116,4'),
+    ('6.118 € (antes ≈ 5.486 €)', 'eur', '6.118'), ('4.540 € (3.785 € base; 4.500 € horas + ~40 € tokens con margen)', 'eur', '4.540'),
     ('1.340 € (1.116,60 € base; 1.320 € horas + ~20 € tokens con margen)', 'eur', '1.340'),
     ('2.729 € (referencia humana 2.640 € + tokens 89 €)', 'eur', '2.729'), ('2,800 EUR — antes 2,400 EUR', 'eur', '2,800'),
-    ('300 €', 'eur', '300'), ('90 h (75 h base + 15 h de margen)', 'h', '90'),
+    ('300 €', 'eur', '300'), ('90 h (75 h base + 15 h de margen)', 'h', '90'), ('40 h (30 h IA + 10 h supervisión)', 'h', '40'),
+    ('40 h (30 h de desarrollo, 10 h de pruebas)', 'h', '40'), ('40 h (IA: 30 h; supervisión: 10 h)', 'h', '40'),
+    ('48 h (30 h IA + 10 h supervisión +20 %)', 'h', '48'), ('10 h (3,3 h + 3,3 h + 3,3 h)', 'h', '10'),
 ])
-def test_un_desglose_con_forma_conocida_conserva_la_cifra(texto, unidad, numero):
-    assert (DATOS._dashboard().estimacion_unica(texto, unidad) or (None, None))[1] == numero
+def test_un_desglose_que_cuadra_conserva_la_cifra(texto, unidad, numero):
+    assert _numero_de(texto, unidad) == numero
+
+
+@pytest.mark.parametrize('texto, unidad', [
+    ('40 h (60 horas)', 'h'), ('40 h (30 horas; 60 horas)', 'h'), ('1.200 € (1.400 € con margen)', 'eur'),
+    ('1.200 € (900 € base; 1.500 € base)', 'eur'), ('120 h (97 h base +20 %)', 'h'), ('40 h (40 h; 60 h)', 'h'),
+    ('40 h (60)', 'h'), ('40 h (sesenta horas)', 'h'), ('40 h ()', 'h'), ('1.200 € (1,4 k€)', 'eur'), ('40 h (40 h × 2)', 'h'),
+    ('40 h (40 h - 60)', 'h'), ('40 h (30 h +20 % + 10 h)', 'h'), ('40 h (30 h + 10 hombres)', 'h'), ('40 h (50 h -20 %)', 'h'),
+])
+def test_una_alternativa_o_un_calculo_no_pasan_por_desglose(texto, unidad):
+    assert _numero_de(texto, unidad) is None
+
+
+def _euros(centimos):
+    entero, resto = divmod(centimos, 100)
+    return f'{entero:,}'.replace(',', '.') + (f',{resto:02d}' if resto else '') + ' €'
+
+
+def test_decide_la_suma_y_no_la_redaccion():
+    azar = random.Random(20261224)
+    roles = ('', ' IA', ' con margen', ' de supervisión', ' opcionales', ' horas', ' tokens', ' si hace falta')
+    for _ in range(600):
+        partes = [azar.randrange(10_000, 900_000) for _ in range(azar.randrange(1, 6))]
+        total = sum(partes)
+        dentro = azar.choice((' + ', ', ', '; ')).join(_euros(p) + azar.choice(roles) for p in partes)
+        assert _numero_de(f'{_euros(total)} ({dentro})', 'eur'), (total, dentro)
+        margen = azar.randrange(1, 60)
+        assert _numero_de(f'{_euros(round(total * (100 + margen) / 100))} ({_euros(total)} base +{margen} %)', 'eur')
+        # A un 4 % o más del total, y sin ser el total antes del margen, ninguna redacción la hace pasar por desglose.
+        otro = round(total * azar.choice((0.4, 0.7, 0.96, 1.04, 1.3, 2)))
+        dentro = azar.choice(('', 'o ', 'quizá ', 'máximo ')) + _euros(total) + azar.choice(roles + (' base',))
+        for texto in (dentro, f'{_euros(otro)}; {dentro}', f'{dentro}; {_euros(otro)}'):
+            assert _numero_de(f'{_euros(otro)} ({texto})', 'eur') is None, (otro, texto)
+
+
+HOSTILES = r"""
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location('dashboard', sys.argv[1])
+modulo = importlib.util.module_from_spec(spec); spec.loader.exec_module(modulo)
+for pieza in ('2 h humanas + ', '2 h + ', 'base 2 h con margen + ', 'antes 2 h ', '1.111', '1.111,1', '+ 1 %', '+ ', ' ', '~', '; ', ';2 h',
+              'h', 'h humanas', '— antes ', '— antes 2 h', '1 h (', ')', 'a'):
+    for cabeza in ('40 h (', '40 h', ''):
+        for cola in ('1 h QA)', ')', '', '!'):
+            texto = cabeza + (pieza * 400)[:400 - len(cabeza) - len(cola)] + cola
+            modulo.estimacion_unica(texto, 'h')
+            modulo.estimacion_unica(texto.replace('h', '€'), 'eur')
+"""
+
+
+def test_ningun_texto_dentro_del_tope_cuelga_la_lectura():
+    guion = Path(__file__).resolve().parents[1] / 'skills/roadmap-dashboard/scripts/build_dashboard.py'
+    subprocess.run([sys.executable, '-B', '-c', HOSTILES, str(guion)], check=True, timeout=30)
 
 
 @pytest.mark.parametrize('dentro', [
@@ -238,6 +301,22 @@ def test_la_linea_de_progreso_no_cuenta_las_canceladas():
     assert (r['completadas'], r['total'], r['pct']) == (1, 2, 50) and '/2 completadas (50%)' in PROGRESO.linea(r)
     fases = _ledger('en-progreso', 'cancelado') + '## Fase 2 — Viva\n\n### T-02 — Otra\n\n- **Estado**: borrador\n'
     assert _resumen(fases)['fase'] == {'indice': 2, 'total': 2, 'nombre': 'Viva'}
+
+
+def test_una_fase_sin_tareas_no_hace_retroceder_la_linea():
+    fase_vacia = _ledger('en-progreso', 'completado') + '## Fase 2 — Por concretar\n\nTodavía sin tareas.\n'
+    assert _resumen(fase_vacia)['fase'] == {'indice': 2, 'total': 2, 'nombre': 'Por concretar'}
+
+
+def test_sin_canceladas_la_fase_es_la_primera_abierta_o_la_ultima():
+    for fases in itertools.product(((), ('completado',), ('borrador',), ('completado', 'en-revision')), repeat=3):
+        if not any(fases):
+            continue
+        numeros = itertools.count(1)
+        texto = '# Ledger\n\n' + ''.join(f'## Fase {i} — F{i}\n\n' + ''.join(
+            f'### T-{next(numeros):02d} — Tarea\n\n- **Estado**: {estado}\n\n' for estado in fase) for i, fase in enumerate(fases, 1))
+        esperada = next((i for i, fase in enumerate(fases, 1) if set(fase) - {'completado'}), 3)
+        assert _resumen(texto)['fase'] == {'indice': esperada, 'total': 3, 'nombre': f'F{esperada}'}, fases
 
 
 def test_con_todas_canceladas_la_linea_lo_dice_y_no_inventa_un_porcentaje():

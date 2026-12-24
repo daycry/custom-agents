@@ -117,6 +117,56 @@ for(const raiz of Object.values(ids))assert.equal(walk(raiz,n=>n.tagName==='img'
 ''', datos_pagina=datos)
 
 
+def _alrededor_del_corte(tope, sensible):
+    """Un texto por cada forma en que un corte en `tope` parte `sensible`."""
+    return ['x' * (tope - n - 1) + ' ' + sensible + ' fin' for n in range(1, len(sensible))]
+
+
+def test_ningun_corte_deja_a_la_vista_un_trozo_de_un_dato_sensible(tmp_path):
+    tareas = [('en-progreso', campo.format(texto), notas.format(texto))
+              for tope, campo, notas in ((300, '- **Bloqueada**: 2026-04-02 · {} · quién\n', ''),
+                                         (120, '- **Bloqueada**: 2026-04-02 · motivo · {}\n', ''), (1500, '', '**Notas**: {}\n'))
+              for sensible in (SECRETO, CORREO) for texto in _alrededor_del_corte(tope, sensible)]
+    html, _ = exportar(tmp_path, ledger(*tareas))
+    assert sorted(set(re.findall(r'x (?:password=S|pers)[\w@.]*', html))) == []
+
+
+def test_la_linea_de_progreso_oculta_los_secretos_antes_de_recortar():
+    for texto in _alrededor_del_corte(120, SECRETO) + [f'usa {SECRETO} y avisa']:
+        for campo in (f'{texto} · quién', f'motivo · {texto}'):
+            dicho = PROGRESO.linea(PROGRESO.resumir('x/tasks.md', text=ledger(
+                ('en-progreso', f'- **Bloqueada**: 2026-04-02 · {campo}\n', ''))))
+            assert 'password=S' not in dicho and 'bloqueada: T-01 desde 2026-04-02' in dicho and len(dicho) < 420
+
+
+def test_un_motivo_largo_dice_que_sigue_y_uno_corto_sale_entero():
+    def dicho(motivo):
+        campo = f'- **Bloqueada**: 2026-04-02 · {motivo} · quién\n'
+        return PROGRESO.linea(PROGRESO.resumir('x/tasks.md', text=ledger(('en-progreso', campo, ''))))
+    assert '…»' in dicho('la clave ' * 40) and '(«la cláve», la desbloquea quién)' in dicho('la cláve')
+
+
+def test_la_retoma_cuenta_las_mismas_bloqueadas_que_la_linea(tmp_path, capsys):
+    raiz = proyecto(tmp_path, ledger(*[('en-progreso', CAMPO, '')] * 6))
+    roadmap = raiz / 'docs/roadmap'
+    for orden in (['line', str(roadmap / CARPETA / 'tasks.md')], ['active', '--root', str(roadmap)], ['session', '--root', str(raiz)],
+                  ['resume', '--root', str(raiz), '--initiative', CARPETA]):
+        PROGRESO.main(orden)
+        assert 'y 5 más' in capsys.readouterr().out, orden[0]
+
+
+def test_leer_unas_notas_no_recorre_el_resto_del_ledger():
+    class Contadas(list):
+        leidas = 0
+
+        def __getitem__(self, i):
+            valor = super().__getitem__(i)
+            self.leidas += len(valor) if isinstance(i, slice) else 1
+            return valor
+    lineas = Contadas(['**Notas**: una', 'y dos', ''] + ['relleno'] * 10_000)
+    assert LINT._notas_de(lineas, 0) == 'una y dos' and lineas.leidas < 10
+
+
 def test_la_ficha_ensena_las_notas_y_las_dependencias_solo_si_existen(tmp_path):
     tareas = (('en-progreso', '- **Dependencias**: T-02\n', '**Notas**: la cuenta caduca en mayo\ny hay que pedir otra.\n'),
               ('borrador', '', ''), ('borrador', '- **Notas**: en viñeta\n', ''), ('borrador', '', '**Notas**: —\n'))

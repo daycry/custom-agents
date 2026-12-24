@@ -88,7 +88,7 @@ def _load_dashboard():
 # con textos enormes agote el presupuesto de 64 KiB antes de llegar al saneador.
 TOPES = {'titulo': 160, 'slug': 80, 'est_texto': 120, 'literal': 48, 'fase_nombre': 160,
          'descripcion': 1500, 'criterio': 400, 'verificacion': 2000, 'ejecutada': 1000, 'salida': 1000,
-         'cabecera': 160, 'gap': 400, 'correccion': 400, 'motivo_bloqueo': 300, 'desbloquea': 120, 'notas': 1500}
+         'cabecera': 160, 'gap': 400, 'correccion': 400}
 MAX_TAREAS = 400                    # tarjetas de la respuesta de `plan`; el servidor recorta más si pesa > 64 KiB
 MAX_CRITERIOS = 40                  # criterios y gaps de la respuesta de `tarea`; el servidor recorta más si pesa > 64 KiB
 MAX_GAPS = 20
@@ -110,10 +110,7 @@ def _eur(dashboard, texto):
     """El coste de `evaluation.md` como número si es una cifra única («1.300 EUR», «~605 €»), con la lista cerrada de
     `estimacion_unica`. Un cálculo, un rango o un texto → `None`: se enseña tal cual y no se suma."""
     cifra = dashboard.estimacion_unica(texto, 'eur')
-    if cifra is None:
-        return None
-    entero, decimales = re.fullmatch(r'(.*?)(?:[.,](\d{1,2}))?', cifra[1]).groups()
-    return float(re.sub(r'[.,]', '', entero) + '.' + (decimales or '0'))
+    return None if cifra is None else dashboard.importe(cifra[1])
 
 
 def _suma(valores):
@@ -576,10 +573,10 @@ def firma_ledger(project, ident):
 
 
 def _bloqueo(t):
-    """El bloqueo vigente de la tarea. El motivo viaja como `motivo_bloqueo`: `motivo` es vocabulario cerrado aquí."""
+    """El bloqueo vigente de la tarea. El motivo viaja como `motivo_bloqueo`: `motivo` es vocabulario cerrado aquí.
+    Sale entero, como las notas: solo lo recorta `_scrubbed` (`_CAPS`), después de ocultar los datos sensibles."""
     b = t['bloqueo']
-    return b and {'desde': b['desde'], 'motivo_bloqueo': _limpio(b['motivo'], 'motivo_bloqueo'),
-                  'desbloquea': _limpio(b['desbloquea'], 'desbloquea')}
+    return b and {'desde': b['desde'], 'motivo_bloqueo': _limpio(b['motivo']), 'desbloquea': _limpio(b['desbloquea'])}
 
 
 def _fila_plan(t):
@@ -684,7 +681,7 @@ def _detalle(ident, tarea_id, t):
         'ejecutada': _limpio(v['ejecutada'], 'ejecutada') if v else None,
         'salida': _limpio(v['salida'], 'salida') if v else None,
         'dependencias': t['dependencias'][:40], 'archivado': t['archivado'], 'cerrada': t['cerrada'],
-        'horas': t['horas'], 'bloqueo': _bloqueo(t), 'notas': _limpio(t['notas'], 'notas'),
+        'horas': t['horas'], 'bloqueo': _bloqueo(t), 'notas': _limpio(t['notas']),
         'revision': {'intento': r['intento'], 'cabecera': _limpio(r['cabecera'], 'cabecera'),
                      'abiertos': r['abiertos']} if r else None,
         'gaps': [{'intento': g['intento'], 'num': g['num'], 'grado': g['grado'], 'gap': _limpio(g['gap'], 'gap'),

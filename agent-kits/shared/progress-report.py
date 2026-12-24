@@ -30,6 +30,7 @@ Exit codes:
   2  ledger ilegible o sin tareas `### T-XX` (solo `line`; aviso en stderr)
 """
 import argparse
+import functools
 import importlib.util
 import json
 import os
@@ -126,8 +127,8 @@ def resumir(path, *, text=None, parsed=None):
         if idx is None:
             idx = next((i for i, f in enumerate(fases)
                         if any(t["estado"] not in ("completado", "cancelado") for t in f["tareas"])), None)
-        if idx is None:                     # todo hecho: la última fase con alguna tarea viva
-            idx = max((i for i, f in enumerate(fases) if any(t["estado"] != "cancelado" for t in f["tareas"])),
+        if idx is None:                     # todo hecho: la última fase, salvo las que solo tienen canceladas
+            idx = max((i for i, f in enumerate(fases) if not f["tareas"] or any(t["estado"] != "cancelado" for t in f["tareas"])),
                       default=len(fases) - 1)
         fase = {"indice": idx + 1, "total": len(fases), "nombre": nombre_fase(fases[idx]["nombre"])}
 
@@ -161,6 +162,7 @@ def resumir(path, *, text=None, parsed=None):
         "en_progreso": [{"id": t["id"], "titulo": t["titulo"]}
                         for t in tareas if t["estado"] == "en-progreso"],
         "bloqueadas": bloqueadas,
+        "bloqueadas_total": len(bloqueadas),   # `resume` acorta la lista; el recuento no
         "ia_real_h": ia_real_h,
         "ia_fuente": ia_fuente,
         "ia_real_fmt": fmt_horas(ia_real_h) if ia_real_h is not None else None,
@@ -170,14 +172,28 @@ def resumir(path, *, text=None, parsed=None):
 MOTIVO_EN_LINEA = 120
 
 
-def _tramo_bloqueadas(bloqueadas):
+@functools.lru_cache(maxsize=1)
+def _texto_publico():
+    """`journal.public_text` (oculta los secretos y DESPUÉS recorta), cargado solo si hay una bloqueada que decir."""
+    return _load_module("progress_journal", "journal.py").public_text
+
+
+def _en_linea(texto):
+    try:
+        publico = _texto_publico()
+    except (ImportError, OSError, SyntaxError):
+        return "texto en el ledger"          # sin quien oculte los secretos no se copia
+    entero = publico(texto, limit=sys.maxsize)
+    corto = publico(entero, limit=MOTIVO_EN_LINEA)
+    return corto if corto == entero else corto.rstrip() + "…"
+
+
+def _tramo_bloqueadas(b, total):
     """`bloqueada: T-05 desde <fecha> («<motivo>», la desbloquea <quién>) y N más`: la primera del ledger."""
-    b, motivo = bloqueadas[0], bloqueadas[0]["motivo"]
-    motivo = motivo if len(motivo) <= MOTIVO_EN_LINEA else motivo[:MOTIVO_EN_LINEA - 1].rstrip() + "…"
     desde = f" desde {b['desde']}" if b["desde"] else ""
-    quien = f", la desbloquea {b['desbloquea'][:MOTIVO_EN_LINEA]}" if b["desbloquea"] else ""
-    resto = f" y {len(bloqueadas) - 1} más" if len(bloqueadas) > 1 else ""
-    return f"bloqueada: {b['id']}{desde} («{motivo}»{quien}){resto}"
+    quien = f", la desbloquea {_en_linea(b['desbloquea'])}" if b["desbloquea"] else ""
+    resto = f" y {total - 1} más" if total > 1 else ""
+    return f"bloqueada: {b['id']}{desde} («{_en_linea(b['motivo'])}»{quien}){resto}"
 
 
 def linea(r):
@@ -189,7 +205,7 @@ def linea(r):
         t = r["en_curso"]
         partes.append(f"en curso: {t['id']} {t['titulo']}".rstrip())
     if r.get("bloqueadas"):
-        partes.append(_tramo_bloqueadas(r["bloqueadas"]))
+        partes.append(_tramo_bloqueadas(r["bloqueadas"][0], r["bloqueadas_total"]))
     if r["ia_real_fmt"]:
         rotulo = "IA real" if r.get("ia_fuente") == "medido" else "IA est."
         partes.append(f"{rotulo} {r['ia_real_fmt']}")

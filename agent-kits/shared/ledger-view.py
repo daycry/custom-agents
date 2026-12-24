@@ -21,7 +21,8 @@ Contrato (JSON; un dato ausente es `null`, NUNCA 0):
                "verificacion": {"texto" (≤ VERIFICACION_MAX), "recortada", "ejecutada", "salida"} | null,
                "dependencias": ["T-NN"], "archivado": {"enlace": "execution-history.md"} | null,
                "cerrada": "AAAA-MM-DD" | null, "cerrada_invalida": texto | null,
-               "bloqueo": {"desde", "motivo", "desbloquea"} | null (`ledger-lint.bloqueo`), "notas": texto | null,
+               "bloqueo": {"desde", "motivo", "desbloquea"} | null (`ledger-lint.bloqueo`), "notas": texto | null
+               (sin recortar: los recorta quien los enseña, después de ocultar los datos sensibles),
                "revision": {"intento", "cabecera", "abiertos"} | null, "gaps": [{"intento", "num",
                "grado", "gap", "correccion"}]}]}
   `status`: ok · fuera_de_tope (> 256 KiB, sin cifras) · ilegible · sin_ledger · sin_tareas · sin_lectura
@@ -79,8 +80,6 @@ SALIDA_MAX = 1000          # caracteres de la salida de una verificación ejecut
 DESCRIPCION_MAX = 1500
 CRITERIO_MAX = 400
 GAP_MAX = 400
-MOTIVO_MAX = 300
-DESBLOQUEA_MAX = 120
 GRADOS = ("Critical", "Important", "Minor")
 _ID_RE = re.compile(r"\bT-\d+\b")
 # Rango de tareas en una cabecera de revisión o en el historial archivado: `T-01..T-15`, `T-01–T-15`, `T-01…T-15`.
@@ -162,12 +161,6 @@ def _verificacion(t):
     return {"texto": _tope(texto, VERIFICACION_MAX), "recortada": len(texto) > VERIFICACION_MAX,
             "ejecutada": _tope(ejecutada, SALIDA_MAX) if ejecutada else None,
             "salida": _tope(salida, SALIDA_MAX) if salida else None}
-
-
-def _bloqueo(t):
-    b = _ll.bloqueo(t)
-    return b and {"desde": b["desde"], "motivo": _tope(b["motivo"], MOTIVO_MAX),
-                  "desbloquea": b["desbloquea"] and _tope(b["desbloquea"], DESBLOQUEA_MAX)}
 
 
 def _cerrada(t):
@@ -280,7 +273,7 @@ def _tarea(t, fase, indice, archivadas):
             "dependencias": list(dict.fromkeys(deps)),
             "archivado": {"enlace": _la.HISTORICO} if archivado else None,
             "cerrada": cerrada, "cerrada_invalida": invalida,
-            "bloqueo": _bloqueo(t), "notas": _tope(t["notas"], DESCRIPCION_MAX) if t["notas"] else None,
+            "bloqueo": _ll.bloqueo(t), "notas": t["notas"],
             "revision": revision,
             "gaps": [{"intento": f["intento"], "num": f["num"], "grado": _grado(f["grado"]),
                       "gap": _tope(f["gap"], GAP_MAX), "correccion": _tope(f["correccion"], GAP_MAX)}

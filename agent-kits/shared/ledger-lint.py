@@ -1481,7 +1481,8 @@ def _notas_de(lines, i):
     otro campo; None si no hay nada escrito. Solo mira: las líneas siguen su camino en `parse_ledger`."""
     m = _NOTAS_RE.match(lines[i])
     partes = [m.group("txt").strip()]
-    for ln in lines[i + 1:]:
+    for n in range(i + 1, len(lines)):
+        ln = lines[n]
         if not ln.strip() or re.match(r"^\s*(?:#|---|\*\*|-\s*\*\*)", ln) or (m.group("vineta") and re.match(r"^\s*-", ln)):
             break
         partes.append(ln.strip())
