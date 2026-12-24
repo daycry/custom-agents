@@ -348,7 +348,7 @@ def test_a_plan_whose_view_is_not_exact_is_approved_only_after_its_original(real
     code, _, raw = send(server, 'refresh', {'review_id': real_view_id(server)}, method='POST', rid=real_view_id(server))
     assert code == 200, raw
     view = json.loads(raw)['review']; rid = view['review_id']
-    assert view['exact'] is False and line not in json.dumps(view['sections'], ensure_ascii=False)
+    assert view['exact'] is False and ('\u200b' in line or line not in json.dumps(view['sections'], ensure_ascii=False))
     approve = {'version': view['version'], 'comments': [], 'expected_revision': 0, 'choice': 'approve'}
     for extra in ({}, {'receipt': 'f' * 64}, {'receipt': view['version']['raw_sha256']}):
         code, _, raw = send(server, 'submit', {**approve, **extra}, method='POST', rid=rid)

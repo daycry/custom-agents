@@ -107,15 +107,32 @@ runtime. Cada proyecto debe tener instalada y configurada la extensión adecuada
 
 Esta versión no controla ventanas Desktop, no importa automáticamente todas las
 conversaciones históricas y no admite adjuntos desde el chat. Los formularios
-nativos complejos requieren su interfaz original. Una vista previa recortada
-no permite aprobar; sólo ofrece rechazar/cancelar si el runtime lo permite. Cuenta
-como recortada si ocultar un secreto se lleva algo más que su valor. Una orden corriente con
-un token se puede permitir (`TOKEN=… ./x.sh`, `curl -H "Authorization: Bearer …" https://…`,
-`docker run -e PASSWORD=… img`). Solo se puede rechazar si al valor va pegado un `;`, `|`, `&`,
-`<`, `>`, una coma, un acento grave, `$(` o una barra invertida, si lleva espacios, o si hay un
-espacio entre `NOMBRE=` y el valor; la tarjeta dice por qué. Se decide sobre los valores que
-envía el runtime, antes de escribirlos como JSON. Un mensaje, una respuesta o una nota que
-perdería texto así se rechaza con `text_would_be_cut` y no se guarda.
+nativos complejos requieren su interfaz original.
+
+**Nunca se permite una operación sin haber tenido delante su texto exacto.**
+
+- Si la vista previa es idéntica a lo que envió el agente, «Permitir una vez» está disponible.
+- Si oculta o cambia algo (un secreto, un correo, tu usuario, una ruta personal, un carácter
+  invisible) o no cabe, la tarjeta dice por qué y ofrece **Mostrar completa**. Al pulsarlo ves cada
+  campo entero, como texto, con los caracteres invisibles escritos como `⟨U+202E⟩`, y entonces
+  puedes permitir. Pasa a menudo: basta una ruta dentro de tu carpeta personal o más de 2000 caracteres.
+- «Rechazar» está disponible en los dos casos. Una solicitud de más de 200 KiB, o a la que el
+  entorno no adjunta lo que va a hacer, solo se puede rechazar aquí.
+- Las preguntas del agente siguen la misma regla antes de enviar la respuesta. La opción que
+  eliges vuelve al agente tal como él la escribió.
+- El servidor lo impone. `POST …/sessions/<id>/original` entrega el texto exacto y un recibo de
+  esa solicitud, solo mientras está pendiente; `…/answer` sin ese recibo (o, si la vista es
+  exacta, sin su `version`) responde `409 original_not_shown`. Si el agente cambia la solicitud,
+  el recibo anterior no sirve.
+- El texto exacto vive solo en la memoria de la solicitud pendiente. No pasa por disco, notas,
+  actividad, journal, registros ni URL, y se quita de la página al decidir o al salir.
+
+Un mensaje, una respuesta o una nota llega al agente con los correos y las rutas que escribiste.
+Un secreto se sustituye por su marca; si con él se perdería otra cosa (texto pegado, el servidor
+o la ruta de una dirección), se rechaza con `text_would_be_cut` y no se guarda. Si se
+reconoce un secreto en una dirección (`https://token:…@servidor/ruta`), se oculta solo el secreto cuando el
+resto no parece otro.
+
 No se muestra razonamiento interno. Las herramientas declaradas se distinguen
 de las operaciones realmente observadas.
 

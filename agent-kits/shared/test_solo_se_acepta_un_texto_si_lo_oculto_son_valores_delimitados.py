@@ -116,7 +116,7 @@ def test_en_una_direccion_solo_se_oculta_la_credencial(texto, visto):
     "https://token:ab@c12345@h.example.com/x", "https://token:abc12345@h.example.com/x;rm", f"https://token:abc12345@h.example.com/{LARGO}",
     f"https://token:abc12345@h.example.com/{TOKEN}", "https://h.example.com/a/token:abc12345/b", "TOKEN=https://h.example.com/x1",
     "https://token:abc12345@h.example.com/a%20b#x1", "scp x token:abc12345@servidor:/srv", "clave: ./ficheros/clave1.pem", "clave: ~/clave1.pem",
-    "clave: /etc/ssl/clave1.pem", "password=@/etc/x1y2z3", "TOKEN= ./borrar2.sh", "$token = ./borrar2.ps1", "clave: C:/datos/clave1.txt",
+    "clave: /etc/ssl/clave1.pem", "password=@/etc/x1y2z3", "TOKEN= ./borrar2.sh", "$token = ./borrar2.ps1", "clave: C:/datos/clave1.txt", "docker run -v clave:/x1y2z3w4:/etc img",
 ])
 def test_si_tambien_se_ocultaria_un_servidor_o_una_ruta_se_rechaza(texto):
     limpio, motivo, mensaje = redact.revisar(texto)

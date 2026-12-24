@@ -32,6 +32,7 @@ import os
 import re
 from heapq import merge
 import sys
+import unicodedata
 
 # Consola Windows (cp1252) o tuberías: reconfigurar ANTES de leer o imprimir nada (GOT-005).
 for _s in (sys.stdin, sys.stdout, sys.stderr):
@@ -150,14 +151,17 @@ def _tramos_pem(texto):
 
 
 # ---- ¿lo que se oculta son solo valores? -------------------------------------------------------------------------------------
-# Quien guarda, ejecuta o hace aprobar un texto llama a `revisar` y rechaza si hay motivo. Nadie más lo decide.
+# Quien guarda un texto o se lo entrega a un agente llama a `revisar` y rechaza si hay motivo. Nadie más lo decide. No sirve para
+# aprobar una operación: ahí la persona ve el texto exacto (`console_common.approval_view`).
 RECORTES = {
     "clave_privada_sin_cierre": "una línea BEGIN … PRIVATE KEY no tiene su línea END de la misma clase y oculta todo lo que la sigue. "
                                 "Cierra el bloque o quita esa línea",
     "bloque_privado_sin_comprobar": "entre las líneas BEGIN y END … PRIVATE KEY hay algo que no se puede comprobar: una clave PGP, una "
                                     "clave cifrada con cabeceras u otro texto. Quítalo o deja «...» en su lugar",
     "valor_sin_delimitar": "al ocultar un dato sensible se perdería algo más que su valor: espacios, un salto de línea, comillas, comas "
-                           "o signos como ; | & < > ` $( pegados a él, o una palabra que no está junto a su nombre. Sepáralo o quítalo",
+                           "o signos como ; | & < > ` $( pegados a él, o una palabra que está en otra línea que su nombre. Sepáralo o quítalo",
+    "direccion_oculta": "al ocultar un dato sensible se perdería también el servidor, la dirección o la ruta que van con él. Escribe la "
+                        "dirección sin la credencial, o quítala",
 }
 _SALTOS_RE = re.compile(r"(?:(?<!\\)\\+[nrt]|\s)+")
 _BASE64_RE = re.compile(r"[A-Za-z0-9+/]+={0,2}")
@@ -230,36 +234,33 @@ def _es_cuerpo_de_clave(cuerpo):
 _VALOR_RE = re.compile(r"(?:[A-Za-z0-9À-ÖØ-öø-ɏ._~+/=@%:!#^*?-]|\$(?![({\[]))+[,)\]}]{0,3}|\$\{[A-Za-z_][A-Za-z0-9_]*\}")
 _MARCAS_RE = re.compile(r"\[(?:secreto redactado|REDACTADO|REDACTED)\]")          # ocultar una marca no pierde nada
 _MARCADOR_JSON_RE = re.compile(r"<[A-Za-z0-9À-ÖØ-öø-ɏ_.-]{1,40}>")             # `"password": "<tu-clave>"`
-_ASIGNA_EN_POWERSHELL_RE = re.compile(r"\$[\w:{}.]{1,60}\s{0,8}\+?=\s{0,8}\Z")      # `$x = ./y.ps1` ejecuta `./y.ps1`
-_ASIGNA_RE = re.compile(r"(?:^|\W)\w+\+?=")
+_SERVIDOR_RE = re.compile(r"://|@(?:\[|[\w-]+[.:/])")                               # `…@servidor.com`, `…@servidor:ruta`
+_RUTA_RE = re.compile(r"\A@?(?:(?:~|\.{1,2}|[A-Za-z]:)/|/[\w.:-]+/)|/\.{1,2}/")      # `./x.sh`, `@/tmp/x`, `a/../x`
 
 
-def _junto_a_su_nombre(texto, inicio, final, conocidos):
-    """¿Se ve en la misma línea a qué pertenece el valor? Si no, lo oculto puede ser la orden: `TOKEN= ./x.sh`, `$token = ./x.ps1`,
-    `token:⏎./x.sh`.
+def _pierde_una_direccion(texto, inicio, valor):
+    """¿Lo oculto se lleva un servidor o una ruta? `https://token:abc12345@servidor/x?y=1`, `password=./copia.sql`."""
+    if _SERVIDOR_RE.search(valor) or _RUTA_RE.search(valor):
+        return True
+    esquema = texto.rfind("://", max(0, inicio - 2048), inicio)
+    delante = texto[esquema + 3:inicio] if esquema >= 0 else " "
+    if _ASIGNACION_FIN_RE.search(delante) or "?" in delante or "#" in delante:
+        return False                                     # el valor no está en una dirección, o es de su consulta
+    return "/" in valor or ("/" not in delante and "@" in valor)
+
+
+def _en_la_linea_de_su_nombre(texto, inicio, final, conocidos):
+    """Un valor en otra línea que su nombre (`token:⏎migracion-2024 hecha`) es parte del texto, no un secreto con nombre.
 
     Un token con formato propio (`conocidos`) se reconoce solo y puede ocupar la línea entera."""
     if texto[inicio - 1:inicio] == "\\":
         return False                                     # la letra siguiente es parte de un escape
     if final <= conocidos.get(inicio, -1):
         return True
-    if _ASIGNA_EN_POWERSHELL_RE.search(texto, max(0, inicio - 80), inicio):
-        return False
-    fin = inicio
-    if texto[fin - 1:fin] in ('"', "'"):
-        fin -= 1
-    corte = fin
+    corte = inicio - 1 if texto[inicio - 1:inicio] in ('"', "'") else inicio
     while corte and texto[corte - 1].isspace():
         corte -= 1
-    if corte == 0 or len(texto[corte:fin + 1].splitlines()) > 1:
-        return False
-    if corte == fin:
-        return True
-    palabra = corte
-    while palabra and not texto[palabra - 1].isspace():
-        palabra -= 1
-    nombre = texto[palabra:corte]                        # `NOMBRE= valor` y `NOMBRE=Bearer valor` ejecutan `valor`
-    return bool(nombre.count('"') % 2 or nombre.count("'") % 2) or _ASIGNA_RE.search(nombre) is None
+    return corte > 0 and len(texto[corte:inicio + 1].splitlines()) == 1
 
 
 def _es_valor_delimitado(texto, inicio, fin, conocidos):
@@ -270,7 +271,7 @@ def _es_valor_delimitado(texto, inicio, fin, conocidos):
         comilla = texto[inicio - 1:inicio]
         return bool(comilla in ('"', "'") and texto[fin:fin + 1] == comilla and _MARCADOR_JSON_RE.fullmatch(valor)
                     and texto[max(0, inicio - 4):inicio - 1].rstrip().endswith(":"))
-    return _junto_a_su_nombre(texto, inicio, fin, conocidos)
+    return _en_la_linea_de_su_nombre(texto, inicio, fin, conocidos)
 
 
 def _recorte(texto, ocultos):
@@ -295,6 +296,8 @@ def _recorte(texto, ocultos):
             if desde < tope and not ((desde in cierres or tope in aperturas) and _SALTOS_RE.fullmatch(texto, desde, tope)):
                 if conocidos is None:
                     conocidos = dict(sorted((*_tramos_jwt_con_borde(texto), *map(tuple, _tramos_comunes(texto, False)))))
+                if _pierde_una_direccion(texto, desde, texto[desde:tope]):
+                    return "direccion_oculta", desde
                 if not _es_valor_delimitado(texto, desde, tope, conocidos):
                     return "valor_sin_delimitar", desde
             desde = max(tope, siguiente[1])
@@ -614,6 +617,33 @@ def _sin_barra_de_comilla(texto, tramos):
             yield inicio, fin
 
 
+# La credencial de una dirección: lo oculto acaba en su arroba y el servidor y la ruta siguen a la vista.
+_DIRECCION_RE = re.compile(r"://([^\s/?#@\"'<>]*)@[A-Za-z0-9.-]+(?::\d{1,5})?(?:/[\w.~+%-]*)*")
+_CIERRE_DE_DIRECCION_RE = re.compile(r"[,)\]};.:]{0,3}")
+_PARECE_UN_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9])(?!(?:[A-Z]?[a-z]+|[0-9]+)(?![A-Za-z0-9]))[A-Za-z0-9]{8,}")   # `x7Kq2Lm9`, no `servidor`
+
+
+def _sin_el_servidor(texto, tramos):
+    """Recorta en la arroba el tramo que empieza en la credencial de una dirección y se lleva también su servidor y su ruta.
+
+    Solo si lo que se destapa no puede ser un secreto: ni consulta, ni otra arroba, ni una racha de letras y cifras mezcladas. En
+    otro caso sigue oculto entero, y `revisar` lo cuenta como recorte."""
+    if "@" not in texto or "://" not in texto:
+        return tramos
+    credenciales, k, salida = [(m.start(1), m.end(1), m.end()) for m in _DIRECCION_RE.finditer(texto)], 0, []
+    for inicio, fin in tramos:
+        while k < len(credenciales) and credenciales[k][1] <= inicio:
+            k += 1
+        if k < len(credenciales):
+            desde, arroba, final = credenciales[k]
+            if desde <= inicio < arroba < fin and final <= fin and _CIERRE_DE_DIRECCION_RE.fullmatch(texto, final, fin):
+                visto = texto[arroba:final]
+                if not _ANCHO_RE.search(visto) and not _PARECE_UN_TOKEN_RE.search(visto):
+                    fin = arroba
+        salida.append([inicio, fin])
+    return salida
+
+
 def _tramos_de_la_pasada(texto):
     """Lo que hay que ocultar en `texto`: lo que ocultaba la 5.0.1 y lo que ocultan las reglas de ahora, unido.
 
@@ -634,7 +664,7 @@ def _tramos_de_la_pasada(texto):
         for regla in _REGLAS_5_0_1:
             vista.sustituir(regla(vista.texto), REDACTADO)
         tramos.extend(vista.ocultos())
-    return _unir_tramos(tramos)
+    return _sin_el_servidor(texto, _unir_tramos(tramos))
 
 
 def _tramos_de_ahora(texto):
@@ -670,7 +700,7 @@ def redactar(texto):
 
 
 def revisar(valor, donde="el texto"):
-    """`(redactado, motivo, mensaje)` de un texto o de una estructura JSON. Es lo que usa quien guarda, ejecuta o hace aprobar.
+    """`(redactado, motivo, mensaje)` de un texto o de una estructura JSON. Es lo que usa quien guarda o entrega a un agente.
 
     Sin motivo, todo lo que se ha ocultado son valores delimitados. Con motivo (una clave de `RECORTES`), ocultar se lleva algo más
     y hay que rechazar: el mensaje dice en qué texto, en qué línea y qué hacer. La decisión sale de los mismos tramos que se han
@@ -683,9 +713,31 @@ def revisar(valor, donde="el texto"):
     return limpio, motivo, f"En {donde}, línea {linea}: {RECORTES[motivo]}"
 
 
-def motivo_de_recorte(valor):
-    """La clave de `RECORTES` que explica qué perdería `valor` al redactarlo, o None si solo se ocultan valores delimitados."""
-    return revisar(valor)[1]
+# Lo que no se ve o cambia el orden de lo que se ve: controles, formato (bidi, ancho cero), sustitutos, uso privado, sin asignar,
+# separadores de línea y todo espacio que no sea el normal. Más los que Unicode clasifica como letra o marca y se pintan vacíos.
+_CATEGORIAS_INVISIBLES = frozenset(("Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp", "Zs"))
+_VACIOS_RE = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")
+_CORRIENTE_RE = re.compile(r"[\n\t -~]*")
+
+
+def visible(texto, emoji=False):
+    """`texto` con cada carácter invisible, de control o bidireccional escrito como `⟨U+202E⟩`. Los saltos y tabuladores siguen igual.
+
+    Es reversible: el propio `⟨` también se escribe así, y un texto no puede imitar una marca. Con `emoji`, se deja tal cual el selector que
+    solo elige el dibujo de un símbolo (`⚠️`): para documentos, nunca para una orden."""
+    if _CORRIENTE_RE.fullmatch(texto):
+        return texto
+    salida = []
+    for i, letra in enumerate(texto):
+        if " " <= letra <= "~" or letra in "\n\t":
+            salida.append(letra)
+        elif emoji and letra == "\ufe0f" and i and unicodedata.category(texto[i - 1]) in ("So", "Sm"):
+            salida.append(letra)
+        elif letra == "⟨" or unicodedata.category(letra) in _CATEGORIAS_INVISIBLES or _VACIOS_RE.match(letra):
+            salida.append(f"⟨U+{ord(letra):04X}⟩")
+        else:
+            salida.append(letra)
+    return "".join(salida)
 
 
 def redactar_valores(valor):

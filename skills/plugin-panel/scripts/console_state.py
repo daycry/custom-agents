@@ -80,14 +80,18 @@ class Notes:
     def list(self,plan,task):
         self._validate(plan,task)
         data,_=self.store.read('comments.json',{'revision':0,'comments':[]});self._data(data)
-        # A note saved by an older version may lose its end now: say so instead of showing it as whole.
-        return {'revision':data['revision'],'comments':[dict(n,text=C.scrub(n['text'],self.store.root,2000),**({'truncated':True} if C.cut_reason(n['text']) else {}))
-                                                        for n in data['comments'] if n['plan']==plan and n['task']==task]}
+        rows=[]
+        for note in data['comments']:
+            if note['plan']!=plan or note['task']!=task:continue
+            # A note saved by an older version may lose its end now: say so instead of showing it as whole.
+            text,cut=C.reviewed(note['text'],maximum=2000)
+            rows.append(dict(note,text=text,**({'truncated':True} if cut else {})))
+        return {'revision':data['revision'],'comments':rows}
     def add(self,plan,task,text,revision,key):
         self._validate(plan,task)
         C.need(type(text) is str and 0<len(text.strip())<=2000,'invalid_comment')
         C.need(type(revision) is int and revision>=0 and type(key) is str and KEY.fullmatch(key) is not None,'invalid_revision')
-        clean=C.whole(text.strip(),self.store.root,2000)
+        clean=C.whole(text.strip(),maximum=2000)   # an address or a path is part of what the agent has to do
         def apply(data):
             self._data(data)
             for note in data['comments']:

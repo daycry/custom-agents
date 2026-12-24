@@ -463,6 +463,7 @@ de revisión ni `fetch` de escritura.
 | Ruta | Método | Qué hace |
 |---|---|---|
 | `api/review-summary` | GET | Estado de revisión de todas las iniciativas (operación `plan-review.py summary`), por `initiative_id` id16, sin rutas ni `review_id`; caché de 5 s |
+| `api/review/<id64>/original` | POST | Texto exacto de un plan pendiente y el recibo que exige aprobarlo; solo a petición, sin sanear y sin guardarse |
 | `api/review-current/<id16>` | GET | Registra para el navegador la revisión principal de UNA iniciativa; responde `review_id`, `estado`, `version_ordinal`, `gate_key` y `escritura` |
 | `api/review-open/<id16>` | POST | Abre la revisión con la puerta `requested-review`; responde compacto (`review_id`, `escritura`); la vista llega por `api/review/<id64>/view` |
 
@@ -525,19 +526,33 @@ mientras el consumidor espera sin confundir `waiting` con aprobación.
 
 La vista presenta todo el Markdown como texto, dividido por secciones e identificado
 por SHA de bytes originales y SHA de vista. Los títulos repetidos tienen IDs distintos.
-Secretos redactados y controles saneados se indican en pantalla. Aprobar la vista
-no aprueba los valores ocultos. Texto, enlaces, imágenes y HTML no ejecutan instrucciones
-ni cargan recursos externos. Un plan ilegible, vacío, parcial o fuera de límites
-deshabilita la decisión; nunca se aprueba un prefijo recortado. Tampoco se aprueba un plan
-si al ocultar un dato sensible se pierde algo más que su valor, por ejemplo con una clave
-privada sin cerrar o con unas comillas que no se cierran: solo admite pedir cambios. Un
-comentario, un mensaje, una respuesta o una nota de la consola en ese caso no se guarda ni se
-envía: la interfaz explica por qué y lo escrito sigue en su sitio para que lo corrijas.
+Secretos redactados y controles saneados se indican en pantalla. Texto, enlaces, imágenes y
+HTML no ejecutan instrucciones ni cargan recursos externos. Un plan ilegible, vacío, parcial o
+fuera de límites deshabilita la decisión; nunca se aprueba un prefijo recortado.
+
+**Aprobar exige haber tenido delante el texto exacto.** Si la vista es idéntica al plan, se
+aprueba directamente. Si oculta o cambia algo (un secreto, un correo, una ruta personal, un
+carácter invisible), «Aprobar» queda desactivado y aparece **Mostrar completo**: enseña el plan
+exacto, con un aviso de que puede contener secretos y con los caracteres invisibles escritos como
+`⟨U+202E⟩`. Entonces ya puedes aprobar. Pedir cambios nunca lo necesita. Lo impone el servidor:
+sin el recibo que acompaña a ese texto y a esa versión responde `original_not_shown`. El texto
+viaja con `Cache-Control: no-store`, no se guarda y se quita de la página al decidir, al cerrar o
+si cambia la versión. Un plan cuyo texto exacto pasa de 512 KiB al enviarse solo admite pedir
+cambios. Por la línea de órdenes no se puede aprobar un plan con algo oculto: usa el panel.
+
+Las solicitudes de la consola siguen la misma regla: «Permitir» solo aparece si ves el texto
+exacto, y si no, tras pulsar **Mostrar completa**. «Rechazar» está siempre disponible. El detalle está en la
+[referencia de la consola](../skills/plugin-panel/references/control-center.md).
+
+Un comentario, un mensaje, una respuesta o una nota no se guarda ni se envía si al ocultar un
+dato sensible se perdería algo más que su valor, por ejemplo el servidor de una dirección: la
+interfaz explica por qué y lo escrito sigue en su sitio para que lo corrijas.
 
 | Acción | Resultado |
 |---|---|
 | Guardar comentarios | Guarda el borrador redactado por sección antes de decidir |
-| Aprobar la vista | Fija `approve` para esa versión; admite cero comentarios |
+| Mostrar completo | Enseña el texto exacto del plan, solo si la vista oculta o cambia algo; no guarda nada |
+| Aprobar la vista | Fija `approve` para esa versión; admite cero comentarios. Exige la vista exacta o el texto exacto mostrado |
 | Pedir cambios | Fija `request_changes`; exige al menos un comentario no vacío |
 | Cargar versión actual | Abre explícitamente la versión actual; no transfiere comentarios |
 | Cerrar sin decidir | Cierra la interfaz y conserva borrador/recibo; no crea decisión |

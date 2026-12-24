@@ -81,33 +81,74 @@ def _tidy(clean,root):
         clean=bundled('redact.py').anonimizar(clean,str(root),str(Path.home()),getpass.getuser())
     return ''.join(c for c in clean if c in '\n\t' or ord(c)>=32 and not 0x7f<=ord(c)<=0x9f and c not in '\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069')
 
-def cut_reason(text):
-    """Why hiding a secret would also take away something else, or None. Only redact.py knows."""
-    return bundled('redact.py').motivo_de_recorte(text)
+def reviewed(text,root=None,maximum=12000):
+    """`(scrubbed text, would it lose something else)`, in one reading. For what is saved or sent, never to approve an operation."""
+    need(type(text) is str,'invalid_text')
+    clean,cut,_=bundled('redact.py').revisar(text)
+    clean=_tidy(clean,root)
+    return clean[:maximum],cut is not None or len(clean)>maximum
 
 def whole(text,root=None,maximum=12000):
     """What a person sends or saves: scrubbed, never cut. Otherwise it is refused and the caller keeps the text."""
-    need(type(text) is str,'invalid_text')
-    clean,cut,_=bundled('redact.py').revisar(text)
-    need(cut is None,'text_would_be_cut')
-    clean=_tidy(clean,root)
-    need(len(clean)<=maximum,'text_would_be_cut')
+    clean,cut=reviewed(text,root,maximum)
+    need(not cut,'text_would_be_cut')
     return clean
 
-def approval_view(value,root,maximum,where='la solicitud'):
-    """What the person sees of a request, and why it cannot be allowed (or None).
+def written(value):return value if type(value) is str else json.dumps(value,ensure_ascii=False)
 
-    It is decided on the original values: once written as JSON, a line break is two characters that a hidden value can swallow.
+def approval_view(value,root,maximum):
+    """`(what is shown of a request, why it is not its exact text or None)`.
+
+    Nothing here decides which differences are harmless: any of them means that the original has to be shown before allowing.
     Too long a request discloses nothing, because a cut token could leak."""
-    def written(data):return data if type(data) is str else json.dumps(data,ensure_ascii=False)
-    name=where[0].upper()+where[1:]
     try:text=written(value)
-    except (TypeError,ValueError,RecursionError):return '',f'{name} no se puede mostrar'
-    too_long=f'{name} es demasiado larga para mostrarla entera'
-    if len(text)>maximum:return f'[{too_long}; consulta la interfaz nativa.]'[:maximum],too_long
-    clean,_,message=bundled('redact.py').revisar(value,where)
-    clean=_tidy(written(clean),root)
-    return clean[:maximum],message or (too_long if len(clean)>maximum else None)
+    except (TypeError,ValueError,RecursionError):return '','La solicitud no se puede mostrar'
+    if len(text)>maximum:return '[Solicitud larga: no cabe en la vista previa]','La solicitud es m\u00e1s larga que la vista previa'
+    import getpass
+    redactor=bundled('redact.py')
+    clean=written(redactor.redactar_valores(value))
+    private=redactor.anonimizar(clean,str(root),str(Path.home()),getpass.getuser())
+    shown=redactor.visible(private)
+    why=[reason for changed,reason in ((clean!=text,'oculta algo que parece un secreto'),
+                                       (private!=clean,'cambia un correo, un nombre de usuario o una ruta'),
+                                       (shown!=private,'lleva caracteres invisibles o de control')) if changed]
+    return shown,'Esto no es el texto exacto: '+' y '.join(why) if why else None
+
+MAX_ORIGINAL=200*1024  # encoded; a whole API answer has 256 KiB
+PLAIN_KEY=re.compile(r'[A-Za-z_][A-Za-z0-9_-]*')
+
+def exact_rows(title,preview):
+    """Every value of a request with the name of its field, whole, or None if it is too long. Line breaks are kept; what cannot be
+    seen is written as U+XXXX by `redact.visible`. `json` tells a number or an empty list from a text that looks the same."""
+    visible=bundled('redact.py').visible
+    rows=[];size=0;stack=[('Solicitud',title),('' if type(preview) in (dict,list) else 'Contenido',preview)][::-1]
+    while stack:
+        name,value=stack.pop()
+        if type(value) is dict and value:
+            keys=[(name+'.' if name else '')+key if PLAIN_KEY.fullmatch(key) else name+'['+visible(json.dumps(key,ensure_ascii=False))+']' for key in value]
+            stack.extend(reversed(list(zip(keys,value.values()))));continue
+        if type(value) is list and value:
+            stack.extend(reversed([(f'{name}[{i}]',child) for i,child in enumerate(value)]));continue
+        row={'name':name or 'Contenido','text':visible(written(value)),'json':type(value) is not str}
+        size+=len(encoded(row))+1;rows.append(row)
+        if size>MAX_ORIGINAL or len(rows)>4000 or len(stack)>20000:return None
+    return rows
+
+class Waiting(dict):
+    """Requests that a driver is waiting on, by public id. Each one gets an id that was never used before in the session, so an
+    answer to a request cannot reach another one that reuses its native id."""
+    def __init__(self):super().__init__();self.public={};self.names={};self.used=set()
+    def admit(self,native,item):
+        """`(public id, public id of the request it replaces or None)`."""
+        before=self.public.get(native);replaced=before if before in self else None
+        self.retire(native)
+        public,number=native,1
+        while public in self.used:number+=1;public=f'{native}~{number}'
+        self.used.add(public);self.public[native]=public;self.names[public]=native;self[public]=item
+        return public,replaced
+    def native(self,public):return self.names.get(public,public)
+    def retire(self,native):
+        public=self.public.pop(native,native);self.pop(public,None);return public
 
 def safe_root(raw):
     import stat

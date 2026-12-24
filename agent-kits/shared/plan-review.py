@@ -156,7 +156,8 @@ def _view(project, initiative, reader, deadline):
     code = reader.read_bytes(HERE, 'redact.py', max_bytes=256 * 1024, include_digest=True)
     _need(code['status'] == 'ok', 'helper_unavailable')
     sanitized = CONTROLS.sub('', original)
-    text, cut, _ = _redactor().revisar(sanitized)
+    text = _redactor().redactar(sanitized)
+    shown = _redactor().visible(original, emoji=True)
     _need(bool(text.strip()), 'empty_plan')
     sections, lines, title, level, fence = [], [], 'Plan', 0, None
     def finish():
@@ -179,8 +180,13 @@ def _view(project, initiative, reader, deadline):
     view = {'view_version': VIEW_VERSION, 'redactor_sha256': code['sha256'], 'redacted': text != sanitized,
             'controls_sanitized': sanitized != original, 'sections': sections}
     _guard(deadline)
+    # `exact`: the view is the plan, character by character. `original` stays in this process: only `get_original` hands it over.
     return {'version': {'raw_sha256': row['sha256'], 'view_sha256': _digest(view), 'view_version': VIEW_VERSION},
-            **view, 'complete': True, 'cut': cut is not None}
+            **view, 'complete': True, 'exact': text == original == shown, 'original': shown}
+
+def _receipt(record, view):
+    """Proof that the exact text of THIS version was asked for. It is derived from that text, so nothing has to be stored."""
+    return _digest({'review_id': record['review_id'], 'version': record['version'], 'original': view['original']})
 
 def _version(value):
     _need(type(value) is dict and set(value) == {'raw_sha256', 'view_sha256', 'view_version'}
@@ -285,11 +291,11 @@ def _projection(record, view, validity='current', include_view=True, history=Non
     result['feedback'] = _feedback_projection(record)
     result['feedback_history'] = history if history is not None else {'schema_version': 1, 'complete': True, 'reviews': []}
     if validity == 'unavailable':
-        result.update(complete=False, redacted=None, controls_sanitized=None, current_version=None)
+        result.update(complete=False, redacted=None, controls_sanitized=None, exact=None, current_version=None)
         if include_view: result['sections'] = []
     if view is not None:
         result.update(complete=view['complete'], redacted=view['redacted'], controls_sanitized=view['controls_sanitized'],
-                      current_version=view['version'])
+                      exact=view['exact'], current_version=view['version'])
         if include_view and validity == 'current': result['sections'] = view['sections']
     return result
 
@@ -533,16 +539,24 @@ def _execute(operation, project, review_id=None, *, state_root, deadline=None, *
                     return _envelope('unavailable', exc.reason, _projection(record, None, 'unavailable', operation == 'view', _feedback_history(record, inventory)))
             if view['version'] != record['version']:
                 return _envelope('version_changed', 'plan_version_changed', _projection(record, view, 'version_changed', False, _feedback_history(record, inventory)))
-            if operation in ('comments', 'submit', 'receive', 'ack'):
+            if operation in ('original', 'comments', 'submit', 'receive', 'ack'):
                 _version(args['version'])
                 _need(args['version'] == record['version'], 'version_conflict', 'conflict')
+            if operation == 'original':
+                _need(record['decision'] is None, 'decision_sealed', 'conflict')
+                result = {'schema_version': 1, 'status': 'ok', 'reason': None, 'review_id': review_id, 'version': record['version'],
+                          'text': view['original'], 'receipt': _receipt(record, view)}
+                _need(len(_json(result)) <= MAX_RESPONSE_BYTES, 'response_budget')
+                _guard(deadline)
+                return result
             if operation in ('comments', 'submit'):
                 comments = _comments(args['comments'], view)
                 revision = args['expected_revision']
                 _need(type(revision) is int and revision >= 0)
                 if operation == 'submit':
                     choice = args['choice']; _need(choice in ('approve', 'request_changes'))
-                    _need(choice != 'approve' or not view['cut'], 'text_would_be_cut')
+                    _need(choice != 'approve' or view['exact'] and not args['must_show']
+                          or args['receipt'] == _receipt(record, view), 'original_not_shown', 'conflict')
                     _need(choice != 'request_changes' or bool(comments), 'comments_required')
                     if record['decision'] is not None:
                         _need(record['decision']['choice'] == choice and record['decision']['comments'] == comments, 'decision_conflict', 'conflict')
@@ -766,8 +780,14 @@ def get_status(project, review_id, *, state_root, deadline=None):
 def save_comments(project, review_id, version, comments, *, expected_revision, state_root, deadline=None):
     return _execute('comments', project, review_id, state_root=state_root, deadline=deadline, version=version, comments=comments, expected_revision=expected_revision)
 
-def submit_decision(project, review_id, version, choice, comments, *, expected_revision, state_root, deadline=None):
-    return _execute('submit', project, review_id, state_root=state_root, deadline=deadline, version=version, choice=choice, comments=comments, expected_revision=expected_revision)
+def get_original(project, review_id, version, *, state_root, deadline=None):
+    """The exact text of a pending plan, invisible characters written out, and the receipt that approving it needs. Nothing is stored."""
+    return _execute('original', project, review_id, state_root=state_root, deadline=deadline, version=version)
+
+def submit_decision(project, review_id, version, choice, comments, *, expected_revision, state_root, deadline=None, receipt=None, must_show=False):
+    """A plan whose view is not exact is approved only with the receipt of `get_original`. `must_show`: the caller hides more than this owner."""
+    return _execute('submit', project, review_id, state_root=state_root, deadline=deadline, version=version, choice=choice, comments=comments,
+                    expected_revision=expected_revision, receipt=receipt, must_show=must_show)
 
 def receive_decision(project, review_id, version, *, gate_key, state_root, deadline=None):
     return _execute('receive', project, review_id, state_root=state_root, deadline=deadline, version=version, gate_key=gate_key)

@@ -18,7 +18,7 @@ class Driver:
         self.workspace,self.emit=workspace,emit
         self.factory=process_factory or TRANSPORT.LineProcess
         self.command=command;self.process=None;self.native_id=None
-        self.lock=threading.RLock();self.controls={};self.pending={}
+        self.lock=threading.RLock();self.controls={};self.pending=C.Waiting()
         self.message_id=None;self.blocks={};self.interrupt_requested=False;self.closing=False
     def _control(self,request,timeout=30):
         key='console-'+uuid.uuid4().hex;pending={'event':threading.Event()}
@@ -53,9 +53,10 @@ class Driver:
         if type(key) is not str or type(request) is not dict:return
         if request.get('subtype')!='can_use_tool':
             self.process.send({'type':'control_response','response':{'subtype':'error','request_id':key,'error':'Unsupported dashboard control request'}});return
-        with self.lock:self.pending[key]=request
         tool=request.get('tool_name','Tool');inputs=request.get('input')
         C.need(type(inputs) is dict,'native_protocol_error',503)
+        with self.lock:key,replaced=self.pending.admit(key,request)
+        if replaced:self.emit({'type':'resolved','id':replaced})
         if tool=='AskUserQuestion':
             questions=inputs.get('questions') or []
             fields=[{'id':f'q-{i}','label':q.get('question',''),'options':[o.get('label','') for o in q.get('options') or []]}
@@ -98,8 +99,8 @@ class Driver:
         elif kind=='control_request':self._request(message)
         elif kind=='control_cancel_request':
             key=message.get('request_id')
-            with self.lock:self.pending.pop(key,None)
-            self.emit({'type':'resolved','id':str(key)})
+            with self.lock:key=self.pending.retire(str(key))
+            self.emit({'type':'resolved','id':key})
         elif kind=='system' and message.get('subtype')=='init':
             directory=message.get('cwd')
             C.need(C.same_root(directory,self.workspace.root),'native_scope_mismatch',403)
@@ -115,6 +116,7 @@ class Driver:
                 if type(block) is dict and block.get('type')=='tool_result':
                     self.emit({'type':'tool','id':str(block.get('tool_use_id','')),'name':'tool_result','state':'failed' if block.get('is_error') is True else 'completed','actor':''})
         elif kind=='result':
+            with self.lock:self.pending.clear()
             failed=message.get('is_error') is True or message.get('subtype') not in ('success',None)
             status='interrupted' if failed and self.interrupt_requested else 'failed' if failed else 'idle'
             self.emit({'type':'status','status':status,'error':'native_turn_failed' if failed and not self.interrupt_requested else None})
@@ -129,15 +131,17 @@ class Driver:
             else:
                 decision=payload.get('decision');C.need(decision in ('allow','deny','cancel'),'invalid_decision')
                 response={'behavior':'allow','updatedInput':inputs} if decision=='allow' else {'behavior':'deny','message':'Declined in custom-agents dashboard'}
-            self._reply(key,response);del self.pending[key]
+            self._reply(self.pending.native(key),response);del self.pending[key]
     def interrupt(self):
         self.interrupt_requested=True;self._control({'subtype':'interrupt'},timeout=5)
     def _exit(self,code):
         with self.lock:
             for pending in self.controls.values():pending['ok']=False;pending['event'].set()
+            self.pending.clear()
         if not self.closing:self.emit({'type':'status','status':'disconnected','error':code})
     def close(self):
         self.closing=True
+        with self.lock:self.pending.clear()
         if self.process:self.process.close()
 
 

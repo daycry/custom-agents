@@ -74,7 +74,8 @@ def command_choices(params):
 class Driver:
     def __init__(self,workspace,emit,peer_factory=None,command=None):
         self.workspace,self.emit=workspace,emit;self.thread_id=None;self.turn_id=None
-        self.pending={};self.lock=threading.RLock();self.closing=False
+        self.pending=C.Waiting();self.lock=threading.RLock();self.closing=False
+        self.items={}   # what an open operation does: its approval request may not repeat it
         self.turn_revision=0
         factory=peer_factory or TRANSPORT.JsonPeer
         self.peer=factory((command or TRANSPORT.executable('codex',self.workspace.root))+['app-server'],workspace.root,
@@ -138,7 +139,8 @@ class Driver:
                  'item/tool/requestUserInput','mcpServer/elicitation/request'}
         if method not in allowed:
             self.peer.send({'id':message['id'],'error':{'code':-32601,'message':'Unsupported dashboard request'}});return
-        with self.lock:self.pending[key]=message
+        with self.lock:key,replaced=self.pending.admit(key,message);item=self.items.get(params.get('itemId'),{})
+        if replaced:self.emit({'type':'resolved','id':replaced})
         if method=='item/tool/requestUserInput':
             questions=params.get('questions',[])
             fields=[{'id':q['id'],'label':q.get('question',''),'options':[o.get('label','') for o in q.get('options') or []]}
@@ -152,12 +154,31 @@ class Driver:
                 self.emit({'type':'question','id':key,'title':params.get('message','Formulario MCP'),'preview':'','choices':['submit','cancel'],
                            'fields':[{'id':k,'label':v.get('title') or k,'options':v.get('enum') or []} for k,v in properties.items()]});return
             self.emit({'type':'approval','id':key,'title':'Solicitud MCP requiere la interfaz nativa','preview':params.get('message',''),'choices':['cancel']});return
-        choices=['allow','deny','cancel']
+        choices=['allow','deny','cancel'];missing=None
+        preview={k:v for k,v in params.items() if k not in ('threadId','turnId')}
         if method=='item/commandExecution/requestApproval':
             choices=command_choices(params)
-        preview={k:v for k,v in params.items() if k not in ('threadId','turnId')}
+            for name in ('command','cwd'):
+                if preview.get(name) is None and item.get(name) is not None:preview[name]=item[name]
+            if not preview.get('command') and not preview.get('networkApprovalContext'):missing='Codex no ha enviado la orden que quiere ejecutar'
+        elif method=='item/fileChange/requestApproval':
+            if item.get('changes'):preview['changes']=item['changes']
+            else:missing='Codex no ha enviado los cambios que quiere hacer'
+        if missing:choices=[x for x in choices if x!='allow']
         self.emit({'type':'approval','id':key,'title':params.get('reason') or method.rsplit('/',1)[0],
-                   'preview':preview,'choices':choices})
+                   'preview':preview,'choices':choices,**({'missing':missing} if missing else {})})
+    def _changes(self,params):
+        """The patch of an open file change is another one: a request on the old one is asked again."""
+        ident=params.get('itemId')
+        with self.lock:
+            if type(ident) is not str or type(params.get('changes')) is not list:return
+            self._open({'id':ident,'type':'fileChange','changes':params['changes']})
+            waiting=[m for m in self.pending.values() if m.get('method')=='item/fileChange/requestApproval' and (m.get('params') or {}).get('itemId')==ident]
+        for message in waiting:self._request(message)
+    def _open(self,item):
+        if type(item.get('id')) is not str or item.get('type') not in ('commandExecution','fileChange'):return
+        self.items.pop(item['id'],None);self.items[item['id']]={k:item.get(k) for k in ('command','cwd','changes')}
+        while len(self.items)>32:self.items.pop(next(iter(self.items)))
     def handle(self,message):
         method=message.get('method');params=message.get('params')
         if type(method) is not str or type(params) is not dict:return
@@ -168,8 +189,12 @@ class Driver:
         elif method in ('item/started','item/completed'):
             item=params.get('item')
             if type(item) is dict:
+                with self.lock:
+                    if method=='item/started':self._open(item)
+                    elif type(item.get('id')) is str:self.items.pop(item['id'],None)
                 state='started' if method=='item/started' else 'failed' if item.get('status') in ('failed','declined') else 'completed'
                 self._item(item,state)
+        elif method=='item/fileChange/patchUpdated':self._changes(params)
         elif method=='turn/started':
             with self.lock:
                 self.turn_revision+=1;self.turn_id=(params.get('turn') or {}).get('id')
@@ -177,10 +202,12 @@ class Driver:
         elif method=='turn/completed':
             with self.lock:
                 self.turn_revision+=1;status=(params.get('turn') or {}).get('status');self.turn_id=None
+                self.items.clear()
+                if status in ('completed','failed','interrupted'):self.pending.clear()
                 self.emit({'type':'status','status':{'completed':'idle','failed':'failed','interrupted':'interrupted'}.get(status,'uncertain')})
         elif method=='serverRequest/resolved':
             key=str(params.get('requestId',''))
-            with self.lock:self.pending.pop(key,None)
+            with self.lock:key=self.pending.retire(key)
             self.emit({'type':'resolved','id':key})
     def answer(self,key,payload):
         with self.lock:
@@ -201,7 +228,10 @@ class Driver:
     def interrupt(self):
         C.need(self.turn_id is not None,'native_turn_unknown',409)
         self.peer.call('turn/interrupt',{'threadId':self.thread_id,'turnId':self.turn_id})
+    def _forget(self):
+        with self.lock:self.pending.clear();self.items.clear()
     def _exit(self,code):
+        self._forget()
         if not self.closing:self.emit({'type':'status','status':'disconnected','error':code})
     def close(self):
-        self.closing=True;self.peer.close()
+        self.closing=True;self._forget();self.peer.close()

@@ -77,7 +77,7 @@ INVENTARIO = {
                    "RutasDatos.actividad_runs RutasDatos.memory RutasDatos.plan RutasDatos.tarea _entradas_memoria _identidad_saneada "
                    "_plan_body _redactado _scrub_history.clean _scrub_memoria _scrub_memoria.ident _scrub_memoria.iniciativa _scrubbed "
                    "_tarea_body progress_snapshot.clean publicar_cartera"},
-    PANEL + "serve_panel.py": {"muestra": "PanelServer.review create_server run"},
+    PANEL + "serve_panel.py": {"muestra": "PanelServer.review create_server run", "aprueba": "_served_review"},
 }
 DECLARADO = {(fichero, funcion): clase for fichero, clases in INVENTARIO.items() for clase, funciones in clases.items()
              for funcion in funciones.split()}
@@ -168,6 +168,11 @@ def test_quien_guarda_ejecuta_o_hace_aprobar_pregunta_por_el_recorte():
     mudas = [clave for clave, clase in DECLARADO.items()
              if clase in ("rechaza", "avisa") and not any(p in REALES.get(clave, "") for p in PREGUNTA)]
     assert not mudas, mudas
+
+
+def test_quien_hace_aprobar_dice_si_lo_que_ensena_es_el_texto_exacto():
+    funciones = [clave for clave, clase in DECLARADO.items() if clase == "aprueba"]
+    assert len(funciones) == 4 and all("exact" in REALES.get(clave, "") for clave in funciones), funciones
 
 
 def test_un_consumidor_nuevo_se_detecta_en_cualquier_forma_de_llamada():

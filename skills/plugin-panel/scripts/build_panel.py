@@ -869,7 +869,8 @@ def _seccion_revision(review_id):
 <p>Lee la vista completa, comenta sus secciones y decide. El recibo se consume desde el workflow autorizado.</p></div><span class="section-pill">Revisión explícita · local</span></div>
 <p id="review-status" role="status" aria-live="polite">Consultando la revisión seleccionada…</p>
 <p id="review-metadata"></p><pre id="review-version"></pre><div id="review-sections"></div>
-<div class="review-actions"><button id="review-save" type="button" disabled>Guardar comentarios</button>
+<div id="review-original-box" role="region" tabindex="-1" aria-label="Texto exacto del plan" aria-live="off" hidden></div>
+<div class="review-actions"><button id="review-original" type="button" hidden>Mostrar completo</button><button id="review-save" type="button" disabled>Guardar comentarios</button>
 <button id="review-approve" type="button" disabled>Aprobar la vista</button><button id="review-changes" type="button" disabled>Pedir cambios</button>
 <button id="review-refresh" type="button" disabled>Cargar versión actual</button><button id="review-close" type="button">Cerrar sin decidir</button>
 <button id="review-open" type="button" hidden>Volver a la revisión</button></div>

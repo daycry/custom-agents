@@ -110,9 +110,10 @@ def test_opencode_forms_translate_labels_and_allow_safe_cancellation(tmp_path):
  request={'id':'frm_one','sessionID':'ses_one','fields':[{'key':'q','type':'string','title':'Choose','options':[{'label':'A','value':'native-A'}]}]}
  d.form(request);assert out[-1]['type']=='question'
  d.answer('frm_one',{'answers':{'q':'A'}});assert c.calls[-1][-1]=={'answer':{'q':'native-A'}}
- d.form(request);d.answer('frm_one',{'decision':'cancel'});assert c.calls[-1][0]=='DELETE'
+ # The same native form again is another request for the person: another public id, the native one towards OpenCode.
+ d.form(request);d.answer(out[-1]['id'],{'decision':'cancel'});assert c.calls[-1][:2]==('DELETE','/api/session/ses_one/form/frm_one')
  d.form({**request,'fields':[{'key':'q','type':'number'}]});assert out[-1]['choices']==['cancel']
- d.answer('frm_one',{'decision':'cancel'})
+ d.answer(out[-1]['id'],{'decision':'cancel'})
  original=c.call;c.call=lambda *args,**kwargs:{'interrupted':False}
  d.interrupt();assert out[-1]['status']=='uncertain'
  c.call=original;d._exit('native_closed');assert out[-1]['status']=='disconnected'
