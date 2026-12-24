@@ -127,6 +127,10 @@ _CITAS_POR_NOMBRE = {
     ("hooks/session-context.py", "progress-report.py"): "agent-kits/shared/progress-report.py",
     ("hooks/session-context.py", "knowledge-find.py"): "agent-kits/shared/knowledge-find.py",
     ("hooks/subagent-progress.py", "progress-report.py"): "agent-kits/shared/progress-report.py",   # T-14 (H-30)
+    ("agent-kits/shared/roadmap-sync.py", "build_dashboard.py"):
+        "skills/roadmap-dashboard/scripts/build_dashboard.py",
+    ("skills/roadmap-dashboard/scripts/build_dashboard.py", "ledger-lint.py"): "agent-kits/shared/ledger-lint.py",
+    ("skills/roadmap-dashboard/scripts/build_dashboard.py", "usage-meter.py"): "agent-kits/shared/usage-meter.py",
     ("hooks/ledger-post.py", "ledger-lint.py"): "agent-kits/shared/ledger-lint.py",
     ("hooks/ledger-post.py", "progress-report.py"): "agent-kits/shared/progress-report.py",
     ("hooks/ledger-post.py", "local-read.py"): "agent-kits/shared/local-read.py",
