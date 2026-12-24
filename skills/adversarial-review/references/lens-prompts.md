@@ -10,12 +10,17 @@ del intento anterior (§5 de `SKILL.md`). Antepón siempre la línea de contrato
 > «Eres la Lente <A|B|C|D> de `adversarial-review`. Contexto fresco: no has visto implementar. Devuelve
 > la salida estructurada que define la skill (tabla por criterio ✓/✗ con `fichero:línea` para A; lista de
 > defectos con `fichero:línea` + escenario para B/C/D; `sin defectos`/`sin hallazgos` es salida válida).
-> No corrijas nada; no reportes estilo.»
+> No corrijas nada; no reportes estilo. Tu diff es siempre `git diff <desde>` (comiteado y sin comitear) MÁS los
+> ficheros sin seguimiento, que esa orden no enseña: las líneas `??` de `git status --porcelain -uall`. Ábrelos enteros.»
+
+Esta línea es la fuente única de qué lee un revisor, en cualquier intento. `<desde>` es un SHA: el de
+`git merge-base <base> HEAD` en el intento 1 y el de `correction-loop.md`, sección 4, desde el 2. En un PR remoto
+sustituye la segunda frase por «Tu diff es `git diff <base>...<headRefOid>`». Sin git, por los ficheros indicados.
 
 Desde el intento 2 añade esta otra (reglas y excepciones: `correction-loop.md`, sección 4):
 
-> «Intento <N>. Tu diff es `git diff <revisado>` y sustituye al rango de tu instrucción. Júzgalo entero,
-> también lo que el arreglo haya podido romper, y di de cada gap pendiente de la tabla si está corregido.
+> «Intento <N>. Tu diff empieza en lo último revisado. Júzgalo entero, también lo que el arreglo haya
+> podido romper, y di de cada gap pendiente de la tabla si está corregido.
 > Puedes abrir cualquier fichero: sigue a quien llama a lo que cambió. No reabras lo aprobado ni lo
 > `rebatido` salvo evidencia nueva citada. Empieza el texto de cada Critical o Important con `[introducido
 > por el arreglo]`, `[misma clase]` o `[ya estaba]`. Garantía declarada: <texto o «ninguna»>; intenta romperla.»
@@ -32,9 +37,9 @@ Desde el intento 2 añade esta otra (reglas y excepciones: `correction-loop.md`,
   corto de `.claude/personas/<tipo>.md` DEL PROYECTO si existe, si no `"$SHAREDKIT/personas/<tipo>.md"`
   (catálogo del plugin) — mismo escalonado que `task-brief.py`, aunque este prompt lo resuelve en
   prosa, no con su script. Sin etiqueta o sin perfil en ningún escalón → lente genérica, nunca bloquea.
-- **Lente C — seguridad del diff (SOLO si `lente_c: true`):** "Contexto fresco. Revisa SOLO el diff `<base>..HEAD` buscando vulnerabilidades introducidas o reabiertas: inyección (SQL/comando/plantilla), autenticación y sesión, secretos hardcodeados, deserialización insegura, path traversal, SSRF, permisos/autorización. Cita el CWE cuando aplique. NO hagas una auditoría completa del proyecto (eso es `nemesis`): solo lo que este diff introduce o reabre. Devuelve defectos con fichero:línea + escenario de explotación concreto, o 'sin hallazgos'. Motivos que activaron esta lente: <salida de review-lens-select>."
+- **Lente C — seguridad del diff (SOLO si `lente_c: true`):** "Contexto fresco. Revisa SOLO tu diff buscando vulnerabilidades introducidas o reabiertas: inyección (SQL/comando/plantilla), autenticación y sesión, secretos hardcodeados, deserialización insegura, path traversal, SSRF, permisos/autorización. Cita el CWE cuando aplique. NO hagas una auditoría completa del proyecto (eso es `nemesis`): solo lo que este diff introduce o reabre. Devuelve defectos con fichero:línea + escenario de explotación concreto, o 'sin hallazgos'. Motivos que activaron esta lente: <salida de review-lens-select>."
   Recursos opcionales: si la skill `cybersecurity` está instalada, consulta bajo demanda su taxonomía OWASP/CWE, patrones del lenguaje/IaC y supresión de falsos positivos. Sigue su índice de referencias. Sin ese módulo, ejecuta igualmente la lente con el prompt anterior, verifica las mitigaciones reales del framework y declara que no se cargó la especialidad; no inventes cobertura de auditoría completa.
-- **Lente D — rendimiento del diff (SOLO si `lente_d: true`):** "Contexto fresco. Revisa SOLO el diff `<base>..HEAD` buscando problemas de RENDIMIENTO introducidos o reabiertos: N+1 (consulta dentro de un bucle), bloqueos síncronos donde cabía async/paralelo (`sleep`, E/S síncrona), trabajo evitable repetido dentro de un bucle (recompilar un patrón, reconstruir una cadena por concatenación, reserializar un objeto), complejidad que crece mal con el volumen esperado de datos del dominio. Para CADA hallazgo da el escenario de CARGA concreto y el orden de magnitud (p. ej. «con 200 pedidos por página, esto lanza 200 SELECT en vez de 1»): sin ese escenario no es gap, es una corazonada. NO reportes micro-optimizaciones (constant folding, tipos de dato) ni estilo: solo lo que degrada de forma medible con volumen real. Devuelve defectos con fichero:línea + escenario de carga, o 'sin hallazgos'. Motivos que activaron esta lente: <salida de review-lens-select>."
+- **Lente D — rendimiento del diff (SOLO si `lente_d: true`):** "Contexto fresco. Revisa SOLO tu diff buscando problemas de RENDIMIENTO introducidos o reabiertos: N+1 (consulta dentro de un bucle), bloqueos síncronos donde cabía async/paralelo (`sleep`, E/S síncrona), trabajo evitable repetido dentro de un bucle (recompilar un patrón, reconstruir una cadena por concatenación, reserializar un objeto), complejidad que crece mal con el volumen esperado de datos del dominio. Para CADA hallazgo da el escenario de CARGA concreto y el orden de magnitud (p. ej. «con 200 pedidos por página, esto lanza 200 SELECT en vez de 1»): sin ese escenario no es gap, es una corazonada. NO reportes micro-optimizaciones (constant folding, tipos de dato) ni estilo: solo lo que degrada de forma medible con volumen real. Devuelve defectos con fichero:línea + escenario de carga, o 'sin hallazgos'. Motivos que activaron esta lente: <salida de review-lens-select>."
   Para entender POR QUÉ se activó un motivo concreto (RUTA o CONTENIDO), `skills/adversarial-review/references/lens-d-heuristics.md`; no hay taxonomía externa equivalente a `cybersecurity` para rendimiento — la lente juzga con su propio criterio de ingeniería.
 
 ## Criterio extra de la Lente A en iniciativas de PROSA

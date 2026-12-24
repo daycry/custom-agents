@@ -324,13 +324,14 @@ flowchart TD
     SC -.->|"exit 1: Important gap<br/>(no reviewers spent)"| H
     SC -->|exit 0| R["🔍 skill adversarial-review<br/>lenses A+B → reviewer agent<br/>(read-only, tier from model-tier.py)<br/>+ C security + D performance<br/>(conditional: review-lens-select.py)<br/>(merge + dedupe)"]
     R -.->|"verdict gaps → en-progreso<br/>next round: diff not reviewed yet"| H
-    R -->|"record + verdict limpio → completado"| I["qa · local E2E<br/>verdict: qa-gate.py"]
+    R -->|"record + verdict limpio → completado<br/>+ security-minors pass"| I["qa · local E2E<br/>verdict: qa-gate.py"]
     I -->|"red (max 3 attempts,<br/>then ask)"| H
     I -->|green| J["documenter<br/>once at the end<br/>states: roadmap-sync in Phase 6"]
     J --> KG{"any candidates in<br/>pending or needs_changes?"}
     KG -->|yes| KC["knowledge-curator<br/>judgment + read-only gate<br/>service apply · original SHA"]
     KG -.->|"no: honest omission<br/>(one line, no failure)"| CP
     KC --> CP["Phase 6: verifies the literal selection per task<br/>(implementer commits, P4: commit-selection.py)<br/>selection · patch · other staging"]
+    CP -.->|"code changed after the last green qa:<br/>reopen, repeat review and qa"| H
     CP --> CV{"validate on stdin<br/>current snapshot · exit 0?"}
     CV -->|yes| GC["Native Git commit --only<br/>reviewed UTF-8/NUL list<br/>check tree and preserved staging"]
     CV -.->|no| CH["commit pending<br/>visible reason · new preview"]

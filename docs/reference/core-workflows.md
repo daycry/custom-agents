@@ -109,7 +109,8 @@ Playwright para E2E aplicable, sin inventar pruebas visuales donde no hay UI.
 | 10 | QA | Devuelve veredicto al orquestador | `task.qa-passed` o `task.qa-failed`; no mueve por sí solo a Done |
 | 11 | Orquestador | Comprueba revisión sin gaps y QA verde; si QA está en rojo, reabre la tarea | Permite proyectar la aceptación; emite `task.done` con evidencia |
 
-El implementer registra criterios y evidencia, pero no decide la aceptación final
+El implementer aporta criterios y evidencia: con brief los devuelve en su informe y
+los registra el orquestador; sin brief los registra él. No decide la aceptación final
 de la entrega. La puerta del orquestador
 comprueba ambos veredictos antes de proyectar Done. Los estados permitidos del
 ledger no se amplían a mano para imitar cada columna de un tablero externo.

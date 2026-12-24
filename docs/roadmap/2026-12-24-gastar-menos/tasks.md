@@ -85,13 +85,13 @@ GREEN: `python -m pytest -q agent-kits/shared -k "ledger_lint or ledger_write or
 
 ## Fase 2 — reglas del bucle e instrucciones más cortas
 
-**Estado**: en-progreso · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
 
 ### T-03 — El bucle de corrección cambia de método cuando un arreglo rompe algo
 
 - **Descripción**: Tres reglas en el método de revisión. Si un hallazgo Critical o Important lo introdujo el arreglo anterior o sigue la misma clase, el arreglo siguiente declara antes una garantía (lista blanca, propiedad contra la versión anterior o retirar la función). Una tarea limpia no se reabre por hallazgos menores: van a deuda agrupada. A partir del segundo intento, las lentes leen el diff desde lo ya revisado, con libertad para abrir cualquier fichero, y las lentes condicionales se deciden sobre el rango completo. Se resuelve además la contradicción entre dos instrucciones sobre quién ejecuta la verificación.
 - **Changelog**: Las rondas de revisión son menos y más cortas: si un arreglo rompe algo, el siguiente parte de una garantía, y una tarea aprobada no se reabre por detalles menores.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01
@@ -113,11 +113,20 @@ GREEN: `python -m pytest -q tests/test_skill_size.py` → `36 passed`. `python s
 
 **Notas**: la fuente única es `skills/adversarial-review/references/correction-loop.md`; la skill, `/dev-cycle`, su ritual de cierre, el implementer y el reviewer remiten a ella, y `lens-prompts.md` lleva el texto literal que recibe cada lente. Comprobado con el writer real en una iniciativa de prueba: la marca del gap llega al brief del arreglo, un Minor registrado como `deuda` con su tarea de destino deja limpia la tarea, y la orden de la pasada de cierre lo encuentra. Sobre la verificación queda una sola regla: si la salida consta, el revisor puede repetir el comando; si no consta, es gap Important aunque a él le pase. Además se reparan cuatro pruebas de `tests/test_dev_cycle_split.py` que la Fase 1 dejó en rojo: `/dev-cycle` pasaba de su tope de 23.000 caracteres y dos párrafos habían cambiado sin registrar su sustitución.
 
+**Corrección del intento 1 (fix1)**: qué lee un revisor lo dice solo la línea de contrato de `lens-prompts.md`, que recibe toda lente en todo intento: `git diff <desde>` más los ficheros sin seguimiento. `reviewer.md`, la skill y la sección 4 del bucle remiten a ella. La pasada de menores de seguridad va antes de despachar qa, igual que la deuda agrupada que se corrija; se anota el SHA que prueba qa y el paso 1 del cierre exige que desde él solo cambie documentación: si cambia código, se reabre la tarea y se repiten revisión, pasada y qa. Lo dicen igual `/dev-cycle`, `quick-implement` y los dos `FLOWS.md`. `ledger-write.md` pide SHA en los dos extremos de `rango`; que `record` rechace `HEAD` queda pendiente en `ledger-write.py`.
+
+GREEN fix1: `python -m pytest -q tests/test_review_scope_and_close_prose_contracts.py` → `13 passed`. `python -m pytest -q tests/test_skill_size.py` → `36 passed`. `python scripts/export-interop.py --check` → `export-interop --check: 86 ficheros al día`.
+
+Recorrido del revisor, hecho en este árbol con un fichero nuevo sin comitear: en el intento 2, `git diff 60dceda` no lo nombra y `git status --porcelain -uall` da `?? sonda_revision.py`; en el intento 1, con `git merge-base d83a4ce HEAD`, pasa lo mismo. Con la línea de contrato lo ve en los dos. Recorrido del orquestador, leído paso a paso: revisión limpia → pasada de menores y SHA anotado → qa → documentación → paso 1 del cierre contra ese SHA → commits → cierre del ledger.
+
+
+RED: `tests/test_review_scope_and_close_prose_contracts.py::test_every_attempt_reads_the_diff_plus_the_untracked_files` falló con AssertionError: el texto anterior no da esa garantía (13 failed en el fichero) · 2026-12-24.
+
 ### T-04 — Los agentes leen menos sin perder reglas
 
 - **Descripción**: El implementer con encargo recibe órdenes contradictorias sobre el ledger y lee pasos que no le aplican. `ledger-write.md` obliga a leer gramática y migración que casi nunca hacen falta. qa y el flujo clásico leen el ledger entero aunque sea grande. El `CLAUDE.md` de este repositorio repite en tablas lo que el runtime ya lista.
 - **Changelog**: Los agentes cargan menos instrucciones en cada tarea, sin perder ninguna regla ni puerta.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-03
@@ -138,8 +147,21 @@ RED: `tests/test_lite_profile.py` falló con 3 failed, 33 passed: con perfil lit
 
 GREEN: `python -m pytest -q tests/test_lite_profile.py` → `36 passed`. `python -m pytest -q agent-kits/shared/test_context_footprint.py agent-kits/shared/test_source_snapshot.py` → `48 passed, 1 skipped`. `python scripts/lint_plugin.py` → `11 agentes · 0 errores · 0 avisos`. El resto de la tarea es texto: TDD n/a, sin comportamiento de script.
 
-**Notas**: tamaños en caracteres LF con `context-footprint.py` sobre `55160a2` y sobre esta tarea. Implementer con encargo: 16.654 → 16.174 (28.370 si además abría `ledger-write.md`). Quien escribe el ledger: 11.716 → 7.149. `CLAUDE.md`: 29.621 → 16.747. Suben una lente (+356) y qa sin interfaz (+556), que ganan instrucciones. Comprobación de reglas: las líneas del implementer, contra `tests/fixtures/implementer-core-lines.json`; los 139 fragmentos de `ledger-write.md`, todos en el núcleo o en `references/ledger-write-detail.md` salvo cuatro reescritos por el corte; los 314 literales de `CLAUDE.md`, todos presentes en `docs/` o en las piezas salvo tres que solo cambian de formato. El índice y las vistas por fase cubren todas las tareas y criterios de los 20 ledgers de más de 60.000 bytes. Con todas las fases a prueba, qa lee casi lo mismo que el ledger entero; el ahorro aparece cuando prueba parte. El consumo observado queda sin medir. Quedan en rojo dos pruebas de `tests/test_hook_network_egress.py`: `ledger-lint.py`, que esta tarea no toca, cita `$SHAREDKIT/ledger-archive.py` en un aviso y el recorrido de hooks no resuelve esa ruta; viene de la Fase 1.
+**Notas**: tamaños en caracteres LF con `context-footprint.py` sobre `55160a2` y sobre esta tarea. Implementer con encargo: 16.654 → 16.174 (28.370 si además abría `ledger-write.md`). Quien escribe el ledger: 11.716 → 7.149. `CLAUDE.md`: 29.621 → 16.747. Suben una lente (+356) y qa sin interfaz (+556), que ganan instrucciones. Comprobación de reglas: las líneas del implementer, contra `tests/fixtures/implementer-core-lines.json`; los 139 fragmentos de `ledger-write.md`, todos en el núcleo o en `references/ledger-write-detail.md` salvo cuatro reescritos por el corte; los 314 literales de `CLAUDE.md`, todos presentes en `docs/` o en las piezas salvo tres que solo cambian de formato. De los 20 ledgers de más de 60.000 bytes, el índice cubre todas las tareas y criterios, y las vistas por fase los de 18. `2026-09-03-windows-console` y `2026-09-04-changelog-brief` no tienen vista posible porque su única sección es `## Fase única`: ahí qa y el flujo clásico leen el ledger entero (nota corregida en fix1). Con todas las fases a prueba, qa lee casi lo mismo que el ledger entero; el ahorro aparece cuando prueba parte. El consumo observado queda sin medir. Quedan en rojo dos pruebas de `tests/test_hook_network_egress.py`: `ledger-lint.py`, que esta tarea no toca, cita `$SHAREDKIT/ledger-archive.py` en un aviso y el recorrido de hooks no resuelve esa ruta; viene de la Fase 1.
 
+**Corrección del intento 1 (fix1)**: con brief, un exit 1 de `scope-check.py` debido solo a ficheros que el informe lista con su motivo no impide `DONE`; el orquestador los añade a `Archivos` o devuelve la tarea, y repite la puerta hasta exit 0 antes de revisar. qa y el flujo clásico leen el ledger entero si la vista por fase da exit 1. La guía de piezas apunta solo a los índices de `docs/`. Las guías y la ficha del implementer distinguen el caso con brief.
+
+GREEN fix1: `python -m pytest -q tests/test_review_scope_and_close_prose_contracts.py` → `13 passed`. `python -m pytest -q agent-kits/shared/test_context_footprint.py agent-kits/shared/test_source_snapshot.py` → `48 passed, 1 skipped`. `python scripts/lint_plugin.py` → `11 agentes · 0 errores · 0 avisos`.
+
+Tamaños tras fix1, mismo método: implementer con brief 16.174 → 16.206; quien escribe el ledger 7.149 → 7.272; implementer sin brief 33.583 → 33.777; una lente 14.171 → 14.147; qa sin interfaz 22.535 → 22.503; orquestador 40.722 → 40.830.
+
+Recorrido del implementer: con un fichero no declarado, `scope-check.py` da exit 1 y nombra solo ese fichero; al declararlo da exit 0, y al retirarlo también. Con brief `lite` generado en una iniciativa de prueba, el encargo prohíbe tocar el ledger y el núcleo permite `DONE` con el fichero en el informe. Sin brief, el implementer añade él el fichero a `Archivos` y la puerta exige exit 0.
+
+Quedan en rojo por una sola causa, a la espera de regenerar los manuales PDF: `scripts/check-handbook.py`, `tests/test_user_handbooks.py` (la edición de `quality-playbook`) y `tests/test_npm_payload.py` (las ediciones enlazadas). Las páginas en español de `quality-playbook` y `reference/core-workflows` son fuente de esos PDF y su texto ha cambiado.
+
+
+
+RED: `tests/test_review_scope_and_close_prose_contracts.py::test_with_a_brief_the_orchestrator_settles_undeclared_files` falló con AssertionError: el texto anterior no da esa garantía (13 failed en el fichero) · 2026-12-24.
 
 ## Revisión de dos lentes — intento 1: T-03 y T-04 (T-03, T-04)
 

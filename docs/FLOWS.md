@@ -325,13 +325,14 @@ flowchart TD
     SC -.->|"exit 1: gap Important<br/>(sin gastar revisores)"| H
     SC -->|exit 0| R["🔍 skill adversarial-review<br/>lentes A+B → agente reviewer<br/>(solo lectura, tier model-tier.py)<br/>+ C seguridad + D rendimiento<br/>(condicionales: review-lens-select.py)<br/>(fusión + dedupe)"]
     R -.->|"verdict gaps → en-progreso<br/>siguiente ronda: diff aún sin revisar"| H
-    R -->|"record + verdict limpio → completado"| I["qa · E2E local<br/>veredicto: qa-gate.py"]
+    R -->|"record + verdict limpio → completado<br/>+ pasada de menores de seguridad"| I["qa · E2E local<br/>veredicto: qa-gate.py"]
     I -->|"rojo (máx. 3 intentos,<br/>luego preguntar)"| H
     I -->|verde| J["documenter<br/>una vez al final<br/>estados: roadmap-sync en Fase 6"]
     J --> KG{"¿hay candidatos en<br/>pending o needs_changes?"}
     KG -->|sí| KC["knowledge-curator<br/>juicio + gate solo lectura<br/>servicio apply · SHA original"]
     KG -.->|"no: omisión honesta<br/>(una línea, sin fallo)"| CP
     KC --> CP["Fase 6: verifica la selección literal por tarea<br/>(commits del implementer, P4: commit-selection.py)<br/>selección · patch · staging ajeno"]
+    CP -.->|"código cambiado tras la última qa verde:<br/>reabrir y repetir revisión y qa"| H
     CP --> CV{"validate por stdin<br/>snapshot vigente · exit 0?"}
     CV -->|sí| GC["Git nativo commit --only<br/>lista UTF-8/NUL revisada<br/>verificar árbol y staging ajeno"]
     CV -.->|no| CH["commit pendiente<br/>motivo visible · nuevo preview"]

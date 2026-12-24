@@ -28,7 +28,7 @@ def test_every_attempt_reads_the_diff_plus_the_untracked_files():
 
 def test_with_a_brief_the_orchestrator_settles_undeclared_files():
     core = _flat("agents/implementer.md")
-    assert "un exit 1 debido SOLO a ficheros que tu informe lista así no impide `DONE`" in core
+    assert "un exit 1 debido SOLO a ficheros listados así en tu informe no impide `DONE`" in core
     done = _flat("agent-kits/dev-cycle/references/phase3-subagents.md").split("`DONE` (valida", 1)[1]
     done = done.split("`DONE_WITH_CONCERNS", 1)[0]
     assert "repites `scope-check.py` hasta exit 0 antes de revisar" in done

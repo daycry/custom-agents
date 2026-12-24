@@ -117,7 +117,7 @@ Los agentes son responsabilidades especializadas dentro del proceso. No son pers
 | evaluator | Estimar esfuerzo, coste, riesgos y conveniencia | `evaluation.md` con supuestos y veredicto |
 | architect | Explorar alternativas y límites técnicos | `design.md`, cuando se haya elegido este paso |
 | planner | Convertir el alcance aprobado en trabajo verificable | `improvement-plan.md`, `tasks.md` y plan de pruebas aplicable |
-| implementer | Ejecutar las tareas aprobadas | Código y ledger actualizado con evidencia |
+| implementer | Ejecutar las tareas aprobadas | Código y evidencia; el ledger lo escribe el orquestador si hay brief, y él si no lo hay |
 | reviewer | Buscar defectos concretos con una lente independiente | Criterios revisados y hallazgos con escenario y fuente |
 | qa | Comprobar recorridos E2E de la app local según el plan | Informe, evidencias y resultado del gate correspondiente |
 | documenter | Explicar el comportamiento implementado | Documentación navegable y coherente con el producto |

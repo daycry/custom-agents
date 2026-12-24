@@ -417,8 +417,8 @@
       "before_sha256": "7f9cacf4bfbd2ee49eec49c23f877ce743a99cf5b0ee41db3b0a9ec8a58c1130",
       "before_line": 85,
       "after_file": "agents/implementer.md",
-      "after_sha256": "faecf2169a4950bb3da3808e04a7d1f8b0952a2de75cb99ff1c7d2bf5b7a60a3",
-      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
+      "after_sha256": "9729fe1f053069a7393f0607545c92efda492b125e49a7f02c7d46b58f13a3fb",
+      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged. gastar-menos fix1: con brief decide el orquestador sobre los ficheros no declarados y repite scope-check.py; la vista por fase tiene salida si no existe."
     },
     {
       "before_sha256": "fe3a84dba8de65a63078fd953d712c93ec99cd39b971988183644a8da8e27350",
@@ -457,15 +457,15 @@
       "before_sha256": "3e4f56ebb5983b68e61f547dd511064ac5830236f89934f970b9160803792573",
       "before_line": 30,
       "after_file": "agent-kits/implementer/references/classic-flow.md",
-      "after_sha256": "7b11e6353f12cd64b21bd31b8ec6bda5d8409e9bef7f0ec5612822cff07ba399",
-      "reason": "gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
+      "after_sha256": "f98a884c66049ad347530ddcfe3090316dc970618d758e6683d66936d42c444b",
+      "reason": "gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged. gastar-menos fix1: con brief decide el orquestador sobre los ficheros no declarados y repite scope-check.py; la vista por fase tiene salida si no existe."
     },
     {
       "before_sha256": "0f348db457923fb584a997b431671e638b62356ed9963221f23f2c5cfc4d8bb0",
       "before_line": 73,
       "after_file": "agents/implementer.md",
-      "after_sha256": "943927620424a3066fd619afaa2031544c6a109c4839bbd7c2742d2d24182a0b",
-      "reason": "gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
+      "after_sha256": "67debd5b155c6ae0244b3a609a72d9731bf70c7fc58ec02238cd0501be16ea72",
+      "reason": "gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged. gastar-menos fix1: con brief decide el orquestador sobre los ficheros no declarados y repite scope-check.py; la vista por fase tiene salida si no existe."
     },
     {
       "before_sha256": "360bc1ac3dd56a50fa86962a7e9eab0900f17f58eea69111a14710db1a9d3689",

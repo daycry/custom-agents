@@ -1,7 +1,7 @@
 # Bucle de corrección: arreglos que rompen, hallazgos menores y revisión incremental
 
 Fuente única de estas reglas. Quien orquesta lo lee al fusionar una ronda con algún hallazgo (§5 de
-`SKILL.md`) y en el cierre de la iniciativa (sección 3). El `implementer` lee solo la sección 1, y solo
+`SKILL.md`) y antes de despachar qa (sección 3). El `implementer` lee solo la sección 1, y solo
 si un gap trae una de sus dos marcas. El `reviewer` no lo abre: su parte le llega en el prompt.
 
 El motivo es una medida de este repositorio, clasificada a mano: del segundo intento en adelante, 29 de
@@ -42,17 +42,17 @@ En la ronda siguiente las lentes reciben la garantía declarada e intentan rompe
   su destino al inicio de `correccion`: `T-YY` (la tarea de deuda) o `aceptada: <motivo>`. No se deja
   `pendiente`: así nadie lo recoge y su fase no se puede archivar.
 - La deuda va **agrupada**: una sola tarea por iniciativa, creada con el primer Minor que lo merezca, y no
-  una por hallazgo. Se hace antes del cierre o se pasa a otra iniciativa que se nombra.
+  una por hallazgo. Se hace antes de qa o se pasa a otra iniciativa que se nombra.
 - Si la tarea ya vuelve por un Critical o Important, un Minor viaja en ese arreglo solo si toca las mismas
   líneas. Se registra `corregido` cuando la revisión siguiente lo comprueba.
 - Un Critical o Important nunca entra por aquí: aceptarlo como deuda es la decisión del usuario al
   llegar al tope (§5).
 
-## 3. Pasada de menores de seguridad, al cierre
+## 3. Pasada de menores de seguridad, antes de qa
 
-Antes de cerrar el ledger, reúne todos los Minor de seguridad de la iniciativa: los de la Lente C, los que
-citan un CWE y los que afectan a secretos, permisos, entrada no confiable o rutas. Cuentan también los ya
-archivados y los que se quedaron `pendiente`:
+Con la revisión limpia y antes de despachar qa (o del cierre, si el usuario la omitió), reúne todos los Minor
+de seguridad de la iniciativa: los de la Lente C, los que citan un CWE y los que afectan a secretos, permisos,
+entrada no confiable o rutas. Cuentan también los ya archivados y los que se quedaron `pendiente`:
 
 ```bash
 grep -nE '^\| *[0-9]+ *\| *Minor\b' docs/roadmap/<fecha>-<slug>/{tasks,execution-history}.md
@@ -64,17 +64,21 @@ Es una sola pasada y ninguno sale sin destino:
 - se pasa a otra iniciativa que se nombra; o
 - se acepta con el OK del usuario citado. Quien orquesta no lo acepta por su cuenta.
 
-Un Critical o Important que salga de esa revisión sigue el bucle normal. Deja una línea en las notas del
-ledger con el recuento y los destinos, también si no había ninguno.
+Un Critical o Important que salga de esa revisión sigue el bucle normal. Si una revisión posterior deja otro
+Minor de seguridad, dale destino antes de repetir qa.
+
+Con el código comiteado, deja una línea en las notas del ledger: recuento, destinos (también si no había
+ninguno) y el SHA que va a probar qa. Actualiza el SHA en cada despacho de qa: el cierre compara con él (paso 1
+de `phase6-close.md`).
 
 ## 4. Desde el intento 2 se revisa el diff que aún no se ha visto
 
 `<revisado>` es el extremo final del rango (`seleccion.rango`) que registró la última revisión de esa
 tarea. Por eso el rango se registra con SHA y no con `HEAD`.
 
-- **Qué leen las lentes:** `git diff <revisado>` (comiteado y sin comitear). Juzgan todo ese diff, no solo las
-  líneas de los gaps, y comprueban cada gap pendiente. Pueden abrir cualquier fichero y siguen a quien
-  llama a lo que cambió.
+- **Qué leen las lentes:** lo que fija la línea de contrato de `lens-prompts.md`, con `<revisado>` como
+  `<desde>`. Juzgan todo ese diff, no solo las líneas de los gaps, y comprueban cada gap pendiente. Pueden
+  abrir cualquier fichero y siguen a quien llama a lo que cambió.
 - **Cuándo se lee el rango completo:** la lente no revisó esa tarea en la ronda anterior (tarea nueva en
   el grupo, lente recién activada, `no-ejecutada` o `fallida`), `<revisado>` no es antepasado de `HEAD`
   (`git merge-base --is-ancestor`) o se integró la rama base desde entonces. En la duda, el completo.

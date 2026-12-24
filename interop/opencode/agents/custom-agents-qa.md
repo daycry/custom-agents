@@ -57,9 +57,9 @@ cp -r "$QAKIT/runner/." "$CACHE/"
 Requiere **Node** (si no está, avísalo; no lo instalas tú).
 
 ## 2) FLUJO (6 pasos)
-**P1. Contexto + puertas de entrada (deterministas).** Localiza la iniciativa y lee `improvement-plan.md` y `test-plan.md` (en la vía rápida no hay plan: el `tasks.md` ligero hace de plan). Del ledger lee dos cosas, no el fichero entero: el índice de TODOS los criterios y, de cada fase con tareas que pruebes, su vista (si la primera dice «ledger entero», ya lo tienes todo):
+**P1. Contexto + puertas de entrada (deterministas).** Localiza la iniciativa y lee `improvement-plan.md` y `test-plan.md` (en la vía rápida no hay plan: el `tasks.md` ligero hace de plan). Del ledger lee dos cosas: el índice de TODOS los criterios y, de cada fase con tareas que pruebes, su vista («ledger entero»: ya lo tienes todo; exit 1, no hay `## Fase N`: léelo entero):
 ```bash
-grep -nE '^#{2,3} (Fase|T-)|^ *- \[[ xX]\]|Cubre \(tests\)' "docs/roadmap/<fecha>-<slug>/tasks.md"   # fases, tareas, criterios y su cobertura
+grep -nE '^#{2,3} (Fase|T-)|^ *- \[[ xX]\]|Cubre \(tests\)' "docs/roadmap/<fecha>-<slug>/tasks.md"   # índice
 python3 "$SHAREDKIT/task-brief.py" "docs/roadmap/<fecha>-<slug>" --fase N
 ```
 Cada criterio del índice acaba con un resultado en el informe: automático, manual o la `Verificación` de su tarea. Extrae los escenarios `E2E-xx`, `M-xx` (y `API-xx`/`A11Y-xx` si el test-plan los trae). **Criterios `[GWT]` de la spec:** si la spec trae criterios `- [ ] [GWT] CA-XX — Dado…, Cuando…, Entonces…`, cada uno se traduce **1:1** a un bloque E2E — Dado → setup/estado inicial, Cuando → acciones, Entonces → aserciones — y su ID `CA-XX` debe aparecer en el test-plan (es lo que valida `coverage-check.py`); un `[GWT]` sin bloque E2E es cobertura que falta, no detalle opcional. Confirma la URL local y que la app responde. Antes de ejecutar nada, corre las dos puertas, que leen siempre el ledger completo:

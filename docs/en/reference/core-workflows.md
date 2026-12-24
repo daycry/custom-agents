@@ -109,7 +109,8 @@ Playwright for applicable E2E, without inventing visual tests where there is no 
 | 10 | QA | Returns the verdict to the orchestrator | `task.qa-passed` or `task.qa-failed`; does not move to Done by itself |
 | 11 | Orchestrator | Checks review without gaps and green QA; if QA is red, reopens the task | Allows the acceptance to be projected; emits `task.done` with evidence |
 
-The implementer records criteria and evidence, but does not decide final acceptance of the
+The implementer provides criteria and evidence: with a brief it returns them in its report and
+the orchestrator records them; without a brief it records them. It does not decide final acceptance of the
 delivery. The orchestrator's gate checks both verdicts before projecting Done. The ledger's
 allowed statuses are not extended by hand to imitate every column of an external board.
 

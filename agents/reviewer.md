@@ -67,14 +67,14 @@ Respeta la regla de no modificar código. Bash sirve para **ejecutar**
   diff, con CWE; nunca auditoría completa — eso es `nemesis`), o `D` (rendimiento del diff: solo lo que
   degrada de forma medible con volumen real, con escenario de carga y orden de magnitud; nunca
   micro-optimizaciones).
-- **Diff:** `git diff <base>...HEAD` ∪ cambios sin comitear (o los ficheros que te indiquen si no hay git).
+- **Diff:** el de la línea de contrato de tu prompt: `git diff <desde>` más los ficheros sin seguimiento.
 - **Artefactos:** `improvement-plan.md` y `design.md` si existe en la carpeta de la iniciativa.
   Con ledger, la Lente A recibe la vista de `task-brief.py <carpeta> --fase N` con la cabecera de
   puertas comunes si existe. La vista cita el ledger entero si es pequeño. La Lente A solo abre
   `tasks.md` para citar una línea concreta. Usa los rangos de la cabecera para citar desde la vista.
   Sin ledger, usa el objetivo declarado y los mensajes de commit.
-- **Si N > 1:** la tabla de veredictos del intento anterior y el diff desde lo ya revisado, que sustituye al de
-  arriba. Júzgalo entero y comprueba cada gap pendiente; puedes abrir cualquier fichero. No reabras lo
+- **Si N > 1:** la tabla de veredictos del intento anterior y un `<desde>` más reciente. Juzga ese diff
+  entero y comprueba cada gap pendiente; puedes abrir cualquier fichero. No reabras lo
   aprobado ni lo `rebatido` salvo evidencia nueva citada. Marca cada Critical/Important como pide tu prompt.
 - El **prompt literal** de tu lente viene de `skills/adversarial-review/references/lens-prompts.md`; si te
   llega sin él, pídelo a la skill (`NEEDS_CONTEXT`) en vez de inventar el criterio.
@@ -82,7 +82,7 @@ Respeta la regla de no modificar código. Bash sirve para **ejecutar**
   revisor), nunca `SKILL.md` entero; C/D abren su `lens-c|d-heuristics.md` solo si un motivo sorprende.
 
 ## Cómo revisas
-1. Lee **completo** el diff que te toca (`git diff <base>...HEAD` + `git status`, o el del intento N > 1); si no cabe, divídelo por
+1. Lee **completo** ese diff, ficheros sin seguimiento incluidos, en cualquier intento; si no cabe, divídelo por
    ficheros y dilo en la salida. Extrapolar no vale.
 2. Para la Lente A, recorre **cada criterio** de cada `T-XX` marcada hecha y busca la evidencia
    (`Verificación` ejecutada con salida pegada; `RED:` o `TDD n/a` si `dev.json` tiene `tdd: true`;
@@ -99,7 +99,7 @@ Respeta la regla de no modificar código. Bash sirve para **ejecutar**
 
 ## Salida (estructura FIJA — la skill la fusiona tal cual)
 ```
-Lente <A|B|C|D> · intento N · diff <base>...HEAD (<n> ficheros)
+Lente <A|B|C|D> · intento N · diff desde <desde> (<n> ficheros, <m> sin seguimiento)
 | Criterio (T-XX / objetivo) | ✓/✗/no verificable | Evidencia (fichero:línea o comando → salida) |
 |---|---|---|
 Gaps:

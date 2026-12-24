@@ -40,7 +40,8 @@ python3 "$SHAREDKIT/ledger-write.py" verdict docs/roadmap/<iniciativa>/tasks.md 
   `tareas`, `origen`, `estado`, `gap`, `evidencia` y, opcionalmente, `correccion` y
   `reclasificado_desde`) y `seleccion`, la de `review-lens-select`: `{"rango":
   "<base>..<head>", "C": {"marcada": true|false, "motivo": "…"}, "D": {…}}`. Una lente
-  marcada no admite `no-aplica`. `estado` es `pendiente`, `rebatido`, `corregido` o `deuda`, y
+  marcada no admite `no-aplica`. Los dos extremos de `rango` son SHA (`git rev-parse HEAD`), nunca
+  `HEAD` ni una rama: el intento siguiente parte de ahí. `estado` es `pendiente`, `rebatido`, `corregido` o `deuda`, y
   la tabla usa esas mismas palabras (las antiguas «descartado (rebatido)» y «deuda aceptada»
   se siguen leyendo). Un texto con forma de secreto da `unsafe_evidence` con el hallazgo y el
   campo: descríbelo sin copiar el valor. El alcance del registro es el de la cabecera; un

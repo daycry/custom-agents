@@ -201,18 +201,19 @@ esa medida no se ha hecho en esta iniciativa y se declara sin medir.
 | Quién y qué abre | Antes | Después |
 |---|---|---|
 | Cada sesión y subagente en este repositorio: `CLAUDE.md` | 29.621 | 16.747 (−12.874). El catálogo de piezas pasa a punteros; el runtime ya las lista. |
-| Quien escribe el ledger: `ledger-write.md` | 11.716 | 7.149 (−4.567). Los casos raros, 6.025, están en `references/ledger-write-detail.md` y se abren por sección. |
-| Implementer con brief: `agents/implementer.md` y `read-discipline.md` | 16.654, o 28.370 si además abría `ledger-write.md` | 16.174. Con brief ya no abre `ledger-write.md`. |
-| Implementer sin brief: lo anterior más `classic-flow.md`, `ledger-write.md` y `output-discipline.md` | 36.876 | 33.583 (−3.293). `classic-flow.md` sube a 9.334 porque recoge las reglas del ledger. |
-| Una lente: `agents/reviewer.md`, `lentes.md` y las dos disciplinas | 13.815 | 14.171 (+356: revisión incremental y regla de la verificación). |
-| QA sin interfaz: `agents/qa.md`, `sin-ui.md` y las dos disciplinas | 21.979 | 22.535 (+556: cómo leer el ledger por partes). |
-| Orquestador: `commands/dev-cycle.md` y `skills/adversarial-review/SKILL.md` | 40.637 | 40.722 (+85). `correction-loop.md`, 5.209, se abre solo si hay hallazgos y al cierre. |
+| Quien escribe el ledger: `ledger-write.md` | 11.716 | 7.272 (−4.444). Los casos raros, 6.025, están en `references/ledger-write-detail.md` y se abren por sección. |
+| Implementer con brief: `agents/implementer.md` y `read-discipline.md` | 16.654, o 28.370 si además abría `ledger-write.md` | 16.206. Con brief ya no abre `ledger-write.md`. |
+| Implementer sin brief: lo anterior más `classic-flow.md`, `ledger-write.md` y `output-discipline.md` | 36.876 | 33.777 (−3.099). `classic-flow.md` sube a 9.373 porque recoge las reglas del ledger. |
+| Una lente: `agents/reviewer.md`, `lentes.md` y las dos disciplinas | 13.815 | 14.147 (+332: revisión incremental y regla de la verificación). |
+| QA sin interfaz: `agents/qa.md`, `sin-ui.md` y las dos disciplinas | 21.979 | 22.503 (+524: cómo leer el ledger por partes). |
+| Orquestador: `commands/dev-cycle.md` y `skills/adversarial-review/SKILL.md` | 40.637 | 40.830 (+193). `correction-loop.md`, 5.528, se abre solo si hay hallazgos y antes de qa. |
 
-`agents/implementer.md` mide hoy 15.066 caracteres, `commands/dev-cycle.md`, 22.966, y
-`skills/adversarial-review/SKILL.md`, 17.756. El ahorro estimado de la vía rápida es de 7.696 tokens.
+`agents/implementer.md` mide hoy 15.098 caracteres, `commands/dev-cycle.md`, 22.993, y
+`skills/adversarial-review/SKILL.md`, 17.837. El ahorro estimado de la vía rápida es de 7.680 tokens.
 
 QA y el implementer sin brief ya no leen el ledger entero cuando supera 60.000 bytes. QA lee el índice de todos los
-criterios y la vista de las fases que prueba. En los 20 ledgers de este repositorio que pasan de ese tamaño, el índice
+criterios y la vista de las fases que prueba, o el fichero entero si no tiene secciones `## Fase N`: les pasa a dos de los 20 ledgers
+grandes de este repositorio. En los 20 ledgers de este repositorio que pasan de ese tamaño, el índice
 ocupa el 9 % del total. El ahorro depende de cuántas fases se prueben: con todas, índice y vistas suman casi lo mismo que el ledger.
 `ledger-lint.py` y `coverage-check.py` siguen leyendo el fichero completo.
 
