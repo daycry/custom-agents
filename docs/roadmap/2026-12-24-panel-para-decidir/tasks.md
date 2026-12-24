@@ -28,7 +28,7 @@ test-plan: n/a (vía rápida)   # hay interfaz: las vistas tocadas se comprueban
 
 ## Fase 1 — datos: bloqueo y vacíos
 
-**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — Una tarea bloqueada dice desde cuándo, por qué y quién la desbloquea
 
@@ -67,7 +67,7 @@ RED: `tests/test_panel_dice_que_esta_bloqueado.py` falló con 14 failed, 1 passe
 
 - **Descripción**: Cada tarjeta repite una línea por cada dato que no tiene, y la alerta «Sin estimación» sale en iniciativas cerradas, donde no hay nada que hacer. Se omite lo ausente, se resume una vez y las cerradas aparecen plegadas. Se cierran además dos deudas del panel (el desglose entre paréntesis y la ronda que nombra la tarjeta) y el recuento de canceladas en la línea de progreso.
 - **Changelog**: La página de iniciativas enseña solo lo que hay: los datos ausentes se resumen una vez y las iniciativas cerradas salen plegadas.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2.5h · real —
 - **Dependencias**: T-01
@@ -144,3 +144,26 @@ RED: `tests/test_panel_iniciativas_calla_lo_ausente.py` falló con 32 failed, 11
 - [ ] La biblioteca de gráficos solo se carga en páginas con gráficos.
 - [ ] El panel servido y la consola conservan sus páginas.
 - [ ] Exportar de nuevo sobre una carpeta antigua no deja páginas retiradas enlazadas ni borra ficheros que no haya generado el panel.
+
+## Revisión de dos lentes — intento 1: T-01 y T-02 (T-01, T-02)
+
+**Veredicto del plugin**: gaps (T-02)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02"],"hallazgos":[{"correccion":"tiempo lineal para todo texto dentro del tope, con prueba de plazo","estado":"pendiente","evidencia":"skills/roadmap-dashboard/scripts/build_dashboard.py:294-302; doce sumandos superan los 35 segundos","gap":"Leer un desglose con muchas sumas tarda de forma exponencial y cuelga la sincronización del índice","grado":"Important","id":"H1","origen":["B","D"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"aceptar el desglose solo si sus cantidades cuadran con el total, no por su forma","estado":"pendiente","evidencia":"skills/roadmap-dashboard/scripts/build_dashboard.py:291,301","gap":"Una alternativa sola entre paréntesis sigue dando cifra, contra el criterio quinto","grado":"Important","id":"H2","origen":["A"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"ocultar siempre antes de recortar","estado":"pendiente","evidencia":"agent-kits/shared/progress-report.py:176,178; agent-kits/shared/ledger-view.py:169","gap":"El motivo y el responsable del bloqueo se recortan antes de ocultar datos sensibles y puede quedar un trozo a la vista","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"el número sale del total","estado":"pendiente","evidencia":"agent-kits/shared/progress-report.py:179,700","gap":"La retoma cuenta las bloqueadas sobre una lista ya recortada a cuatro","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"sin canceladas, la misma fase que antes","estado":"pendiente","evidencia":"agent-kits/shared/progress-report.py:129-131","gap":"La línea de progreso retrocede de fase en ledgers sin canceladas cuando la fase siguiente no tiene tareas","grado":"Minor","id":"H5","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"recorrer cada línea una sola vez","estado":"pendiente","evidencia":"agent-kits/shared/ledger-lint.py:1484","gap":"Leer las notas copia el resto del ledger por cada tarea y el coste es cuadrático","grado":"Minor","id":"H6","origen":["D"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"decir qué se oculta en cada sitio, o sanear también la línea","estado":"pendiente","evidencia":"docs/PLUGIN-PANEL.md:170-171 y su espejo inglés","gap":"La guía deja entender que la línea de progreso pasa por el saneador del panel","grado":"Minor","id":"H7","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R1:T-01,T-02","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"hallazgos"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"con-hallazgos"},"seleccion":{"C":{"marcada":false,"motivo":"sin rutas ni patrones sensibles"},"D":{"marcada":true,"motivo":"ruta progress-report.py"},"rango":"057f8d3..8f70265"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Leer un desglose con muchas sumas tarda de forma exponencial y cuelga la sincronización del índice (B, D) | T-02 | pendiente: tiempo lineal para todo texto dentro del tope, con prueba de plazo | skills/roadmap-dashboard/scripts/build_dashboard.py:294-302; doce sumandos superan los 35 segundos |
+| 2 | Important | Una alternativa sola entre paréntesis sigue dando cifra, contra el criterio quinto (A) | T-02 | pendiente: aceptar el desglose solo si sus cantidades cuadran con el total, no por su forma | skills/roadmap-dashboard/scripts/build_dashboard.py:291,301 |
+| 3 | Minor | El motivo y el responsable del bloqueo se recortan antes de ocultar datos sensibles y puede quedar un trozo a la vista (B) | T-01 | pendiente: ocultar siempre antes de recortar | agent-kits/shared/progress-report.py:176,178; agent-kits/shared/ledger-view.py:169 |
+| 4 | Minor | La retoma cuenta las bloqueadas sobre una lista ya recortada a cuatro (B) | T-01 | pendiente: el número sale del total | agent-kits/shared/progress-report.py:179,700 |
+| 5 | Minor | La línea de progreso retrocede de fase en ledgers sin canceladas cuando la fase siguiente no tiene tareas (B) | T-02 | pendiente: sin canceladas, la misma fase que antes | agent-kits/shared/progress-report.py:129-131 |
+| 6 | Minor | Leer las notas copia el resto del ledger por cada tarea y el coste es cuadrático (D) | T-01 | pendiente: recorrer cada línea una sola vez | agent-kits/shared/ledger-lint.py:1484 |
+| 7 | Minor | La guía deja entender que la línea de progreso pasa por el saneador del panel (A) | T-01 | pendiente: decir qué se oculta en cada sitio, o sanear también la línea | docs/PLUGIN-PANEL.md:170-171 y su espejo inglés |
+
+Selección (`review-lens-select`, `057f8d3..8f70265`): C no marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D con hallazgos. Resultado: 0 Critical, 2 Important, 5 Minor. Por tarea: T-01 limpia, T-02 con hallazgos.
+<!-- fin del registro de revisión -->
