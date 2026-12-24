@@ -1172,7 +1172,7 @@ def _remedio_sonda(sonda):
         if mensaje == "Resource not found":
             return ("Proyecto no visible para esta clave: no existe, su propietario perdi\u00f3 "
                     "el acceso o no est\u00e1 en los `project_ids` de la clave")
-        if mensaje == "Operation not permitted":
+        if mensaje.startswith("Operation not permitted"):        # Kairos 0.7.0 añade qué permiso falta
             # Las dos herramientas que usa la sonda requieren read, incluida la
             # consulta de politica que se hace con la clave de escritura.
             return ("El permiso efectivo es la intersecci\u00f3n de los scopes de la clave "

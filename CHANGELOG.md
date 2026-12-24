@@ -20,6 +20,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 - The 5.0.0 migration guide explains how to sign in with Kairos 0.7.0 and kairos-mem 1.4.3, and how to create a token for CI. Kairos no longer creates `mp_` keys; the ones you have stay valid.
 - `/doctor` warns 14 days before the token of a Kairos key file expires, as it already did with a kairos-mem session.
+- When your Kairos credential lacks a permission, `/doctor` says what to check with Kairos 0.7.0 too, and the pending item stays in the queue as a configuration problem.
 
 ## [5.0.2] - 2026-12-23
 

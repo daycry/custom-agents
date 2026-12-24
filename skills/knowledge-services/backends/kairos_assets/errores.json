@@ -1,7 +1,7 @@
 {
   "origin": "Contrato MCP de Kairos 0.4.1 y validación del hito B (repo knowledge-graphs, tools.py:183-193, limits.py:30-34 y schemas.py:72-73)",
   "verified_on": "2026-12-09",
-  "notes": "El texto central de cuota y flujos queda pendiente de confirmación. too_many_streams es inalcanzable por MCP porque ninguna herramienta abre flujos. El 404 de herramienta requiere contexto en document_status.",
+  "notes": "El texto central de cuota y flujos queda pendiente de confirmación. too_many_streams es inalcanzable por MCP porque ninguna herramienta abre flujos. El 404 de herramienta requiere contexto en document_status. La regla del permiso que falta sale de mcp/kairos_mcp/translate.py de Kairos 0.7.0 (6227b5a), leído el 2026-12-24.",
   "rules": [
     {
       "pattern": "Error executing tool \\S+: Rate limit exceeded \\[code=rate_limited retry_after=(?P<retry_after>[1-9][0-9]*)\\]",
@@ -29,6 +29,10 @@
     },
     {
       "pattern": "Error executing tool \\S+: (?:Resource not found|Operation not permitted|Capture is disabled for this project)",
+      "status": "configuracion"
+    },
+    {
+      "pattern": "Error executing tool \\S+: Operation not permitted: this (?:key|application) does not have the \"[a-z]+\"(?: and \"[a-z]+\")* permissions?(?:, which this call may need)?\\. (?:Use one that has (?:it|them)|Connect it to Kairos again and choose an access level that includes (?:reading|writing|reading and writing))",
       "status": "configuracion"
     },
     {
