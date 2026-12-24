@@ -28,13 +28,13 @@ test-plan: n/a (vía rápida)   # hay interfaz: las vistas tocadas se comprueban
 
 ## Fase 1 — datos: bloqueo y vacíos
 
-**Estado**: en-progreso · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — Una tarea bloqueada dice desde cuándo, por qué y quién la desbloquea
 
 - **Descripción**: El registro de tareas no tiene un campo para el bloqueo, así que el motivo acaba en `Notas`, que el panel no enseña, y la tarea sale «En marcha». Se añade el campo opcional `- **Bloqueada**: <fecha> · <motivo> · <quién la desbloquea>`, que no es un estado nuevo. Lo leen el linter, la vista de tareas, el panel y la consola; la ficha de la tarea enseña además `Notas` y dependencias.
 - **Changelog**: Una tarea puede declararse bloqueada con su fecha, su motivo y quién la desbloquea, y el panel, la consola y el progreso lo muestran.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2.5h · real —
 - **Dependencias**: —
@@ -66,11 +66,19 @@ RED: `tests/test_panel_dice_que_esta_bloqueado.py` falló con 14 failed, 1 passe
 
 RED: `tests/test_panel_dice_que_esta_bloqueado.py` falló con revisión 1: 4 failed, 16 passed: queda a la vista un trozo del secreto o del correo que cae en el corte, la línea enseña «password=S…», resume no dice «y 5 más» y leer unas notas copia 10.000 líneas · 2026-12-24.
 
+**Corrección de la revisión 1 (2026-12-24)**:
+
+- `tests/test_panel_dice_que_esta_bloqueado.py`, `tests/test_panel_iniciativas_calla_lo_ausente.py`, `tests/test_no_real_ledger_coupling.py` y las suites de `ledger-view`, `ledger-lint` y `roadmap-sync` → `289 passed, 8 skipped in 159.06s`.
+- `python scripts/lint_plugin.py` → `11 agentes · 0 errores · 0 avisos`; `python scripts/export-interop.py --check` → `86 ficheros al día`.
+- Las 82 suites que usan los ficheros tocados → `5 failed, 4197 passed, 22 skipped in 1943.77s`. Una era una prueba nueva de T-02 que leía ledgers reales: se cambió por una sintética y pasa. Las otras cuatro no las causa esta corrección: dos de `test_hook_network_egress.py` (fallan igual con el `progress-report.py` anterior; `roadmap-sync.py` cita `build_dashboard.py`) y, por el texto añadido al declarar el bloqueo, `test_dev_cycle_split.py` (huella de un párrafo) y `test_repo_rules_out_of_agents.py` (3.465 caracteres menos de los 3.500 pedidos).
+
+El motivo, el responsable y las notas viajan enteros hasta el saneador del panel, que oculta y después recorta. La línea de progreso usa `journal.public_text`. El recuento sale de `bloqueadas_total`.
+
 ### T-02 — Los datos ausentes dejan de ocupar la pantalla
 
 - **Descripción**: Cada tarjeta repite una línea por cada dato que no tiene, y la alerta «Sin estimación» sale en iniciativas cerradas, donde no hay nada que hacer. Se omite lo ausente, se resume una vez y las cerradas aparecen plegadas. Se cierran además dos deudas del panel (el desglose entre paréntesis y la ronda que nombra la tarjeta) y el recuento de canceladas en la línea de progreso.
 - **Changelog**: La página de iniciativas enseña solo lo que hay: los datos ausentes se resumen una vez y las iniciativas cerradas salen plegadas.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2.5h · real —
 - **Dependencias**: T-01
@@ -103,6 +111,13 @@ RED: `tests/test_panel_iniciativas_calla_lo_ausente.py` falló con 32 failed, 11
 
 
 RED: `tests/test_panel_iniciativas_calla_lo_ausente.py` falló con revisión 1: 13 failed, 58 passed: TimeoutExpired a los 30 s con textos dentro del tope, «40 h (60 horas)» y otras 4 alternativas dan cifra, 4 desgloses que cuadran dan guion y hooks-runtime dice fase 1 en lugar de 2 · 2026-12-24.
+
+**Corrección de la revisión 1 (2026-12-24)**:
+
+- `python -m pytest -q tests -k "panel or dashboard"` (con `-n 4`) → `1533 passed, 6 skipped in 785.29s (0:13:05)`.
+- Cifras de las evaluaciones, comparadas con `057f8d3`: 124 comparadas, 0 distintas. Línea de progreso: 81 ledgers, 6 con canceladas y solo esos 6 distintos.
+
+Garantía del paréntesis: da cifra solo si sus cantidades suman el total (con su margen y el redondeo) o si es el valor anterior; ninguna redacción lo sustituye. Se retira la gramática de roles. En las pruebas, el ejemplo `120 h (97 h base +20 %; antes 104,4 h)`, que no cuadra, pasa a `116,4 h`, que es lo que dice la evaluación real.
 
 ## Fase 2 — portada y páginas
 

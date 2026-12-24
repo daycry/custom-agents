@@ -125,8 +125,9 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
   las demás se cuentan en `recorte.omitidas` por nombre de carpeta de iniciativa (fecha delante, sin extensión), sin tocar el disco; el progreso recorre hasta 1.024 carpetas con nombre de iniciativa y para a las 64 filas; 64 filas, respuesta
   ≤ 64 KiB). Cada iniciativa cae en UNA categoría de spec: los cuatro estados, `ilegible`,
   `sin_spec` (vía rápida) o `no_reconocido` (con su literal). El coste estimado se muestra
-  como lo escribe `evaluation.md`; solo se suma si es una cifra única, con su
-  desglose entre paréntesis o sin él; un rango, un cálculo o varias alternativas no se suman.
+  como lo escribe `evaluation.md`; solo se suma si es una cifra única. Un paréntesis
+  no se lo impide si sus cantidades suman esa cifra, con su margen y salvo el redondeo («X h base» sin porcentaje
+  lleva el 20 %), o si es el valor anterior («antes 48 h»); con cualquier otro texto, rango, cálculo o alternativa no se suma.
 - **Sin medir no es cero, y dos costes no se comparan**: un «0 / 40h» sin más es la plantilla del ledger
   y sale como «sin datos»; un cero real se anota con su procedencia («0 (medido) / 40h»). El coste estimado
   es el del trabajo humano y el medido es el de generar los documentos: no hay bloque ni gráfico que los
@@ -167,8 +168,10 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
 no es un estado. Sale en la tarjeta y en la ficha del Plan (exportado, servido y consola) y en la línea de
 progreso. En una tarea `completado` o `cancelado` se ignora. Lo analiza solo `ledger-lint.py`: un campo mal
 escrito da un aviso, no cierra ninguna puerta y se enseña tal como está, para que el bloqueo no se pierda.
-La ficha enseña también las `Notas` y las dependencias de la tarea. Los tres textos pasan por el saneador
-único y se pintan como texto, nunca como HTML.
+La ficha enseña también las `Notas` y las dependencias de la tarea. En el panel y en la consola, el motivo, el
+responsable y las notas pasan por el saneador único (secretos, rutas, usuario y correos) y se pintan como texto,
+nunca como HTML. La línea de progreso solo oculta los secretos: rutas y correos salen como estén en el ledger.
+En todos los sitios se oculta antes de recortar.
 
 ### Campo `Cerrada` del ledger
 

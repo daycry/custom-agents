@@ -124,8 +124,9 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
   progress walks up to 1,024 initiative-named folders and stops at 64 rows; 64 rows, response
   <= 64 KiB). Each initiative falls in ONE spec category: the four states, `ilegible`,
   `sin_spec` (fast path) or `no_reconocido` (with its literal). The estimated cost is shown as
-  `evaluation.md` writes it; it is added up only when it is a single figure, with or
-  without its breakdown in parentheses; a range, a calculation or several alternatives are not added.
+  `evaluation.md` writes it; it is added up only when it is a single figure. Parentheses
+  do not prevent it if their amounts add up to that figure, with their margin and up to rounding ("X h base" without a
+  percentage takes 20%), or if they hold the previous value ("antes 48 h"); any other text, range, calculation or alternative is not added.
 - **Not measured is not zero, and two costs are not compared**: a bare "0 / 40h" is the ledger template
   and shows as "sin datos"; a real zero is written with its source ("0 (medido) / 40h"). The estimated
   cost is that of the human work and the measured one is that of generating the documents: no block or
@@ -168,8 +169,9 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
 a state. It shows on the card and in the detail of the Plan (exported, served and console) and in the progress
 line. In a `completado` or `cancelado` task it is ignored. Only `ledger-lint.py` parses it: a malformed field
 gives a warning, closes no gate and is shown as written, so the block is not lost. The detail also shows
-the task's `Notas` and dependencies. All three texts go through the single scrubber and are drawn as text,
-never as HTML.
+the task's `Notas` and dependencies. In the panel and the console, the reason, the person and the notes go
+through the single scrubber (secrets, paths, user and e-mails) and are drawn as text, never as HTML. The progress
+line only hides secrets: paths and e-mails come out as they are in the ledger. Hiding always comes before cutting.
 
 ### The `Cerrada` ledger field
 

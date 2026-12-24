@@ -4,6 +4,7 @@ cerradas salen plegadas y buscar o filtrar las encuentra; la tarjeta del Plan no
 Un roadmap sintético pasa por la proyección real y su respuesta por el JS real de la página, en Node.
 Ejecutar: python -m pytest -q tests/test_panel_iniciativas_calla_lo_ausente.py
 """
+import itertools
 import json
 from pathlib import Path
 import random
@@ -307,17 +308,15 @@ def test_una_fase_sin_tareas_no_hace_retroceder_la_linea():
     assert _resumen(fase_vacia)['fase'] == {'indice': 2, 'total': 2, 'nombre': 'Por concretar'}
 
 
-def test_en_los_ledgers_reales_sin_canceladas_la_fase_es_la_primera_abierta_o_la_ultima():
-    comparados = 0
-    for ruta in sorted((Path(__file__).resolve().parents[1] / 'docs/roadmap').glob('*/tasks.md')):
-        parsed = PROGRESO.parse_ledger(ruta.read_text(encoding='utf-8-sig'))
-        fases, estados = [f['tareas'] for f in parsed['fases']], {t['estado'] for t in parsed['tareas']}
-        if not fases or not estados or estados & {'cancelado', 'en-progreso'}:
+def test_sin_canceladas_la_fase_es_la_primera_abierta_o_la_ultima():
+    for fases in itertools.product(((), ('completado',), ('borrador',), ('completado', 'en-revision')), repeat=3):
+        if not any(fases):
             continue
-        esperada = next((i for i, f in enumerate(fases) if any(t['estado'] != 'completado' for t in f)), len(fases) - 1)
-        assert PROGRESO.resumir(str(ruta), text='', parsed=parsed)['fase']['indice'] == esperada + 1, ruta.parent.name
-        comparados += 1
-    assert comparados
+        numeros = itertools.count(1)
+        texto = '# Ledger\n\n' + ''.join(f'## Fase {i} — F{i}\n\n' + ''.join(
+            f'### T-{next(numeros):02d} — Tarea\n\n- **Estado**: {estado}\n\n' for estado in fase) for i, fase in enumerate(fases, 1))
+        esperada = next((i for i, fase in enumerate(fases, 1) if set(fase) - {'completado'}), 3)
+        assert _resumen(texto)['fase'] == {'indice': esperada, 'total': 3, 'nombre': f'F{esperada}'}, fases
 
 
 def test_con_todas_canceladas_la_linea_lo_dice_y_no_inventa_un_porcentaje():
