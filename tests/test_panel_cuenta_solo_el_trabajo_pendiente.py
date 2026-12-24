@@ -14,7 +14,6 @@ import subprocess
 import pytest
 
 from test_panel_iniciativas_ui import LIBRES, _correr, _exportado
-from test_panel_inicio_ui import _correr as _correr_inicio, _exportado as _exportado_inicio
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'skills/plugin-panel/assets'
@@ -197,12 +196,10 @@ def test_la_consola_coloca_cada_plan_segun_su_situacion(tmp_path, cartera):
              f'assert.deepEqual(Object.keys(tablero).sort(),{json.dumps(sorted(esperado))})', _con_titulo_de_slug(cartera))
 
 
-def test_el_resumen_de_la_consola_solo_cuenta_lo_pendiente_y_no_llama_por_preparar_a_lo_cerrado(tmp_path, cartera):
+def test_la_portada_de_la_consola_no_llama_por_preparar_a_lo_cerrado(tmp_path, cartera):
     _consola(tmp_path, '''
 state.view='overview'
 await createContext(app).overview()
-const cifras=Object.fromEntries(clase(ids['overview-content'],'metric-card').map(n=>[n.children[0]._t,clase(n,'metric-value')[0].textContent]))
-assert.equal(cifras['Tareas pendientes'].replace('≥ ',''),'1');assert.equal(cifras['Entrega completada'],'80%')
 const fila=slug=>clase(ids['overview-content'],'compact-row').find(n=>n.textContent.includes(slug)).textContent
 assert.ok(/Completado/.test(fila('2026-03-04-grande'))&&!/Por preparar/.test(fila('2026-03-04-grande')),fila('2026-03-04-grande'))
 assert.ok(/No se pudo leer/.test(fila('2026-03-05-enorme')),fila('2026-03-05-enorme'))
@@ -229,9 +226,3 @@ for(const [slug,texto] of Object.entries(ESPERADO))
 assert.match(tarjetaDe('2026-03-01-con-canceladas').textContent,/2\\/2 tareas \\(100 %\\)/);
 assert.match(tarjetaDe('2026-03-07-abandonada').textContent,/Tareas: todas canceladas/);
 '''.replace('ESPERADO', json.dumps({s: textos[v] for s, v in SITUACIONES.items()})), datos=datos)
-
-
-def test_inicio_suma_las_mismas_tareas_que_la_consola(tmp_path, cartera):
-    _correr_inicio(tmp_path, '''
-assert.ok(ids['avance-global'].textContent.startsWith('4 de 5 tareas completadas (80 %)'),ids['avance-global'].textContent);
-''', datos=_exportado_inicio(cartera))

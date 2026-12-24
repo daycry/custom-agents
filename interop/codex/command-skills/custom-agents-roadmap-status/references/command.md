@@ -34,7 +34,7 @@ una) y de `/pm-backlog` (que prioriza).
 
 ## Notas
 - Genera `dashboard.md` y, con el módulo de catálogo disponible, un panel HTML local. La documentación puede proyectarse mediante `project-integrations.md`, sin exigir un proveedor.
-- La carpeta `panel/` es una exportación estática: para progreso en vivo usa `/plugin-catalog --serve`. No hay refresco automático: vuelve a ejecutar `/roadmap-status` para actualizarla. En Confluence, la página se refresca cuando se sincroniza `docs/` (la skill regenera el `.md` antes de publicar).
+- La carpeta `panel/` es una exportación estática con las iniciativas, sus tareas y la memoria si la hay, sin el catálogo del plugin: para progreso en vivo usa `/plugin-catalog --serve`. No hay refresco automático: vuelve a ejecutar `/roadmap-status` para actualizarla. En Confluence, la página se refresca cuando se sincroniza `docs/` (la skill regenera el `.md` antes de publicar).
 - Las integraciones se eligen en este proyecto; este comando no fuerza publicación ni conexión.
 
 ## Modo `--metrics` — real vs estimado (cierre del presupuesto)

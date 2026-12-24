@@ -53,13 +53,14 @@ def test_cartera_recorta_las_mas_antiguas_y_lo_dice(tmp_path):
     slugs = {row['slug'] for row in result['iniciativas']}
     assert {dated(n) for n in range(64, 70)} <= slugs, 'las 6 más nuevas no pueden faltar'
     assert not {dated(n) for n in range(6)} & slugs, 'se recortan las más antiguas'
-    assert result['recorte'] == {'mostradas': len(result['iniciativas']), 'omitidas': 70 - len(result['iniciativas']),
-                                 'criterio': 'mas_nuevas_primero'}
+    assert result['recorte'] == {
+        'mostradas': 64, 'omitidas': 6, 'cerradas': 0, 'abiertas': 6, 'sin_mirar': 0, 'criterio': 'abiertas_primero',
+        'frase': 'Se muestran 64 de 70 iniciativas. Fuera de la lista: 6 abiertas.'}
 
 
 def test_la_pagina_de_iniciativas_dice_cuantas_antiguas_quedan_fuera():
     source = (ROOT / 'skills/plugin-panel/assets/page-iniciativas.js').read_text(encoding='utf-8')
-    assert 'd.recorte' in source and 'más antiguas' in source
+    assert 'd.recorte.frase' in source, 'la frase la escribe `panel_data._recorte`'
 
 
 def test_progreso_sin_too_large_falso_y_de_la_mas_nueva_a_la_mas_antigua(tmp_path):
@@ -128,11 +129,14 @@ def test_un_plan_creado_tras_arrancar_tiene_pagina(tmp_path):
     folder = '2026-11-02-nueva'
     initiative(tmp_path, folder).with_name('improvement-plan.md').write_text('# Plan\n', encoding='utf-8')
     initiative(tmp_path, '2026-11-03-sin-plan')
+    (tmp_path / 'docs/roadmap/2026-11-04-vacia').mkdir()
     ident = hashlib.sha256(folder.encode()).hexdigest()[:16]
     assert server.D.plan_page_path(tmp_path, ident) is not None
     assert server.D.plan_page_path(tmp_path, '0' * 16) is None
     sin_plan = hashlib.sha256(b'2026-11-03-sin-plan').hexdigest()[:16]
-    assert server.D.plan_page_path(tmp_path, sin_plan) is None, 'como `tiene_plan`: sin improvement-plan.md no hay página'
+    assert server.D.plan_page_path(tmp_path, sin_plan) is not None, 'con registro de tareas se abre aunque no tenga plan'
+    vacia = hashlib.sha256(b'2026-11-04-vacia').hexdigest()[:16]
+    assert server.D.plan_page_path(tmp_path, vacia) is None, 'sin tareas ni plan no hay página'
     assert server.D.plan_page_path(tmp_path, '../../etc/passwd') is None
     assert 'plan_page_path' in source
 
@@ -241,14 +245,15 @@ def test_el_recuento_de_omitidas_no_toca_el_disco(tmp_path, monkeypatch):
     module = load('panel_data.py')
     import os
     real_exists = os.path.exists
-    omitidas = {dated(n) for n in range(70)}          # las más antiguas: quedan fuera de las 64 filas
+    omitidas = {dated(n) for n in range(140 - module.MAX_SCAN)}     # las más antiguas: quedan fuera del escaneo
     def guard(path):
         if any(nombre in str(path) for nombre in omitidas):
             raise AssertionError('exists() sobre una carpeta omitida: ' + str(path))
         return real_exists(path)
     monkeypatch.setattr(module.os.path, 'exists', guard)
     result = module.cartera(tmp_path)
-    assert result['recorte']['omitidas'] == 140 - len(result['iniciativas'])
+    assert result['recorte']['omitidas'] == 140 - len(result['iniciativas']) and result['atencion']['filas'] == []
+    assert {f['lectura'] for f in result['atencion']['fuentes']} == {'parcial', 'no_aplica'} and 'abierta' not in result['atencion']['fuentes'][0]['detalle']
 
 
 def test_los_topes_reales_estan_documentados():
@@ -279,16 +284,16 @@ def test_progreso_no_se_queda_vacio_con_muchas_carpetas_nuevas_sin_ledger(tmp_pa
     assert [row['title'] for row in result['initiatives']] == ['real']
 
 
-def test_no_se_lee_ninguna_de_las_76_omitidas(tmp_path, monkeypatch):
+def test_no_se_lee_ninguna_de_las_que_quedan_fuera_del_escaneo(tmp_path, monkeypatch):
     for n in range(140):
         initiative(tmp_path, dated(n))
     module = load('panel_data.py')
-    omitidas = {dated(n) for n in range(76)}
+    omitidas = {dated(n) for n in range(140 - module.MAX_SCAN)}
     leidas = []
     dashboard = module._load_dashboard()
     real = dashboard._scan_una
     dashboard._scan_una = lambda ruta: leidas.append(str(ruta)) or real(ruta)
     monkeypatch.setattr(module, '_load_dashboard', lambda: dashboard)
     result = module.cartera(tmp_path)
-    assert result['recorte']['omitidas'] == 76
+    assert result['recorte']['omitidas'] == 76 and result['recorte']['sin_mirar'] == len(omitidas)
     assert not [r for r in leidas if any(o in r for o in omitidas)]

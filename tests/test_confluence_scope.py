@@ -422,7 +422,7 @@ def test_real_panel_export_excludes_license():
     with tempfile.TemporaryDirectory() as tmp:
         proj = Path(tmp) / "proj"
         (proj / "docs" / "roadmap").mkdir(parents=True)
-        pp.exportar_sitio(proj / "docs" / "roadmap" / "panel", datos)
+        pp.exportar_sitio(proj / "docs" / "roadmap" / "panel", datos, catalogo=True)
         en_alcance, excluidos = cs.resolve_scope(str(proj), {"include": ["**/*.md"], "exclude": []})
         assert "docs/roadmap/panel/vendor/chart.js/LICENSE.md" not in en_alcance
         assert "docs/roadmap/panel/vendor/chart.js/LICENSE.md" in dict(excluidos)

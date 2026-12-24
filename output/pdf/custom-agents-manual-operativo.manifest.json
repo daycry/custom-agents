@@ -3,7 +3,7 @@
   "edition": "2026-12-24",
   "language": "es",
   "pdf": "output/pdf/custom-agents-manual-operativo.pdf",
-  "pdf_sha256": "6f29691461f0b3b438277f918f1e9bf21f6a5da2194d0a2e28c46a86f846cc1f",
+  "pdf_sha256": "b4a5916cdc87c9c3116687a1e71cfcb37d28b6334171704d45e0eaf877b8622d",
   "source_hash_method": "sha256-utf8-lf",
   "sources": {
     "docs/CUSTOMIZATION.md": "a82fd6e281393a85972846fd3e2d608a92b460d0935e7b0aeaf9483358dc4254",
@@ -14,7 +14,7 @@
     "docs/guides/customization.md": "0178c758c3a1351f7ded8f110ec2c59afd33cc0adbf4d0fa54dbac5855f66925",
     "docs/guides/operations.md": "199f5a8eb5d8d8bce512e95b090380f4fc4b745695d544a57d66b7925c65cab9",
     "docs/guides/memory.md": "f80cd1ce67b2c83e6be0addd1e8f16e47e8efb69daa2a9c599bd890d4d38d855",
-    "docs/guides/dashboard.md": "f5cb375563efb27ab98d3b5a95c3d3dfb4a1cf98aedbf83d3b73a9be8fc2bd6d",
+    "docs/guides/dashboard.md": "78ee14c69f45906521e15e8bc5506af0d12b8db2705ab2e171cec6cc7de98c8e",
     "docs/guides/knowledge-categories.md": "73d976791fd04b9f300156e895e4b0373efe9e65943473ff1a83c50bb478bb37",
     "docs/reference/product.md": "32fbb8d7ba31e75e26ca0b00ace554ec75128bce8072cf19bdc72f736cf13ba4",
     "docs/reference/core-workflows.md": "e1e9aec575c3ca84215a6da1f741c4903003d1f955af2bcfb645f7b7e884f849",

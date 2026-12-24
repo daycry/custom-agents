@@ -11,7 +11,7 @@ import pytest
 RAIZ = Path(__file__).resolve().parents[1]
 SCRIPT = RAIZ / 'skills/plugin-panel/scripts/build_panel.py'
 ASSETS = RAIZ / 'skills/plugin-panel/assets'
-PAGINAS = ['index.html', 'iniciativas.html', 'plan.html', 'agentes.html', 'memoria.html', 'catalogo.html', 'diagnostico.html']
+PAGINAS = ['index.html', 'catalogo.html']   # sin proyecto; qué páginas salen con él, en test_panel_exporta_solo_lo_compartible
 USUARIO = 'jdoeuser'
 CORREO = 'jdoe@example.org'
 
@@ -53,28 +53,27 @@ def bundle(tmp_path, entorno):
 
 
 def _exportar(panel, bundle, destino, *extra):
-    return panel.main(['--root', str(bundle), '--export', str(destino), *extra])
+    """Con el catálogo: es la página que lleva el inventario del plugin y sus gráficos."""
+    return panel.main(['--root', str(bundle), '--export', str(destino), '--with-catalog', *extra])
 
 
 def _sha(ruta):
     return hashlib.sha256(Path(ruta).read_bytes()).hexdigest()
 
 
-def test_la_exportacion_escribe_siete_paginas_assets_vendor_y_manifiesto(panel, bundle, tmp_path):
+def test_la_exportacion_escribe_paginas_assets_vendor_y_manifiesto(panel, bundle, tmp_path):
     destino = tmp_path / 'salida'
     assert _exportar(panel, bundle, destino) == 0
     for pagina in PAGINAS:
         assert (destino / pagina).read_text(encoding='utf8').startswith(panel.MARKER)
     for ruta in ('assets/panel.css', 'assets/panel-core.js', 'assets/panel-charts.js',
-                 'assets/page-catalogo.js', 'assets/page-diagnostico.js', 'vendor/chart.js/chart.umd.min.js', 'vendor/chart.js/LICENSE.md', 'vendor/chart.js/PROVENANCE.json'):
+                 'assets/page-catalogo.js', 'vendor/chart.js/chart.umd.min.js', 'vendor/chart.js/LICENSE.md', 'vendor/chart.js/PROVENANCE.json'):
         assert (destino / ruta).is_file(), ruta
     manifiesto = json.loads((destino / 'export-manifest.json').read_text(encoding='utf8'))
     assert manifiesto['generador'] == 'custom-agents plugin-panel' and manifiesto['generado']
     rutas = {f['ruta']: f for f in manifiesto['ficheros']}
     assert set(rutas) == set(PAGINAS) | {'assets/panel.css', 'assets/panel-core.js', 'assets/panel-charts.js',
-                                          'assets/page-catalogo.js', 'assets/page-diagnostico.js',
-                                          'assets/page-cartera.js', 'assets/page-inicio.js', 'assets/page-iniciativas.js',
-                                          'assets/page-plan.js', 'assets/page-memoria.js', 'assets/panel-graph.js',
+                                          'assets/page-catalogo.js', 'assets/page-cartera.js', 'assets/page-inicio.js',
                                           'vendor/chart.js/chart.umd.min.js', 'vendor/chart.js/LICENSE.md',
                                           'vendor/chart.js/PROVENANCE.json'}
     for ruta, ficha in rutas.items():
@@ -191,7 +190,7 @@ def test_json_con_export_imprime_y_exporta_y_json_solo_no_escribe(panel, bundle,
 def test_export_solo_imprime_un_resumen_sin_rutas(panel, bundle, tmp_path, capsys):
     assert _exportar(panel, bundle, tmp_path / 'salida') == 0
     salida = capsys.readouterr().out
-    assert '7' in salida and str(tmp_path) not in salida
+    assert '2 páginas' in salida and str(tmp_path) not in salida
 
 
 def test_html_ya_no_existe_y_serve_excluye_export(panel, bundle, tmp_path):
@@ -222,7 +221,7 @@ def test_chartjs_con_huella_distinta_se_omite_y_las_paginas_degradan(panel, bund
     destino = tmp_path / 'salida'
     assert _exportar(panel, bundle, destino) == 0
     assert not (destino / 'vendor').exists()
-    html = (destino / 'index.html').read_text(encoding='utf8')
+    html = (destino / 'catalogo.html').read_text(encoding='utf8')
     assert 'chart.umd.min.js' not in html
     assert json.loads(re.search(r'id="panel-data">(.*?)</script>', html, re.S).group(1))['chartjs_disponible'] is False
     assert 'Chart.js' in capsys.readouterr().err

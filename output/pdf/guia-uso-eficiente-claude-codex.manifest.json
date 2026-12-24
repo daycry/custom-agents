@@ -3,7 +3,7 @@
   "edition": "2026-12-24",
   "language": "es",
   "pdf": "output/pdf/guia-uso-eficiente-claude-codex.pdf",
-  "pdf_sha256": "c841320de515b281bebd7ca1f0cc93592d40b36ddc54eb041e0d6c466a48a486",
+  "pdf_sha256": "2a16d0014ba3164bd9ab0b8e087c01f06fe0f61352204aeb5811bba6ac202d14",
   "source_hash_method": "sha256-utf8-lf",
   "sources": {
     "docs/guides/subscription-efficiency.md": "0effc88ff2162647807d0253f5f0480073e0eb330b54765719bd28b87417f40c"

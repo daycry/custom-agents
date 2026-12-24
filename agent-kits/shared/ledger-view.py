@@ -21,6 +21,8 @@ Contrato (JSON; un dato ausente es `null`, NUNCA 0):
                "verificacion": {"texto" (≤ VERIFICACION_MAX), "recortada", "ejecutada", "salida"} | null,
                "dependencias": ["T-NN"], "archivado": {"enlace": "execution-history.md"} | null,
                "cerrada": "AAAA-MM-DD" | null, "cerrada_invalida": texto | null,
+               "bloqueo": {"desde", "motivo", "desbloquea"} | null (`ledger-lint.bloqueo`), "notas": texto | null
+               (sin recortar: los recorta quien los enseña, después de ocultar los datos sensibles),
                "revision": {"intento", "cabecera", "abiertos"} | null, "gaps": [{"intento", "num",
                "grado", "gap", "correccion"}]}]}
   `status`: ok · fuera_de_tope (> 256 KiB, sin cifras) · ilegible · sin_ledger · sin_tareas · sin_lectura
@@ -176,38 +178,18 @@ class _Indice:
     def __init__(self, secciones):
         self.secciones = secciones
         self.efectivas = _ll._menciones_efectivas(secciones)
-        self.propias, self.ajenas = {}, {}
-        self.por_intento = {}
         self.cierres = {}      # tarea -> posición en el ledger de su última ronda registrada y completa
-        self.ultimos = {}      # tarea -> último intento que la cita
+        self.ultimos = {}      # tarea -> posición en el ledger de la última sección que la cita
         self.pendientes = []   # (posición de la sección, fila, tareas), en orden del ledger
         self.por_tarea = {}    # tarea -> índices de `pendientes`
         for i, s in enumerate(secciones):
-            self.por_intento.setdefault(s["intento"], []).append(i)
-            for ident in self.efectivas[i]:
-                self.ultimos[ident] = max(self.ultimos.get(ident, 0), s["intento"])
+            self.ultimos.update(dict.fromkeys(self.efectivas[i], i))
             for fila, tareas in _pendientes(s):
                 for ident in tareas:
                     self.por_tarea.setdefault(ident, []).append(len(self.pendientes))
                 self.pendientes.append((i, fila, tareas))
             if _completa(s):
                 self.cierres.update(dict.fromkeys(s["registro"]["alcance"], i))
-            for ident in _ll.ids_de_tarea(s["cabecera"]):
-                self.propias.setdefault(ident, set()).add(i)
-            for f in s["filas"]:
-                for ident in _ll.ids_de_tarea(f["tarea"]):
-                    self.ajenas.setdefault(ident, set()).add(i)
-
-    def seccion(self, intento, ident):
-        candidatas = self.por_intento.get(intento, [])
-        if not candidatas:
-            return None
-        if len(candidatas) > 1:
-            for grupo in (self.propias, self.ajenas):
-                hit = [i for i in candidatas if i in grupo.get(ident, ())]
-                if hit:
-                    return self.secciones[hit[-1]]
-        return self.secciones[candidatas[-1]]
 
     def _abierta(self, i, ident):
         """¿Lo que la sección `i` dejó pendiente de `ident` sigue abierto? Solo lo cierra una ronda completa que venga
@@ -215,10 +197,19 @@ class _Indice:
         return i >= self.cierres.get(ident, -1)
 
     def abiertas(self, ident):
-        """(último intento que cita la tarea, sus hallazgos abiertos en orden del ledger)."""
-        filas = (self.pendientes[n] for n in self.por_tarea.get(ident, ()))
-        return self.ultimos.get(ident), [dict(fila, intento=self.secciones[i]["intento"]) for i, fila, _ in filas
-                                         if self._abierta(i, ident)]
+        """(ronda que se nombra, hallazgos abiertos de la tarea en orden del ledger). La ronda es la que dejó el último
+        hallazgo abierto y, sin ninguno, la última del ledger que cita la tarea; None si no la cita ninguna."""
+        filas = [(i, fila) for i, fila, _ in (self.pendientes[n] for n in self.por_tarea.get(ident, ()))
+                 if self._abierta(i, ident)]
+        ronda = filas[-1][0] if filas else self.ultimos.get(ident)
+        return (None if ronda is None else self.secciones[ronda],
+                [dict(fila, intento=self.secciones[i]["intento"]) for i, fila in filas])
+
+    def graves(self, ident):
+        """Hallazgos Critical o Important abiertos de la tarea. Uno sin tarea en su fila es de las que nombra la
+        cabecera de su ronda."""
+        return sum(_ll.fila_bloqueante(fila) and self._abierta(i, ident)
+                   and ident in (tareas or self.secciones[i]["ids_cabecera"]) for i, fila, tareas in self.pendientes)
 
     def total_abiertos(self):
         """Hallazgos abiertos del ledger, cada uno una vez aunque afecte a varias tareas o la suya no exista."""
@@ -246,17 +237,28 @@ def hallazgos_abiertos(text):
     return _Indice(secciones_revision(text)).total_abiertos()
 
 
+def rondas_graves(text):
+    """{tarea: (rondas, hallazgos graves abiertos)} de las tareas con alguno grave sin cerrar. Las rondas son las del
+    tope que aplica `ledger-write.py`: las de la tarea que no ha perdonado un veredicto limpio ni un OK citado. No cuentan aquí la revisión en marcha,
+    que aún puede salir limpia, ni las archivadas que no se pueden leer sin el histórico."""
+    indice = _Indice(_secciones_expandidas(secciones_revision(text), _Presupuesto()))
+    graves = {ident: n for ident in indice.ultimos if (n := indice.graves(ident))}
+    ciclo = _ll.secciones_de_ciclo(text) if graves else []
+    en_marcha = {}    # tarea -> ¿la última sección viva que la nombra sigue sin veredicto?
+    for s in ciclo:
+        if "sha" not in s:
+            en_marcha.update(dict.fromkeys(s["ids_cabecera"], bool(s.get("abierta") and not s.get("veredicto"))))
+    cuentas = {ident: _ll.ciclo_de_tarea(ciclo, ident) for ident in graves}
+    return {ident: (max(0, c["rondas"] - c["ilegibles"] - en_marcha.get(ident, False)), graves[ident])
+            for ident, c in cuentas.items()}
+
+
 def _tarea(t, fase, indice, archivadas):
     estado = t["estado"] if t["estado"] in ESTADOS else None
     literal = t["estado"] if t["estado"] is not None and estado is None else None
     ident = t["id"]
-    ultimo, abiertas = indice.abiertas(ident)
-    revision = None
-    if ultimo is not None:
-        seccion = indice.seccion(ultimo, ident)
-        revision = {"intento": ultimo,
-                    "cabecera": _tope(seccion["_original"], 160) if seccion else None,
-                    "abiertos": len(abiertas)}
+    ronda, abiertas = indice.abiertas(ident)
+    revision = ronda and {"intento": ronda["intento"], "cabecera": _tope(ronda["_original"], 160), "abiertos": len(abiertas)}
     verificacion = _verificacion(t)
     cerrada, invalida = _cerrada(t)
     archivado = bool(verificacion and _la.PUNTERO in t["verificacion"]) or ident in archivadas
@@ -272,6 +274,7 @@ def _tarea(t, fase, indice, archivadas):
             "dependencias": list(dict.fromkeys(deps)),
             "archivado": {"enlace": _la.HISTORICO} if archivado else None,
             "cerrada": cerrada, "cerrada_invalida": invalida,
+            "bloqueo": _ll.bloqueo(t), "notas": t["notas"],
             "revision": revision,
             "gaps": [{"intento": f["intento"], "num": f["num"], "grado": _grado(f["grado"]),
                       "gap": _tope(f["gap"], GAP_MAX), "correccion": _tope(f["correccion"], GAP_MAX)}

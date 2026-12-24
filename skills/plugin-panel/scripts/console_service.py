@@ -68,14 +68,24 @@ class Service:
         workspace=self.workspaces[ident];workspace.validate();return workspace
     def public(self,workspace,value):
         return DATA._scrubbed(value,lambda text:C.scrub(text,workspace.root))
+    def portfolio(self,workspace):
+        return DATA.publicar_cartera(DATA.cartera(workspace.root),lambda text:C.scrub(text,workspace.root))[0]
     def snapshot(self,workspace,kind,compute,pending,max_age,force=False):
         def scoped():
             workspace.validate();value=compute();workspace.validate();return value
         return self.reads.get((workspace.id,kind),scoped,pending,max_age=max_age,force=force)
     def plans(self,ident):
         workspace=self.workspace(ident)
-        return self.snapshot(workspace,'plans',lambda:self.public(workspace,DATA.cartera(workspace.root)),
-                             {'status':'calculating','complete':False,'iniciativas':[],'totales':{}},2)
+        value=self.snapshot(workspace,'plans',lambda:self.portfolio(workspace),
+                            {'status':'calculating','complete':False,'iniciativas':[],'totales':{}},2)
+        try:sessions=None if self.sessions.errors.get(ident) else self.sessions.list(ident)
+        except C.ConsoleError:sessions=None
+        fresh=value['freshness']['state']!='refresh_failed' and not value['freshness'].get('after_failure')
+        attention=value.get('atencion')
+        if attention and fresh and (value['freshness']['age_seconds'] or 0)>DATA.CARTERA_MAX_AGE:   # a recompute that hangs
+            attention=DATA.ATENCION.caducada(attention,fallo=False)
+        value['atencion']=DATA.ATENCION.con_sesiones(attention,sessions,vigente=fresh)
+        return DATA.ajustar_cartera(value)   # the sessions are added after publishing: measured again, last
     def ledger_signature(self,workspace,plan):
         """Ledger signature of `plan`, or None when there is none to validate against (unresolved id, unreadable
         or failed): then nothing is served from nor stored in the cache."""

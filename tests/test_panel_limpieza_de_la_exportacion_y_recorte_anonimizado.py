@@ -130,7 +130,7 @@ def test_un_usuario_con_nombre_de_vocabulario_no_rompe_la_exportacion_ni_los_fil
         monkeypatch.setenv(variable, usuario)
     destino = tmp_path / 'salida'
     assert bp.main(['--root', str(copia / 'bundle'), '--project', str(copia / 'project'),
-                    '--home', str(copia / 'home'), '--export', str(destino)]) == 0
+                    '--home', str(copia / 'home'), '--export', str(destino), '--with-catalog']) == 0
     html = (destino / 'catalogo.html').read_text(encoding='utf8')
     for atributo, permitidos in VOCABULARIO.items():
         patron = (r'extension-card" data-kind="([^"]*)"' if atributo == 'kind' else rf'data-{atributo}="([^"]*)"')

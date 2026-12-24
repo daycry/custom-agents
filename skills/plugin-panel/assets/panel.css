@@ -84,6 +84,16 @@ button:disabled { opacity: .6; cursor: default; }
 .card code, code { color: var(--tenue); overflow-wrap: anywhere; }
 .card code { display: block; margin-top: .5rem; }
 summary { cursor: pointer; }
+.atencion-lista { list-style: none; margin: .75rem 0 0; padding: 0; }
+.atencion-fila { border-top: 1px solid var(--borde); padding: .9rem 0; overflow-wrap: anywhere; }
+.atencion-fila h3 { margin: 0; font-size: 1.05rem; }
+.atencion-fila p { margin: .3rem 0 .5rem; color: var(--tenue); }
+.atencion-asunto { display: block; font-size: .85rem; color: var(--aviso); }
+.atencion-enlace { display: inline-block; min-height: 24px; color: var(--acento); }
+#atencion-frase { font-size: 1.1rem; margin: .25rem 0; }
+.otras-paginas { list-style: none; margin: 1rem 0 0; padding: 0; }
+.otras-paginas a { display: inline-block; min-height: 24px; }
+#atencion-titulo:focus { outline: none; }
 details { margin-top: .5rem; }
 .hook-handlers { list-style: none; padding: 0; margin: .75rem 0 0; }
 .hook-handlers li { border-top: 1px solid var(--borde); padding: .75rem 0; }
@@ -124,6 +134,7 @@ footer { color: var(--tenue); font-size: .9rem; margin-top: 1.5rem; }
 #plan-revision-panel textarea { width: 100%; min-height: 6rem; resize: vertical; }
 #plan-revision-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .revision-estado { font-weight: 600; }
+.card p.bloqueo, .detalle p.bloqueo { color: var(--aviso); border-left: 3px solid var(--aviso); padding-left: .6rem; overflow-wrap: anywhere; }
 
 @media (max-width: 760px) {
   #panel-nav ul { flex-direction: column; }
@@ -145,6 +156,10 @@ footer { color: var(--tenue); font-size: .9rem; margin-top: 1.5rem; }
 .kanban .enlace-tarjeta::after { content: ""; position: absolute; inset: 0; border-radius: .75rem; }
 .kanban .card:hover, .kanban .card:focus-within { border-color: var(--acento); }
 .kanban .alertas { margin: .5rem 0 0; padding-left: 1.2rem; color: var(--aviso); }
+.iniciativas-controles { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: end; margin: .75rem 0; }
+.iniciativas-controles label { display: grid; gap: .25rem; flex: 1 1 16rem; }
+#iniciativas-cerradas { margin-top: 1rem; }
+#iniciativas-cerradas > summary { font-weight: 600; padding: .5rem 0; }
 .kanban .columna-vacia { color: var(--tenue); font-style: italic; }
 
 /* --- Plan de una iniciativa (kanban de tareas). Solo variables de :root. --- */

@@ -3,7 +3,7 @@
   "edition": "2026-12-24",
   "language": "es",
   "pdf": "output/pdf/guia-resultados-calidad-custom-agents.pdf",
-  "pdf_sha256": "86e95e6795a746d7f04d87daf4c9d1381f7a81a12c1931feae87805922899e12",
+  "pdf_sha256": "0b40ec28706665ec9ec81a8a332d2cc541394c0901b7e677afe4f1a6c92568e2",
   "source_hash_method": "sha256-utf8-lf",
   "sources": {
     "docs/guides/quality-playbook.md": "19bf6f366b69a0eedf6884fc74cb6b5afb8c7c28dfa87dfef6d1b645b6454d17"

@@ -18,7 +18,7 @@ def test_plugin_catalog_index_retains_optional_diagnostic_flag():
     command = (ROOT/'commands/plugin-catalog.md').read_text(encoding='utf8')
     hint = re.search(r'^argument-hint: (.*)$', command, re.M).group(1)
     assert index.hint_corto(hint) == ('[--serve] [--workspaces registro.json | --project raíz] '
-                                    '[--port PUERTO] [--export carpeta | --json] '
+                                    '[--port PUERTO] [--export carpeta | --json] [--with-catalog] '
                                     '[--diagnostics-report informe.json]')
 
 

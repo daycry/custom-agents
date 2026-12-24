@@ -114,6 +114,11 @@ CHANGELOG_RE = re.compile(CHANGELOG_FIELD_PATTERN, re.I)
 CERRADA_FIELD_PATTERN = \
     r"^[^\S\n]*-[^\S\n]*\*\*Cerrada\*\*[^\S\n]*:[^\S\n]*(?P<txt>.*)$"
 CERRADA_FECHA_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# `- **Bloqueada**: <fecha AAAA-MM-DD> · <motivo> · <quién la desbloquea>` — OPCIONAL: por qué no avanza una tarea
+# abierta. No es un estado ni decide ninguna puerta. `bloqueo()` es su único analizador (linter, ledger-view, progreso).
+BLOQUEADA_RE = re.compile(r"^[^\S\n]*-[^\S\n]*\*\*Bloqueada\*\*[^\S\n]*:[^\S\n]*(?P<txt>.*)$", re.I)
+BLOQUEADA_FORMA = "<fecha AAAA-MM-DD> · <motivo> · <quién la desbloquea>"
+_NOTAS_RE = re.compile(r"^[^\S\n]*(?P<vineta>-[^\S\n]*)?\*\*Notas\*\*[^\S\n]*:[^\S\n]*(?P<txt>.*)$", re.I)
 # --- Criterios que `changelog-sync.py` REPLICA LITERAL (su paquete portable viaja sin este kit).
 # La suite compara las tres cadenas byte a byte y enfrenta los dos PARSERS sobre bloques de ledger
 # COMPLETOS (con `Verificación` + sub-lista, `### Fase`, valla de código y cola tras la última
@@ -125,7 +130,7 @@ CERRADA_FECHA_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 VALLA_PATTERN = r"^[^\S\n]*(?:`{3,}|~{3,})"
 # (b) Campos del bloque de una tarea: una línea que es uno de ellos no es prosa de continuación ni
 #     ítem de la sub-lista de `Verificación`.
-CAMPO_LEDGER_PATTERN = (r"^[^\S\n]*(?:[-*+][^\S\n]*)?\*\*(?:Changelog|Cerrada|Descripci[oó]n|Archivos|"
+CAMPO_LEDGER_PATTERN = (r"^[^\S\n]*(?:[-*+][^\S\n]*)?\*\*(?:Changelog|Cerrada|Bloqueada|Descripci[oó]n|Archivos|"
                         r"Estado|Verificaci[oó]n|Tiempo[^*]*|Supervisi[oó]n|Notas|"
                         r"Criterios[^*]*)\*\*")
 # (c) Continuación indentada del campo (una persona parte una frase larga en dos líneas): se
@@ -1625,6 +1630,40 @@ def estados_tareas(text):
     return estados
 
 
+def bloqueo(tarea):
+    """El bloqueo VIGENTE de una tarea de `parse_ledger`: `{"desde", "motivo", "desbloquea"}`, o None si no declara
+    ninguno o ya está cerrada. Un campo mal escrito no se pierde: su texto entero va en `motivo`, sin fecha ni quién."""
+    texto = tarea["bloqueada"]
+    if tarea["estado"] in ("completado", "cancelado") or _sin_valor(texto):
+        return None
+    return _bloqueo_bien_escrito(texto) or {"desde": None, "motivo": texto, "desbloquea": None}
+
+
+def _sin_valor(texto):
+    return not texto or texto in ("—", "–", "-") or es_placeholder(texto)
+
+
+def _bloqueo_bien_escrito(texto):
+    partes = [p.strip() for p in re.split(r"\s+·\s+", texto)]
+    if len(partes) < 3 or not all(partes) or not CERRADA_FECHA_RE.match(partes[0]) or not _fecha_real(partes[0]):
+        return None
+    return {"desde": partes[0], "motivo": " · ".join(partes[1:-1]), "desbloquea": partes[-1]}
+
+
+def _notas_de(lines, i):
+    """Texto de unas `Notas` que empiezan en `lines[i]` (párrafo o viñeta), hasta una línea en blanco, una cabecera u
+    otro campo; None si no hay nada escrito. Solo mira: las líneas siguen su camino en `parse_ledger`."""
+    m = _NOTAS_RE.match(lines[i])
+    partes = [m.group("txt").strip()]
+    for n in range(i + 1, len(lines)):
+        ln = lines[n]
+        if not ln.strip() or re.match(r"^\s*(?:#|---|\*\*|-\s*\*\*)", ln) or (m.group("vineta") and re.match(r"^\s*-", ln)):
+            break
+        partes.append(ln.strip())
+    texto = " ".join(p for p in partes if p)
+    return None if _sin_valor(texto) else texto
+
+
 def parse_ledger(text):
     """Parser ESTRUCTURAL del ledger (sin efectos secundarios, importable).
 
@@ -1649,7 +1688,9 @@ def parse_ledger(text):
                  "verificacion_salida" (texto de `- **Descripción**:` / `- **Dependencias**:` /
                  `- **Verificación ejecutada** (…):`, None si no existen), "humano_real_h"/"humano_est_h" y
                  "sup_real_h"/"sup_est_h" (como las horas IA; `—`/`n/d` → None), "cerrada" (texto del
-                 campo `- **Cerrada**:`, "" si existe vacío, None si no) y "cerrada_linea" (su línea)}.
+                 campo `- **Cerrada**:`, "" si existe vacío, None si no) y "cerrada_linea" (su línea),
+                 "bloqueada" (texto del campo `- **Bloqueada**:`, "" si existe vacío, None si no; se interpreta con
+                 `bloqueo()`), "bloqueada_linea" y "notas" (texto de `Notas`, None si no hay)}.
                  Los consume también `ledger-view.py` (proyección del panel).
     Lo consumen `lint()` (aquí) y `progress-report.py` (línea de progreso).
     """
@@ -1740,7 +1781,8 @@ def parse_ledger(text):
                         "descripcion": None, "dependencias": None, "verificacion_salida": None,
                         "humano_real_h": None, "humano_est_h": None,
                         "sup_real_h": None, "sup_est_h": None,
-                        "cerrada": None, "cerrada_linea": None}
+                        "cerrada": None, "cerrada_linea": None,
+                        "bloqueada": None, "bloqueada_linea": None, "notas": None}
             in_criterios = False
             continue
         if cur_task is not None:
@@ -1768,6 +1810,17 @@ def parse_ledger(text):
                 cur_task["cerrada"] = m.group("txt").strip()
                 cur_task["cerrada_linea"] = idx          # número de línea (1-based) para `fichero:línea`
                 continue
+            m = BLOQUEADA_RE.match(ln)
+            if m and cur_task["bloqueada"] is None:
+                cur_task["bloqueada_linea"] = idx
+                partes = [m.group("txt").strip()]
+                while idx < len(lines) and es_continuacion(lines[idx]):
+                    partes.append(lines[idx].strip())
+                    idx += 1
+                cur_task["bloqueada"] = " ".join(p for p in partes if p)
+                continue
+            if cur_task["notas"] is None and _NOTAS_RE.match(ln):
+                cur_task["notas"] = _notas_de(lines, idx - 1)
             m = desc_re.match(ln)
             if m and cur_task["descripcion"] is None:
                 partes = [m.group(1).strip()]
@@ -2015,6 +2068,13 @@ def lint(path, *, text=None, parsed=None, umbral_bytes=None, closed_measurements
                           f"el formato es `AAAA-MM-DD` (una fecha real)")
         elif parsed["creado"] and t["cerrada"] < parsed["creado"]:
             errors.append(f"{donde} ({t['cerrada']}) anterior a la creación ({parsed['creado']}) del ledger")
+
+    # ---- `- **Bloqueada**:` (panel-para-decidir T-01): opcional e informativo, nunca una incoherencia ----
+    for t in all_tasks:
+        crudo = t["bloqueada"]
+        if crudo is not None and crudo not in ("—", "–", "-") and not _bloqueo_bien_escrito(crudo):
+            warnings.append(f"{path}:{t['bloqueada_linea']}: {t['id']}: campo **Bloqueada** mal escrito: usa "
+                            f"`- **Bloqueada**: {BLOQUEADA_FORMA}` o quita la línea")
 
     # ---- Verificación por tarea (plan-and-diet T-02) ----
     verif_fm = norm_estado(parsed["frontmatter"].get("verificacion", "")) if parsed["frontmatter"].get("verificacion") else ""

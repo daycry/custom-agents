@@ -12,9 +12,10 @@ import subprocess
 
 import pytest
 
-from test_panel_inicio_ui import (ASSETS, HARNESS, cartera, esperado, inventory, panel, proyecto)  # noqa: F401
+from test_panel_inicio_ui import (ASSETS, HARNESS, _panel_data, cartera, esperado, inventory, panel, proyecto)  # noqa: F401
 
-IDS = ('cartera-estado', 'kanban-iniciativas', 'grafico-horas')
+IDS = ('cartera-estado', 'iniciativas-controles', 'iniciativas-buscar', 'iniciativas-filtro', 'iniciativas-resultado',
+       'iniciativas-ausentes', 'kanban-iniciativas', 'iniciativas-cerradas', 'iniciativas-cerradas-titulo', 'grafico-horas')
 ESTADOS = ('borrador', 'aprobada', 'implementada', 'obsoleta')
 
 
@@ -36,7 +37,9 @@ def test_iniciativas_exportado_lleva_esqueleto_scripts_en_orden_y_cartera(panel,
     bruto = re.search(r'<script type="application/json" id="panel-data">(.*?)</script>', html, re.S).group(1)
     assert json.loads(bruto)['cartera'] == cartera and '<' not in bruto
     principal = re.search(r'<main\b.*</main>', html, re.S).group(0)      # el menú de la cabecera sí lleva un botón
-    assert 'draggable' not in html and not re.search(r'<(button|input|select|textarea|form)\b', principal)
+    assert 'draggable' not in html and not re.search(r'<(button|textarea|form)\b', principal)
+    # Los únicos controles son buscar y filtrar, que no escriben nada.
+    assert re.findall(r'<(?:input|select)\b[^>]*\bid="([^"]+)"', principal) == ['iniciativas-buscar', 'iniciativas-filtro']
 
 
 def test_iniciativas_servido_no_incrusta_cartera_y_lleva_nonce(panel, inventory, cartera):
@@ -53,13 +56,13 @@ def test_exportar_sitio_copia_page_iniciativas(panel, inventory, cartera, tmp_pa
     assert 'assets/page-iniciativas.js' in escritos
 
 
-def _correr(tmp_path, cuerpo, *, datos):
+def _correr(tmp_path, cuerpo, *, datos, extra=''):
     node = shutil.which('node')
     if not node:
         pytest.skip('Node no disponible para el arnés de page-iniciativas.js')
     fuentes = ''.join((ASSETS / n).read_text(encoding='utf8')
                       for n in ('panel-core.js', 'panel-charts.js', 'page-cartera.js', 'page-iniciativas.js'))
-    programa = (HARNESS.replace('IDS', json.dumps(list(IDS))) + '\nponerDatos(' + json.dumps(datos) + ');\n' + fuentes
+    programa = (HARNESS.replace('IDS', json.dumps(list(IDS))) + extra + '\nponerDatos(' + json.dumps(datos) + ');\n' + fuentes
                 + '\n(async()=>{' + cuerpo + '})().catch(e=>{console.error(e);process.exitCode=1;});')
     fuente = tmp_path / 'iniciativas.cjs'
     fuente.write_text(programa, encoding='utf8')
@@ -77,21 +80,25 @@ LIBRES = '''
 const columnas=()=>walk(ids['kanban-iniciativas'],n=>n.className.split(' ').includes('columna'));
 const tarjetas=(col)=>walk(col,n=>n.tagName==='article');
 const porTitulo=()=>Object.fromEntries(columnas().map(c=>[tag(c,'h2')[0].textContent,tarjetas(c)]));
-const tarjetaDe=(slug)=>walk(ids['kanban-iniciativas'],n=>n.tagName==='article'&&n.textContent.includes(slug))[0];
+const enPagina=(f)=>[...walk(ids['kanban-iniciativas'],f),...walk(ids['iniciativas-cerradas'],f)];
+const tarjetaDe=(slug)=>enPagina(n=>n.tagName==='article'&&n.textContent.includes(slug))[0];
 '''
 
 
 def test_kanban_una_columna_por_estado_y_una_tarjeta_por_iniciativa(tmp_path, cartera, esperado):
+    abiertas = [f for f in cartera['iniciativas'] if f['situacion'] not in ('cerrada', 'cancelada')]
+    estados = {e: sum(f['categoria'] == e for f in abiertas) for e in ESTADOS}
+    con_columna = {f['categoria'] for f in abiertas} | {'borrador', 'aprobada'}
     _correr(tmp_path, LIBRES + '''
 const cols=porTitulo();
-for(const [estado,n] of Object.entries(ESP)){assert.equal(cols[ETIQ[estado]+' ('+n+')'].length,n,estado);}
-assert.equal(columnas().length,4+EXTRA,'las cuatro columnas de estado y solo las extra con tarjetas');
-assert.equal(walk(ids['kanban-iniciativas'],n=>n.tagName==='article').length,TOTAL);
+for(const [estado,n] of Object.entries(ESP))if(COLUMNAS.includes(estado))assert.equal(cols[ETIQ[estado]+' ('+n+')'].length,n,estado);
+assert.equal(columnas().length,COLUMNAS.length,'borrador, aprobada y las que tienen alguna abierta');
+assert.equal(enPagina(n=>n.tagName==='article').length,TOTAL,'abiertas y cerradas: una tarjeta cada una');
 assert.ok(tarjetaDe('2026-01-13-delta').textContent.includes('Ilegible'),'la ilegible va en su propia columna');
 assert.equal(columnas().filter(c=>tag(c,'h2')[0].textContent.startsWith('Ilegible')).length,1);
-'''.replace('ESP', json.dumps(esperado['estados'])).replace('ETIQ', json.dumps(
+'''.replace('ESP', json.dumps(estados)).replace('COLUMNAS', json.dumps(sorted(con_columna))).replace('ETIQ', json.dumps(
         {'borrador': 'Borrador', 'aprobada': 'Aprobada', 'implementada': 'Implementada', 'obsoleta': 'Obsoleta'}))
-            .replace('EXTRA', '2').replace('TOTAL', str(esperado['iniciativas'])), datos=_exportado(cartera))
+            .replace('TOTAL', str(esperado['iniciativas'])), datos=_exportado(cartera))
 
 
 def test_la_tarjeta_muestra_slug_fecha_tareas_horas_coste_y_procedencia(tmp_path, cartera):
@@ -101,13 +108,13 @@ assert.match(t,/2026-01-10-alfa/);assert.match(t,/2026-01-10/);
 assert.match(t,/1\\/2 tareas \\(50 %\\)/);
 assert.match(t,/Horas.*real 1,90 h.*estimado 2,50 h/);
 assert.match(t,/Coste estimado del trabajo: 1\\.300 €/);
-assert.match(t,/Generar los documentos: sin coste medido · procedencia: 3 medidos · 0 estimados · 0 desconocidos/);
+assert.match(t,/Generar los documentos: procedencia: 3 medidos/);assert.doesNotMatch(t,/0 estimados|sin coste medido/);
 const zeta=tarjetaDe('2026-01-15-zeta').textContent;
 assert.match(zeta,/Coste estimado del trabajo: 200 €/);
 assert.match(zeta,/Generar los documentos: 0,40 € \\(parcial\\)/);
 assert.ok(!/Coste: real|real [^·]*€/.test(zeta),'el coste de los documentos no se presenta como el real del trabajo');
 const beta=tarjetaDe('2026-01-11-beta').textContent;
-assert.match(beta,/Tareas: sin datos/);assert.match(beta,/Horas.*real sin datos.*estimado sin datos/);
+assert.doesNotMatch(beta,/Tareas|Horas|Coste|sin datos/,'lo ausente lo cuenta el resumen, no la tarjeta');
 assert.ok(!/ 0 h|0 €/.test(beta),'lo ausente no se pinta como 0');
 ''', datos=_exportado(cartera))
 
@@ -149,8 +156,8 @@ assert.equal(a.length,1,'un solo enlace por tarjeta (activable con Enter y con c
 assert.equal(a[0].attrs.href,'plan-'+ID+'.html');
 assert.equal(a[0].textContent,'2026-01-10-alfa');
 assert.equal(tag(tarjetaDe('2026-01-11-beta'),'a').length,0,'sin plan, sin enlace');
-assert.match(tarjetaDe('2026-01-11-beta').textContent,/sin plan/i);
-for(const l of walk(ids['kanban-iniciativas'],n=>n.tagName==='a'))assert.match(l.attrs.href,/^plan-[a-f0-9]{16}\\.html$/);
+assert.match(ids['iniciativas-ausentes'].textContent,/plan \\(\\d+\\)/,'el resumen cuenta las que no tienen plan');
+for(const l of enPagina(n=>n.tagName==='a'))assert.match(l.attrs.href,/^plan-[a-f0-9]{16}\\.html$/);
 '''.replace('ID', json.dumps(esperado_id)), datos=_exportado(cartera))
 
 
@@ -209,21 +216,23 @@ const serieDe=(i)=>creados.map(c=>c.config)[i];
 '''
 
 
-def test_grafico_de_horas_con_su_tabla_equivalente_y_las_iniciativas_sin_datos_solo_en_la_tabla(tmp_path, cartera):
-    horas = {f['slug']: (f['horas']['real'], f['horas']['est']) for f in cartera['iniciativas']}
+def test_grafico_de_horas_con_su_tabla_equivalente_plegada_y_solo_las_iniciativas_con_horas(tmp_path, cartera):
+    todas = {f['slug']: (f['horas']['real'], f['horas']['est']) for f in cartera['iniciativas']}
+    horas = {s: par for s, par in todas.items() if par != (None, None)}
+    assert 0 < len(horas) < len(todas)
     _correr(tmp_path, GRAFICOS + '''
 assert.equal(creados.length,1,'solo el gráfico de horas');
 for(const id of ['grafico-horas']){
   const fig=figura(id);assert.ok(fig,id);
   assert.equal(tag(fig,'canvas').length,1);assert.equal(tag(fig,'table').length,1);
+  const pliegue=tag(fig,'details')[0];assert.ok(!pliegue.open&&tag(pliegue,'table').length===1&&tag(pliegue,'summary').length===1,'la tabla, plegada');
   const region=walk(fig,n=>n.attrs.role==='region')[0];assert.equal(region.attrs.tabindex,'0');
 }
 const H=HORAS;
 const tabla=tablaDe('grafico-horas');
-assert.equal(tabla.length,Object.keys(H).length,'todas las iniciativas están en la tabla');
+assert.equal(tabla.length,Object.keys(H).length,'todas las que declaran horas están en la tabla');
 const cfg=serieDe(0);
-const conDatos=Object.keys(H).filter(s=>H[s][0]!==null||H[s][1]!==null);
-assert.deepEqual(cfg.data.labels,conDatos,'solo las iniciativas con algún dato entran en las barras');
+assert.deepEqual(cfg.data.labels,Object.keys(H),'solo las iniciativas con algún dato entran en las barras');
 for(const [slug,[real,est]] of Object.entries(H)){
   const fila=tabla.find(f=>f[0]===slug);assert.ok(fila,slug);
   const f=(v)=>v===null?'sin datos':v;
@@ -289,6 +298,7 @@ assert.equal(figura('grafico-horas'),primero);assert.equal(creados.length,1);
 
 CALCULANDO = {'version': 1, 'source': 'roadmap_cartera', 'status': 'unavailable', 'complete': False,
               'observed_at': '2026-10-16T10:00:00.000000Z', 'issues': [{'status': 'calculando'}], 'iniciativas': [],
+              'atencion': _panel_data().ATENCION.del_roadmap([], leido=False),
               'totales': {'iniciativas': 0, 'por_estado': {}, 'tareas': None, 'fuera_de_tope': [],
                           'coste': {'real_eur': None, 'real_n': 0, 'est_eur': None, 'est_n': 0},
                           'procedencia': {'medidos': 0, 'estimados': 0, 'desconocidos': 0}}}
