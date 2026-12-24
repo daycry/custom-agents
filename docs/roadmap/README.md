@@ -6,7 +6,7 @@ Estados: borrador · en-progreso · en-revision · completado · cancelado (spec
 
 | Fecha | Iniciativa | Tiempo | Coste | Artefactos |
 |-------|-----------|--------|-------|-----------|
-| 2026-12-24 | panel-para-decidir — panel-para-decidir (vía rápida) · estado: en curso | — | — | [tasks](2026-12-24-panel-para-decidir/tasks.md) |
+| 2026-12-24 | panel-para-decidir — panel-para-decidir (vía rápida) · estado: cerrada | — | — | [tasks](2026-12-24-panel-para-decidir/tasks.md) |
 | 2026-12-23 | arranque-y-errores-de-auditoria — arranque-y-errores-de-auditoria (vía rápida) · estado: cerrada | — | — | [tasks](2026-12-23-arranque-y-errores-de-auditoria/tasks.md) |
 | 2026-12-23 | cifras-del-panel — cifras-del-panel (vía rápida) · estado: cerrada | — | — | [tasks](2026-12-23-cifras-del-panel/tasks.md) |
 | 2026-12-23 | redaccion-kairos-0-6 — redaccion-kairos-0-6 (vía rápida) · estado: cerrada | — | — | [tasks](2026-12-23-redaccion-kairos-0-6/tasks.md) |

@@ -5,7 +5,7 @@ descripcion: >
   bloqueado ni por qué, la página Iniciativas mide más de 34.000 píxeles y tiene casi 400 avisos de dato ausente. Con las
   cifras ya corregidas, se añade el bloqueo como dato, se callan los vacíos, se recorta lo repetido y la portada
   pasa a decir qué necesita atención.
-estado: en-progreso     # borrador | en-progreso | completado | cancelado
+estado: completado     # borrador | en-progreso | completado | cancelado
 creado: 2026-12-24
 actualizado: 2026-12-24
 flujo: rapido             # vía rápida de /dev-cycle: sin spec/evaluación/plan; conserva verificación + revisión de dos lentes
@@ -18,7 +18,7 @@ test-plan: n/a (vía rápida)   # hay interfaz: las vistas tocadas se comprueban
 
 | | |
 |---|---|
-| **Estado** | en-progreso |
+| **Estado** | completado |
 | **Fecha** | 2026-12-24 |
 | **Plan** | n/a — **vía rápida** (sin spec, evaluación ni plan; ledger ligero, verificación y revisión de dos lentes) |
 
@@ -123,13 +123,14 @@ Garantía del paréntesis: da cifra solo si sus cantidades suman el total (con s
 
 ## Fase 2 — portada y páginas
 
-**Estado**: en-revision · **Estimado**: 6h IA · **Real**: — · **Lentes**: A + B
+**Estado**: completado · **Estimado**: 6h IA · **Real**: — · **Lentes**: A + B
 
 ### T-03 — La portada dice qué necesita tu atención y por qué
 
 - **Descripción**: La portada tiene un título fijo («Todo listo para avanzar») y contadores de los que no depende ninguna decisión. Pasa a ser una lista única y ordenada: sesión que espera respuesta, tarea bloqueada, revisión con tres rondas y un hallazgo importante abierto, horas reales más de un 50 % por encima de lo estimado, y spec o evaluación pendiente de decisión. Cada fila lleva su motivo y un enlace o botón.
 - **Changelog**: La portada del panel y de la consola muestra una lista única de lo que necesita tu atención, con el motivo y el acceso directo.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-01, T-02
@@ -198,7 +199,8 @@ RED: `tests/test_panel_portada_no_calla_lo_que_no_sabe.py` falló con revisión 
 
 - **Descripción**: El exportado tiene siete entradas de menú. «Agentes en vivo» no puede tener datos en una copia estática, «Diagnóstico» sin informe solo da instrucciones, el índice de planes repite Iniciativas y el catálogo repite la consola. La biblioteca de gráficos se carga también donde no hay gráficos.
 - **Changelog**: El panel exportado se queda con Inicio, Iniciativas, los planes y la memoria si la hay; el catálogo se incluye solo si se pide.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2.5h · real —
 - **Dependencias**: T-02
@@ -324,4 +326,24 @@ Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D sin hallazgos
 
 Selección (`review-lens-select`, `6bda118..a511861`): C marcada · D marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D sin hallazgos. Resultado: 0 Critical, 1 Important, 3 Minor. Por tarea: T-03 con hallazgos, T-04 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: T-03 y T-04 (T-03, T-04)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-03","T-04"],"hallazgos":[{"correccion":"el progreso usa el limpiador único y ningún nombre de carpeta impide mostrar las demás","estado":"deuda","evidencia":"skills/plugin-panel/scripts/panel_data.py:1654-1658,1718","gap":"Una carpeta con un nombre mal codificado deja la página de progreso sin ninguna iniciativa","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"una carpeta solo cuenta como leída si lo abierto es la misma entrada del listado","estado":"deuda","evidencia":"skills/plugin-panel/scripts/panel_data.py:472","gap":"En Windows, dos carpetas gemelas que solo difieren en un punto o espacio final se leen como una","grado":"Minor","id":"H2","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"limpiar, ocultar y recortar, en ese orden","estado":"deuda","evidencia":"skills/plugin-panel/scripts/panel_data.py:1654-1655","gap":"El progreso servido oculta secretos antes de quitar los controles, y un secreto partido se recompone; es previo","grado":"Minor","id":"H3","origen":["C"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"quitar los controles antes de ocultar","estado":"deuda","evidencia":"skills/plugin-panel/scripts/console_common.py:76-80","gap":"El título de una sesión pasa por el mismo orden invertido y llega así a la portada de la consola; es previo","grado":"Minor","id":"H4","origen":["A","C"],"reclasificado_desde":null,"tareas":["T-03"]}],"id":"R3:T-03,T-04","intento":3,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-03":"limpia","T-04":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"texto ajeno en la portada y listado de carpetas"},"D":{"marcada":true,"motivo":"listado de carpetas en cada cartera"},"rango":"4274714..1ddeb4e"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | Una carpeta con un nombre mal codificado deja la página de progreso sin ninguna iniciativa (B) | T-03 | deuda aceptada: el progreso usa el limpiador único y ningún nombre de carpeta impide mostrar las demás | skills/plugin-panel/scripts/panel_data.py:1654-1658,1718 |
+| 2 | Minor | En Windows, dos carpetas gemelas que solo difieren en un punto o espacio final se leen como una (A, B) | T-03 | deuda aceptada: una carpeta solo cuenta como leída si lo abierto es la misma entrada del listado | skills/plugin-panel/scripts/panel_data.py:472 |
+| 3 | Minor | El progreso servido oculta secretos antes de quitar los controles, y un secreto partido se recompone; es previo (C) | T-03 | deuda aceptada: limpiar, ocultar y recortar, en ese orden | skills/plugin-panel/scripts/panel_data.py:1654-1655 |
+| 4 | Minor | El título de una sesión pasa por el mismo orden invertido y llega así a la portada de la consola; es previo (A, C) | T-03 | deuda aceptada: quitar los controles antes de ocultar | skills/plugin-panel/scripts/console_common.py:76-80 |
+
+Selección (`review-lens-select`, `4274714..1ddeb4e`): C marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D sin hallazgos. Resultado: 0 Critical, 0 Important, 4 Minor. Por tarea: T-03 limpia, T-04 limpia.
 <!-- fin del registro de revisión -->
