@@ -689,3 +689,29 @@ def test_journal_sin_redact_redacta_todo_y_avisa(tmp_path):
     r = subprocess.run([sys.executable, str(bundle / 'journal.py'), 'status', '--root', str(tmp_path)],
                        capture_output=True, text=True, encoding='utf-8', errors='replace')
     assert 'Traceback' not in r.stderr and 'redact.py no disponible' in r.stderr
+
+
+# ---- lo que no se ve se escribe: por propiedad de Unicode, no por una lista a mano ------------------------------------------------
+SIN_DIBUJO = (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180F, 0x2800, 0x2D7F, 0x3164, 0xFE00, 0xFE0F, 0xFFA0, 0xFFFC, 0x1107F, 0x13441, 0x13442,
+              0x16FE4, 0x1BC9D, 0x1D159, 0xE0100, 0xE01EF, 0x202E, 0x200B, 0xAD, 0xA0, 0x85, 0xE000, 0xD800, 0x10FFFF)
+CON_DIBUJO = "aé€ñ漢あ한अ␢␀␠∅〿�⚠✅🐍𝐀"
+
+
+def test_cada_caracter_que_se_pinta_vacio_se_escribe_con_su_codigo():
+    for codigo in SIN_DIBUJO:
+        assert redact.visible("a" + chr(codigo) + "b") == f"a⟨U+{codigo:04X}⟩b", hex(codigo)
+    assert redact.visible(CON_DIBUJO) == CON_DIBUJO
+
+
+def test_en_todo_unicode_lo_que_se_llama_relleno_hueco_o_union_queda_marcado():
+    import re
+    import unicodedata
+    vacio = re.compile(r"\bFILLER\b|\bBLANK\b|JOINER\b|\bSELECTOR\b|OBJECT REPLACEMENT|NULL NOTEHEAD|VOWEL INHERENT")
+    vistos = 0
+    for codigo in range(0x80, sys.maxunicode + 1):
+        letra = chr(codigo)
+        clase = unicodedata.category(letra)
+        if clase[0] in "CZ" or codigo != 0x2422 and clase[0] != "P" and vacio.search(unicodedata.name(letra, "")):
+            vistos += 1
+            assert redact.visible(letra) == f"⟨U+{codigo:04X}⟩", hex(codigo)
+    assert vistos > 1000

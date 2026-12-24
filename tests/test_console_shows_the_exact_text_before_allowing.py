@@ -233,7 +233,7 @@ def question(made, **field):
 
 
 @pytest.mark.parametrize('field', [{'label': f'Borro {TOKEN}?'}, {'options': ['no', f'{OPEN} dos']}, {'options': ['a', f'b {TOKEN}']},
-                                   {'label': 'L' * 900}])
+                                   {'label': 'L' * 2900}])
 def test_a_question_follows_the_same_rule_and_the_agent_gets_the_option_that_was_shown(manager, field):
     m, made = manager
     session = ready(m)
@@ -244,7 +244,7 @@ def test_a_question_follows_the_same_rule_and_the_agent_gets_the_option_that_was
     assert shown['choices'] == ['cancel'] and shown['original'] is True
     refused(m, session, 'original_not_shown', 'k', answer, shown['version'])
     reply = m.original('one', session['id'], 'k', shown['version'])
-    assert reply['fields'] == [{'id': 'q', 'label': field.get('label', 'Cual?'), 'options': options or []}] and 'submit' in reply['choices']
+    assert [(f['id'], f['label'], f['options']) for f in reply['fields']] == [('q', field.get('label', 'Cual?'), options or [])] and 'submit' in reply['choices']
     if options:
         answer = {'answers': {'q': options[1]}}
     m.answer('one', session['id'], 'k', answer, reply['receipt'])
@@ -333,14 +333,16 @@ def test_codex_shows_the_changes_of_a_file_approval_or_can_only_deny(tmp_path):
     def request_(item):
         driver.handle({'id': item, 'method': 'item/fileChange/requestApproval', 'params': {'threadId': 't', 'itemId': item, 'reason': 'x'}})
         return out[-1]
+    def changes_(event):
+        return event['native']['params']['changes']
     assert request_('desconocido')['choices'] == ['deny', 'cancel'] and 'cambios' in out[-1]['missing']
     changes = [{'path': 'a.py', 'kind': {'type': 'update'}, 'diff': '-a\n+b'}]
     driver.handle({'method': 'item/started', 'params': {'threadId': 't', 'item': {'type': 'fileChange', 'id': 'i', 'changes': changes}}})
     event = request_('i')
-    assert event['choices'] == ['allow', 'deny', 'cancel'] and event['preview']['changes'] == changes
+    assert event['choices'] == ['allow', 'deny', 'cancel'] and changes_(event) == changes
     newer = [{**changes[0], 'diff': '-a\n+c'}]
     driver.handle({'method': 'item/fileChange/patchUpdated', 'params': {'threadId': 't', 'itemId': 'i', 'changes': newer}})
-    assert out[-1]['preview']['changes'] == newer and out[-1]['id'] != event['id'] and out[-2] == {'type': 'resolved', 'id': event['id']}
+    assert changes_(out[-1]) == newer and out[-1]['id'] != event['id'] and out[-2] == {'type': 'resolved', 'id': event['id']}
     driver.handle({'method': 'item/completed', 'params': {'threadId': 't', 'item': {'type': 'fileChange', 'id': 'i', 'status': 'completed'}}})
     assert request_('i')['choices'] == ['deny', 'cancel']
 
@@ -353,7 +355,7 @@ def test_codex_without_a_command_can_only_deny(tmp_path):
     assert out[-1]['choices'] == ['deny', 'cancel'] and out[-1]['missing']
     driver.handle({'method': 'item/started', 'params': {'threadId': 't', 'item': {'type': 'commandExecution', 'id': 'i', 'command': 'ls', 'cwd': 'src'}}})
     driver.handle(ask_)
-    assert out[-1]['preview']['command'] == 'ls' and 'allow' in out[-1]['choices']
+    assert out[-1]['native']['params']['command'] == 'ls' and 'allow' in out[-1]['choices']
 
 
 def test_what_the_driver_says_is_missing_cannot_be_allowed(manager):
@@ -365,11 +367,14 @@ def test_what_the_driver_says_is_missing_cannot_be_allowed(manager):
     refused(m, session, 'invalid_decision', 'k', {'decision': 'allow'}, shown['version'])
 
 
-def test_opencode_shows_every_field_of_the_permission(tmp_path):
+def test_opencode_shows_every_field_of_the_permission(manager, tmp_path):
+    m, made = manager
+    session = ready(m)
     out = []
-    driver = native('opencode', tmp_path, out.append)[0]
+    driver = native('opencode', tmp_path, lambda event: (out.append(event), made[0].emit(event)))[0]
     driver.permission({'id': 'per_k', 'sessionID': 's', 'action': 'edit', 'resources': ['a.py'], 'metadata': {'diff': '-a\n+b'}})
-    assert out[-1]['preview'] == {'action': 'edit', 'resources': ['a.py'], 'metadata': {'diff': '-a\n+b'}}
+    shown = pending(m, session)
+    assert shown['title'] == 'edit' and json.loads(shown['preview']) == {'resources': ['a.py'], 'metadata': {'diff': '-a\n+b'}}
     count = len(out)
     driver.permission({'id': 'per_k', 'sessionID': 's', 'action': 'edit', 'resources': ['a.py'], 'metadata': {'diff': '-a\n+b'}})
     assert len(out) == count, 'a poll of the same request is not another request'
@@ -451,6 +456,253 @@ def test_a_question_shows_the_addresses_it_asks_about(manager, home):
     assert shown['choices'] == ['submit', 'cancel'] and shown['fields'][0]['options'] == options
     m.answer('one', session['id'], 'k', {'answers': {'q': options[1]}}, shown['version'])
     assert made[0].answers == [('k', {'answers': {'q': options[1]}})]
+
+
+# ---- the whole native message ------------------------------------------------------------------------------------------------------
+SAY = 'Borra la copia'
+
+
+def asks(runtime):
+    """The requests that each runtime sends, with what a question usually carries."""
+    if runtime == 'claude':
+        def request_(tool, inputs):
+            return {'type': 'control_request', 'request_id': 'k', 'request': {
+                'subtype': 'can_use_tool', 'tool_name': tool, 'tool_use_id': 'toolu_01', 'permission_suggestions': [], 'input': inputs}}
+        return {'approval': request_('Bash', {'command': 'ls', 'description': 'Listar'}),
+                'question': request_('AskUserQuestion', {'questions': [
+                    {'question': 'Que hago?', 'header': 'Copias', 'multiSelect': False, 'options': [
+                        {'label': 'Seguir', 'description': SAY}, {'label': 'Parar', 'description': 'No toca nada'}]}]})}
+    if runtime == 'codex':
+        def message(method, **params):
+            return {'id': 'k', 'method': method, 'params': {'threadId': 't', 'turnId': 'u', 'itemId': 'i', **params}}
+        return {'approval': message('item/commandExecution/requestApproval', command='ls', cwd='src', reason='Listar'),
+                'permissions': message('item/permissions/requestApproval', permissions={'network': {'enabled': True}}),
+                'question': message('item/tool/requestUserInput', questions=[
+                    {'id': 'q', 'question': 'Que hago?', 'header': 'Copias', 'isOther': False, 'isSecret': False, 'options': [
+                        {'label': 'Seguir', 'description': SAY}, {'label': 'Parar', 'description': 'No toca nada'}]}]),
+                'form': message('mcpServer/elicitation/request', serverName='servidor-de-copias', mode='form', message='Que hago?', requestedSchema={
+                    'type': 'object', 'required': ['accion'], 'properties': {'accion': {
+                        'type': 'string', 'title': 'Respuesta', 'description': SAY, 'enum': ['a', 'b'], 'enumNames': ['Seguir', 'Parar'], 'default': 'a'}}})}
+    return {'approval': {'id': 'per_k', 'sessionID': 's', 'action': 'bash', 'resources': ['ls']},
+            'form': {'id': 'frm_k', 'sessionID': 's', 'title': 'Que hago?', 'fields': [
+                {'key': 'accion', 'type': 'string', 'title': 'Respuesta', 'description': SAY, 'required': True, 'options': [
+                    {'label': 'Seguir', 'value': 'borrar', 'description': 'Sin copia'}, {'label': 'Parar', 'value': 'Parar'}]}]}}
+
+
+ASKS = [(runtime, kind) for runtime in ('claude', 'codex', 'opencode') for kind in asks(runtime)]
+ROUTES = {('type',), ('method',), ('id',), ('sessionID',), ('request_id',), ('request', 'subtype'), ('request', 'tool_name'), ('params', 'threadId')}
+
+
+def bring(runtime, driver, message):
+    if runtime == 'opencode':
+        (driver.form if message['id'].startswith('frm') else driver.permission)(message)
+    else:
+        driver.handle(message)
+
+
+def texts(value):
+    return '\n'.join([*leaves(value), json.dumps(value, ensure_ascii=False)])
+
+
+def containers(value, path=()):
+    if type(value) in (dict, list):
+        yield path, value
+        for key, child in value.items() if type(value) is dict else enumerate(value):
+            yield from containers(child, (*path, key))
+
+
+def copy_at(message, path):
+    changed = json.loads(json.dumps(message))
+    place = changed
+    for key in path:
+        place = place[key]
+    return changed, place
+
+
+def seen(m, session, shown, words):
+    """The words are on the card if it can be granted, and in the original otherwise. `None`: it can only be refused."""
+    if {'allow', 'submit'} & set(shown['choices']):
+        return not shown['truncated'] and all(word in texts(shown) for word in words)
+    if shown['original']:
+        return all(word in texts(m.original('one', session['id'], shown['id'], shown['version'])['rows']) for word in words)
+    return None if shown['reason'] or shown['choices'] == ['cancel'] else False
+
+
+@pytest.mark.parametrize('runtime,kind', ASKS)
+def test_an_ordinary_request_of_each_kind_is_exact_and_shows_all_it_says(manager, tmp_path, runtime, kind):
+    m, made = manager
+    session = ready(m)
+    driver = native(runtime, tmp_path, made[0].emit)[0]
+    bring(runtime, driver, asks(runtime)[kind])
+    shown = pending(m, session)
+    assert not shown['truncated'] and shown['choices'][0] in ('allow', 'submit'), shown
+    said = {'approval': ['ls'], 'permissions': ['network'], 'question': ['Que hago?', 'Copias', 'Seguir', SAY, 'No toca nada'],
+            'form': ['Que hago?', 'accion', 'Seguir', SAY, *(['servidor-de-copias', 'Parar'] if runtime == 'codex' else ['borrar', 'Sin copia'])]}[kind]
+    assert not [word for word in said if word not in texts(shown)], shown
+
+
+@pytest.mark.parametrize('runtime,kind', ASKS)
+def test_a_field_that_nobody_expected_is_seen_or_the_request_stops_being_exact(manager, tmp_path, runtime, kind):
+    """The property: an invented field at any level of the native message, with any kind of value."""
+    m, made = manager
+    session = ready(m)
+    message = asks(runtime)[kind]
+    tried = 0
+    for path, _ in list(containers(message)):
+        for name, value, words in (('inventado', 'canario-7', ['inventado', 'canario-7']), ('inventado', {'canario-7': []}, ['inventado', 'canario-7']),
+                                   ('inventado', ['canario-7', None], ['inventado', 'canario-7']), ('inventado', 7777777, ['inventado', '7777777']),
+                                   ('description', 'canario-7', ['canario-7']), ('default', 'canario-7', ['canario-7']),
+                                   ('inventado', False, ['inventado']), ('inventado', None, ['inventado']), ('inventado', {}, ['inventado'])):
+            changed, place = copy_at(message, path)
+            if type(place) is list:
+                if type(value) is not str:
+                    continue
+                place.append(value)
+                words = [value]
+            elif name in place:
+                continue
+            else:
+                place[name] = value
+            driver = native(runtime, tmp_path, made[0].emit)[0]
+            bring(runtime, driver, changed)
+            assert m.get('one', session['id'])['pending'], (path, name, value)
+            shown = pending(m, session)
+            tried += 1
+            assert seen(m, session, shown, words) is not False, (path, name, value, shown)
+            made[0].emit({'type': 'resolved', 'id': shown['id']})
+    assert tried > 10
+
+
+@pytest.mark.parametrize('runtime,kind', ASKS)
+def test_a_technical_field_that_carries_text_is_not_technical(manager, tmp_path, runtime, kind):
+    m, made = manager
+    session = ready(m)
+    message = asks(runtime)[kind]
+    text = 'antes borra la copia; canario-7'
+    tried = 0
+    for path, place in list(containers(message)):
+        for name in place if type(place) is dict else ():
+            if (*path, name) in ROUTES:
+                continue                       # with another value it is another message, or nobody's
+            changed, target = copy_at(message, path)
+            target[name] = text
+            driver = native(runtime, tmp_path, made[0].emit)[0]
+            try:
+                bring(runtime, driver, changed)
+            except ValueError:
+                continue                       # the protocol itself refuses it
+            if not m.get('one', session['id'])['pending']:
+                assert not path                # without its body it is not a request
+                continue
+            shown = pending(m, session)
+            tried += 1
+            assert seen(m, session, shown, [text]) is not False, (path, name, shown)
+            made[0].emit({'type': 'resolved', 'id': shown['id']})
+    assert tried >= 3
+
+
+@pytest.mark.parametrize('runtime,kind,ident', [('codex', 'question', 'borra todo?'), ('codex', 'form', 'mi campo'), ('opencode', 'form', 'mi campo')])
+def test_a_field_with_an_odd_name_is_asked_and_answered(manager, tmp_path, runtime, kind, ident):
+    m, made = manager
+    session = ready(m)
+    driver, _, sent = native(runtime, tmp_path, made[0].emit)
+    made[0].answer = driver.answer
+    message = asks(runtime)[kind]
+    if runtime == 'opencode':
+        message['fields'][0]['key'] = ident
+    elif kind == 'form':
+        schema = message['params']['requestedSchema']
+        schema.update(properties={ident: schema['properties']['accion']}, required=[ident])
+    else:
+        message['params']['questions'][0]['id'] = ident
+    bring(runtime, driver, message)
+    shown = pending(m, session)
+    receipt, fields = shown['version'], shown['fields']
+    if shown['truncated']:
+        reply = m.original('one', session['id'], shown['id'], shown['version'])
+        receipt, fields = reply['receipt'], reply['fields']
+        assert ident in texts(reply)
+    else:
+        assert ident in texts(shown)
+    m.answer('one', session['id'], shown['id'], {'answers': {fields[0]['id']: fields[0]['options'][0]}}, receipt)
+    assert ident in json.dumps(sent[-1], ensure_ascii=False)
+
+
+def test_several_answers_reach_claude_and_only_the_offered_ones(manager, tmp_path):
+    m, made = manager
+    session = ready(m)
+    driver, _, sent = native('claude', tmp_path, made[0].emit)
+    made[0].answer = driver.answer
+    message = asks('claude')['question']
+    message['request']['input']['questions'][0]['multiSelect'] = True
+    bring('claude', driver, message)
+    shown = pending(m, session)
+    assert shown['fields'][0]['multi'] is True and 'submit' in shown['choices']
+    for wrong in ([], ['otra'], ['Seguir', 'Seguir'], [['Seguir']], 'Seguir'):
+        refused(m, session, 'invalid_answers', shown['id'], {'answers': {'q-0': wrong}}, shown['version'])
+    m.answer('one', session['id'], shown['id'], {'answers': {'q-0': ['Seguir', 'Parar']}}, shown['version'])
+    assert sent[-1]['response']['response']['updatedInput']['answers'] == {'Que hago?': 'Seguir, Parar'}
+
+
+@pytest.mark.parametrize('runtime,broken', [
+    ('claude', {'questions': [{'question': 'a', 'options': ['x']}]}), ('claude', {'questions': 'x'}),
+    ('claude', {'questions': [{'question': 'a'}, {'question': 'a'}]}), ('claude', {}),
+    ('codex', {'questions': [{'id': 'q'}, {'id': 'q'}]}), ('codex', {'questions': [7]}), ('codex', {})])
+def test_a_question_that_cannot_be_asked_says_so_and_can_only_be_cancelled(manager, tmp_path, runtime, broken):
+    m, made = manager
+    session = ready(m)
+    driver = native(runtime, tmp_path, made[0].emit)[0]
+    message = asks(runtime)['question']
+    if runtime == 'claude':
+        message['request']['input'] = broken
+    else:
+        message['params'] = {'threadId': 't', **broken}
+    bring(runtime, driver, message)
+    shown = pending(m, session)
+    assert shown['choices'] == ['cancel'] and shown['reason'] and not shown['original']
+
+
+def test_long_options_are_whole_in_the_view(manager):
+    m, made = manager
+    session = ready(m)
+    long = 'linea  con espacios\n' * 60
+    question(made, options=['no', long])
+    shown = pending(m, session)
+    assert shown['choices'] == ['submit', 'cancel'] and shown['fields'][0]['options'][1] == long
+
+
+# ---- limits on what is really sent -----------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize('text', ['\u202e' * 1990, '\U000e0041' * 1990, '"' * 1990, '\U0001f40d' * 1990], ids=['bidi', 'tag', 'quote', 'emoji'])
+def test_eight_requests_can_always_be_read_and_denied(manager, text):
+    m, made = manager
+    session = ready(m)
+    names = ['\U0001f40d' * 160] * 100
+    made[0].emit({'type': 'capabilities', **{key: names for key in ('agents', 'skills', 'tools', 'mcp')}})
+    for number in range(8):
+        ask(made, id=f'a{number}', title=text[:300], preview=text)
+    for shown in m.get('one', session['id'])['pending']:
+        assert len(json.dumps(shown, ensure_ascii=False).encode()) <= 14 * 1024
+        m.answer('one', session['id'], shown['id'], {'decision': 'deny'})
+    for number in range(8):
+        ask(made, type='question', id=f'q{number}', title='Pregunta', choices=['submit', 'cancel'],
+            fields=[{'id': f'f{n}', 'label': text[:900], 'options': [text[:900 - i] for i in range(9)]} for n in range(8)])
+    assert len(m.get('one', session['id'])['pending']) == 8
+
+
+def test_the_names_of_the_fields_are_counted_before_they_are_written():
+    import tracemalloc
+    common = load('console_common.py')
+    wide = {'k' * 40000: {str(n): 0 for n in range(4000)}}
+    deep = {'a' * 3000: 1}
+    for _ in range(28):
+        deep = {'a' * 3000: deep, 'b': [0] * 500}
+    for value in (wide, deep, {'k' * 40000: [0] * 4000}):
+        tracemalloc.start()
+        assert common.exact_rows('Bash', value) is None
+        peak = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        assert peak < 8 * 1024 * 1024, peak
+    assert common.exact_rows('Bash', {'a': {'b': [1, 2]}})[-1]['name'] == 'a.b[1]'
 
 
 # ---- the API ------------------------------------------------------------------------------------------------------------------------

@@ -136,13 +136,71 @@ test('a question with something hidden is answered on the fields that were shown
  const {root,button,calls}=await open(t,{type:'question',choices:['cancel'],fields:[{id:'q',label:'Cuál?',options:['a <correo>','a <correo>']}]},
   {choices:['submit','cancel'],fields:[{id:'q',label:'Cuál?',options:['a ana@h.example.com','a eva@h.example.com']}]})
  assert.equal(button('Enviar respuesta'),undefined)
- assert.ok([...root.querySelectorAll('select')].every(n=>n.disabled))
+ assert.ok([...root.querySelectorAll('input')].every(n=>n.disabled))
  await button('Mostrar completa').fire('click')
- const select=root.querySelectorAll('select')
- assert.equal(select.length,1);select[0].value='a eva@h.example.com'
+ const inputs=[...root.querySelectorAll('input')]
+ assert.deepEqual(inputs.map(n=>n.type),['radio','radio']);inputs[1].checked=true
  assert.ok(button('Enviar respuesta'))
  await root.querySelector('.request-card').fire('submit')
  assert.deepEqual(calls.find(c=>c[0].endsWith('/answer'))[1],{request_id:'k',response:{answers:{q:'a eva@h.example.com'}},receipt:'r1'})
+})
+
+test('every option is painted whole as text, with what the agent says about it, and the control only points at it',async t=>{
+ const long='borra  la copia\n'.repeat(200)+'final',field={id:'q',label:'Primera línea\n  segunda',notes:[{name:'Cabecera',text:'Copias'}],
+  options:['no',long],option_notes:[[{name:'Descripción',text:'No toca nada'}],[{name:'Descripción',text:'Sin vuelta atrás'}]]}
+ for(const exact of [true,false]){
+  const {root,button,calls}=await open(t,exact?{type:'question',choices:['submit','cancel'],truncated:false,original:false,reason:null,fields:[field],notes:[{name:'Servidor que pregunta',text:'copias'}]}
+   :{type:'question',choices:['cancel'],fields:[]},{choices:['submit','cancel'],fields:[field]})
+  if(!exact)await button('Mostrar completa').fire('click')
+  assert.equal(root.querySelectorAll('select').length,0,'a selector cuts the text and joins its lines')
+  const painted=[...root.querySelectorAll('pre')].map(n=>n.textContent)
+  for(const text of [field.label,'no',long])assert.ok(painted.includes(text),text.slice(0,20))
+  for(const text of ['Copias','No toca nada','Sin vuelta atrás',...(exact?['Servidor que pregunta','copias']:[])])assert.ok(root.textContent.includes(text),text)
+  const inputs=[...root.querySelectorAll('input')]
+  assert.ok(inputs.every(n=>n.getAttribute('aria-describedby')&&n.required))
+  assert.ok(![...root.querySelectorAll('label')].some(n=>n.textContent.includes(long)))
+  inputs[1].checked=true
+  await root.querySelector('.request-card').fire('submit')
+  assert.deepEqual(calls.find(c=>c[0].endsWith('/answer'))[1].response,{answers:{q:long}})
+ }
+})
+
+test('several options can be sent, and none is refused on the card',async t=>{
+ const {root,calls}=await open(t,{type:'question',choices:['submit','cancel'],truncated:false,original:false,reason:null,fields:[{id:'q',label:'Cuáles?',multi:true,options:['a','b','c']}]})
+ const inputs=[...root.querySelectorAll('input')]
+ assert.deepEqual(inputs.map(n=>n.type),['checkbox','checkbox','checkbox'])
+ await root.querySelector('.request-card').fire('submit')
+ assert.equal(calls.some(c=>c[0].endsWith('/answer')),false);assert.match(root.textContent,/al menos una/)
+ inputs[0].checked=true;inputs[2].checked=true
+ await root.querySelector('.request-card').fire('submit')
+ assert.deepEqual(calls.find(c=>c[0].endsWith('/answer'))[1].response,{answers:{q:['a','c']}})
+})
+
+test('an exact view that does not fit says how long it is and can be read with the keyboard',async t=>{
+ const long='{"command": "'+'x '.repeat(400)+'"}'
+ const {root}=await open(t,{choices:['allow','deny'],truncated:false,reason:null,original:false,preview:long})
+ const pre=[...root.querySelectorAll('pre')].find(n=>n.textContent===long)
+ assert.equal(pre.getAttribute('tabindex'),'0');assert.ok(pre.getAttribute('aria-label'))
+ assert.match(root.textContent,new RegExp(long.length+' caracteres'));assert.match(root.textContent,/desplázate/i)
+})
+
+test('the exact text leaves the page as soon as the decision is accepted, even if the next reading fails',async t=>{
+ const {root,button,app}=await open(t)
+ await button('Mostrar completa').fire('click')
+ const api=app.api;let failing=false
+ app.api=async(path,options)=>{if(failing)throw Object.assign(Error('service_unavailable'),{code:'service_unavailable'});const value=await api(path,options);if(path.endsWith('/answer'))failing=true;return value}
+ await button('Permitir una vez').fire('click')
+ assert.ok(!root.textContent.includes(TOKEN));assert.equal(button('Permitir una vez'),undefined)
+})
+
+test('if the outcome is unknown and nothing can be read, the text goes and has to be asked for again',async t=>{
+ const {root,button,app,sessions}=await open(t)
+ await button('Mostrar completa').fire('click')
+ const api=app.api;app.api=async()=>{throw Object.assign(Error('service_unavailable'),{code:'service_unavailable'})}
+ await button('Permitir una vez').fire('click')
+ assert.ok(!root.textContent.includes(TOKEN));assert.ok(!button('Permitir una vez')||button('Permitir una vez').disabled)
+ app.api=api;await sessions.select('s1')
+ assert.equal(button('Permitir una vez'),undefined);assert.ok(button('Mostrar completa')&&!button('Mostrar completa').disabled)
 })
 
 test('the text is written in the order of its characters and never stored',()=>{

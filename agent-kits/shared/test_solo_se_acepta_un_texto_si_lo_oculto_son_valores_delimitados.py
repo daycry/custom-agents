@@ -124,6 +124,20 @@ def test_si_tambien_se_ocultaria_un_servidor_o_una_ruta_se_rechaza(texto):
     assert "abc12345" not in limpio and LARGO not in limpio
 
 
+@pytest.mark.parametrize("ruta", ["a1b2-c3d4", "x/a1b2-c3d4-e5f6/y", "abc123-def456", "abc-1234", "123456", "x/1234", "4821/x", "ab_12_cd_34", "7f3a", "A1-B2-C3",
+                                  "proj-abc123", "12-34-56"])
+def test_un_codigo_en_la_ruta_de_una_direccion_con_credencial_sigue_oculto(ruta):
+    texto = f"https://token:abc12345@h.example.com/{ruta}"
+    limpio, motivo, _ = redact.revisar(texto)
+    assert ruta not in limpio and motivo == "direccion_oculta", limpio
+
+
+@pytest.mark.parametrize("ruta", ["equipo/repo.git", "equipo/mi-repo_nuevo", "v2/copias", "python3/repo-12", "Equipo/Repo"])
+def test_una_ruta_corriente_sigue_a_la_vista(ruta):
+    for servidor in ("h.example.com", "h2.example.com:8443", "10.0.0.12:5432"):
+        assert redact.revisar(f"https://token:abc12345@{servidor}/{ruta}") == (f"https://token:{MARCA}@{servidor}/{ruta}", None, None)
+
+
 def test_un_valor_que_solo_lleva_barras_o_arrobas_no_es_una_direccion():
     for texto in ("aws_secret_access_key = abcd/1234+x", "PASSWORD=p@ssw0rd1 x", "https://h.example.com/x?token=abc/def12", "TOKEN= abc12345 x"):
         assert _motivo(texto) is None, texto
