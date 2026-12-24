@@ -110,11 +110,13 @@ def con_ficheros(tmp_path, monkeypatch):
         claves = {"read_key_file": LECTURA, "write_key_file": escritura}
         rutas = {campo: str(escribir_clave_privada(tmp_path / f"{campo}.key", clave + "\n")) for campo, clave in claves.items()}
 
-        def responder(url, *, method, headers, body=None, **_):
+        def responder(url, *, method, headers, body=None, deadline_at=None, **_):
             clave = headers["Authorization"].removeprefix("Bearer ")
             if method == "GET":
                 consultas.append((url, clave))
                 respuesta = caducan[clave]
+                if callable(respuesta):
+                    respuesta = respuesta(deadline_at)
                 return respuesta if isinstance(respuesta, dict) and "status" in respuesta else {
                     "status": 200, "headers": {}, "body": json.dumps(respuesta).encode()}
             peticion = json.loads(body)
@@ -130,6 +132,7 @@ def con_ficheros(tmp_path, monkeypatch):
         informe = adaptador.health({"_root": str(proyecto), "project_id": "p", "base_url": "http://127.0.0.1:1", **rutas, **cfg})
         return informe, consultas
 
+    salud.adaptador = adaptador
     return salud
 
 
@@ -188,3 +191,34 @@ def test_una_credencial_rechazada_con_www_authenticate_no_se_pregunta_y_conserva
     salud, consultas = con_ficheros({}, estado_mcp=401)
     lectura = next(f for f in salud["capacidades"] if f["nombre"] == "lectura")
     assert not consultas and lectura["estado"] == "degradado" and "actualiza el fichero" in lectura["remedio"]
+
+
+@pytest.mark.parametrize("escritura", [ESCRITURA, LECTURA], ids=["dos-tokens", "un-token"])
+def test_una_consulta_de_caducidad_colgada_no_quita_tiempo_a_la_cola_ni_pasa_de_su_tope(con_ficheros, monkeypatch, escritura):
+    adaptador = con_ficheros.adaptador
+    reloj = [1000.0]
+    monkeypatch.setattr(adaptador, "monotonic", lambda: reloj[0])
+
+    def colgada(deadline_at):
+        reloj[0] = deadline_at
+        return {"error": "timeout", "status": "transitorio"}
+    cola = []
+    real = adaptador._fila_entrega
+    monkeypatch.setattr(adaptador, "_fila_entrega", lambda cfg, fin: cola.append(fin - reloj[0]) or real(cfg, fin))
+    salud, consultas = con_ficheros({LECTURA: colgada, ESCRITURA: colgada}, escritura=escritura)
+    assert consultas and cola == [5.0], "la cola se mira antes, con el plazo entero"
+    assert not any("sin comprobar" in f["detalle"] for f in salud["capacidades"])
+    assert reloj[0] - 1000.0 <= adaptador._TOPE_CADUCIDAD_S <= 1.0
+
+
+def test_las_guias_y_la_ayuda_piden_lectura_y_escritura_en_write_key_file():
+    """`capture_policy`, que se consulta antes de capturar o publicar, necesita `read`: un token de solo escritura no sirve."""
+    for ruta, frase in (("docs/guides/migration-5.0.md", "`write_key_file` necesita un token de **Lectura y escritura**, también si solo capturas"),
+                        ("docs/en/guides/migration-5.0.md", "`write_key_file` needs a **Read and write** token, even if you only capture"),
+                        ("skills/knowledge-services/references/kairos.md", "`write_key_file` necesita un token de **Lectura y escritura**, también si solo capturas")):
+        assert frase in " ".join((RAIZ / ruta).read_text(encoding="utf-8").split()), ruta
+    spec = importlib.util.spec_from_file_location("kairos_ayuda", RAIZ / "skills/knowledge-services/backends/kairos.py")
+    adaptador = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(adaptador)
+    ayuda = {c["nombre"]: c["ayuda"] for c in adaptador.campos_config()}
+    assert "lectura y escritura" in ayuda["write_key_file"]

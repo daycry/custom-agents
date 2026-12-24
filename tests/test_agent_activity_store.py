@@ -537,6 +537,16 @@ def test_mcp_and_unknown_tools_have_no_summary(api, project, tool):
     assert api.summarize(project, tool, {'command': 'echo RAW', 'path': 'x', 'query': 'RAW'}) == '\u2014'
 
 
+@pytest.mark.parametrize('extra', range(1, 60, 6))
+def test_a_token_split_by_the_input_limit_is_dropped_whole(project, api, extra):
+    """The summary reads the first 8,192 characters. A key that shrinks when hidden brings that edge into the 160 shown."""
+    token = 'ghp' + '_' + 'Z' * 36
+    filler = 'echo ' + 'sk' + '-' + 'F' * (8192 - 5 - 3 - 1 - extra)
+    out = api.summarize(project, 'Bash', {'command': filler + ' ' + token + ' end'})
+    assert 'ZZ' not in out and 'ghp' not in out and out.startswith('echo ')
+    assert api.summarize(project, 'Bash', {'command': 'x' * 9000}) == '\u2014'
+
+
 @pytest.mark.parametrize('inp', [None, 'RAW', [], {}, {'command': 5}, {'command': ['a']}, {'file_path': {'x': 1}}])
 def test_malformed_input_degrades_to_no_summary(api, project, inp):
     for tool in ('Bash', 'Read', 'Grep', 'WebFetch', 'Skill', 'Agent'):

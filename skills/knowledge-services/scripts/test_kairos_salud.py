@@ -313,6 +313,7 @@ FALTA_PERMISO = [
     ("Error executing tool capture_policy: Resource not found", "configuracion", None),
     ("Error executing tool capture_policy: Operation not permitted", "configuracion", None),
     ("Error executing tool remember: Capture is disabled for this project", "configuracion", None),
+    ("Error executing tool remember: Capture is disabled for this project [code=capture_disabled]", "configuracion", None),
     ("Error executing tool search: Rate limit exceeded [code=rate_limited retry_after=17]", "transitorio", "17"),
     ("Error executing tool remember: Daily write quota exceeded [code=quota_exceeded retry_after=46]",
      "transitorio", "46"),

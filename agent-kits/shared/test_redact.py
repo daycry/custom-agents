@@ -144,7 +144,6 @@ print(round(d,4),round(min(r0,ref()),4))   # CPU del caso y de una referencia li
     'before -----BEGIN PRIVATE KEY-----\ndata\n-----END PRIVATE KEY----- after',
     '-----BEGIN RSA PRIVATE KEY-----x-----END OPENSSH PRIVATE KEY-----',
     '-----BEGIN  PRIVATE KEY-----x-----END EC PRIVATE KEY-----',
-    '-----BEGIN PRIVATE KEY-----a-----BEGIN EC PRIVATE KEY-----b-----END PRIVATE KEY-----c-----END EC PRIVATE KEY-----',
     '-----BEGIN PRIVATE KEY-----x-----END PRIVATE KEY----- -----BEGIN DSA PRIVATE KEY-----y-----END DSA PRIVATE KEY-----',
     '-----BEGIN private key-----unchanged-----END private key-----',
     '-----BEGIN RSA2 PRIVATE KEY-----unchanged-----END RSA2 PRIVATE KEY-----',
@@ -154,6 +153,11 @@ def test_linear_pem_preserves_previous_marker_semantics(text):
     import re
     previous = re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----', re.S)
     assert redact.redactar(text) == previous.sub(redact.REDACTADO, text)
+
+
+def test_a_key_opened_inside_another_is_hidden_until_its_own_end():
+    text = '-----BEGIN PRIVATE KEY-----a-----BEGIN EC PRIVATE KEY-----b-----END PRIVATE KEY-----c-----END EC PRIVATE KEY----- d'
+    assert redact.redactar(text) == redact.REDACTADO + ' d'       # before, only END PRIVATE KEY counted and `c` was left in sight
 
 
 def test_linear_assignment_preserves_previous_precision_and_greedy_values():

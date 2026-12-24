@@ -52,6 +52,8 @@ test-plan: n/a (sin UI)   # bibliotecas y documentación, con pruebas de comport
 
 RED: `agent-kits/shared/test_redact.py,test_redact_para.py,test_redact_propiedad.py,test_tokens_y_claves_privadas_ocultos_en_cada_destino.py` falló con 127 failed, 381 passed (seleccion de pruebas con -n 3): los tokens mpo de Kairos pasan sueltos en todos los destinos y un token pegado a una clave privada sin cierre deja ver su cuerpo · 2026-12-24.
 
+RED: `agent-kits/shared/test_lo_que_se_guarda_o_se_aprueba_no_se_recorta_en_silencio.py,test_inventario_de_consumidores_del_redactor.py,test_redact.py,tests/test_console_rejects_text_it_would_cut.py,tests/test_agent_activity_store.py,tests/test_panel_review_ui.py` falló con 91 failed: conocimiento, consola y revisión del plan guardan, envían o dejan aprobar un texto recortado por una clave privada sin cierre, y un END de otra clase o el corte de la actividad dejan ver un secreto · 2026-12-24.
+
 **Evidencia** · 2026-12-24
 
 - Las cuatro copias son iguales a las de v0.7.0 (`6227b5a`) sin contar los finales de línea. El contrato de casos da `5fcc733e08acd7b03b23f685e8225dabc9e5ca23de06b4a28f1846b275f9b008`.
@@ -62,6 +64,15 @@ RED: `agent-kits/shared/test_redact.py,test_redact_para.py,test_redact_propiedad
 - La captura del turno y la actividad tenían su propia búsqueda de claves privadas sin cierre, después de `redactar`: con un token pegado delante, el cuerpo de la clave quedaba a la vista. Se retiran y la regla queda en `redact.py`.
 - Límite: la redacción local oculta desde una línea BEGIN sin END hasta el final del texto. También pierde el resto un texto que solo cite esa línea, y un JSON cortado así deja de ser válido.
 - Deudas menores de la iniciativa del 2026-12-23: el contrato nuevo no cubre ninguna de las dos (la comilla de cierre tras una contraseña de `curl -u` o `mysql -p` al final de una cadena JSON, y las mezclas raras del envío con un programa pegado a una clave de AWS). Siguen abiertas.
+
+**Garantía tras la revisión 1** · 2026-12-24
+
+Un texto que se guarda de forma duradera, se entrega a un agente o se somete a aprobación nunca se recorta en silencio.
+
+- `redactar` no cambia de criterio: lo que se muestra o se envía sigue oculto desde una línea BEGIN sin cierre hasta el final.
+- `redact.py` es el único que sabe si eso ha pasado: `motivo_de_recorte(texto)` da el motivo o nada, y `RECORTES` dice qué hacer. Hay dos motivos: la clave privada no se cierra, o entre BEGIN y END hay algo que no es el cuerpo de una clave. Ocultar un valor delimitado (un token, una contraseña, una clave entera) no es un recorte.
+- Quien guarda, ejecuta o hace aprobar pregunta antes y rechaza con el estado `text_would_be_cut`, sin escribir ni borrar nada. Nadie más busca BEGIN.
+- Cada función que llama al redactor está clasificada en `agent-kits/shared/test_inventario_de_consumidores_del_redactor.py`. Una función nueva sin clasificar rompe la prueba.
 
 ### T-02 — La guía de migración dice que el inicio de sesión funciona y desde qué versión
 
@@ -84,6 +95,8 @@ RED: `agent-kits/shared/test_redact.py,test_redact_para.py,test_redact_propiedad
 - [x] Un fichero de clave con un token `mpo_` se acepta, y `/doctor` avisa de su caducidad a 14 días o menos.
 
 RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` falló con 4 failed, 20 passed: /doctor no pregunta la caducidad del token de un fichero de clave · 2026-12-24.
+
+RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` falló con 3 failed: la consulta de caducidad colgada deja la cola sin comprobar y ni las guías ni la ayuda piden lectura y escritura · 2026-12-24.
 
 **Evidencia** · 2026-12-24
 
@@ -115,6 +128,8 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 RED: `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py` falló con 44 failed, 93 passed: el validador rechaza las respuestas de identidad y de error de Kairos 0.7.0 · 2026-12-24.
 
 RED: `skills/knowledge-services/scripts/test_kairos_salud.py,test_kairos_doctor.py` falló con 6 failed, 55 passed: el texto de Kairos 0.7.0 que dice que permiso falta no se reconoce y pierde su clase y su remedio · 2026-12-24.
+
+RED: `skills/knowledge-services/scripts/test_kairos_salud.py` falló con 1 failed: el rechazo por captura desactivada con su código no se reconoce como configuración · 2026-12-24.
 
 **Evidencia** · 2026-12-24
 
