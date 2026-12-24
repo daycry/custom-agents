@@ -103,7 +103,7 @@ test-plan: n/a (sin UI nueva)   # scripts e instrucciones; sin interfaz
 - **Dependencias**: T-03
 - **Archivos**: `agents/implementer.md`, `agents/qa.md`, `agent-kits/implementer/`, `agent-kits/shared/ledger-write.md`, `agent-kits/shared/task-brief.py`, `agent-kits/shared/`, `CLAUDE.md`, `docs/`, `skills/`, `commands/`, `interop/`, `tests/`
 - **Verificación**:
-  - `python -m pytest -q tests/test_context_footprint.py tests/test_source_snapshot.py` → verde.
+  - `python -m pytest -q agent-kits/shared/test_context_footprint.py agent-kits/shared/test_source_snapshot.py` → verde.
   - `python scripts/lint_plugin.py` → sin errores.
 
 **Criterios de aceptación**
