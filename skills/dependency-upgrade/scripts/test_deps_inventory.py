@@ -117,7 +117,7 @@ def test_bloqueadas_desde_lockfiles_parseables(tmp_path):
 
 def test_outdated_mockeado_clasifica_patch_minor_major(tmp_path, monkeypatch):
     root = str(fixture(tmp_path))
-    monkeypatch.setattr(di.shutil, "which", lambda b: f"/usr/bin/{b}")
+    monkeypatch.setattr(di.shutil, "which", lambda b: os.path.abspath(f"/usr/bin/{b}"))
     ej = mock_ejecutor({
         "npm": json.dumps({"express": {"current": "4.18.2", "wanted": "4.18.3", "latest": "5.0.0"},
                            "lodash": {"current": "4.17.21", "latest": "4.17.22"}}),
@@ -160,7 +160,7 @@ def test_sin_herramienta_en_path_latest_vacio_con_aviso_y_nada_inventado(tmp_pat
 
 def test_timeout_y_salida_no_parseable_degradan_con_aviso(tmp_path, monkeypatch):
     root = str(fixture(tmp_path))
-    monkeypatch.setattr(di.shutil, "which", lambda b: f"/usr/bin/{b}")
+    monkeypatch.setattr(di.shutil, "which", lambda b: os.path.abspath(f"/usr/bin/{b}"))
 
     def ej(cmd, cwd, timeout):
         b = os.path.basename(cmd[0])

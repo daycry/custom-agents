@@ -28,7 +28,7 @@ test-plan: n/a (sin UI)   # scripts y hooks, con pruebas de comportamiento
 
 ## Fase 1 — los programas externos se buscan solo en el PATH
 
-**Estado**: en-progreso · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B + **C**
+**Estado**: en-revision · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B + **C**
 
 ### T-01 — Los scripts de Python buscan los programas solo en las carpetas absolutas del PATH
 
@@ -38,7 +38,7 @@ test-plan: n/a (sin UI)   # scripts y hooks, con pruebas de comportamiento
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Dependencias**: —
-- **Archivos**: `agent-kits/nemesis/tools/install-tools.py`, `agent-kits/shared/`, `hooks/runtime-supervisor.py`, `skills/`, `scripts/`, `evals/run.py`, `tests/test_external_programs_come_from_the_path.py`, `tests/test_console_*.py`, `docs/roadmap/README.md` (fila de la iniciativa), `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `agent-kits/nemesis/tools/install-tools.py`, `agent-kits/shared/`, `hooks/runtime-supervisor.py`, `skills/`, `scripts/`, `evals/run.py`, `tests/test_external_programs_come_from_the_path.py`, `docs/roadmap/README.md` (fila de la iniciativa), `CHANGELOG.md`, `CHANGELOG.es.md`
 - **Verificación**:
   - `python -m pytest -q tests/test_external_programs_come_from_the_path.py` → verde.
   - `python scripts/lint_plugin.py` → sin errores.
@@ -47,9 +47,9 @@ test-plan: n/a (sin UI)   # scripts y hooks, con pruebas de comportamiento
 
 - [x] Todo `.py` del plugin que lanza procesos lleva la misma instrucción antes de cualquier lanzamiento, y ninguno depende de otro fichero para tenerla.
 - [x] Un lanzamiento nuevo sin proteger, o un fichero nuevo que lanza procesos y no está en la lista, hace fallar una prueba.
-- [x] `shutil.which` solo se usa a través de un envoltorio que devuelve una ruta absoluta o nada, en todas las versiones de Python admitidas.
+- [x] `shutil.which` solo se usa a través de un envoltorio que descarta la carpeta actual, también en las versiones de Python que la miran siempre.
 - [x] Los scripts que consultan programas externos usan siempre el del PATH.
-- [x] Del PATH solo cuentan las carpetas absolutas, en Windows y en POSIX.
+- [x] Lo mismo con un PATH que tiene entradas relativas o vacías, en Windows y en POSIX.
 
 RED: `tests/test_external_programs_come_from_the_path.py` falló con 59 failed, 35 passed: falta la instrucción en los 29 scripts, el envoltorio de `shutil.which` y la conducta de los ocho scripts probados · 2026-12-24.
 
@@ -69,6 +69,16 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 59 failed, 
 - `tests/`, `docs/roadmap/**/testing/` y `conftest.py` quedan fuera: no se distribuyen o solo corren en este repositorio.
 - Cuatro dobles de `test_doctor.py` devolvían `node` sin carpeta; ahora devuelven una ruta, como el `which` real.
 
+**Correcciones del intento 1**
+
+- La entrada del PATH se guarda tal como se ha comprobado: las comillas se quitan solo en Windows. `_which` devuelve una ruta absoluta o nada. El texto es idéntico en los 29 scripts y en los 7 envoltorios, y la prueba lo exige con las reglas de rutas de los dos sistemas.
+- La instrucción guarda, la primera vez que se ejecuta en el proceso, el PATH y la variable que tenía el usuario. Las sesiones que abre la consola reciben esos valores, sea cual sea el primer módulo cargado, y la consola solo lanza rutas absolutas.
+- La lista cerrada de Python trata como lanzador un alias, una importación completa o el uso como valor de `os`, `shutil` y `subprocess`.
+- El índice del roadmap recupera su fila. El `timeout` de `roadmap-sync.py` era de carga: el segundo intento la escribió.
+- Los dobles de `which` de tres suites devuelven ahora una ruta absoluta también en Windows.
+- GREEN en Windows: `128 passed, 11 skipped` con Node 18.8, con 22.16 y con 23.8; en Linux, `127 passed, 12 skipped` (Python 3.11, Node 24, contenedor sin red). `test_doctor.py`: `253 passed, 1 skipped`. Suites de la consola y notas de doctor: `1036 passed, 1 skipped`. Cobertura, dependencias, exportación, salud, lentes y alcance: `360 passed, 1 skipped`.
+- Un criterio de T-01 y otro de T-02 cambian de redacción por orden del orquestador, sin cambiar lo que exigen; `scope-check.py` los señala como alterados.
+
 **Límites declarados**
 
 - Se respetan las carpetas absolutas del PATH. Los programas que lanza la aplicación anfitriona y las herramientas propias del proyecto que mide `coverage-gate.py` quedan fuera del alcance.
@@ -79,7 +89,7 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 38 de los 4
 
 - **Descripción**: El adaptador de OpenCode usa el `node` del PATH que está fuera del proyecto. El lanzador de hooks, la consulta de Codex y el instalador lanzan cada programa por su ruta. La lista cerrada cubre los `.js` y `.mjs`.
 - **Changelog**: En OpenCode, si los hooks no encuentran `node` en el PATH, un aviso lo dice una vez por sesión.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: T-01
@@ -106,6 +116,14 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 6 de los 59
 - `node --test`: 182 pruebas en verde del adaptador, el guard y los procesos, y 423 de hooks e instalador. La suite del instalador no llegó al final (más de 2,5 h con la máquina ocupada); las pruebas de sus lanzamientos se ejecutaron aparte y pasan.
 - Doce pruebas de Node con límite de reloj fallaron en el lote. Todas han pasado al menos una vez al repetirlas, pero cuatro también volvieron a fallar: «malformed Windows job confirmation», «unavailable Windows supervision», «a hostile pyvenv.cfg does not delay» y «codex colgado con un descendiente». Las dos primeras, medidas de forma alterna con el lanzador de `master` y con el nuevo (6 veces cada uno), dan el mismo mensaje y tiempos equivalentes (2,5-4,9 s frente a 2,7-3,8 s). Falta verlas en una máquina libre.
 - La prueba «ocho eventos de la misma sesión no vuelven a resolver la ruta real» falló con la primera versión del adaptador: comparaba las carpetas con `realpath`. Ahora las compara por identidad y pasa.
+
+**Correcciones del intento 1**
+
+- Ningún lanzamiento de JavaScript recibe un nombre sin carpeta. `CUSTOM_AGENTS_PYTHON` admite una ruta o un nombre, que se busca en el PATH. La lista cerrada rechaza un literal sin carpeta, y `child_process` se importa solo con nombres y sin alias.
+- Sin `node` en el PATH fuera del proyecto, el adaptador de OpenCode lo dice una vez por sesión y no bloquea los hooks informativos.
+- GREEN: la misma prueba que T-01, con las tres versiones de Node. `tests/test_hook_network_egress.py` y `tests/test_outbox_red_line_and_published_figures.py`, en verde; la huella de `run-hook.mjs` se renueva con las mismas líneas `import` y los mismos lanzamientos. Otras diez suites de hooks: `213 passed, 1 skipped`.
+- `node --test` de 20 ficheros de hooks, adaptador, consulta de Codex y procesos: 338 de 341 en verde, 2 omitidas y 1 fallo, «malformed Windows job confirmation», que pasa aislada. Medida ocho veces alternas con el lanzador de `origin/master`, los dos dan el mismo mensaje y tiempos equivalentes (1,6-2,5 s frente a 1,8-3,3 s).
+- Del instalador se ejecutaron las 11 pruebas de lanzamientos y de configuración de modelos, en verde; no la suite completa.
 
 **Decisiones**
 

@@ -270,7 +270,7 @@ def test_codex_declaracion_no_acredita_instalacion_ni_ejecucion(tmp_path, monkey
 
 def test_codex_native_wrapper_falla_sin_exponer_error_ni_config(tmp_path, monkeypatch):
     proj = proyecto(tmp_path)
-    monkeypatch.setattr(doctor.shutil, "which", lambda name: "/usr/bin/node")
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: os.path.abspath("/usr/bin/node"))
     def fake_run(args, **kwargs):
         assert args[1].endswith("codex-plugin-state.mjs")
         assert kwargs["cwd"] == str(proj)
@@ -294,7 +294,7 @@ def test_codex_native_wrapper_falla_sin_exponer_error_ni_config(tmp_path, monkey
 ])
 def test_codex_native_wrapper_valida_y_filtra_respuesta(tmp_path, monkeypatch, output, expected):
     proj = proyecto(tmp_path)
-    monkeypatch.setattr(doctor.shutil, "which", lambda name: "/usr/bin/node")
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: os.path.abspath("/usr/bin/node"))
     monkeypatch.setattr(doctor.subprocess, "run", lambda args, **kwargs:
                         subprocess.CompletedProcess(args, 0, output, "PRIVATE_SENTINEL"))
     native = _NATIVE_CODEX_QUERY(str(proj))
@@ -305,7 +305,7 @@ def test_codex_native_wrapper_sin_node_o_timeout_es_desconocido(tmp_path, monkey
     proj = proyecto(tmp_path)
     monkeypatch.setattr(doctor.shutil, "which", lambda name: None)
     assert _NATIVE_CODEX_QUERY(str(proj))["reason"] == "node-unavailable"
-    monkeypatch.setattr(doctor.shutil, "which", lambda name: "/usr/bin/node")
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: os.path.abspath("/usr/bin/node"))
     def timeout(args, **kwargs):
         raise subprocess.TimeoutExpired(args, kwargs["timeout"])
     monkeypatch.setattr(doctor.subprocess, "run", timeout)
@@ -314,7 +314,7 @@ def test_codex_native_wrapper_sin_node_o_timeout_es_desconocido(tmp_path, monkey
 def test_codex_native_wrapper_resuelve_root_relativo_una_sola_vez(tmp_path, monkeypatch):
     proj = proyecto(tmp_path)
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(doctor.shutil, "which", lambda name: "/usr/bin/node")
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: os.path.abspath("/usr/bin/node"))
     def fake_run(args, **kwargs):
         assert args[-1] == str(proj)
         assert kwargs["cwd"] == str(proj)
@@ -3467,7 +3467,7 @@ def test_doctor_avisa_de_un_ledger_ilegible_en_vez_de_decir_ninguna(tmp_path):
 def _herramienta(monkeypatch, presentes):
     real = doctor.shutil.which
     monkeypatch.setattr(doctor.shutil, "which",
-                        lambda nombre, *a, **k: ("/bin/" + nombre) if nombre in presentes else real(nombre, *a, **k)
+                        lambda nombre, *a, **k: os.path.abspath("/bin/" + nombre) if nombre in presentes else real(nombre, *a, **k)
                         if nombre not in ("node", "npm", "jq") else None)
     return {l["que"]: l for l in doctor._herramientas_opcionales()}
 
