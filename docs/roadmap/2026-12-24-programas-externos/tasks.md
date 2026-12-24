@@ -58,7 +58,7 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 59 failed, 
 - RED `b3e75ae`: `59 failed, 35 passed` en Windows (Python 3.13).
 - GREEN: `101 passed in 275.36s` en Windows; `89 passed, 11 skipped` en Linux (antes de añadir el último caso del adaptador, que allí se comprobó aparte: `5 passed, 2 skipped`; Python 3.11.2, Node 24, contenedor sin red; lo omitido es solo de Windows).
 - `python scripts/lint_plugin.py` → `11 agentes · 0 errores · 0 avisos`. La instrucción va detrás del bloque que reconfigura los streams, que tiene que ser lo primero.
-- Suites de los scripts tocados, en Windows: `2405 passed, 13 skipped, 10 failed`. Los 10 son pruebas con plazo o de coste (la máquina estaba al 100 % de CPU; `ledger-write.py --help`, con límite de 2 s, tardaba 6,7 s) y pasan al repetirlas.
+- Suites de los scripts tocados, en Windows: `2405 passed, 13 skipped, 10 failed`. Los 10 son pruebas con plazo o de coste (la máquina estaba al 100 % de CPU; `ledger-write.py --help`, con límite de 2 s, tardaba 6,7 s) y pasan al repetirlas. Otras 13 suites (interop, release, panel, base del diff, linter): `382 passed, 5 skipped`.
 - El envoltorio de `shutil.which`, contra el código real de `shutil` de Python 3.11 en Windows: sin él devuelve `.\\git.EXE`; con él, la ruta absoluta del git del PATH, y `None` si no está en el PATH.
 - La instrucción cuesta 0,23 ms por arranque (máquina al 100 % de CPU).
 
@@ -104,7 +104,8 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 6 de los 59
 - GREEN: las mismas pruebas que T-01. La huella de `run-hook.mjs` en `tests/test_hook_network_egress.py` se renueva: las líneas `import` son idénticas, no hay procesos nuevos ni red.
 - `python scripts/export-interop.py --check` → `86 ficheros al día`.
 - Resolver `node` con 58 entradas en el PATH: 11,4 ms la primera vez y 0,9 ms después (máquina al 100 % de CPU), frente al arranque de un proceso por hook.
-- `node --test`: 394 pruebas en verde de hooks e instalador y 182 del adaptador, el guard y los procesos. Las 12 que fallaron por plazo pasan al repetirlas.
+- `node --test`: 182 pruebas en verde del adaptador, el guard y los procesos, y 423 de hooks e instalador. La suite del instalador no llegó al final (más de 2,5 h con la máquina ocupada); las pruebas de sus lanzamientos se ejecutaron aparte y pasan.
+- Doce pruebas de Node con límite de reloj fallaron en el lote. Todas han pasado al menos una vez al repetirlas, pero cuatro también volvieron a fallar: «malformed Windows job confirmation», «unavailable Windows supervision», «a hostile pyvenv.cfg does not delay» y «codex colgado con un descendiente». Las dos primeras, medidas de forma alterna con el lanzador de `master` y con el nuevo (6 veces cada uno), dan el mismo mensaje y tiempos equivalentes (2,5-4,9 s frente a 2,7-3,8 s). Falta verlas en una máquina libre.
 - La prueba «ocho eventos de la misma sesión no vuelven a resolver la ruta real» falló con la primera versión del adaptador: comparaba las carpetas con `realpath`. Ahora las compara por identidad y pasa.
 
 **Decisiones**
