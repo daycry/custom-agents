@@ -1,0 +1,156 @@
+"""The notices of the ledger scripts say what to do: the command that shrinks the file, the finding and the
+field to rewrite, and the same words in the review table and in the input of `record`."""
+import json
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # also when another suite loads this file
+from test_ledger_write_ciclo import ARCHIVE, KIT, PHASES, WRITE, Ledger, load, run  # noqa: E402
+
+LINT = load("ledger-lint")
+SECRET = "token=caducado-largo-123"
+OLD_WORDS = {"rebatido": "descartado (rebatido)", "deuda": "deuda aceptada"}
+
+
+@pytest.fixture
+def ledger(tmp_path):
+    return Ledger(tmp_path / "carpeta con espacios")
+
+
+def finding(**fields):
+    return {"grado": "Minor", "tareas": ["T-01"], "estado": "pendiente", "origen": ["B"], "gap": "falla",
+            "correccion": "", "evidencia": "x.py:3", **fields}
+
+
+def record(ledger, attempt, *findings, tasks=("T-01",)):
+    entry = {"lentes": {"A": "sin-hallazgos", "B": "hallazgos" if findings else "sin-hallazgos", "C": "no-aplica",
+                        "D": "no-aplica"}, "hallazgos": list(findings),
+             "seleccion": {"rango": "a1..b2", "C": {"marcada": False, "motivo": "x"},
+                           "D": {"marcada": False, "motivo": "x"}}}
+    ledger.input.write_text(json.dumps(entry), encoding="utf-8")
+    return ledger.write("record", "--tasks", ",".join(tasks), "--attempt", attempt, "--input", ledger.input)
+
+
+def closed_phase(ledger, *rounds):
+    """Closes phase 1 after one review per item of `rounds` (its findings); the last one is clean."""
+    for attempt, findings in enumerate(rounds, 1):
+        assert ledger.open(PHASES[0], attempt) == "ok"
+        code, row = record(ledger, attempt, *findings, tasks=PHASES[0])
+        assert code == 0, row
+        ledger.verdict(PHASES[0], attempt, "limpio" if attempt == len(rounds) else "gaps")
+
+
+def test_la_orden_del_aviso_de_tamano_reduce_un_ledger_con_la_fase_cerrada(ledger):
+    important = finding(grado="Important", gap="falla " * 60)
+    closed_phase(ledger, [important], [important], [])
+    before = ledger.path.stat().st_size
+    warning = next(w for w in LINT.lint(str(ledger.path), umbral_bytes=1000)[1] if "ledger-archive.py" in w)
+    command = shlex.split(warning.split("`")[1].replace("$SHAREDKIT", KIT.as_posix()))
+    assert command[0] == "python3" and "--apply" in command
+    done = subprocess.run([sys.executable, *command[1:]], capture_output=True, text=True, encoding="utf-8",
+                          env={**os.environ, "PYTHONUTF8": "1"}, timeout=60, check=False)
+    assert done.returncode == 0, done.stderr
+    assert ledger.path.stat().st_size < before * 0.7
+    assert "\n## Revisión de dos lentes" not in ledger.text
+
+
+def test_el_recibo_del_archivado_lista_los_menores_que_quedan(ledger):
+    closed_phase(
+        ledger,
+        [finding(grado="Important"), finding(gap="nombre confuso"), finding(gap="mensaje sin clave", tareas=["T-02"]),
+         finding(gap="falso", estado="rebatido"), finding(gap="ya corregido", estado="corregido")],
+        [finding(gap="mensaje sin clave", tareas=["T-02"], estado="corregido"),
+         finding(gap="sin límite", tareas=["T-03"], estado="deuda", correccion="se acepta")])
+    plan = run(ARCHIVE, ledger.path.parent, "--fases-cerradas", "--json")
+    receipt = json.loads(plan[1])
+    left = [(m["tarea"], m["gap"], m["estado"], m["intento"]) for m in receipt["menores_sin_cerrar"]]
+    assert left == [("T-01", "nombre confuso (B)", "pendiente", 1), ("T-03", "sin límite (B)", "deuda", 2)]
+    printed = ledger.archive("--fases-cerradas")
+    assert "nombre confuso" in printed and "sin límite" in printed and "mensaje sin clave" not in printed
+
+
+def test_el_recibo_lista_los_menores_de_una_tabla_antigua(ledger):
+    group = list(PHASES[0])
+    ledger.by_hand(1, group, "T-01")
+    ledger.path.write_text(ledger.text.replace("| 1 | Important | falla | T-01 | corregido en abc1234 |",
+                                               "| 1 | Minor | falla | T-01, T-02 | deuda aceptada: más tarde |"),
+                           encoding="utf-8")
+    ledger.by_hand(2, group)
+    for task in group:
+        assert ledger.write("state", "--task", task, "--state", "cancelado")[0] == 0
+    receipt = json.loads(run(ARCHIVE, ledger.path.parent, "--fases-cerradas", "--json")[1])
+    assert [(m["tarea"], m["estado"]) for m in receipt["menores_sin_cerrar"]] == [("T-01, T-02", "deuda")]
+
+
+@pytest.mark.parametrize("header, table, warned", (
+    ("flujo: rapido\n", "", False),
+    ("", "", True),
+    ("flujo: completo\n", "", True),
+    ("flujo: rapido\n", "## Resumen de progreso\n\n| Fase | Hechas |\n|---|---|\n| Uno | 0 |\n\n", True)))
+def test_solo_se_pide_la_tabla_de_resumen_a_quien_la_lleva(ledger, header, table, warned):
+    text = ledger.text.replace("flujo: rapido\n", header).replace("## Fase 1", table + "## Fase 1", 1)
+    ledger.path.write_text(text, encoding="utf-8")
+    assert any("Resumen de progreso" in w for w in LINT.lint(str(ledger.path))[1]) is warned
+
+
+@pytest.mark.parametrize("field", ("gap", "correccion", "evidencia"))
+def test_el_rechazo_nombra_el_hallazgo_y_el_campo_sin_repetir_el_texto(ledger, field):
+    assert ledger.open(["T-01"], 1) == "ok"
+    code, row = record(ledger, 1, finding(), finding(**{field: f"se registra {SECRET} en claro"}))
+    assert (code, row["status"]) == (2, "unsafe_evidence")
+    assert "hallazgo 2" in row["message"] and f"`{field}`" in row["message"]
+    assert SECRET not in json.dumps(row) and "se registra" not in row["message"]
+
+
+@pytest.mark.parametrize("field, args", (
+    ("--summary", ("review", "--tasks", "T-01", "--attempt", "1", "--summary", SECRET)),
+    ("--test", ("red", "--task", "T-01", "--test", SECRET, "--error", "x", "--date", "2026-12-01")),
+    ("--error", ("red", "--task", "T-01", "--test", "x", "--error", SECRET, "--date", "2026-12-01"))))
+def test_el_rechazo_de_un_argumento_lo_nombra(ledger, field, args):
+    code, row = ledger.write(*args)
+    assert (code, row["status"]) == (2, "unsafe_evidence")
+    assert f"`{field}`" in row["message"] and SECRET not in json.dumps(row)
+
+
+def correction_cells(text):
+    return [LINT.split_fila_md(line)[4] for line in text.splitlines() if line.startswith("| ") and "x.py:3" in line]
+
+
+def test_la_tabla_dice_el_estado_con_la_misma_palabra_que_admite_el_registro(ledger):
+    assert ledger.open(["T-01"], 1) == "ok"
+    states = list(LINT.ESTADOS_HALLAZGO)
+    code, row = record(ledger, 1, *(finding(estado=state) for state in states))
+    assert code == 0, row
+    assert correction_cells(ledger.text) == states
+    # What the table says can be written back as the next record.
+    assert record(ledger, 1, *(finding(estado=cell) for cell in correction_cells(ledger.text)))[0] == 0
+
+
+def test_un_estado_no_admitido_dice_cuales_lo_son(ledger):
+    assert ledger.open(["T-01"], 1) == "ok"
+    code, row = record(ledger, 1, finding(), finding(estado="aplazado"))
+    assert (code, row["status"]) == (1, "invalid_record") and "hallazgo 2" in row["message"]
+    assert all(state in row["message"] for state in LINT.ESTADOS_HALLAZGO)
+
+
+def test_una_tabla_con_las_palabras_antiguas_se_lee_igual(ledger):
+    assert ledger.open(["T-01"], 1) == "ok"
+    assert record(ledger, 1, *(finding(estado=state, correccion="nota") for state in LINT.ESTADOS_HALLAZGO))[0] == 0
+    now = ledger.text
+    old = now
+    for new, previous in OLD_WORDS.items():
+        old = old.replace(f"| {new}: nota |", f"| {previous}: nota |")
+    assert old != now
+    ledger.path.write_text(old, encoding="utf-8")
+    assert not [w for w in LINT.lint(str(ledger.path))[1] if "editados a mano" in w]
+    assert LINT.decisiones(old) == LINT.decisiones(now)
+    rows = [[LINT.gap_pendiente(f) for f in LINT.secciones_revision(text)[0]["filas"]] for text in (old, now)]
+    assert rows[0] == rows[1] == [state == "pendiente" for state in LINT.ESTADOS_HALLAZGO]
+    # A table edited by hand is still reported, with either vocabulary.
+    ledger.path.write_text(old.replace("| deuda aceptada: nota |", "| corregido: nota |"), encoding="utf-8")
+    assert [w for w in LINT.lint(str(ledger.path))[1] if "editados a mano" in w]

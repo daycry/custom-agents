@@ -77,6 +77,9 @@ GREEN: `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py a
 - [ ] El rechazo por evidencia no segura nombra el hallazgo y el campo sin repetir el texto rechazado.
 - [ ] El vocabulario de la tabla y el de la orden de registro coinciden, y las tablas antiguas se siguen leyendo.
 
+
+RED: `agent-kits/shared/test_ledger_write_avisos.py` falló con 13 failed, 3 passed: la orden del aviso no reduce el ledger, el recibo no trae menores_sin_cerrar, aviso de tabla en un ledger rápido, KeyError message en unsafe_evidence y 'descartado (rebatido)' != 'rebatido' · 2026-12-24.
+
 ## Fase 2 — reglas del bucle e instrucciones más cortas
 
 **Estado**: borrador · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
