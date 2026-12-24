@@ -107,7 +107,7 @@ def test_a_slow_check_does_not_hold_the_session_lock(manager, monkeypatch, actio
         entered.set()
         release.wait(timeout=3)
         return real.redactar_valores(value)
-    monkeypatch.setattr(common, 'bundled', lambda _: SimpleNamespace(revisar=slow, redactar_valores=slow_values, anonimizar=real.anonimizar, redactar=real.redactar))
+    monkeypatch.setattr(common, 'bundled', lambda _: SimpleNamespace(revisar=slow, redactar_valores=slow_values, anonimizar=real.anonimizar, redactar=real.redactar, visible=real.visible))
     calls = {'send': lambda: m.send('one', session['id'], 'hola', 'b' * 32), 'create': lambda: m.create('one', 'codex', 'Otra', 'c' * 32),
              'answer': lambda: m.answer('one', session['id'], 'k', {'answers': {'q': 'una'}}, shown['version']),
              'approval': lambda: driver.emit({'type': 'approval', 'id': 'z', 'title': 'Bash', 'preview': {'command': 'ls'}, 'choices': ['allow']})}
