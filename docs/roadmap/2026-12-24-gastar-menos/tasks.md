@@ -118,13 +118,13 @@ RED: `tests/test_hook_network_egress.py` falló con 2 failed: [('agent-kits/shar
 
 ## Fase 2 — reglas del bucle e instrucciones más cortas
 
-**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
 
 ### T-03 — El bucle de corrección cambia de método cuando un arreglo rompe algo
 
 - **Descripción**: Tres reglas en el método de revisión. Si un hallazgo Critical o Important lo introdujo el arreglo anterior o sigue la misma clase, el arreglo siguiente declara antes una garantía (lista blanca, propiedad contra la versión anterior o retirar la función). Una tarea limpia no se reabre por hallazgos menores: van a deuda agrupada. A partir del segundo intento, las lentes leen el diff desde lo ya revisado, con libertad para abrir cualquier fichero, y las lentes condicionales se deciden sobre el rango completo. Se resuelve además la contradicción entre dos instrucciones sobre quién ejecuta la verificación.
 - **Changelog**: Las rondas de revisión son menos y más cortas: si un arreglo rompe algo, el siguiente parte de una garantía, y una tarea aprobada no se reabre por detalles menores.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01
@@ -241,4 +241,25 @@ Lentes: A con hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Re
 
 Selección (`review-lens-select`, `55160a2..9c87adb`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 3 Important, 4 Minor. Por tarea: T-03 con hallazgos, T-04 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: T-03 y T-04 (T-03, T-04)
+
+**Veredicto del plugin**: gaps (T-03)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-03","T-04"],"hallazgos":[{"correccion":"el cierre se bloquea si y solo si cambió, desde lo que probó qa, un fichero que scope-check.py considera de la iniciativa y no es documentación, con salida explícita sin git, sin SHA y con commit pendiente","estado":"pendiente","evidencia":"agent-kits/dev-cycle/references/phase6-close.md:9; skills/adversarial-review/references/correction-loop.md:69-72","gap":"La comprobación del cierre manda repetir revisión y qa sin que haya cambiado nada: un fichero del propio plugin, uno ajeno o un commit pendiente bastan, y repetir no lo arregla; sin git no hay salida escrita","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"ningún código llega al cierre sin una revisión posterior a su último cambio","estado":"pendiente","evidencia":"commands/dev-cycle.md:165","gap":"El bucle de qa en rojo no dice que el arreglo pase por alcance y revisión, y contradice la regla nueva","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"cada fila compuesta es la suma medida en el commit final","estado":"pendiente","evidencia":"docs/TOKEN-EFFICIENCY.md:206; docs/en/TOKEN-EFFICIENCY.md:196","gap":"La cifra publicada del implementer sin encargo no suma el tamaño nuevo de la guía del ledger","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"todo sitio que asigne la medición o el ledger distingue el caso con encargo","estado":"pendiente","evidencia":"docs/reference/core-workflows.md:101,103; docs/FLOWS.md:470; docs/README.md:71 y sus espejos","gap":"Quedan guías que dan la medición o el ledger al implementer sin distinguir el caso con encargo","grado":"Minor","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"cada prueba cae al invertir su regla y admite reformularla","estado":"pendiente","evidencia":"tests/test_review_scope_and_close_prose_contracts.py","gap":"Las pruebas nuevas protegen frases: seis reglas invertidas pasan y dos reformulaciones correctas fallan","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-03","T-04"]}],"id":"R2:T-03,T-04","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-03":"con-hallazgos","T-04":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"solo instrucciones y documentación"},"D":{"marcada":false,"motivo":"sin código de ejecución"},"rango":"60dceda..6d80ae6"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | La comprobación del cierre manda repetir revisión y qa sin que haya cambiado nada: un fichero del propio plugin, uno ajeno o un commit pendiente bastan, y repetir no lo arregla; sin git no hay salida escrita (B) | T-03 | pendiente: el cierre se bloquea si y solo si cambió, desde lo que probó qa, un fichero que scope-check.py considera de la iniciativa y no es documentación, con salida explícita sin git, sin SHA y con commit pendiente | agent-kits/dev-cycle/references/phase6-close.md:9; skills/adversarial-review/references/correction-loop.md:69-72 |
+| 2 | Minor | El bucle de qa en rojo no dice que el arreglo pase por alcance y revisión, y contradice la regla nueva (B) | T-03 | pendiente: ningún código llega al cierre sin una revisión posterior a su último cambio | commands/dev-cycle.md:165 |
+| 3 | Minor | La cifra publicada del implementer sin encargo no suma el tamaño nuevo de la guía del ledger (A) | T-04 | pendiente: cada fila compuesta es la suma medida en el commit final | docs/TOKEN-EFFICIENCY.md:206; docs/en/TOKEN-EFFICIENCY.md:196 |
+| 4 | Minor | Quedan guías que dan la medición o el ledger al implementer sin distinguir el caso con encargo (A) | T-04 | pendiente: todo sitio que asigne la medición o el ledger distingue el caso con encargo | docs/reference/core-workflows.md:101,103; docs/FLOWS.md:470; docs/README.md:71 y sus espejos |
+| 5 | Minor | Las pruebas nuevas protegen frases: seis reglas invertidas pasan y dos reformulaciones correctas fallan (A) | T-03, T-04 | pendiente: cada prueba cae al invertir su regla y admite reformularla | tests/test_review_scope_and_close_prose_contracts.py |
+
+Selección (`review-lens-select`, `60dceda..6d80ae6`): C no marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 1 Important, 4 Minor. Por tarea: T-03 con hallazgos, T-04 limpia.
 <!-- fin del registro de revisión -->
