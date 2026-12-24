@@ -49,10 +49,10 @@ Then run `/custom-agents:doctor`. It is read-only and names the command that fix
    |---|---|
    | Claude Code | `claude plugin marketplace add daycry/kairos-mem` and `claude plugin install kairos-mem@kairos-mem` |
    | Codex | `codex plugin marketplace add daycry/kairos-mem` and `codex plugin add kairos-mem@kairos-mem` |
-   | OpenCode, or only the command | `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.5.0/daycry-kairos-mem-1.5.0.tgz` and step 4 with `--client opencode` |
+   | OpenCode, or only the command | `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.5.1/daycry-kairos-mem-1.5.1.tgz` and step 4 with `--client opencode` |
 
    Use kairos-mem 1.4.3 or later: it is the first version that hides the tokens of Kairos 0.7.0 (`mpo_…`) when they
-   appear on their own in a conversation. In Codex, **approve its hooks** when it asks. Until then kairos-mem
+   appear on their own in a conversation. On Windows, use 1.5.1 or later: it fixes a security flaw on Windows. In Codex, **approve its hooks** when it asks. Until then kairos-mem
    captures nothing.
 2. Open a session so that the plugin registers where it is installed. custom-agents finds it through
    `KAIROS_MEM_BIN`, the PATH or `~/.kairos/install.json`, in that order.

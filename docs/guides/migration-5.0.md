@@ -49,10 +49,11 @@ Después ejecuta `/custom-agents:doctor`. Es de solo lectura y nombra el comando
    |---|---|
    | Claude Code | `claude plugin marketplace add daycry/kairos-mem` y `claude plugin install kairos-mem@kairos-mem` |
    | Codex | `codex plugin marketplace add daycry/kairos-mem` y `codex plugin add kairos-mem@kairos-mem` |
-   | OpenCode, o solo el comando | `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.5.0/daycry-kairos-mem-1.5.0.tgz` y el paso 4 con `--client opencode` |
+   | OpenCode, o solo el comando | `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.5.1/daycry-kairos-mem-1.5.1.tgz` y el paso 4 con `--client opencode` |
 
    Usa kairos-mem 1.4.3 o posterior: es la primera versión que oculta los tokens de Kairos 0.7.0 (`mpo_…`) que
-   aparezcan sueltos en una conversación. En Codex, **aprueba sus hooks** cuando te lo pida. Hasta entonces
+   aparezcan sueltos en una conversación. En Windows, usa la 1.5.1 o posterior: corrige un fallo de seguridad en
+   Windows. En Codex, **aprueba sus hooks** cuando te lo pida. Hasta entonces
    kairos-mem no captura nada.
 2. Abre una sesión para que el plugin registre dónde está instalado. custom-agents lo busca en
    `KAIROS_MEM_BIN`, el PATH y `~/.kairos/install.json`, en ese orden.
