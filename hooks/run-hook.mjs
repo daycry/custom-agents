@@ -186,7 +186,11 @@ const postEdit = hook === 'post-edit';
 const ledgerHook = hook === 'ledger-post.py' || postEdit;
 const warn = message => { if (!activity && !fileContext) process.stderr.write(`custom-agents hooks: ${message}\n`); };
 const windows = process.platform === 'win32';
-// NoDefaultCurrentDirectoryInExePath: hook children never resolve commands from the project cwd (Windows).
+// Programs come only from absolute PATH entries, never from the project cwd. It is set on this process because a
+// spawn reads the variable there, not in its `env` option; the children inherit both.
+process.env.NoDefaultCurrentDirectoryInExePath = '1';
+if (process.env.PATH !== undefined) process.env.PATH = process.env.PATH.split(delimiter)
+  .filter(dir => absolutePathEntry(dir.trim().replace(/^"/, ''))).join(delimiter) || sep;
 const env = { ...process.env, CLAUDE_PLUGIN_ROOT: root, PYTHONIOENCODING: 'utf-8:replace', NoDefaultCurrentDirectoryInExePath: '1' };
 const guard = hook === 'native-guardrail';
 const guardMessage = 'custom-agents: role guard unavailable; normal permissions continue';

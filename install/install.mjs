@@ -1387,6 +1387,9 @@ function ficherosDe(from, to) {
  */
 export const TIMEOUT_DEFECTO = 120_000
 
+/** El intérprete de comandos, siempre por su ruta: sin COMSPEC, el de la carpeta del sistema. */
+const CMD_EXE = process.env.COMSPEC || join(process.env.SystemRoot || "C:\\Windows", "System32", "cmd.exe")
+
 /**
  * `CUSTOM_AGENTS_EXEC_TIMEOUT_MS` tiene que ser un entero de milisegundos > 0. Un `-1` pasaba el
  * `Number(x) || 120_000` y hacía fallar TODOS los `exec` con «timeout out of range» (sin caer al
@@ -1497,14 +1500,14 @@ function correr(cmd, args, cwd, env = process.env) {
       if (args.length === 1 && args[0] === "--version") {
         const lanzado = Date.now()
         try {
-          return execFileSync(cmdWin ? (process.env.COMSPEC || "cmd.exe") : real, cmdWin ? ["/d", "/s", "/c", `"${linea}"`] : args,
+          return execFileSync(cmdWin ? CMD_EXE : real, cmdWin ? ["/d", "/s", "/c", `"${linea}"`] : args,
             { ...opciones, windowsVerbatimArguments: cmdWin, windowsHide: true, timeout: Math.min(TIMEOUT_EXEC, 30_000), killSignal: "SIGKILL" })
         } catch (e) {
           if (expiro(e) && e.pid) terminateProcessTree(e.pid, 8_000, 8_000, { since: lanzado - 100, until: Date.now(), rootAlive: false })
           throw e
         }
       }
-      const r = runBounded({ file: cmdWin ? (process.env.COMSPEC || "cmd.exe") : real, args: cmdWin ? ["/d", "/s", "/c", `"${linea}"`] : args,
+      const r = runBounded({ file: cmdWin ? CMD_EXE : real, args: cmdWin ? ["/d", "/s", "/c", `"${linea}"`] : args,
         cwd, env: opciones.env, timeoutMs: TIMEOUT_EXEC, verbatim: cmdWin })
       if (r.expirado) {
         const err = new Error(`Command timed out: ${cmd}`)

@@ -1,9 +1,9 @@
 // OpenCode V2 server plugin. Business rules remain in the shared hook services.
 import { execFile, spawn } from 'node:child_process';
-import { closeSync, constants, existsSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
+import { accessSync, closeSync, constants, existsSync, lstatSync, openSync, readSync, realpathSync, statSync } from 'node:fs';
 import { lstat, open, readdir, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -96,6 +96,30 @@ const sameDirectory = (a, b) => {
 const sameLocation = (a, b) => typeof a?.directory === 'string' && typeof b?.directory === 'string'
   && sameDirectory(a.directory, b.directory)
   && (a.workspaceID == null || b.workspaceID == null || a.workspaceID === b.workspaceID);
+
+// The `node` that runs the hooks, by its path: only absolute PATH entries, and none inside the project. A project that
+// holds the user's home (the home itself, `/`) sets no limit: the user's own programs live there. The answer is kept
+// while PATH and the project stay the same and the file is still there, so a hook costs one `stat` more. This is the
+// host's process: its environment is never changed.
+const insideOf = (path, root) => path === root || path.startsWith(root.endsWith(sep) ? root : root + sep);
+let nodeKey, nodePath;
+function nodeOutside(project) {
+  const windows = process.platform === 'win32', path = process.env.PATH ?? '', key = `${path}\0${project}`;
+  if (key === nodeKey && existsSync(nodePath)) return nodePath;
+  const forms = dir => [caseless(resolve(dir)), canonical(dir).value];
+  const owner = process.env.HOME || process.env.USERPROFILE, homes = owner ? forms(owner) : [];
+  const roots = forms(project).filter(root => !homes.some(dir => insideOf(dir, root)));
+  for (const entry of path.split(delimiter)) {
+    const dir = entry.trim().replace(/^"|"$/g, '');
+    if (!(windows ? /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(dir) : isAbsolute(dir))) continue;
+    const file = join(dir, windows ? 'node.exe' : 'node');
+    try { accessSync(file, constants.X_OK); if (!statSync(file).isFile()) continue; } catch { continue; }
+    if (forms(dir).some(form => roots.some(root => insideOf(form, root)))) continue;
+    nodeKey = key; nodePath = file;
+    return file;
+  }
+  throw new Error('node is not in PATH');
+}
 
 export default {
   id: 'custom-agents',
@@ -287,7 +311,7 @@ export default {
           finished = true; clearTimeout(timer); children.delete(entry); settle(); resolveResult(value);
         };
         try {
-          child = spawn('node', [join(hooks, 'run-hook.mjs'), script, '--runtime=opencode'], {
+          child = spawn(nodeOutside(location.directory), [join(hooks, 'run-hook.mjs'), script, '--runtime=opencode'], {
             cwd: payload.cwd, windowsHide: true, detached: process.platform !== 'win32',
             env: { ...process.env, CLAUDE_PROJECT_DIR: payload.cwd, CUSTOM_AGENTS_HOOK_OWN_GROUP: '1' },
             stdio: ['pipe', 'pipe', 'pipe'],
