@@ -6,6 +6,7 @@ Estados: borrador · en-progreso · en-revision · completado · cancelado (spec
 
 | Fecha | Iniciativa | Tiempo | Coste | Artefactos |
 |-------|-----------|--------|-------|-----------|
+| 2026-12-24 | programas-externos — programas-externos (vía rápida) · estado: en curso | — | — | [tasks](2026-12-24-programas-externos/tasks.md) |
 | 2026-12-24 | panel-para-decidir — panel-para-decidir (vía rápida) · estado: cerrada | — | — | [tasks](2026-12-24-panel-para-decidir/tasks.md) |
 | 2026-12-24 | gastar-menos — gastar-menos (vía rápida) · estado: cerrada | — | — | [tasks](2026-12-24-gastar-menos/tasks.md) |
 | 2026-12-23 | arranque-y-errores-de-auditoria — arranque-y-errores-de-auditoria (vía rápida) · estado: cerrada | — | — | [tasks](2026-12-23-arranque-y-errores-de-auditoria/tasks.md) |

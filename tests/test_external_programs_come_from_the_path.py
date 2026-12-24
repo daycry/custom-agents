@@ -3,22 +3,27 @@
 
 Dos partes:
 - **Lista cerrada**: `LANZAN` y `LANZAN_JS` nombran cada fichero del plugin que lanza procesos. Uno nuevo falla
-  hasta que se clasifica, y en Python cada uno lleva la misma instrucción (`GUARDA`) antes de cualquier función.
-- **Conducta**: los scripts y el adaptador de OpenCode corren en un proyecto con ficheros llamados como los
-  programas que usan (`SENUELOS`), que dejan una marca si alguien los ejecuta.
+  hasta que se clasifica. En Python cada uno lleva la misma instrucción (`GUARDA`) antes de cualquier función; en
+  JavaScript, `child_process` se importa solo con nombres y ningún lanzamiento recibe un nombre sin carpeta.
+- **Conducta**: los scripts, el adaptador de OpenCode y el lanzador de hooks corren en un proyecto con ficheros de
+  prueba (`SENUELOS`), que dejan una marca si alguien los ejecuta.
 
 Ejecutar: python -m pytest -q tests/test_external_programs_come_from_the_path.py
+Con otra versión de Node: `CUSTOM_AGENTS_TEST_NODE=<ruta de node>` (sin ella, el `node` del PATH).
 """
 import ast
 import importlib.util
 import io
 import json
+import ntpath
 import os
 from pathlib import Path
+import posixpath
 import re
 import shutil
 import subprocess
 import sys
+from types import SimpleNamespace
 import zipfile
 
 import pytest
@@ -28,16 +33,19 @@ VARIABLE = "NoDefaultCurrentDirectoryInExePath"
 
 # La instrucción única. Cada script la lleva escrita (no hay ayudante compartido: las skills viajan sin el kit).
 GUARDA = '''
-os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(
-    d for d in os.environ.get("PATH", os.defpath).split(os.pathsep) if os.path.isabs(d.strip('"'))) or os.sep)
+vars(os).setdefault("_entorno_del_usuario", {
+    k: os.environ.get(k) for k in ("PATH", "NoDefaultCurrentDirectoryInExePath")})
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(d for d in (
+    e.strip('"') if os.name == "nt" else e for e in os.environ.get("PATH", os.defpath).split(os.pathsep))
+    if os.path.isabs(d)) or os.sep)
 '''
 WHICH = '''
 def _which(nombre):
-    """`shutil.which` sin la carpeta actual, que en Windows gana al PATH antes de Python 3.12."""
+    """`shutil.which` que solo devuelve rutas absolutas."""
     ruta = shutil.which(nombre)
-    if ruta and os.path.dirname(ruta) in ("", os.curdir):
+    if ruta and not os.path.isabs(ruta):
         ruta = shutil.which(nombre, path=os.environ["PATH"] + os.pathsep + os.curdir)
-    return None if ruta and os.path.dirname(ruta) in ("", os.curdir) else ruta
+    return ruta if ruta and os.path.isabs(ruta) else None
 '''
 
 # fichero → "distribuido" (viaja con el plugin) o "desarrollo" (solo en el repositorio).
@@ -76,15 +84,15 @@ LANZAN = {
 # fichero → primer argumento de cada lanzamiento, en orden. Todos son una ruta ya resuelta, salvo lo que se anota.
 LANZAN_JS = {
     "agent-kits/shared/codex-plugin-state.mjs": [
-        "join(system", "process.env.COMSPEC || join(system", "process.execPath", "command", "process.execPath", "spec.file"],
+        "join(system", "commandInterpreter()", "process.execPath", "command", "process.execPath", "spec.file"],
     "hooks/opencode-plugin.js": ["taskkill", "nodeOutside(location.directory)"],
     "hooks/run-hook.mjs": ["launcher", "py", "py", "command", "py.command"],
-    # el segundo es el Python de la proyección de modelos: corre con la carpeta del paquete, no la del proyecto
-    "install/install.mjs": ["cmdWin ? CMD_EXE : real", "\"/bin/sh\"", "real", "python"],
+    "install/install.mjs": ["cmdWin ? commandInterpreter() : real", "\"/bin/sh\"", "real", "python"],
     "interop/opencode/plugins/custom-agents/index.js": ["taskkill", "nodeOutside(location.directory)"],
 }
 
 _MODULOS = {"subprocess", "_winapi", "pty", "webbrowser", "multiprocessing"}
+_OPACOS = {"os", "shutil"}
 _DE_OS = re.compile(r"(system|popen|exec[lv]\w*|spawn[lv]\w*|posix_spawnp?|startfile)\Z")
 _POR_NOMBRE = re.compile(r"(CreateProcess\w*|ShellExecute\w*|WinExec|create_subprocess_\w+|ProcessPoolExecutor)\Z")
 
@@ -101,13 +109,22 @@ def _piezas(*extensiones):
 
 
 def _lanza(arbol):
-    """¿El módulo puede lanzar un proceso o buscar un programa? Basta con importar `subprocess`."""
+    """¿El módulo puede lanzar un proceso o buscar un programa? Basta con importar `subprocess`, o con usar `os` o
+    `shutil` de una forma que no deja ver qué se llama: con alias, importados enteros o como un valor (salvo
+    `getattr` y `hasattr` con el nombre escrito, si no es el de un lanzador)."""
+    bases = {id(n.value) for n in ast.walk(arbol) if isinstance(n, ast.Attribute)}
+    bases |= {id(n.args[0]) for n in ast.walk(arbol) if isinstance(n, ast.Call) and getattr(n.func, "id", "") in ("getattr", "hasattr")
+              and len(n.args) > 1 and isinstance(n.args[1], ast.Constant)
+              and not _DE_OS.match(str(n.args[1].value)) and n.args[1].value != "which"}
     for nodo in ast.walk(arbol):
-        if isinstance(nodo, ast.Import) and any(a.name.split(".")[0] in _MODULOS for a in nodo.names):
+        if isinstance(nodo, ast.Name) and nodo.id in _OPACOS and id(nodo) not in bases:
+            return True
+        if isinstance(nodo, ast.Import) and any(a.name.split(".")[0] in _MODULOS or a.name in _OPACOS and a.asname
+                                                for a in nodo.names):
             return True
         if isinstance(nodo, ast.ImportFrom):
             nombres = {a.name for a in nodo.names}
-            if ((nodo.module or "").split(".")[0] in _MODULOS or nodo.module == "shutil" and "which" in nombres
+            if ((nodo.module or "").split(".")[0] in _MODULOS or nodo.module in _OPACOS and "*" in nombres or nodo.module == "shutil" and "which" in nombres
                     or nodo.module == "os" and any(_DE_OS.match(n) for n in nombres)
                     or any(_POR_NOMBRE.match(n) for n in nombres)):
                 return True
@@ -117,7 +134,7 @@ def _lanza(arbol):
                 return True
         if isinstance(nodo, ast.Call) and nodo.args and isinstance(nodo.args[0], ast.Constant):
             quien = nodo.func.attr if isinstance(nodo.func, ast.Attribute) else getattr(nodo.func, "id", "")
-            if quien in ("import_module", "__import__") and nodo.args[0].value in _MODULOS:
+            if quien in ("import_module", "__import__") and nodo.args[0].value in _MODULOS | _OPACOS:
                 return True
     return False
 
@@ -130,8 +147,9 @@ def _solo_streams(bucle):
 def _problemas(texto):
     """Por qué un módulo que lanza procesos no está protegido (lista vacía si lo está)."""
     arbol = ast.parse(texto)
-    igual = ast.dump(ast.parse(GUARDA).body[0])
-    sitio = next((i for i, nodo in enumerate(arbol.body) if ast.dump(nodo) == igual), None)
+    igual = [ast.dump(nodo) for nodo in ast.parse(GUARDA).body]
+    cuerpo = [ast.dump(nodo) for nodo in arbol.body]
+    sitio = next((i for i in range(len(cuerpo)) if cuerpo[i:i + len(igual)] == igual), None)
     if sitio is None:
         return ["falta la instrucción"]
     if any(not isinstance(nodo, (ast.Import, ast.ImportFrom)) and not (i == 0 and isinstance(nodo, ast.Expr))
@@ -141,14 +159,16 @@ def _problemas(texto):
 
 
 def _which_sueltos(arbol):
-    """Líneas con `shutil.which` fuera del envoltorio `_which` (idéntico en todos los scripts)."""
+    """Líneas que usan `which` fuera del envoltorio `_which` (idéntico en todos), o `shutil` con alias o entero."""
     dentro = set()
     canon = ast.dump(ast.parse(WHICH).body[0])
     for nodo in ast.walk(arbol):
         if isinstance(nodo, ast.FunctionDef) and nodo.name == "_which" and ast.dump(nodo) == canon:
             dentro.update(id(n) for n in ast.walk(nodo))
-    return [n.lineno for n in ast.walk(arbol) if id(n) not in dentro and isinstance(n, ast.Attribute)
-            and n.attr == "which" and isinstance(n.value, ast.Name) and n.value.id == "shutil"]
+    return [n.lineno for n in ast.walk(arbol) if id(n) not in dentro and (
+        isinstance(n, ast.Attribute) and n.attr == "which"
+        or isinstance(n, ast.Import) and any(a.name == "shutil" and a.asname for a in n.names)
+        or isinstance(n, ast.ImportFrom) and n.module == "shutil" and any(a.name in ("which", "*") for a in n.names))]
 
 
 def test_every_python_file_that_starts_programs_is_listed():
@@ -171,8 +191,11 @@ def test_programs_are_looked_up_only_through_the_wrapper(rel):
     "import os\nos.execvp('x', [])", "from os import popen", "import shutil\nshutil.which('x')",
     "from shutil import which", "import importlib\nimportlib.import_module('subprocess')",
     "import asyncio\nasyncio.create_subprocess_exec('x')", "def f():\n    import subprocess",
-    "from concurrent.futures import ProcessPoolExecutor", "import ctypes\nctypes.windll.kernel32.CreateProcessW"])
-def test_the_scan_sees_every_way_to_start_a_program(codigo):
+    "from concurrent.futures import ProcessPoolExecutor", "import ctypes\nctypes.windll.kernel32.CreateProcessW",
+    "import os as o", "import shutil as sh", "from os import *", "from shutil import *", "from subprocess import *",
+    "import os\ngetattr(os, nombre)", "import os\ngetattr(os, 'popen')", "import os\no = os", "import shutil\nvars(shutil)",
+    "import importlib\nimportlib.import_module('os')"])
+def test_the_scan_sees_these_ways_to_reach_a_launcher(codigo):
     assert _lanza(ast.parse(codigo))
     assert _problemas(codigo)
 
@@ -183,6 +206,8 @@ def test_a_late_or_different_rule_does_not_count():
     assert _problemas("import os, subprocess\ndef f():\n    pass\n" + GUARDA)
     assert _problemas("import os, subprocess\nos.environ.update(NoDefaultCurrentDirectoryInExePath='1')")
     assert _which_sueltos(ast.parse("import shutil\nshutil.which('x')")) == [2]
+    assert _which_sueltos(ast.parse("import shutil as sh\nsh.which('x')")) == [1, 2]
+    assert _which_sueltos(ast.parse("from shutil import which")) == [1]
     assert _which_sueltos(ast.parse(WHICH)) == []
 
 
@@ -191,13 +216,55 @@ def _sin_comentarios_js(texto):
     return "\n".join(re.sub(r"(^|\s)//.*$", "", linea) for linea in texto.split("\n"))
 
 
-_LANZAMIENTO_JS = re.compile(r"(?<![\w.$])(?:launchSync|launch|spawnSync|spawn|execFileSync|execFile|execSync|exec|fork)\(\s*([^,\n]+)")
+_LANZAMIENTO_JS = re.compile(r"(?<![\w.$])(?:launchSync|launch|spawnSync|spawn|execFileSync|execFile|execSync|exec|fork)\s*(?:\?\.\s*)?\(\s*([^,\n]+)")
+_IMPORT_JS = re.compile(r"import\s*\{([^}]*)\}\s*from\s*(['\"])(?:node:)?child_process\2")
+# lanzadores que se usan como valor (no como llamada): la inyección de dobles de `terminateProcessTree`
+_VALORES_JS = {"agent-kits/shared/codex-plugin-state.mjs": ["spawn", "spawnSync"]}
+_BUSCADORES_JS = re.compile(r"\b(?:candidates|rutaDe\w*|join)\((?:[^()]|\([^()]*\))*\)")
+_SUELTO_JS = re.compile(r"(?:^|=|\?|:|\|\|)\s*(['\"`])[^'\"`/\\]+\1")
 _PROCESOS_JS = re.compile(r"child_process|\bBun\s*\.\s*(?:spawn|\$)|\bDeno\s*\.\s*(?:Command|run)\b|process\s*\.\s*binding|worker_threads.*exec")
 
 
 def _lanzamientos_js(texto):
     codigo = _sin_comentarios_js(texto)
-    return [m.group(1).strip() for m in _LANZAMIENTO_JS.finditer(codigo)]
+    return [_hasta_el_cierre(m.group(1)).strip() for m in _LANZAMIENTO_JS.finditer(codigo)]
+
+
+def _hasta_el_cierre(expresion):
+    """El primer argumento, sin el paréntesis que cierra la llamada ni lo que venga detrás."""
+    abiertos = 0
+    for i, letra in enumerate(expresion):
+        abiertos += {"(": 1, ")": -1}.get(letra, 0)
+        if abiertos < 0:
+            return expresion[:i]
+    return expresion
+
+
+def _importacion_opaca_js(texto):
+    """¿`child_process` se carga de otra forma que `import { nombre, … }`, sin alias?"""
+    codigo = _sin_comentarios_js(texto)
+    resto = _IMPORT_JS.sub(lambda m: "" if re.fullmatch(r"\s*\w+(\s*,\s*\w+)*\s*,?\s*", m.group(1)) else m.group(0), codigo)
+    return "child_process" in resto or "getBuiltinModule" in resto
+
+
+def _valores_js(texto):
+    """Los lanzadores importados que aparecen sin llamarlos: con otro nombre, la lista no los vería."""
+    codigo = _sin_comentarios_js(texto)
+    nombres = {n.strip() for m in _IMPORT_JS.finditer(codigo) for n in m.group(1).split(",") if n.strip()}
+    codigo = _IMPORT_JS.sub("", codigo)
+    return [m.group(1) for m in re.finditer(r"(?<![\w.$])(\w+)\b(?!\s*(?:\?\.\s*)?\()", codigo) if m.group(1) in nombres]
+
+
+def _nombres_sueltos_js(texto):
+    """Lanzamientos que pueden recibir un nombre sin carpeta: escrito ahí, o en una asignación de lo que se lanza."""
+    codigo = _sin_comentarios_js(texto)
+    malos = []
+    for lanzado in _lanzamientos_js(texto):
+        expresiones = [lanzado]
+        if re.fullmatch(r"\w+", lanzado):
+            expresiones += [m.group(1) for m in re.finditer(rf"(?<![\w.$]){lanzado}\s*=(?![=>])([^;\n]*)", codigo)]
+        malos += [e.strip() for e in expresiones if _SUELTO_JS.search(_BUSCADORES_JS.sub("R", e).strip())]
+    return malos
 
 
 def test_every_javascript_launch_is_listed():
@@ -206,35 +273,78 @@ def test_every_javascript_launch_is_listed():
     assert encontrados == LANZAN_JS, "revisa el lanzamiento: ruta ya resuelta, nunca un nombre suelto"
 
 
+@pytest.mark.parametrize("rel", sorted(LANZAN_JS))
+def test_no_javascript_launch_takes_a_name_without_a_folder(rel):
+    texto = (ROOT / rel).read_text(encoding="utf-8")
+    assert _nombres_sueltos_js(texto) == []
+    assert not _importacion_opaca_js(texto)
+    assert _valores_js(texto) == _VALORES_JS.get(rel, [])
+
+
+def test_the_javascript_scan_sees_these_forms():
+    trae = "import { spawn } from 'node:child_process';\n"
+    assert not _importacion_opaca_js(trae) and _valores_js(trae + "spawn(ruta)") == []
+    for codigo in ("import cp from 'child_process'", "import * as cp from 'node:child_process'",
+                   "import { spawn as s } from 'node:child_process'", "const { spawn } = require('child_process')",
+                   "const cp = await import('node:child_process')", "process.getBuiltinModule('child_' + 'process')"):
+        assert _importacion_opaca_js(codigo), codigo
+    assert _valores_js(trae + "const s = spawn; s(ruta)") == ["spawn"]
+    assert _lanzamientos_js("spawn?.(ruta, [])") == ["ruta"]
+    for codigo in ("spawn('x', [])", 'spawn("x")', "spawn(a || 'x', [])", "let c = a ? b : 'x';\nspawn(c, [])",
+                   "c = 'x'\nspawn(c)"):
+        assert _nombres_sueltos_js(codigo), codigo
+    for codigo in ("spawn('/bin/sh', [])", "const c = join(d, 'x');\nspawn(c)", "spawn(process.execPath, ['x'])",
+                   "let c = first(candidates(['x']));\nspawn(c)"):
+        assert _nombres_sueltos_js(codigo) == [], codigo
+
+
 # ------------------------------------------------------------------ la instrucción, por sí sola
 
-def _aplicar_guarda(monkeypatch, path):
-    monkeypatch.delenv(VARIABLE, raising=False)
-    if path is None:
-        monkeypatch.delenv("PATH", raising=False)
-    else:
-        monkeypatch.setenv("PATH", path)
-    exec(compile(GUARDA, "guarda", "exec"), {"os": os})   # monkeypatch restaura PATH y la variable
-    return os.environ["PATH"]
+def _aplicar_guarda(sistema, path, **resto):
+    """La instrucción con las reglas de rutas de `sistema`, sin tocar el entorno de la prueba."""
+    rutas = ntpath if sistema == "nt" else posixpath
+    entorno = dict(resto) if path is None else dict(resto, PATH=path)
+    falso = SimpleNamespace(name=sistema, path=rutas, pathsep=rutas.pathsep, sep=rutas.sep, defpath=rutas.defpath, environ=entorno)
+    exec(compile(GUARDA, "guarda", "exec"), {"os": falso})
+    return falso
 
 
-def test_only_absolute_path_entries_are_kept_and_in_order(monkeypatch, tmp_path):
-    una, dos = str(tmp_path / "una"), str(tmp_path / "dos")
-    unir = os.pathsep.join
-    assert _aplicar_guarda(monkeypatch, unir(["", ".", una, "bin", "..", f'"{dos}"', ""])) == unir([una, f'"{dos}"'])
-    assert os.environ[VARIABLE] == "1"
+@pytest.mark.parametrize("sistema, entradas, quedan", [
+    ("nt", ["", ".", "C:\\una", "bin", "..", '"C:\\dos tres"', "C:cuatro", '"bin"'], ["C:\\una", "C:\\dos tres"]),
+    ("posix", ["", ".", "/una", "bin", "..", "/dos tres", '"/cuatro"', '"/cinco', " /seis", "/siete "],
+     ["/una", "/dos tres", "/siete "]),
+])
+def test_the_path_keeps_exactly_the_absolute_entries_it_checked(sistema, entradas, quedan):
+    separador = ";" if sistema == "nt" else ":"
+    resultado = _aplicar_guarda(sistema, separador.join(entradas)).environ
+    assert resultado == {"PATH": separador.join(quedan), VARIABLE: "1"}
 
 
+@pytest.mark.parametrize("sistema", ["nt", "posix"])
 @pytest.mark.parametrize("path", ["", ".", None])
-def test_a_path_without_absolute_entries_does_not_mean_the_current_folder(monkeypatch, path):
-    resultado = _aplicar_guarda(monkeypatch, path)
-    assert resultado and all(os.path.isabs(d) or d == os.sep for d in resultado.split(os.pathsep))
+def test_a_path_without_absolute_entries_does_not_mean_the_current_folder(sistema, path):
+    falso = _aplicar_guarda(sistema, path)
+    resultado = falso.environ["PATH"]
+    assert resultado and all(falso.path.isabs(d) or d == falso.sep for d in resultado.split(falso.pathsep))
+
+
+def test_the_first_module_keeps_what_the_user_had_and_the_next_ones_do_not_change_it():
+    falso = _aplicar_guarda("posix", "bin:/una", OTRA="x")
+    exec(compile(GUARDA, "guarda", "exec"), {"os": falso})
+    assert falso._entorno_del_usuario == {"PATH": "bin:/una", VARIABLE: None}
+    assert falso.environ == {"PATH": "/una", VARIABLE: "1", "OTRA": "x"}
 
 
 # ------------------------------------------------------------------ conducta
 
 SENUELOS = ("git", "node", "npm", "bash", "jq", "go", "claude", "codex", "find", "python3")
 _MARCA = "ejecutados.txt"
+# Fuera de Windows, una entrada del PATH se lee tal como está escrita: comillas y espacios son parte del nombre.
+_LITERALES = [] if os.name == "nt" else ['"/herramientas', " /herramientas"]
+
+
+def _nodo():
+    return os.environ.get("CUSTOM_AGENTS_TEST_NODE") or shutil.which("node")
 
 
 def _senuelo(carpeta, nombre):
@@ -281,8 +391,10 @@ def proyecto(tmp_path):
     _git(raiz, "commit", "-q", "-m", "inicio")
     _git(raiz, "switch", "-q", "-c", "trabajo")
     (raiz / "app.py").write_text("print(2)\n", encoding="utf-8")
-    for nombre in SENUELOS:
-        _senuelo(raiz, nombre)
+    for carpeta in (raiz, *(raiz / literal for literal in _LITERALES)):
+        carpeta.mkdir(parents=True, exist_ok=True)
+        for nombre in SENUELOS:
+            _senuelo(carpeta, nombre)
     return raiz
 
 
@@ -290,21 +402,23 @@ def _entorno(variante):
     """El entorno de la prueba, sin la variable (la sesión que lanza pytest puede traerla) y con un PATH corto."""
     env = {k: v for k, v in os.environ.items() if k.upper() not in (VARIABLE.upper(), "PATH", "CLAUDE_PROJECT_DIR",
                                                                    "CLAUDE_PLUGIN_ROOT", "ANTHROPIC_API_KEY")}
-    carpetas = [str(Path(shutil.which(p)).parent) for p in ("git", "node") if shutil.which(p)]
-    relativas = [".", ""] if variante == "path-con-entradas-relativas" else []
+    carpetas = [str(Path(p).parent) for p in (_nodo(), shutil.which("git")) if p]
+    relativas = {"path-con-entradas-relativas": [".", ""], "path-con-entradas-literales": _LITERALES}.get(variante, [])
     env["PATH"] = os.pathsep.join([*relativas, *dict.fromkeys(carpetas)])
     env["PYTHONUTF8"] = "1"
     return env
 
 
 def _marcados(raiz):
-    marca = raiz / _MARCA
-    return sorted(set(marca.read_text(encoding="utf-8").split())) if marca.exists() else []
+    marcas = [carpeta / _MARCA for carpeta in (raiz, *(raiz / literal for literal in _LITERALES))]
+    return sorted({nombre for m in marcas if m.exists() for nombre in m.read_text(encoding="utf-8").split()})
 
 
 VARIANTES = [
-    pytest.param("path-normal", marks=pytest.mark.skipif(os.name != "nt", reason="solo Windows mira la carpeta actual")),
+    pytest.param("path-normal", marks=pytest.mark.skipif(os.name != "nt", reason="el caso es de Windows")),
     "path-con-entradas-relativas",
+    pytest.param("path-con-entradas-literales", marks=pytest.mark.skipif(
+        os.name == "nt", reason="el caso no es de Windows")),
 ]
 ORDENES = {
     "scope-check": ["agent-kits/shared/scope-check.py", "docs/roadmap/2026-01-01-demo", "--json"],
@@ -319,8 +433,8 @@ ORDENES = {
 
 
 @pytest.mark.parametrize("variante", VARIANTES)
-def test_the_decoys_would_run_without_the_rule(proyecto, variante):
-    """Control: sin la instrucción, el mismo entorno sí ejecuta el fichero del proyecto."""
+def test_control_without_the_rule(proyecto, variante):
+    """Control: la prueba distingue un script con la instrucción de uno sin ella."""
     codigo = "import subprocess; subprocess.run(['git', '--version'])"
     subprocess.run([sys.executable, "-c", codigo], cwd=proyecto, env=_entorno(variante), capture_output=True, timeout=60)
     assert _marcados(proyecto) == ["git"]
@@ -339,8 +453,8 @@ def test_scripts_use_the_program_from_the_path_and_not_the_one_in_the_project(pr
 
 
 @pytest.mark.parametrize("rel", sorted(r for r in LANZAN if "def _which(" in (ROOT / r).read_text(encoding="utf-8")) or ["ninguno"])
-def test_a_lookup_that_always_starts_in_the_current_folder_is_discarded(rel, proyecto, monkeypatch):
-    """Antes de Python 3.12, `shutil.which` pone siempre delante la carpeta actual en Windows."""
+def test_the_wrapper_returns_an_absolute_path_or_nothing(rel, proyecto, monkeypatch):
+    """Igual en todas las versiones de Python admitidas."""
     assert rel != "ninguno", "ningún script lleva el envoltorio"
     monkeypatch.chdir(proyecto)
     monkeypatch.setenv("PATH", str(Path(shutil.which("git")).parent))
@@ -359,16 +473,19 @@ def test_a_lookup_that_always_starts_in_the_current_folder_is_discarded(rel, pro
 
 # ------------------------------------------------------------------ adaptador de OpenCode y lanzador de hooks
 
-def _adaptador(proyecto, env):
-    """Un turno con el adaptador real; devuelve lo que dijo por stderr."""
-    nodo = shutil.which("node")
+def _adaptador(proyecto, env, mensajes=1):
+    """Una sesión con el adaptador real y tantos mensajes como se pida; devuelve lo que dijo por stderr."""
+    nodo = _nodo()
     if not nodo:
         pytest.skip("hace falta node")
     codigo = f"""
       import plugin from {(ROOT / 'hooks/opencode-plugin.js').as_uri()!r};
       import {{ opencodeContext }} from {(ROOT / 'tests/helpers/opencode-context.mjs').as_uri()!r};
       const ctx = opencodeContext(process.cwd()), cleanup = await plugin.setup(ctx);
-      await ctx.hooks.get('session.prompt')({{ sessionID: 'demo', prompt: {{ text: 'Decidimos usar Python' }} }});
+      for (let i = 0; i < {mensajes}; i++) {{
+        await ctx.hooks.get('session.prompt')({{ sessionID: 'demo', prompt: {{ text: 'Decidimos usar Python' }} }});
+        await ctx.hooks.get('session.context')({{ sessionID: 'demo', system: [] }});
+      }}
       await cleanup();
     """
     (proyecto / ".claude").mkdir(exist_ok=True)
@@ -403,16 +520,102 @@ def test_the_opencode_adapter_skips_a_path_folder_inside_the_project(proyecto, h
     assert _marcados(dentro) == (["node"] if hogar == "dentro" else [])
 
 
+def test_the_opencode_adapter_says_once_why_the_hooks_do_not_run(proyecto):
+    env = _entorno("path-normal")
+    env["PATH"] = str(proyecto)
+    avisos = [linea for linea in _adaptador(proyecto, env, mensajes=3).splitlines() if linea.strip()]
+    assert len(avisos) == 1 and "node" in avisos[0] and "PATH" in avisos[0], avisos
+    assert _marcados(proyecto) == []
+
+
+@pytest.mark.skipif(os.name != "nt", reason="el intérprete de comandos es de Windows")
+def test_the_codex_query_uses_the_command_interpreter_of_the_system(proyecto, tmp_path):
+    if not _nodo():
+        pytest.skip("hace falta node")
+    _senuelo(proyecto, "cmd")
+    programas = tmp_path / "programas"
+    programas.mkdir()
+    (programas / "codex.cmd").write_text('@echo {"installed":[],"available":[]}\n', encoding="utf-8")
+    env = {k: v for k, v in _entorno("path-normal").items() if k.upper() != "COMSPEC"}
+    env["PATH"] = str(programas)
+    r = subprocess.run([_nodo(), str(ROOT / "agent-kits/shared/codex-plugin-state.mjs"), "--project", str(proyecto)],
+                       cwd=proyecto, env=env, capture_output=True, encoding="utf-8", errors="replace", timeout=60)
+    assert _marcados(proyecto) == []
+    assert json.loads(r.stdout)["state"] == "absent", r.stdout + r.stderr
+
+
 @pytest.mark.parametrize("variante", VARIANTES)
 def test_the_hook_launcher_does_not_take_a_named_interpreter_from_the_project(proyecto, variante):
-    if not shutil.which("node"):
+    if not _nodo():
         pytest.skip("hace falta node")
     env = _entorno(variante)
     env.update(CUSTOM_AGENTS_PYTHON="python3", CLAUDE_PROJECT_DIR=str(proyecto))
-    subprocess.run([shutil.which("node"), str(ROOT / "hooks/run-hook.mjs"), "user-prompt-capture.sh"], cwd=proyecto, env=env,
+    subprocess.run([_nodo(), str(ROOT / "hooks/run-hook.mjs"), "user-prompt-capture.sh"], cwd=proyecto, env=env,
                    input=json.dumps({"session_id": "demo", "prompt": "hola", "cwd": str(proyecto)}),
                    capture_output=True, encoding="utf-8", errors="replace", timeout=60)
     assert _marcados(proyecto) == []
+
+
+def test_the_hook_launcher_finds_a_named_interpreter_in_the_path(proyecto):
+    if not _nodo():
+        pytest.skip("hace falta node")
+    env = _entorno("path-normal")
+    interprete = Path(getattr(sys, "_base_executable", sys.executable))
+    env.update(CUSTOM_AGENTS_PYTHON=interprete.stem if os.name == "nt" else interprete.name, CLAUDE_PROJECT_DIR=str(proyecto))
+    env["PATH"] += os.pathsep + str(interprete.parent)
+    r = subprocess.run([_nodo(), str(ROOT / "hooks/run-hook.mjs"), "user-prompt-capture.sh"], cwd=proyecto, env=env,
+                       input=json.dumps({"session_id": "demo", "prompt": "Decidimos usar Python", "cwd": str(proyecto)}),
+                       capture_output=True, encoding="utf-8", errors="replace", timeout=60)
+    assert (proyecto / ".claude/session-prompts-demo.log").exists(), r.stderr
+
+
+# ------------------------------------------------------------------ sesiones abiertas desde la consola
+
+_SESIONES = """
+import importlib.util, json, os, sys
+from pathlib import Path
+from types import SimpleNamespace
+raiz, primero = sys.argv[1:]
+def carga(rel):
+    spec = importlib.util.spec_from_file_location('m' + str(len(sys.modules)), os.path.join(raiz, *rel.split('/')))
+    m = importlib.util.module_from_spec(spec); sys.modules[spec.name] = m; spec.loader.exec_module(m); return m
+antes, vistos = dict(os.environ), []
+carga(primero)
+class Par:
+    def __init__(self, argv, cwd, *_, env=None): vistos.append(env)
+    def start(self): raise RuntimeError
+    def close(self): pass
+espacio = SimpleNamespace(root=Path.cwd())
+codex, opencode = (carga('skills/plugin-panel/scripts/' + n) for n in ('console_codex.py', 'console_opencode.py'))
+codex.Driver(espacio, print, peer_factory=Par, command=['x'])
+codex.discover(espacio, peer_factory=Par, command=['x'])
+opencode.TRANSPORT.executable = lambda *_: ['x']
+try: opencode.Driver(espacio, print, process_factory=Par)._connect()
+except RuntimeError: pass
+# sin `env`, como abre la consola las sesiones de Claude Code
+hijo = [sys.executable, '-I', '-S', '-c', 'import json, os; print(json.dumps(dict(os.environ)))']
+vistos.append(codex.TRANSPORT.capture_json(hijo, Path.cwd(), timeout=12))
+propias = ('CUSTOM_AGENTS_RUNTIME', 'OPENCODE_PASSWORD', 'OPENCODE_SERVER_PASSWORD', 'LC_CTYPE')
+quita = lambda e: {k: v for k, v in e.items() if k not in propias}
+print(json.dumps([quita(e) == quita(antes) for e in vistos]))
+"""
+
+
+@pytest.mark.parametrize("primero", ["skills/plugin-panel/scripts/console_transport.py", "agent-kits/shared/progress-report.py"])
+def test_a_console_session_gets_the_environment_the_user_had(tmp_path, primero):
+    """Sea cual sea el primer módulo que se carga."""
+    r = subprocess.run([sys.executable, "-c", _SESIONES, str(ROOT), primero], cwd=tmp_path, capture_output=True,
+                       env=_entorno("path-con-entradas-relativas"), encoding="utf-8", errors="replace", timeout=120)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [True] * 4
+
+
+def test_the_console_only_opens_programs_by_their_absolute_path(tmp_path):
+    spec = importlib.util.spec_from_file_location("transporte", ROOT / "skills/plugin-panel/scripts/console_transport.py")
+    transporte = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(transporte)
+    with pytest.raises(ValueError):
+        transporte.LineProcess(["git"], tmp_path, print, print)
 
 
 if __name__ == "__main__":
