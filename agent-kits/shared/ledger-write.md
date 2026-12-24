@@ -36,9 +36,11 @@ python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.m
   Critical/Important llegado desde la revisión de otra tarea. Una tarea que sale limpia de
   un veredicto `gaps` ni suma ni reinicia. El OK solo perdona a las tareas que ya estaban
   en el tope: a las que las acompañan ni les borra rondas ni les gasta un ciclo. Agrupar,
-  separar, reordenar, cancelar o archivar no cambia la cuenta. `ledger-archive.py` deja en
-  el ledger la sección que la cambiaría y dice por qué. Si se pierde o se altera
-  `execution-history.md`, la numeración sigue y las revisiones ilegibles cuentan como rondas.
+  separar, reordenar, cancelar o archivar no cambia la cuenta. `ledger-archive.py` deja bajo
+  cada puntero una línea `cuenta` con el orden y las rondas de la sección: no la edites. Con
+  ella, perder `execution-history.md` no cambia nada. Un puntero sin esa línea, o que no
+  encaja con el ledger, cuenta como ronda si su bloque no se puede leer, y nunca cierra el
+  último ciclo: se pide el OK.
 - `record` escribe el registro estructurado de la revisión abierta. La entrada JSON
   (`--input <fichero>` o `-`) trae `lentes` (`A`-`D`: `sin-hallazgos`, `hallazgos`,
   `no-aplica` solo en C/D, `no-ejecutada` o `fallida`) y `hallazgos` (`grado`,
@@ -124,6 +126,7 @@ El archivo debe ser un `tasks.md` regular de hasta 256 KiB. Conserva contenido
 ajeno, BOM UTF-8, LF/CRLF uniformes y permisos POSIX; rechaza enlaces, hardlinks,
 rutas con traversal y UTF-8 inválido. Para ledgers mayores, archiva primero con
 `ledger-archive.py <carpeta> --fases-cerradas --apply`; no aumentes el límite para saltar la validación.
+Por encima del tope el escritor da `ledger_budget` y dice si archivar basta o qué lo impide.
 
 Cada carpeta de iniciativa conserva `.ledger-write/.lock`, ignorado por el
 `.gitignore` propio de ese directorio. Es un lock cooperativo del sistema: no se

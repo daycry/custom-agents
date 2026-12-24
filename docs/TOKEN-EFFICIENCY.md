@@ -192,6 +192,8 @@ La medición actual de `agents/implementer.md` con `context-footprint.py` da 15.
 
 El aviso de envío episódico deja `commands/dev-cycle.md` en 22.963 caracteres. El ahorro estimado de la vía rápida pasa a 7.697 tokens.
 
+Con el tope de revisión contado por tarea y los estados que admite `record`, `skills/adversarial-review/SKILL.md` queda en 17.312 caracteres y `commands/dev-cycle.md` en 23.325. El ahorro estimado de la vía rápida pasa a 7.606 tokens.
+
 ## Evitar contexto de poco valor durante la ejecución
 
 Conserve logs completos y códigos de salida, pero envíe al modelo primero el

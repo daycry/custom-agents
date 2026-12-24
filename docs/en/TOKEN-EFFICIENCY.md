@@ -182,6 +182,8 @@ The current `context-footprint.py` measurement for `agents/implementer.md` is 15
 
 The episodic sync note brings `commands/dev-cycle.md` to 22,963 characters. The estimated quick-path saving is now 7,697 tokens.
 
+With the review cap counted per task and the states that `record` accepts, `skills/adversarial-review/SKILL.md` is at 17,312 characters and `commands/dev-cycle.md` at 23,325. The estimated quick-path saving becomes 7,606 tokens.
+
 ## Tool results and handoffs
 
 Keep full logs and exit codes while showing concise summaries and relevant

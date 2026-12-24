@@ -532,7 +532,7 @@ def transform(text, parsed, args):
     over = {task: row for task, row in state.items() if row["rondas"] >= LINT.RONDAS_POR_CICLO}
     cycles = max((row["ciclos"] for row in over.values()), default=0)
     named = ", ".join(f"{task} ({row['rondas']} rondas)" for task, row in over.items())
-    if not all(section["legible"] for section in counted):
+    if any(row["ilegibles"] for row in over.values()):
         named = "Hay revisiones archivadas que no se pueden leer (restaura execution-history.md). " + named
     need(not over or cycles + 1 < LINT.CICLOS_MAX, "review_cycle_limit", 1,
          f"{named}: {LINT.CICLOS_MAX} ciclos sin un veredicto limpio. Re-planifica o acepta la deuda.")
@@ -698,6 +698,7 @@ def _emit(path, before, after, args, directory, deadline, warnings):
 def write(args):
     path = Path(args.path).absolute()
     need(path.name == "tasks.md" and ".." not in Path(args.path).parts, "invalid_path")
+    need(not path.is_file() or path.stat().st_size <= MAX_BYTES, "ledger_budget")
     try:
         raw, _ = IO.read(path, MAX_BYTES, changed_status="conflict")
     except WriteError as error:
@@ -864,6 +865,9 @@ def main(argv=None):
         row, code = {"schema_version": 1, "status": error.status}, error.code
         if error.detail:
             row["message"] = error.detail
+        elif error.status == "ledger_budget" and args.operation != "handoff":
+            row["message"] = (f"El ledger, o el resultado de esta escritura, pasa del tope de {MAX_BYTES} bytes: "
+                              + LINT.consejo_de_archivado(args.path) + ".")
         elif error.status in ERROR_DETAILS:
             row["message"] = ERROR_DETAILS[error.status]
     except (OSError, UnicodeError, ValueError):
