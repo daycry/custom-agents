@@ -34,7 +34,7 @@ test-plan: n/a (vía rápida)   # hay interfaz: las vistas tocadas se comprueban
 
 - **Descripción**: El registro de tareas no tiene un campo para el bloqueo, así que el motivo acaba en `Notas`, que el panel no enseña, y la tarea sale «En marcha». Se añade el campo opcional `- **Bloqueada**: <fecha> · <motivo> · <quién la desbloquea>`, que no es un estado nuevo. Lo leen el linter, la vista de tareas, el panel y la consola; la ficha de la tarea enseña además `Notas` y dependencias.
 - **Changelog**: Una tarea puede declararse bloqueada con su fecha, su motivo y quién la desbloquea, y el panel, la consola y el progreso lo muestran.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2.5h · real —
 - **Dependencias**: —
@@ -51,6 +51,9 @@ test-plan: n/a (vía rápida)   # hay interfaz: las vistas tocadas se comprueban
 - [ ] Un campo mal formado da un aviso que dice cómo escribirlo y no bloquea ninguna puerta.
 - [ ] El motivo es texto ajeno: se escapa al pintarlo y pasa por la misma ocultación de datos sensibles que el resto de los textos del ledger.
 - [ ] La ficha de la tarea muestra `Notas` y dependencias cuando existen.
+
+
+RED: `tests/test_panel_dice_que_esta_bloqueado.py` falló con 14 failed, 1 passed: la ficha y la tarjeta no dicen «Bloqueada desde», KeyError 'bloqueo' en el plan, la línea de progreso no nombra la tarea y el linter no avisa del campo mal escrito · 2026-12-24.
 
 ### T-02 — Los datos ausentes dejan de ocupar la pantalla
 
