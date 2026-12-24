@@ -27,13 +27,13 @@ test-plan: n/a (sin UI)   # bibliotecas y documentación, con pruebas de comport
 
 ## Fase 1 — al día con Kairos 0.7.0
 
-**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B + **C** (redacción de secretos)
+**Estado**: en-progreso · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B + **C** (redacción de secretos)
 
 ### T-01 — Los tokens de Kairos 0.7.0 y las claves privadas sin cierre se ocultan en todos los destinos
 
 - **Descripción**: Se vendorizan el comprobador, su equivalente del cliente y el contrato de casos de v0.7.0. `redactar_para`, `redactar_estructura_para` y `redactar` ocultan `mpo_` con 43 o más caracteres. Una clave privada sin su línea END se busca antes que los tokens: el envío la rechaza y la redacción local la oculta hasta el final. La regla vive solo en `redact.py`.
 - **Changelog**: Los tokens que emite Kairos 0.7.0 se ocultan en el journal, en el panel y en todo lo que se envía a un servidor de memoria. Una clave privada incompleta se oculta también, aunque lleve otra clave pegada delante.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -67,7 +67,7 @@ RED: `agent-kits/shared/test_redact.py,test_redact_para.py,test_redact_propiedad
 
 - **Descripción**: La guía de la 5.0.0 y su espejo retiran el aviso de que `kairos-mem login` no funciona, fijan Kairos 0.7.0 y kairos-mem 1.4.3 y explican los tokens de CI. `/doctor` avisa de la caducidad de un token usado como fichero de clave.
 - **Changelog**: La guía de migración explica cómo iniciar sesión en Kairos 0.7.0 y cómo crear un token para CI, y `/doctor` avisa cuando el token de un fichero de clave está a punto de caducar.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -125,3 +125,29 @@ RED: `skills/knowledge-services/scripts/test_kairos_salud.py,test_kairos_doctor.
 - Transversales: `1757 passed, 17 skipped, 6 failed` en la primera pasada; cuatro fallos eran la huella revisada de `agent-activity-store.py`, renovada tras comprobar que carga los mismos módulos, y dos fueron por carga de la máquina. Repetidas con la documentación, el diagnóstico y el paquete npm: `806 passed, 1 skipped` en journal, captura, actividad, curación, salida a red y línea roja de la cola.
 - `lint_plugin.py`: 0 errores, 0 avisos. `evals/check.py`: 0 errores. `export-interop.py --check`: 86 ficheros al día. `scope-check.py`: 0 fuera de alcance.
 - Sin comprobar: un servidor de Kairos 0.7.0 real, el inicio de sesión de kairos-mem y las pruebas en Linux.
+
+## Revisión de dos lentes — intento 1: T-01, T-02 y T-03 (T-01, T-02, T-03)
+
+**Veredicto del plugin**: gaps (T-01, T-02)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02","T-03"],"hallazgos":[{"correccion":"lo que se guarda de forma duradera se conserva entero o se rechaza con un estado propio","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:124; agent-kits/shared/knowledge-curation.py:177: aprobada con 354 de 531 caracteres y sin «Remedio»","gap":"Proponer o aprobar conocimiento que cita una línea BEGIN sin cierre guarda la nota cortada, sin aviso, y borra el candidato","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"si lo ocultado es más que un valor delimitado, la solicitud cuenta como recortada y solo admite denegar o cancelar","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/console_sessions.py:213-218: vista cortada en la línea BEGIN, choices allow y deny, truncated=False","gap":"CWE-451: la consola ofrece permitir una orden cuyo final ha quedado oculto","grado":"Important","id":"H2","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"un texto que se ejecuta o se guarda se entrega entero o se rechaza con un motivo visible","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/console_sessions.py:262 y 292; console_state.py:88","gap":"El mensaje de la persona llega cortado al agente, sin error, y puede perder una instrucción","grado":"Important","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"las guías y la referencia piden lectura y escritura en write_key_file, también para capturar","estado":"pendiente","evidencia":"docs/guides/migration-5.0.md:79-80; docs/en/guides/migration-5.0.md:79; skills/knowledge-services/references/kairos.md:28; store_auth.py:27 de v0.7.0","gap":"La guía lleva a crear un token de solo escritura para write_key_file, que no puede leer la política de captura ni publicar","grado":"Important","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"redactar cada valor antes de serializar","estado":"pendiente","evidencia":"category-template.py:403; knowledge-curation.py:81","gap":"category-template redacta el JSON ya serializado y puede devolverlo inválido","grado":"Minor","id":"H5","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"lo opcional no quita tiempo a lo demás","estado":"pendiente","evidencia":"kairos.py:1509: con auth/me colgado, 2,02 s y entrega sin comprobar","gap":"La consulta de caducidad puede gastar el plazo de la fila de entrega y ocultar una cola atascada","grado":"Minor","id":"H6","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"cerrar solo con un END de la misma familia","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:123","gap":"CWE-532: una clave normal se da por cerrada con un END de PGP y el resto queda visible en turno y actividad","grado":"Minor","id":"H7","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"ocultar antes de cortar, o descartar la palabra partida","estado":"pendiente","evidencia":"agent-kits/shared/agent-activity-store.py:1034","gap":"El corte a 8.192 de la actividad puede partir un token y dejar visible parte; es previo","grado":"Minor","id":"H8","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"la redacción local puede ser más estricta que el contrato","estado":"deuda","evidencia":"redact.py: clave_mpo_…, 7mpo_…","gap":"Un token pegado a letras, guion bajo o cifras queda legible en local; el contrato lo pide para el envío; es previo","grado":"Minor","id":"H9","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"clasificar el texto real como configuración","estado":"pendiente","evidencia":"skills/knowledge-services/scripts/fixtures/kairos_contract/errores.json:31","gap":"El rechazo por captura desactivada llega con el sufijo de código desde Kairos 0.5.0 y se da por permanente; es previo","grado":"Minor","id":"H10","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]}],"id":"R1:T-01,T-02,T-03","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"con-hallazgos","T-02":"con-hallazgos","T-03":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"tokens y credenciales en rutas y contenido"},"D":{"marcada":false,"motivo":"el selector no encuentra motivos"},"rango":"2703777..3404720"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Proponer o aprobar conocimiento que cita una línea BEGIN sin cierre guarda la nota cortada, sin aviso, y borra el candidato (B) | T-01 | pendiente: lo que se guarda de forma duradera se conserva entero o se rechaza con un estado propio | agent-kits/shared/redact.py:124; agent-kits/shared/knowledge-curation.py:177: aprobada con 354 de 531 caracteres y sin «Remedio» |
+| 2 | Important | CWE-451: la consola ofrece permitir una orden cuyo final ha quedado oculto (C) | T-01 | pendiente: si lo ocultado es más que un valor delimitado, la solicitud cuenta como recortada y solo admite denegar o cancelar | skills/plugin-panel/scripts/console_sessions.py:213-218: vista cortada en la línea BEGIN, choices allow y deny, truncated=False |
+| 3 | Important | El mensaje de la persona llega cortado al agente, sin error, y puede perder una instrucción (B) | T-01 | pendiente: un texto que se ejecuta o se guarda se entrega entero o se rechaza con un motivo visible | skills/plugin-panel/scripts/console_sessions.py:262 y 292; console_state.py:88 |
+| 4 | Important | La guía lleva a crear un token de solo escritura para write_key_file, que no puede leer la política de captura ni publicar (A) | T-02 | pendiente: las guías y la referencia piden lectura y escritura en write_key_file, también para capturar | docs/guides/migration-5.0.md:79-80; docs/en/guides/migration-5.0.md:79; skills/knowledge-services/references/kairos.md:28; store_auth.py:27 de v0.7.0 |
+| 5 | Minor | category-template redacta el JSON ya serializado y puede devolverlo inválido (B) | T-01 | pendiente: redactar cada valor antes de serializar | category-template.py:403; knowledge-curation.py:81 |
+| 6 | Minor | La consulta de caducidad puede gastar el plazo de la fila de entrega y ocultar una cola atascada (B) | T-02 | pendiente: lo opcional no quita tiempo a lo demás | kairos.py:1509: con auth/me colgado, 2,02 s y entrega sin comprobar |
+| 7 | Minor | CWE-532: una clave normal se da por cerrada con un END de PGP y el resto queda visible en turno y actividad (C) | T-01 | pendiente: cerrar solo con un END de la misma familia | agent-kits/shared/redact.py:123 |
+| 8 | Minor | El corte a 8.192 de la actividad puede partir un token y dejar visible parte; es previo (C) | T-01 | pendiente: ocultar antes de cortar, o descartar la palabra partida | agent-kits/shared/agent-activity-store.py:1034 |
+| 9 | Minor | Un token pegado a letras, guion bajo o cifras queda legible en local; el contrato lo pide para el envío; es previo (C) | T-01 | deuda aceptada: la redacción local puede ser más estricta que el contrato | redact.py: clave_mpo_…, 7mpo_… |
+| 10 | Minor | El rechazo por captura desactivada llega con el sufijo de código desde Kairos 0.5.0 y se da por permanente; es previo (B) | T-03 | pendiente: clasificar el texto real como configuración | skills/knowledge-services/scripts/fixtures/kairos_contract/errores.json:31 |
+
+Selección (`review-lens-select`, `2703777..3404720`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 4 Important, 6 Minor. Por tarea: T-01 con hallazgos, T-02 con hallazgos, T-03 limpia.
+<!-- fin del registro de revisión -->
