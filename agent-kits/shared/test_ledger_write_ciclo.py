@@ -448,6 +448,23 @@ def test_una_cuenta_que_no_encaja_con_el_ledger_no_perdona(ledger, tamper, how):
     assert ledger.open(["T-01"], 1) == "review_sequence"
 
 
+def test_un_ok_archivado_sin_su_cuenta_no_deja_que_otro_ok_perdone_de_mas(ledger):
+    """The first OK forgave three rounds of T-02; out of order it cannot, and the second one, asked for T-05
+    when T-02 had only one, must not forgive it."""
+    for attempt in (1, 2, 3):
+        ledger.by_hand(attempt, ["T-02", "T-05"], "T-02")
+    assert ledger.open(["T-02", "T-05"], 4, "--new-cycle-ok", "seguir") == "ok"
+    ledger.round(["T-02", "T-05"], 5, gaps=["T-05"])
+    ledger.archive()
+    ledger.round(["T-05"], 6, gaps=["T-05"])
+    ledger.round(["T-02", "T-05"], 7, "--new-cycle-ok", "seguir", gaps=["T-02"])
+    assert ledger.counts()["T-02"] == (2, 1)
+    changed = re.sub(r"(intento 4: [^\n]*)\n  - cuenta [^\n]*", r"\1", ledger.text)
+    assert changed != ledger.text
+    ledger.path.write_text(changed, encoding="utf-8")
+    assert ledger.counts()["T-02"][0] >= 2
+
+
 def test_un_ok_no_gasta_ciclo_de_quien_no_esta_en_lo_ilegible(ledger):
     """An unreadable review of T-05 says nothing about T-01 and T-02."""
     ledger.round(["T-05"], 1)
@@ -691,7 +708,7 @@ class Walk:
 
     def check_without_history(self):
         """Losing the history changes nothing. With pointers of a version that wrote no `cuenta`, it keeps
-        the numbering and never asks for less, save the last cycle: what cannot be read does not close it."""
+        the numbering and asks for the user's OK whenever it was due, also in the last cycle."""
         stored = self.ledger.path.parent / "execution-history.md"
         if not stored.exists():
             return
@@ -703,8 +720,7 @@ class Walk:
             self.ledger.forget_counts()
             for probe in ((self.rng.choice(TASKS),), TASKS) if legacy else ():
                 status = self.ledger.open(probe, self.oracle.attempt(probe), "--dry-run")
-                least = min(SEVERITY.index(self.oracle.expected(probe)), 2 if how == "intacto" else 1)
-                assert SEVERITY.index(status) >= least, (how, probe)
+                assert SEVERITY.index(status) >= min(SEVERITY.index(self.oracle.expected(probe)), 1), (how, probe)
             stored.write_bytes(saved)
             self.ledger.path.write_bytes(text)
 

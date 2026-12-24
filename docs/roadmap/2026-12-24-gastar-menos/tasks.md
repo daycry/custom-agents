@@ -81,14 +81,17 @@ RED: `agent-kits/shared/test_ledger_write_ciclo.py::test_un_ok_ajeno_no_perdona_
 **Garantía del arreglo del intento 2** (sustituye los puntos 2, 3 y 4 de la anterior y cambia el método del archivado):
 
 1. Archivar conserva el orden en vez de deducirlo. Bajo cada puntero queda una línea `cuenta` con el sitio que ocupaba la sección entre todas, vivas y archivadas, las tareas a las que suma ronda o deja limpias y un sello. El lector devuelve cada archivada a su sitio y cuenta como si nada se hubiera movido, también con los cierres que lleguen después.
-2. Por eso ninguna sección se queda por la cuenta. Una fase cerrada, sin hallazgos pendientes y con sus revisiones limpias sale entera.
+2. Por eso ninguna sección se queda por la cuenta. Una fase cerrada, sin hallazgos pendientes y con sus revisiones limpias sale entera, salvo que comparta una revisión con una fase que sigue abierta. Esa revisión es evidencia viva de la fase abierta: se queda, como antes, y el informe dice que sale al cerrarla.
 3. La cuenta sale del ledger. Con la línea `cuenta`, perder, vaciar o rehacer el histórico no cambia nada: ni regala rondas ni pide OK de más.
 4. El sello ata la línea a su puntero y a las cabeceras de todas las secciones que van delante. Si algo de eso cambia, esa línea no demuestra ningún orden y no perdona: solo puede sumar rondas.
 5. Los punteros sin esa línea cuentan como hasta ahora: el histórico aporta el cuerpo que casa con su SHA-256 y, sin él, son una ronda para su cabecera.
-6. Un OK gasta ciclo y perdona solo si se demuestra que la tarea estaba en el tope. Lo ilegible puede hacer que se pida un OK, nunca que se cierre el último ciclo.
+6. Un OK gasta ciclo y perdona solo si se demuestra que la tarea estaba en el tope: con una ronda ilegible, o sin orden frente a un cierre, no perdona ni él ni los siguientes hasta un `limpio`. Lo ilegible puede hacer que se pida un OK, nunca que se cierre el último ciclo.
 
 
 RED: `agent-kits/shared/test_ledger_write_ciclo.py` falló con 37 failed, 41 passed (arreglo del intento 2): las fases cerradas se quedan con 4 secciones vivas por un hallazgo cruzado ya corregido, el histórico perdido cambia la cuenta, 'review_cycle_limit' == 'new_cycle_ok_required' por lo ilegible y [False, False, True] == [True, True, True] con el corte sin línea en blanco · 2026-12-24.
+
+
+RED: `agent-kits/shared/test_ledger_write_ciclo.py::test_un_ok_archivado_sin_su_cuenta_no_deja_que_otro_ok_perdone_de_mas` falló con assert 1 >= 2 sobre el primer borrador del arreglo: con una cuenta borrada, un OK pedido por otra tarea perdonaba rondas que no tocaban. Lo encontró el barrido de semillas · 2026-12-24.
 
 ### T-02 — Los avisos del ledger dicen qué hacer y no piden lo que no aplica
 
