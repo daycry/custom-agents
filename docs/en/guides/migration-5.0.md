@@ -13,10 +13,10 @@ local, and an existing Kairos configuration with `mp_` keys keeps working.
 | You use Kairos with `mp_` keys | Update. Move to kairos-mem [when it suits you](#move-from-mp_-keys-to-kairos-mem) |
 | You want to start using Kairos | Update and [connect a project](#connect-a-project-with-kairos-mem) |
 
-> **Signing in with kairos-mem does not work yet** (23 December 2026). No published version of Kairos, 0.6.0
-> included, accepts `kairos-mem login` so far. The local memory of kairos-mem does work. To connect to Kairos
-> today, use [`mp_` keys](../../../skills/knowledge-services/references/kairos.md); if you already use them,
-> **do not remove** `read_key_file` or `write_key_file` yet.
+> **You need Kairos 0.7.0 or later to sign in.** With an older server, `kairos-mem login` says so and stops; the
+> local memory of kairos-mem keeps working, and the
+> [`mp_` keys](../../../skills/knowledge-services/references/kairos.md) you already have stay valid. Do not remove
+> `read_key_file` or `write_key_file` until you have signed in.
 
 ## Update
 
@@ -49,13 +49,16 @@ Then run `/custom-agents:doctor`. It is read-only and names the command that fix
    |---|---|
    | Claude Code | `claude plugin marketplace add daycry/kairos-mem` and `claude plugin install kairos-mem@kairos-mem` |
    | Codex | `codex plugin marketplace add daycry/kairos-mem` and `codex plugin add kairos-mem@kairos-mem` |
-   | OpenCode, or only the command | `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.0.0/daycry-kairos-mem-1.0.0.tgz` and step 4 with `--client opencode` |
+   | OpenCode, or only the command | `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.4.3/daycry-kairos-mem-1.4.3.tgz` and step 4 with `--client opencode` |
 
-   In Codex, **approve its hooks** when it asks. Until then kairos-mem captures nothing.
+   Use kairos-mem 1.4.3 or later: it is the first version that hides the tokens of Kairos 0.7.0 (`mpo_…`) when they
+   appear on their own in a conversation. In Codex, **approve its hooks** when it asks. Until then kairos-mem
+   captures nothing.
 2. Open a session so that the plugin registers where it is installed. custom-agents finds it through
    `KAIROS_MEM_BIN`, the PATH or `~/.kairos/install.json`, in that order.
-3. Sign in from your terminal: `kairos-mem login --url <kairos-url>`. To publish knowledge or send
-   milestones, use `kairos-mem login --url <kairos-url> --scope write`. Without a browser, add `--device`.
+3. Sign in from your terminal: `kairos-mem login --url <kairos-url>`. On the Kairos page, **select the project**,
+   choose reading and writing if you will publish knowledge or send milestones, and how long the access lasts: 90, 180
+   or 365 days. Without a browser on that computer, add `--device` and approve the code from another one.
 4. From the project root, link it: `kairos-mem setup --url <kairos-url> --project <id>`. The two options go
    together. The command only shows a preview; if it is right, repeat it with `--yes` to apply it. In OpenCode
    add `--client opencode` to both: it also registers the plugin in its configuration. It writes
@@ -68,6 +71,16 @@ Then run `/custom-agents:doctor`. It is read-only and names the command that fix
 If only the plugin is installed, the `kairos-mem` command may not be on your PATH. Ask the assistant to
 "connect Kairos": the plugin's own skill guides the process.
 
+To connect the Kairos MCP server to your client as well, follow
+[the Kairos guide to signing in without a key](https://github.com/daycry/kairos/blob/v0.7.0/docs/install.md#connect-by-signing-in-without-a-key).
+
+### In CI, or when you cannot sign in
+
+Use a **CI token**. Someone who administers the project creates it in the Kairos portal, with permission to read, to
+write, or both. It starts with `mpo_`, goes in `read_key_file` and `write_key_file` like an `mp_` key, and **always
+expires** after 90, 180 or 365 days: Kairos then rejects it. Create another one and replace the file before that date;
+`/custom-agents:doctor` warns 14 days ahead. Kairos 0.7.0 no longer creates `mp_` keys.
+
 ## Move from `mp_` keys to kairos-mem
 
 1. Deliver what is pending: `episodic-sync.py --backend <id> --root . --status` shows the queue.
@@ -77,7 +90,8 @@ If only the plugin is installed, the `kairos-mem` command may not be on your PAT
    `config` of the backend. **Keep `base_url` and `project_id` exactly as they are**: they identify the
    local queue, and what is still pending stays there.
 4. Run `/custom-agents:doctor`. With no key files configured, every call goes through kairos-mem.
-5. When everything works, ask the Kairos administrator to revoke the old keys and delete their files.
+5. When everything works, revoke the old keys in the Kairos portal, or ask its administrator to do it, and delete
+   their files.
 
 To go back, restore the two fields before revoking the keys.
 
@@ -97,7 +111,9 @@ are not in the journal. Enable kairos-mem between sessions, not in the middle of
 | Symptom | Fix |
 |---|---|
 | `/doctor` does not find kairos-mem | Open a session with the plugin enabled, or set `KAIROS_MEM_BIN` |
-| Not signed in, or the session expired | `kairos-mem login`, once [your Kairos accepts it](#migrating-to-500) |
+| Not signed in, or the session expired | `kairos-mem login` |
+| `kairos-mem login` says that the server does not offer the login | Check the address in `--url`. If it is right, the server is older than Kairos 0.7.0: update it or stay on `mp_` keys |
+| A CI token is about to expire, or Kairos rejects it | Create another one in the portal and replace the key file |
 | Missing write permission | `kairos-mem login --scope write` |
 | The project or the instance does not match the link | Compare `.kairos/project.json` with the `project_id` and `base_url` of the backend. Do not change `KAIROS_MEM_RESOURCE` to make them match: that would take your credential to the linked server |
 | Milestones do not reach Kairos | `/custom-agents:doctor` gives the cause. New ones stay local and are retried on the next sync; `episodic-sync.py --backend <id> --root . --status` reports those already in the queue |

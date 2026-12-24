@@ -11,6 +11,16 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Security
+
+- The tokens that Kairos 0.7.0 issues (`mpo_…`) are now hidden in the session journal, in the panel and in everything sent to a memory server. Until now, a token on its own in a text could be left in plain sight.
+- A private key whose end line is missing is now hidden up to the end of the text in all those places, even with another key joined in front of it, and it is never sent to a memory server. As the end of the key is not known, ordinary text after it is hidden too.
+
+### Fixed
+
+- The 5.0.0 migration guide explains how to sign in with Kairos 0.7.0 and kairos-mem 1.4.3, and how to create a token for CI. Kairos no longer creates `mp_` keys; the ones you have stay valid.
+- `/doctor` warns 14 days before the token of a Kairos key file expires, as it already did with a kairos-mem session.
+
 ## [5.0.2] - 2026-12-23
 
 ### Security

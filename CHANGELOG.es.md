@@ -11,6 +11,16 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Security
+
+- Los tokens que emite Kairos 0.7.0 (`mpo_…`) se ocultan ya en el journal de sesión, en el panel y en todo lo que se envía a un servidor de memoria. Hasta ahora, un token suelto en un texto podía quedar en claro.
+- Una clave privada a la que le falta la línea final se oculta en todos esos sitios hasta el final del texto, aunque lleve otra clave pegada delante, y nunca se envía a un servidor de memoria. Como no se sabe dónde acaba la clave, también se oculta el texto corriente que la siga.
+
+### Fixed
+
+- La guía de migración a la 5.0.0 explica cómo iniciar sesión con Kairos 0.7.0 y kairos-mem 1.4.3 y cómo crear un token para CI. Kairos ya no crea claves `mp_`; las que tienes siguen valiendo.
+- `/doctor` avisa 14 días antes de que caduque el token de un fichero de clave de Kairos, como ya hacía con la sesión de kairos-mem.
+
 ## [5.0.2] - 2026-12-23
 
 ### Security

@@ -36,7 +36,10 @@ def sondear(adapter_module, config, monkeypatch):
         tools = [{"name": nombre, "inputSchema": {"properties": {"project_id": {"type": "string"}}}}
                  for nombre in TOOLS]
 
-        def responder(url, *, method, body, headers, write, **kwargs):
+        def responder(url, *, method, headers, body=None, write=False, **kwargs):
+            if method == "GET":                 # la caducidad de las claves: la prueba `test_caducidad_credencial_aviso.py`
+                assert url.endswith("/v1/auth/me") and not write
+                return {"status": 404, "headers": {}, "body": b""}
             solicitud = json.loads(body)
             operacion = solicitud.get("params", {}).get("name", solicitud["method"])
             clave = headers["Authorization"]
