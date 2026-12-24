@@ -274,9 +274,15 @@ if _redact_mod is not None:
     REDACTADO = _redact_mod.REDACTADO
     _SECRETOS_RE = _redact_mod._SECRETOS_RE
     es_clave_sensible = _redact_mod.es_clave_sensible
+    motivo_de_recorte, RECORTES = _redact_mod.motivo_de_recorte, _redact_mod.RECORTES
 else:
     REDACTADO = "[secreto redactado]"
     _SECRETOS_RE = ()
+
+    RECORTES = {}
+
+    def motivo_de_recorte(texto):
+        """Sin `redact.py` se oculta todo, y de eso ya avisa la CLI."""
 
     def redactar(texto):
         """Sin `redact.py`: redacción total (fail-closed)."""
@@ -1859,6 +1865,10 @@ def draft(root, session_id=None, transcript=None, reason=None, enrich=None, capt
     fecha = _fecha_local_de_captured_at(captured_at) if captured_at else hoy()
     iniciativa = iniciativa_capturada or iniciativa_activa(root) or "n/a"
     enr = cargar_enrich(enrich, avisos)
+    for campo in ("resumen", "decisiones", "pendientes", *CONTINUIDAD):
+        motivo = next(filter(None, map(motivo_de_recorte, _lista(enr.get(campo)))), None)
+        if motivo:
+            avisos.append(f"{campo}: se guarda recortado. {RECORTES[motivo]}")
     registros = capturas(root, session_id)
     previa = _entrada_de_sesion(root, session_id)
     hasta_previo = previa.get("captura_hasta") if previa else None

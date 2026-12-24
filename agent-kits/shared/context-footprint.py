@@ -130,7 +130,7 @@ def main(argv=None):
             if not isinstance(baseline, dict):
                 raise ValueError('invalid baseline')
         value = report(args.project, args.file, baseline)
-        output = api.module('redact.py').redactar(json.dumps(value, ensure_ascii=False))
+        output = json.dumps(api.module('redact.py').redactar_valores(value), ensure_ascii=False)
     except (OSError, ValueError, TypeError, ImportError, AttributeError, RecursionError):
         print(json.dumps({'status': 'unavailable', 'complete': False}))
         return 2

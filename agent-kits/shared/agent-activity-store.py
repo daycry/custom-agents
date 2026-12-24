@@ -1031,7 +1031,10 @@ def summarize(root, tool, tool_input, *, home=None, usuario=None):
         text = _raw_summary(root, tool, tool_input)
         if not text or _redact is None:
             return NO_SUMMARY
-        text = _redact.redactar(text[:_PRECUT])
+        if len(text) > _PRECUT:
+            # The cut can split a secret and leave a piece no rule knows: the last word goes whole.
+            text = text[:_PRECUT] if text[_PRECUT].isspace() else ''.join(re.split(r'(\s+)', text[:_PRECUT])[:-1])
+        text = _redact.redactar(text)
         root = os.path.abspath(root)
         home = os.path.expanduser('~') if home is None else home
         if usuario is None:

@@ -139,6 +139,12 @@ def _redactor():
         module = _REDACTORS[key] = _helper('redact.py')
     return module
 
+def _whole(text):
+    """The redacted text; refused when hiding a private key would also take away something else."""
+    redactor = _redactor()
+    _need(redactor.motivo_de_recorte(text) is None, 'text_would_be_cut')
+    return redactor.redactar(text)
+
 def _view(project, initiative, reader, deadline):
     _guard(deadline)
     relative = initiative + '/improvement-plan.md'
@@ -175,7 +181,7 @@ def _view(project, initiative, reader, deadline):
             'controls_sanitized': sanitized != original, 'sections': sections}
     _guard(deadline)
     return {'version': {'raw_sha256': row['sha256'], 'view_sha256': _digest(view), 'view_version': VIEW_VERSION},
-            **view, 'complete': True}
+            **view, 'complete': True, 'cut': redactor.motivo_de_recorte(sanitized) is not None}
 
 def _version(value):
     _need(type(value) is dict and set(value) == {'raw_sha256', 'view_sha256', 'view_version'}
@@ -302,14 +308,13 @@ def _envelope(status='ok', reason=None, review=None):
 def _comments(value, view):
     _need(type(value) is list and len(value) <= 20, 'comment_budget')
     allowed = {s['section_id'] for s in view['sections']} if view is not None else None; seen = set(); cleaned = []
-    redactor = _redactor()
     for item in value:
         _need(type(item) is dict and set(item) == {'comment_id', 'section_id', 'text'}, 'invalid_comments')
         identifier = item['comment_id']
         _need(type(identifier) is str and re.fullmatch(r'[A-Za-z0-9_-]{1,64}', identifier) is not None
               and identifier not in seen and _hash(item['section_id']) and (allowed is None or item['section_id'] in allowed) and type(item['text']) is str, 'invalid_comments')
         _need(len(item['text']) <= 2000, 'comment_budget')
-        text = redactor.redactar(CONTROLS.sub('', item['text'].replace('\r\n', '\n')))
+        text = _whole(CONTROLS.sub('', item['text'].replace('\r\n', '\n')))
         _need(bool(text.strip()), 'invalid_comments')
         _need(len(text) <= 2000, 'comment_budget')
         seen.add(identifier); cleaned.append({'comment_id': identifier, 'section_id': item['section_id'], 'text': text})
@@ -334,7 +339,7 @@ def _feedback_text(value, verification=False):
     _need(len(value) <= characters and len(value.encode('utf8')) <= maximum, 'feedback_text_budget')
     normalized = value.replace('\r\n', '\n')
     sanitized = CONTROLS.sub('', normalized)
-    text = _redactor().redactar(sanitized)
+    text = _whole(sanitized)
     _need(verification or bool(text.strip()), 'invalid_feedback')
     _need(len(text) <= characters and len(text.encode('utf8')) <= maximum, 'feedback_text_budget')
     return text, {'redacted': text != sanitized, 'controls_sanitized': sanitized != normalized}
@@ -538,6 +543,7 @@ def _execute(operation, project, review_id=None, *, state_root, deadline=None, *
                 _need(type(revision) is int and revision >= 0)
                 if operation == 'submit':
                     choice = args['choice']; _need(choice in ('approve', 'request_changes'))
+                    _need(choice != 'approve' or not view['cut'], 'text_would_be_cut')
                     _need(choice != 'request_changes' or bool(comments), 'comments_required')
                     if record['decision'] is not None:
                         _need(record['decision']['choice'] == choice and record['decision']['comments'] == comments, 'decision_conflict', 'conflict')

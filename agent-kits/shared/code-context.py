@@ -324,7 +324,7 @@ def main(argv=None):
     try:
         result = query_graph(args.project, graph, args.symbol, args.limit, node_id=args.node_id, source_file=args.source_file, label=args.label, sources_manifest=args.sources_manifest)
         redactor = _module('context_cli_redactor', 'redact.py')
-        print(redactor.redactar(json.dumps(result, ensure_ascii=False)))
+        print(json.dumps(redactor.redactar_valores(result), ensure_ascii=False))
         return 2 if result['status'] in {'artifact-stale', 'verification-invalid', 'verification-unavailable'} else 0
     except (OSError, ValueError, UnicodeError, RecursionError, ImportError, SyntaxError, AttributeError, TypeError):
         print('code context unavailable: check artifact, sources and bundled modules; local knowledge remains available', file=sys.stderr)

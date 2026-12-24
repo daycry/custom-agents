@@ -21,6 +21,7 @@ antes de sustituirlos.
 `agent-kits/shared/`). Desde plugin-audit-2 T-26 no lleva copia: si viaja sin este fichero, redacta
 el texto entero y lo avisa (fail-closed).
 """
+import binascii
 import collections
 from bisect import bisect_left
 import hashlib
@@ -39,8 +40,8 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
 REDACTADO = "[secreto redactado]"
 _CLAVES_SENSIBLES = r"api[_-]?key|secret[_-]?key|access[_-]?key|secret|token|passw(?:or)?d|pwd|clave|contrase[ñn]a"
 _CLAVE_SENSIBLE_RE = re.compile(r"(?i)(?:" + _CLAVES_SENSIBLES + r")")
-_PEM_BEGIN_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
-_PEM_END_RE = re.compile(r"-----END [A-Z ]*PRIVATE KEY-----")
+# Los guiones del final no se consumen: dos líneas pegadas pueden compartirlos (`_bloques_privados`).
+_PEM_LINEA_RE = re.compile(r"-----(BEGIN|END) ([A-Z ]*PRIVATE KEY(?: BLOCK)?)(?=-----)")
 # Sin `\b` a la izquierda: la clave casa tambien tras `_`, `-` o un prefijo (`DB_PASSWORD=`, `API_TOKEN=`,
 # `AWS_SECRET_ACCESS_KEY=`, `PGPASSWORD=`; panel-redesign T-42 fix1, C-1). El `\b` final se mantiene:
 # `my_token_count=` o `tokens=` no son claves sensibles.
@@ -92,24 +93,34 @@ def _tramos_jwt_con_borde(texto):
             posicion = cola.end()
 
 
-def _redactar_pem(texto):
-    """First valid BEGIN through the next valid END, independently of family.
+def _bloques_privados(texto):
+    """`[(inicio, fin, clase)]` de las claves privadas; `fin` es None si no se cierran. Es la única búsqueda de BEGIN y END.
 
-    An unterminated block remains intact here: `_tramos_pem` hides it. Search its missing END only once,
-    rather than retrying the entire remaining body at every nested BEGIN.
-    """
-    partes, cursor = [], 0
-    while True:
-        inicio = _PEM_BEGIN_RE.search(texto, cursor)
-        if inicio is None:
-            break
-        fin = _PEM_END_RE.search(texto, inicio.end())
-        if fin is None:
-            break
-        partes.extend((texto[cursor:inicio.start()], REDACTADO))
-        cursor = fin.end()
-    partes.append(texto[cursor:])
-    return "".join(partes)
+    Una clave solo se cierra con un END de su misma clase: con otro, el resto del cuerpo quedaría a la vista. Si se abre otra
+    dentro, el bloque acaba cuando se cierran todas. Un END no cuenta si comparte los guiones con la línea BEGIN anterior."""
+    bloques, abiertas, inicio, clase, tras_begin = [], set(), 0, "", 0
+    for linea in _PEM_LINEA_RE.finditer(texto):
+        fin = linea.end() + 5
+        if linea[1] == "BEGIN":
+            if not abiertas:
+                inicio, clase = linea.start(), linea[2]
+                if bloques and inicio < bloques[-1][1]:
+                    inicio, _, clase = bloques.pop()
+            abiertas.add(linea[2])
+            tras_begin = fin
+        elif linea.start() >= tras_begin and linea[2] in abiertas:
+            abiertas.discard(linea[2])
+            if not abiertas:
+                bloques.append((inicio, fin, clase))
+    if abiertas:
+        bloques.append((inicio, None, clase))
+    return bloques
+
+
+def _redactar_pem(texto):
+    """Las claves privadas completas → REDACTADO. Una clave PGP o sin cierre sigue intacta aquí: la oculta `_tramos_pem`."""
+    return _redactar_tramos(texto, [(inicio, fin) for inicio, fin, clase in _bloques_privados(texto)
+                                    if fin is not None and not clase.endswith("BLOCK")], REDACTADO)
 
 
 def _tramos_pem(texto):
@@ -118,13 +129,57 @@ def _tramos_pem(texto):
     Kairos busca la clave incompleta antes que los tokens y rechaza el texto. La redacción local no puede rechazar: oculta hasta
     el final, porque no se sabe dónde acaba la clave. Decide sobre el texto original, así que un token pegado delante, cuyo
     alfabeto lleva el guion, no se lleva la línea BEGIN ni deja el cuerpo a la vista."""
-    cursor = 0
-    while inicio := _PEM_INICIO_PARA_RE.search(texto, cursor):
-        fin = _PEM_FIN_PARA_RE.search(texto, inicio.end())
-        yield inicio.start(), fin.end() if fin else len(texto)
+    return [(inicio, len(texto) if fin is None else fin) for inicio, fin, _ in _bloques_privados(texto)]
+
+
+# Quien guarda, ejecuta o hace aprobar un texto pregunta `motivo_de_recorte` antes de `redactar` y rechaza si hay motivo.
+RECORTES = {
+    "clave_privada_sin_cierre": "Una línea BEGIN … PRIVATE KEY sin su línea END de la misma clase oculta todo lo que la sigue: "
+                                "cierra el bloque o quita esa línea",
+    "bloque_privado_con_otro_texto": "Entre las líneas BEGIN y END … PRIVATE KEY hay algo que no es una clave y quedaría oculto: "
+                                     "sácalo de ahí o quita esas líneas",
+}
+_SALTOS_RE = re.compile(r"(?:\\+[nrt]|\s)+")
+_BASE64_RE = re.compile(r"[A-Za-z0-9+/]+={0,2}")
+
+
+def _es_cuerpo_de_clave(cuerpo):
+    """¿Lo que hay entre BEGIN y END es una clave y nada más? Lista blanca: la envoltura (DER u OpenSSH) mide justo lo que declara.
+
+    Una clave PGP o cifrada con cabeceras no se puede comprobar así: cuenta como otro texto."""
+    lineas = [linea for linea in _SALTOS_RE.split(cuerpo) if linea]
+    if not lineas or lineas in (["..."], ["…"]):
+        return True                                      # vacío o un ejemplo sin cuerpo: no se oculta nada
+    if len({len(linea) for linea in lineas[:-1]} | {len(lineas[0])}) > 1 or len(lineas[-1]) > len(lineas[0]):
+        return False
+    texto = "".join(lineas)
+    if not _BASE64_RE.fullmatch(texto) or len(texto) % 4:
+        return False
+    datos = binascii.a2b_base64(texto)
+    if datos.startswith(b"openssh-key-v1\0"):
+        posicion = 15
+        for campo in range(6):
+            if campo == 3:                               # número de claves: los demás campos llevan delante su longitud
+                posicion += 4
+                continue
+            posicion += 4 + int.from_bytes(datos[posicion:posicion + 4], "big")
+        return posicion == len(datos)
+    if len(datos) < 2 or datos[0] != 0x30:
+        return False
+    ancho = datos[1] & 0x7F if datos[1] & 0x80 else 0
+    declarado = int.from_bytes(datos[2:2 + ancho], "big") if ancho else datos[1]
+    return ancho <= 4 and 2 + ancho + declarado == len(datos)
+
+
+def motivo_de_recorte(texto):
+    """La clave de `RECORTES` que explica qué perdería `texto` al redactarlo, o None si solo se ocultan valores delimitados."""
+    texto, motivo = str(texto), None
+    for inicio, fin, clase in _bloques_privados(texto):
         if fin is None:
-            return
-        cursor = fin.end()
+            return "clave_privada_sin_cierre"
+        if not _es_cuerpo_de_clave(texto[inicio + len(clase) + 16:fin - len(clase) - 14]):
+            motivo = "bloque_privado_con_otro_texto"
+    return motivo
 
 
 def _tramos_asignaciones(texto, anidadas=False):
@@ -476,6 +531,29 @@ def redactar(texto):
     return texto
 
 
+def redactar_valores(valor):
+    """`redactar` sobre cada texto de una estructura JSON. Redactar el JSON ya escrito puede llevarse sus comillas y llaves."""
+    if isinstance(valor, str):
+        return redactar(valor)
+    if isinstance(valor, list):
+        return [redactar_valores(hijo) for hijo in valor]
+    if not isinstance(valor, dict):
+        return valor
+    limpio = {}
+    for clave, hijo in valor.items():
+        nombre = redactar(clave) if isinstance(clave, str) else clave
+        if isinstance(hijo, str) and hijo:
+            junto = redactar(json.dumps({clave: hijo}, ensure_ascii=False))      # el nombre decide si el valor es un secreto
+            try:
+                (hijo,) = json.loads(junto).values()
+            except (ValueError, AttributeError):
+                hijo = REDACTADO if _CLAVE_SENSIBLE_RE.search(str(clave)) else redactar(hijo)
+            limpio[nombre] = hijo
+        else:
+            limpio[nombre] = redactar_valores(hijo)
+    return limpio
+
+
 # ---- anonimizar (panel-redesign T-04, CA-41) — FUERA del bloque replicado: solo vive aquí --------
 ANON_RAIZ = "."
 ANON_HOME = "~"
@@ -694,8 +772,6 @@ _NOMBRES_BLOQUE_PUBLICOS = frozenset(("public_key", "cache_key", "partition_key"
                                     "idempotency_key", "primary_key", "sort_key", "hash_key", "range_key", "row_key"))
 _PRIVADO_CANDIDATO_RE = re.compile(r"<\s*/?\s*private\b", re.I | re.ASCII)
 _PRIVADO_TAG_RE = re.compile(r"<\s*(/?)\s*private\s*>", re.I | re.ASCII)
-_PEM_INICIO_PARA_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----")
-_PEM_FIN_PARA_RE = re.compile(r"-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----")
 # Formatos y límites de token del contrato de privacidad del servidor.
 _OPENAI = re.compile(r'sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{32,}(?![A-Za-z0-9_-])')
 _AWS = re.compile(r'AKIA[A-Z0-9]{16}(?![A-Z0-9])')
@@ -825,19 +901,11 @@ def _privados_para(texto, marcador):
 
 
 def _pem_para(texto, marcador):
-    """Del primer BEGIN al siguiente END → marcador; un BEGIN sin END → excepción (el servidor lo rechaza)."""
-    partes, cursor = [], 0
-    while True:
-        inicio = _PEM_INICIO_PARA_RE.search(texto, cursor)
-        if inicio is None:
-            break
-        fin = _PEM_FIN_PARA_RE.search(texto, inicio.end())
-        if fin is None:
-            raise RedaccionInvalida("pem_incompleto", "bloque de clave privada sin su línea END")
-        partes.extend((texto[cursor:inicio.start()], marcador))
-        cursor = fin.end()
-    partes.append(texto[cursor:])
-    return "".join(partes)
+    """Cada clave privada → marcador; una sin su END → excepción. El servidor acepta el END de otra clase y deja ver el resto."""
+    tramos = [(inicio, fin) for inicio, fin, _ in _bloques_privados(texto)]
+    if tramos and tramos[-1][1] is None:
+        raise RedaccionInvalida("pem_incompleto", "bloque de clave privada sin su línea END")
+    return _redactar_tramos(texto, tramos, marcador)
 
 
 def _limite_token(text, start, extra='', word=None):

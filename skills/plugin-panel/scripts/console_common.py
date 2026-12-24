@@ -80,6 +80,18 @@ def scrub(text,root=None,maximum=12000):
     clean=''.join(c for c in clean if c in '\n\t' or ord(c)>=32 and not 0x7f<=ord(c)<=0x9f and c not in '\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069')
     return clean[:maximum]
 
+def cut_reason(text):
+    """Why hiding a private key would also take away something else, or None. Only redact.py knows."""
+    return bundled('redact.py').motivo_de_recorte(text)
+
+def whole(text,root=None,maximum=12000):
+    """What a person sends or saves: scrubbed, never cut. Otherwise it is refused and the caller keeps the text."""
+    need(type(text) is str,'invalid_text')
+    need(cut_reason(text) is None,'text_would_be_cut')
+    clean=scrub(text,root,maximum=None)
+    need(len(clean)<=maximum,'text_would_be_cut')
+    return clean
+
 def safe_root(raw):
     import stat
     need(type(raw) is str and 0<len(raw)<=2048 and not raw.startswith(('\\\\','//')),'invalid_project')

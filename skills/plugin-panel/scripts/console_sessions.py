@@ -114,7 +114,7 @@ class SessionManager:
             C.need(not self.closed,'console_closed',503)
             C.need(runtime in selected.runtimes,'runtime_not_enabled',403)
             C.need(type(title) is str and 0<len(title.strip())<=100 and type(request_id) is str and KEY.fullmatch(request_id),'invalid_session')
-            clean=C.scrub(title.strip(),selected.root,100)
+            clean=C.whole(title.strip(),selected.root,100)
             for s in self.sessions.values():
                 if s.workspace==workspace and s.create_key==request_id:
                     C.need(s.runtime==runtime and s.title==clean,'request_conflict',409);return s.summary()
@@ -214,7 +214,8 @@ class SessionManager:
                 clean_title=C.scrub(title if len(title)<=300 else 'Solicitud demasiado extensa',root,maximum=None)
                 raw_choices=event.get('choices',[])
                 choices=[x for x in raw_choices if x in ('allow','deny','cancel','submit')] if type(raw_choices) is list else []
-                truncated=oversized or len(clean_preview)>2000 or len(clean_title)>300
+                # What stays hidden beyond a delimited value may be the command itself: such a request cannot be allowed.
+                truncated=oversized or len(clean_preview)>2000 or len(clean_title)>300 or any(C.cut_reason(x) for x in (preview,title))
                 if truncated:choices=[x for x in choices if x in ('deny','cancel')]
                 request={'id':key,'type':kind,'title':clean_title[:300],
                          'preview':clean_preview[:2000],'choices':choices,'truncated':truncated}
@@ -227,6 +228,7 @@ class SessionManager:
                         options=field.get('options',[])
                         label=field.get('label','Respuesta')
                         if type(label) is not str or len(label)>500 or type(options) is not list or len(options)>20 or any(type(o) is not str or len(o)>200 for o in options):valid=False;break
+                        if any(C.cut_reason(x) for x in (label,*options)):valid=False;break
                         clean_label=C.scrub(label,root,maximum=None)
                         clean_options=[C.scrub(o,root,maximum=None) for o in options]
                         if len(clean_label)>500 or any(len(o)>200 for o in clean_options):valid=False;break
@@ -259,7 +261,7 @@ class SessionManager:
         with self.lock:
             s=self._session(workspace,ident)
             C.need(type(text) is str and 0<len(text.strip())<=16000 and type(request_id) is str and KEY.fullmatch(request_id),'invalid_message')
-            clean=C.scrub(text,maximum=16000);signature=hashlib.sha256(clean.encode('utf-8')).hexdigest()
+            clean=C.whole(text,maximum=16000);signature=hashlib.sha256(clean.encode('utf-8')).hexdigest()
             if request_id in s.sent:
                 C.need(s.sent[request_id]==signature,'request_conflict',409);return s.summary()
             C.need(not s.closed and s.status in ('idle','interrupted','failed') and s.driver is not None,'session_busy',409)
@@ -289,7 +291,7 @@ class SessionManager:
                 C.need(cancellation or submission,'invalid_answers')
                 if 'answers' in payload:
                     C.need(set(payload['answers'])=={f['id'] for f in request['fields']} and all(type(v) is str and len(v)<=2000 for v in payload['answers'].values()),'invalid_answers')
-                    payload={'answers':{k:C.scrub(v,maximum=2000) for k,v in payload['answers'].items()}}
+                    payload={'answers':{k:C.whole(v,maximum=2000) for k,v in payload['answers'].items()}}
             # Reserve before I/O. Lost responses are uncertain and cannot be approved twice.
             del s.pending[request_id];s.seq+=1
             driver=s.driver;generation=s.generation

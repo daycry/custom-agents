@@ -64,6 +64,8 @@ El nombre es portátil ASCII, hasta 128 caracteres; el contenido, hasta 256 KiB.
 El servicio redacta el texto completo, crea sólo un candidato nuevo en
 `candidates/pending/` y devuelve su ruta relativa y SHA256 de los bytes finales.
 Un nombre existente en cualquier estado de candidatos o en approved no se recrea.
+Si ocultar una clave privada se llevaría texto que no es la clave, proponer y decidir
+devuelven `text_would_be_cut` sin escribir ni borrar nada: cierra o quita esa línea.
 La API equivalente es `propose(root, filename, text, producer=...)`.
 
 La salida es JSON: `status`, `errores`, `avisos` y rutas verificadas. Código 0

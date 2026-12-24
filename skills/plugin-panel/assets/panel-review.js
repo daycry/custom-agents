@@ -53,7 +53,7 @@
  let stopped = false;
  let reviewId = initialId;
  let current = null, inputs = [], blocked = true, closed = false, active = null, activeOperation = null, poll = null;
- let feedbackSnapshot = null, historySnapshot = null;
+ let feedbackSnapshot = null, historySnapshot = null, notice = '';
  function clearPoll() { if (poll !== null) clearTimeout(poll); poll = null; }
  function postActive() { return !!active && ['comments','submit','refresh'].includes(activeOperation); }
  function closedMessage() {
@@ -86,6 +86,7 @@
   else if (review.state === 'consumida') status.textContent = 'Decisión consumida por el workflow. El ack acredita recepción; no acredita que los comentarios estén atendidos.';
   else if (review.state === 'entregada') status.textContent = 'Decisión entregada; pendiente de confirmación de consumo.';
   else if (review.decision) status.textContent = (review.decision.choice === 'approve' ? 'Vista aprobada.' : 'Cambios solicitados.')+' Decisión pendiente de consumo.';
+  else if (notice) status.textContent = notice;   // el sondeo no borra por qué no se guardó
   else status.textContent = readOnly ? 'Revisión abierta por otro proceso: se muestra en solo lectura, sin controles de escritura.' : 'Versión actual disponible. Comenta las secciones y decide sobre esta vista.';
  }
  function textNode(tag,text) { const node = document.createElement(tag); node.textContent = text; return node; }
@@ -172,6 +173,9 @@
   if (data.status === 'conflict') {
    blocked = true; status.textContent = 'Conflicto: no se guardó una decisión nueva. Carga la revisión actual.'; return;
   }
+  if (data.reason === 'text_would_be_cut') {
+   status.textContent = notice = 'No se ha guardado: una línea BEGIN … PRIVATE KEY oculta parte del texto. Si está en tu comentario, ciérrala o quítala. Si está en el plan, no se puede aprobar: pide cambios.'; return;
+  }
   if (data.status === 'unavailable' && data.review === null) {
    blocked = true; status.textContent = 'Revisión no disponible. Puedes continuar mediante la confirmación del workflow existente.'; return;
   }
@@ -186,6 +190,7 @@
    for (const input of inputs) input.value = '';
   } else if (concurrentDraft) blocked = true;
   else if (operation !== 'status') blocked = false;
+  if (operation !== 'status') notice = '';
   current = review;
   if (review.validity === 'unavailable') { inputs = []; sections.replaceChildren(); }
   if (review.sections && !changed) render(review);

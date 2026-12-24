@@ -53,6 +53,10 @@ y `proposed_by` por separado. El servicio impide cambiar un origen ya declarado
 al aprobar. No son identificadores autenticados: un actor con acceso al sistema
 puede declarar valores; los permisos físicos requieren controles del entorno.
 
+Una plantilla o un documento con una línea `BEGIN … PRIVATE KEY` sin cerrar se rechaza
+con `text_would_be_cut`, porque se guardaría recortado. Cierra o quita esa línea. Al
+revisar una categoría solo falla ese documento; los demás continúan.
+
 ## Configuración y recuperación
 
 El JSON de solicitud tiene exactamente dos claves: `category` (bloque nuevo o

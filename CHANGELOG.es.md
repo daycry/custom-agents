@@ -15,6 +15,10 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 - Los tokens que emite Kairos 0.7.0 (`mpo_…`) se ocultan ya en el journal de sesión, en el panel y en todo lo que se envía a un servidor de memoria. Hasta ahora, un token suelto en un texto podía quedar en claro.
 - Una clave privada a la que le falta la línea final se oculta en todos esos sitios hasta el final del texto, aunque lleve otra clave pegada delante, y nunca se envía a un servidor de memoria. Como no se sabe dónde acaba la clave, también se oculta el texto corriente que la siga.
+- Un texto con una clave privada incompleta ya no se guarda ni se envía recortado sin avisar. La consola rechaza el mensaje, la respuesta o la nota y conserva lo que escribiste; las propuestas de conocimiento y las plantillas se rechazan y dicen cómo corregirlas.
+- La consola ya no deja aprobar una operación, ni la revisión de un plan, si una clave privada oculta parte de lo que apruebas. Solo puedes denegar, cancelar o pedir cambios.
+- Una clave privada solo termina en su propia línea final. Antes, la línea final de otro tipo de clave dejaba el resto a la vista.
+- El resumen de actividad de los agentes ya no enseña el principio de un token cortado por el límite de longitud.
 
 ### Fixed
 

@@ -25,6 +25,7 @@ const errors={
  plan_unavailable:'No se ha podido leer el plan de esta iniciativa. Revisa su tasks.md o elige otra tarea.',
  plan_source_unavailable:'No se ha podido leer el tasks.md o el plan de esta iniciativa. Revisa que existan y sean legibles.',
  version_changed:'Las notas cambiaron. Se conserva tu texto; actualiza antes de guardarlo.',
+ text_would_be_cut:'No se ha enviado ni guardado: al ocultar datos sensibles se perdería parte del texto. Cierra o quita la línea BEGIN … PRIVATE KEY, o acórtalo, y repite.',
  request_conflict:'Esta petición ya se utilizó con otro contenido. Comprueba lo que se recibió.',
  session_state_unavailable:'El registro de sesiones necesita revisión; no se sobrescribirá.',
  session_connections:'Hay ocho conexiones ocupadas. Cierra una conexión propia disponible.',

@@ -108,7 +108,10 @@ runtime. Cada proyecto debe tener instalada y configurada la extensión adecuada
 Esta versión no controla ventanas Desktop, no importa automáticamente todas las
 conversaciones históricas y no admite adjuntos desde el chat. Los formularios
 nativos complejos requieren su interfaz original. Una vista previa recortada
-no permite aprobar; sólo ofrece rechazar/cancelar si el runtime lo permite.
+no permite aprobar; sólo ofrece rechazar/cancelar si el runtime lo permite. Cuenta
+como recortada si una clave privada sin cerrar, o algo que no es una clave entre sus
+líneas BEGIN y END, oculta parte de la operación. Un mensaje, una respuesta o una nota
+que perdería texto así se rechaza con `text_would_be_cut` y no se guarda.
 No se muestra razonamiento interno. Las herramientas declaradas se distinguen
 de las operaciones realmente observadas.
 

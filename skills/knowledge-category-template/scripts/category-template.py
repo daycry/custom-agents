@@ -120,6 +120,9 @@ def _plan(root, request):
     if not isinstance(template, str) or not template.strip() or '\x00' in template or len(template.encode('utf-8')) > MAX_TEMPLATE:
         _reject('invalid_template')
     redactor = _load('redact.py')
+    reason = redactor.motivo_de_recorte(template)
+    if reason:
+        _reject('text_would_be_cut', [{'mensaje': redactor.RECORTES[reason], 'campo': 'template_text'}])
     if redactor.redactar(template) != template or redactor.redactar(json.dumps(patch, ensure_ascii=False)) != json.dumps(patch, ensure_ascii=False):
         _reject('sensitive_template_or_configuration')
     config, observed = _policy(root)
@@ -338,7 +341,11 @@ def check_category(root, category, *, origin='human', propose=False, expected_sh
                 filename = 'category-' + _sha(_json([category, row['path'], row['sha256']]))[:32] + '.md'
                 text = service._render(fm, body)
                 producer = 'human' if origin == 'human' else 'documenter'
-                prepared = service._payload(text)[0]
+                try:
+                    prepared = service._payload(text)[0]
+                except service._Failure as exc:
+                    row.update(state='proposal_failed', issue=exc.status, errors=exc.errors or [])
+                    continue
                 if 'proposed_by' not in service._module('knowledge-local.py')._frontmatter(prepared):
                     prepared = prepared.replace('---', '---\nproposed_by: ' + producer, 1)
                 existing_path = service.BASE + '/pending/' + filename
@@ -398,9 +405,8 @@ def main(argv=None):
     else:
         result = check_category(args.root, args.category, origin=args.origin,
                                 propose=args.propose, expected_sha256=args.expected_sha256)
-    output = json.dumps(result, ensure_ascii=False)
     try:
-        output = _load('redact.py').redactar(output)
+        output = json.dumps(_load('redact.py').redactar_valores(result), ensure_ascii=False)
     except (OSError, ImportError, AttributeError):
         print(json.dumps(_result('helper_unavailable', complete=False)))
         return 2

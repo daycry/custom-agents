@@ -174,7 +174,7 @@ export function createSessions(app){
    box._requestJSON=requestJSON
    box.append(el('h3',request.title||'La sesión necesita tu respuesta'))
    if(request.preview)box.append(el('pre',request.preview))
-   if(request.truncated)box.append(el('p','La vista previa está recortada. Revisa la operación en el entorno nativo antes de permitirla.','small-muted'))
+   if(request.truncated)box.append(el('p','La vista previa no enseña toda la operación, así que aquí no se puede permitir. Revísala en el entorno nativo.','small-muted'))
    const inputs=new Map()
    for(const field of request.fields||[]){
     const id='question-'+Math.random().toString(36).slice(2),label=el('label',field.label);label.htmlFor=id
