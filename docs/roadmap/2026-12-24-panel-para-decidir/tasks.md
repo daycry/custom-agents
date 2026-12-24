@@ -34,7 +34,7 @@ test-plan: n/a (vía rápida)   # hay interfaz: las vistas tocadas se comprueban
 
 - **Descripción**: El registro de tareas no tiene un campo para el bloqueo, así que el motivo acaba en `Notas`, que el panel no enseña, y la tarea sale «En marcha». Se añade el campo opcional `- **Bloqueada**: <fecha> · <motivo> · <quién la desbloquea>`, que no es un estado nuevo. Lo leen el linter, la vista de tareas, el panel y la consola; la ficha de la tarea enseña además `Notas` y dependencias.
 - **Changelog**: Una tarea puede declararse bloqueada con su fecha, su motivo y quién la desbloquea, y el panel, la consola y el progreso lo muestran.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2.5h · real —
 - **Dependencias**: —
@@ -62,6 +62,9 @@ RED: `tests/test_panel_dice_que_esta_bloqueado.py` falló con 14 failed, 1 passe
 - `tests/test_panel_dice_que_esta_bloqueado.py` con las suites del plan, del writer y de las cifras publicadas → `366 passed in 121.08s`.
 
 **Notas**: `agent-kits/dev-cycle/` entra en `Archivos` porque es quien dice al orquestador qué hacer con un `BLOCKED`, y `skills/changelog-sync/`, porque guarda una copia literal del patrón de campos del ledger, que una prueba compara byte a byte. `Bloqueada` tiene un solo analizador, `ledger-lint.bloqueo()`. Un campo mal escrito en una tarea abierta se enseña con su texto, sin fecha ni responsable, además del aviso: así el bloqueo no se pierde. La cifra publicada de `skills/adversarial-review/SKILL.md` en `TOKEN-EFFICIENCY` ya no coincidía antes de esta tarea; se corrige aquí.
+
+
+RED: `tests/test_panel_dice_que_esta_bloqueado.py` falló con revisión 1: 4 failed, 16 passed: queda a la vista un trozo del secreto o del correo que cae en el corte, la línea enseña «password=S…», resume no dice «y 5 más» y leer unas notas copia 10.000 líneas · 2026-12-24.
 
 ### T-02 — Los datos ausentes dejan de ocupar la pantalla
 
@@ -97,6 +100,9 @@ RED: `tests/test_panel_iniciativas_calla_lo_ausente.py` falló con 32 failed, 11
 - `estimacion_unica` sobre todas las evaluaciones de este repositorio: mismas cifras antes y después.
 
 **Notas**: la ronda se elige por su posición en el ledger, no por el número de intento. El recuento sin canceladas vive ahora en `progress-report.py` y el panel ya no lo repite. Un ledger que solo se lee por su cabecera (muy grande) sigue dando en esa línea las cifras de su tabla, que puede incluir canceladas.
+
+
+RED: `tests/test_panel_iniciativas_calla_lo_ausente.py` falló con revisión 1: 13 failed, 58 passed: TimeoutExpired a los 30 s con textos dentro del tope, «40 h (60 horas)» y otras 4 alternativas dan cifra, 4 desgloses que cuadran dan guion y hooks-runtime dice fase 1 en lugar de 2 · 2026-12-24.
 
 ## Fase 2 — portada y páginas
 
