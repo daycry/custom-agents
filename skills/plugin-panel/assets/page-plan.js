@@ -59,21 +59,27 @@
   }
 
   var CLAVES_PLAN = 'complete,id,issues,observed_at,omitidas,resumen,slug,source,status,tareas,version,vocabulario';
-  var CLAVES_FILA = 'cerrada,estado_tarea,fase_nombre,gaps,horas,id,literal,titulo';
+  var CLAVES_FILA = 'bloqueo,cerrada,estado_tarea,fase_nombre,gaps,horas,id,literal,titulo';
   var CLAVES_ENVOLTURA = 'complete,id,issues,observed_at,omitidos,source,status,tarea,tarea_id,version';
   var CLAVES_TAREA = lista('id,titulo,fase_nombre,estado_tarea,literal,descripcion,criterios,verificacion,'
-    + 'verificacion_recortada,ejecutada,salida,dependencias,archivado,cerrada,horas,revision,gaps');
+    + 'verificacion_recortada,ejecutada,salida,dependencias,archivado,cerrada,horas,revision,gaps,bloqueo,notas');
 
   function fechaCierre(v) { return v === null || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && isFinite(Date.parse(v))); }
   function estadoValido(v) { return v === null || COLUMNAS.some(function (c) { return c[0] === v; }); }
   function horasValidas(h) { return objeto(h) && claves(h) === 'est,fuente,real' && numero(h.real) && numero(h.est) && (h.fuente === null || incluye(FUENTES, h.fuente)); }
   function parValido(h) { return objeto(h) && claves(h) === 'est,real' && numero(h.real) && numero(h.est); }
 
+  function bloqueoValido(b) {
+    return b === null || (objeto(b) && claves(b) === 'desbloquea,desde,motivo_bloqueo' && fechaCierre(b.desde)
+      && texto(b.motivo_bloqueo, 300) && textoONulo(b.desbloquea, 120));
+  }
+
   function validaFila(f, vistos) {
     if (!objeto(f) || claves(f) !== CLAVES_FILA || typeof f.id !== 'string' || !/^T-\d{1,4}$/.test(f.id) || vistos[f.id]) { return false; }
     vistos[f.id] = true;
     return texto(f.titulo, 160) && textoONulo(f.fase_nombre, 160) && textoONulo(f.literal, 48) && entero(f.gaps)
-      && estadoValido(f.estado_tarea) && horasValidas(f.horas) && fechaCierre(f.cerrada);
+      && estadoValido(f.estado_tarea) && horasValidas(f.horas) && fechaCierre(f.cerrada)
+      && bloqueoValido(f.bloqueo);
   }
 
   /* Forma y topes de `api/plan-<id16>`. Un campo fuera de contrato invalida la respuesta entera. */
@@ -98,7 +104,8 @@
     if (!objeto(t) || claves(t) !== CLAVES_TAREA || t.id !== tid || !texto(t.titulo, 160) || !textoONulo(t.fase_nombre, 160)
         || !estadoValido(t.estado_tarea) || !textoONulo(t.literal, 48) || !textoONulo(t.descripcion, 1500)
         || !textoONulo(t.verificacion, 2000) || typeof t.verificacion_recortada !== 'boolean'
-        || !textoONulo(t.ejecutada, 1000) || !textoONulo(t.salida, 1000)) { return false; }
+        || !textoONulo(t.ejecutada, 1000) || !textoONulo(t.salida, 1000)
+        || !textoONulo(t.notas, 1500) || !bloqueoValido(t.bloqueo)) { return false; }
     if (!Array.isArray(t.criterios) || t.criterios.length > MAX_CRITERIOS || !t.criterios.every(validaCriterio)) { return false; }
     if (!Array.isArray(t.gaps) || t.gaps.length > MAX_GAPS || !t.gaps.every(validaGap)) { return false; }
     if (!Array.isArray(t.dependencias) || t.dependencias.length > 40
@@ -159,6 +166,12 @@
   function lineaHoras(rotulo, h, conFuente) {
     var real = C().horas(h.real) + (conFuente && h.real !== null && h.fuente ? ' (' + h.fuente + ')' : '');
     return rotulo + ': real ' + real + ' · estimado ' + C().horas(h.est);
+  }
+
+  /* Desde cuándo, por qué y quién la desbloquea; un campo mal escrito (sin fecha) enseña su texto y lo dice. */
+  function textoBloqueo(b) {
+    return b.desde ? 'Bloqueada desde ' + b.desde + ': ' + b.motivo_bloqueo + ' · La desbloquea: ' + b.desbloquea
+      : 'Bloqueada (campo sin fecha, motivo y responsable): ' + b.motivo_bloqueo;
   }
 
   /* --- detalle de tarea -------------------------------------------------------------------------------------- */
@@ -230,6 +243,7 @@
     var t = d.tarea;
     pongo('plan-detalle-titulo', t.id + ' · ' + t.titulo);
     var datos = bloque('Datos');
+    if (t.bloqueo) { datos.appendChild(el('p', 'bloqueo', textoBloqueo(t.bloqueo))); }
     datos.appendChild(el('p', '', 'Estado: ' + (t.estado_tarea || (t.literal ? '«' + t.literal + '»' : 'sin estado'))));
     datos.appendChild(el('p', '', 'Fase: ' + (t.fase_nombre || 'sin datos')));
     datos.appendChild(el('p', '', 'Cerrada: ' + (t.cerrada || 'sin datos')));
@@ -241,6 +255,7 @@
     var desc = bloque('Descripción');
     desc.appendChild(el('p', '', t.descripcion || 'Sin descripción declarada.'));
     nodos.push(desc);
+    if (t.notas) { var notas = bloque('Notas'); notas.appendChild(el('p', '', t.notas)); nodos.push(notas); }
     var contenedor = el('div', 'detalle-cuerpo');
     pintarCriterios(contenedor, t);
     pintarVerificacion(contenedor, t);
@@ -335,6 +350,7 @@
     abre.addEventListener('click', function () { abrir(t.id, abre); });
     titulo.appendChild(abre);
     art.appendChild(titulo);
+    if (t.bloqueo) { art.appendChild(el('p', 'bloqueo', textoBloqueo(t.bloqueo))); }
     if (t.estado_tarea === null) { art.appendChild(el('p', '', 'Estado: ' + (t.literal ? '«' + t.literal + '»' : 'sin estado'))); }
     art.appendChild(el('p', '', 'Fase: ' + (t.fase_nombre || 'sin datos')));
     art.appendChild(el('p', '', lineaHoras('Horas IA', t.horas, true)));

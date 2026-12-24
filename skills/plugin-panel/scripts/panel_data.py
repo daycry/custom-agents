@@ -85,7 +85,7 @@ def _load_dashboard():
 # con textos enormes agote el presupuesto de 64 KiB antes de llegar al saneador.
 TOPES = {'titulo': 160, 'slug': 80, 'est_texto': 120, 'literal': 48, 'fase_nombre': 160,
          'descripcion': 1500, 'criterio': 400, 'verificacion': 2000, 'ejecutada': 1000, 'salida': 1000,
-         'cabecera': 160, 'gap': 400, 'correccion': 400}
+         'cabecera': 160, 'gap': 400, 'correccion': 400, 'motivo_bloqueo': 300, 'desbloquea': 120, 'notas': 1500}
 MAX_TAREAS = 400                    # tarjetas de la respuesta de `plan`; el servidor recorta más si pesa > 64 KiB
 MAX_CRITERIOS = 40                  # criterios y gaps de la respuesta de `tarea`; el servidor recorta más si pesa > 64 KiB
 MAX_GAPS = 20
@@ -545,12 +545,19 @@ def firma_ledger(project, ident):
     return firma
 
 
+def _bloqueo(t):
+    """El bloqueo vigente de la tarea. El motivo viaja como `motivo_bloqueo`: `motivo` es vocabulario cerrado aquí."""
+    b = t['bloqueo']
+    return b and {'desde': b['desde'], 'motivo_bloqueo': _limpio(b['motivo'], 'motivo_bloqueo'),
+                  'desbloquea': _limpio(b['desbloquea'], 'desbloquea')}
+
+
 def _fila_plan(t):
     return {'id': t['id'], 'titulo': _limpio(t['titulo'], 'titulo'), 'fase_nombre': _limpio(t['fase'], 'fase_nombre'),
             'estado_tarea': t['estado'], 'literal': _limpio(t['literal'], 'literal'),
             'horas': {'real': t['horas']['ia']['real'], 'est': t['horas']['ia']['est'],
                       'fuente': t['horas']['ia']['fuente']},
-            'gaps': len(t['gaps']), 'cerrada': t['cerrada']}
+            'gaps': len(t['gaps']), 'cerrada': t['cerrada'], 'bloqueo': _bloqueo(t)}
 
 
 def plan(project, ident):
@@ -647,7 +654,7 @@ def _detalle(ident, tarea_id, t):
         'ejecutada': _limpio(v['ejecutada'], 'ejecutada') if v else None,
         'salida': _limpio(v['salida'], 'salida') if v else None,
         'dependencias': t['dependencias'][:40], 'archivado': t['archivado'], 'cerrada': t['cerrada'],
-        'horas': t['horas'],
+        'horas': t['horas'], 'bloqueo': _bloqueo(t), 'notas': _limpio(t['notas'], 'notas'),
         'revision': {'intento': r['intento'], 'cabecera': _limpio(r['cabecera'], 'cabecera'),
                      'abiertos': r['abiertos']} if r else None,
         'gaps': [{'intento': g['intento'], 'num': g['num'], 'grado': g['grado'], 'gap': _limpio(g['gap'], 'gap'),
@@ -1292,7 +1299,7 @@ def _plan_body(data, scrub):
 # `api/plan-<id16>` (panel_data.plan): ademas `fase_nombre` (nombre de la fase del ledger). El estado de la tarea
 # va en `estado_tarea` (NO en `estado`, clave mostrada de la memoria): es vocabulario cerrado y queda intacto.
 # `api/plan-<id16>-<T-XX>` (panel_data.tarea): ademas `descripcion`, `criterio`, `verificacion`, `ejecutada`, `salida`,
-# `cabecera` (de la revision), `gap` y `correccion`. `grado` (Critical/Important/Minor/otro), `num`, `intento`,
+# `cabecera` (de la revision), `gap`, `correccion`, `notas` y, en las dos, `motivo_bloqueo` y `desbloquea`. `grado` (Critical/Important/Minor/otro), `num`, `intento`,
 # `dependencias`, `enlace` (execution-history.md) y las fechas son vocabulario o forma y quedan intactos.
 # `api/memoria` (panel_data.memoria): ademas `candidato` (nombre del fichero del candidato), `ui_url` (enlace declarado
 # de un backend) y los textos del journal (`resumen`, `objetivo`, `punto_actual`, `siguientes_pasos`, `bloqueos`,
@@ -1304,7 +1311,8 @@ _DISPLAY_KEYS = frozenset(('titular', 'texto', 'evidencia', 'estado_detalle', 'r
                            'response_text', 'note', 'slug', 'titulo', 'literal', 'est_texto', 'fase_nombre',
                            'descripcion', 'criterio', 'verificacion', 'ejecutada', 'salida', 'cabecera', 'gap',
                            'correccion', 'candidato', 'ui_url', 'resumen', 'objetivo', 'punto_actual',
-                           'siguientes_pasos', 'bloqueos', 'descartados', 'decisiones', 'pendientes'))
+                           'siguientes_pasos', 'bloqueos', 'descartados', 'decisiones', 'pendientes',
+                           'motivo_bloqueo', 'desbloquea', 'notas'))
 _SECTION_KEYS = frozenset(('title', 'text'))
 # Ceilings the browser validators enforce on each displayed field, as (code points, UTF-8 bytes or None):
 # `panel-memory.js` (`string(...,160|1000|12000)`) and `panel-review.js` (`noteValid`: 1000/2048 for an
@@ -1320,7 +1328,8 @@ _CAPS = {'titular': (160, None), 'estado_detalle': (160, None), 'area': (160, No
          'verificacion': (2000, None), 'ejecutada': (1000, None), 'salida': (1000, None), 'cabecera': (160, None),
          'gap': (400, None), 'correccion': (400, None), 'candidato': (160, None), 'ui_url': (200, None),
          'resumen': (240, None), 'objetivo': (240, None), 'punto_actual': (240, None), 'siguientes_pasos': (240, None),
-         'bloqueos': (240, None), 'descartados': (240, None), 'decisiones': (240, None), 'pendientes': (240, None)}
+         'bloqueos': (240, None), 'descartados': (240, None), 'decisiones': (240, None), 'pendientes': (240, None),
+         'motivo_bloqueo': (300, None), 'desbloquea': (120, None), 'notas': (1500, None)}
 # Marcas del anonimizador y del redactor (`redact.REDACTADO`) que un recorte no puede partir.
 _MARKS = re.compile(r'<(?:usuario|correo)>|\[secreto redactado\]')
 

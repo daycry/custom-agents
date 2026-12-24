@@ -124,6 +124,7 @@ footer { color: var(--tenue); font-size: .9rem; margin-top: 1.5rem; }
 #plan-revision-panel textarea { width: 100%; min-height: 6rem; resize: vertical; }
 #plan-revision-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .revision-estado { font-weight: 600; }
+.card p.bloqueo, .detalle p.bloqueo { color: var(--aviso); border-left: 3px solid var(--aviso); padding-left: .6rem; overflow-wrap: anywhere; }
 
 @media (max-width: 760px) {
   #panel-nav ul { flex-direction: column; }

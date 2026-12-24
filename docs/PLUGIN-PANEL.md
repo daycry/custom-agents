@@ -158,6 +158,15 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
 - **Exportado**: lo mismo desde el JSON incrustado en `panel-data` (claves `plan` y `detalles`),
   sin peticiones; los datos vivos se declaran ausentes.
 
+### Campo `Bloqueada` del ledger
+
+`- **Bloqueada**: AAAA-MM-DD · <motivo> · <quién la desbloquea>` es un campo opcional de una tarea abierta;
+no es un estado. Sale en la tarjeta y en la ficha del Plan (exportado, servido y consola) y en la línea de
+progreso. En una tarea `completado` o `cancelado` se ignora. Lo analiza solo `ledger-lint.py`: un campo mal
+escrito da un aviso, no cierra ninguna puerta y se enseña tal como está, para que el bloqueo no se pierda.
+La ficha enseña también las `Notas` y las dependencias de la tarea. Los tres textos pasan por el saneador
+único y se pintan como texto, nunca como HTML.
+
 ### Campo `Cerrada` del ledger
 
 `- **Cerrada**: AAAA-MM-DD` es un campo opcional con la fecha real de cierre. `ledger-write.py`
@@ -175,7 +184,7 @@ python agent-kits/shared/ledger-view.py docs/roadmap/<fecha>-<slug> --json
 
 Proyección pura de un `tasks.md` (carpeta o fichero): fases, tareas, estado (del vocabulario o
 `literal` si no casa), horas, criterios, descripción, verificación, dependencias, `archivado`,
-`cerrada`, `revision` y `gaps`. No valida (es de `ledger-lint.py`), no resume (es de
+`cerrada`, `bloqueo`, `notas`, `revision` y `gaps`. No valida (es de `ledger-lint.py`), no resume (es de
 `progress-report.py`) y reutiliza sus parsers. `status`: `ok`, `fuera_de_tope` (> 256 KiB, sin
 cifras), `ilegible`, `sin_ledger`, `sin_tareas` o `sin_lectura`. Exit 0 con ruta utilizable, 2 por uso incorrecto.
 

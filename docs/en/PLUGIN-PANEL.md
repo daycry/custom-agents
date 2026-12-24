@@ -159,6 +159,15 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
 - **Exported**: the same from the JSON embedded in `panel-data` (keys `plan` and `detalles`),
   with no requests; live data is declared absent.
 
+### The `Bloqueada` ledger field
+
+`- **Bloqueada**: YYYY-MM-DD · <reason> · <who unblocks it>` is an optional field of an open task; it is not
+a state. It shows on the card and in the detail of the Plan (exported, served and console) and in the progress
+line. In a `completado` or `cancelado` task it is ignored. Only `ledger-lint.py` parses it: a malformed field
+gives a warning, closes no gate and is shown as written, so the block is not lost. The detail also shows
+the task's `Notas` and dependencies. All three texts go through the single scrubber and are drawn as text,
+never as HTML.
+
 ### The `Cerrada` ledger field
 
 `- **Cerrada**: YYYY-MM-DD` is an optional field with the actual closing date. `ledger-write.py`
@@ -176,7 +185,7 @@ python agent-kits/shared/ledger-view.py docs/roadmap/<date>-<slug> --json
 
 Pure projection of a `tasks.md` (folder or file): phases, tasks, state (from the vocabulary or
 `literal` if it does not match), hours, criteria, description, verification, dependencies,
-`archivado`, `cerrada`, `revision` and `gaps`. It does not validate (that is `ledger-lint.py`),
+`archivado`, `cerrada`, `bloqueo`, `notas`, `revision` and `gaps`. It does not validate (that is `ledger-lint.py`),
 does not summarise (that is `progress-report.py`) and reuses their parsers. `status`: `ok`,
 `fuera_de_tope` (> 256 KiB, no figures), `ilegible`, `sin_ledger`, `sin_tareas` or `sin_lectura`.
 Exit 0 for a usable path, 2 for incorrect usage.

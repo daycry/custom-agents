@@ -13,7 +13,7 @@ Subcomandos:
       UNA línea:
       📋 <slug> · T-04/12 completadas (33%) · fase 2/4 «<nombre>» · en curso: T-05 <título> · IA real 1h12m
       Tramos opcionales: «fase» solo si hay ≥1 fase; «en curso» solo si hay una tarea
-      en-progreso; «IA real» solo si alguna tarea tiene horas IA reales MEDIDAS (formato
+      en-progreso; «bloqueada» solo si una tarea abierta lo declara (fecha, motivo y quién); «IA real» solo si alguna tarea tiene horas IA reales MEDIDAS (formato
       XhYm); si todas las reales están marcadas «(estimado)», el tramo se rotula «IA est.».
   active [--root docs/roadmap] [--json]
       Una línea por iniciativa con estado `en-progreso` (frontmatter `estado:` o, si falta,
@@ -142,6 +142,8 @@ def resumir(path, *, text=None, parsed=None):
     estado = norm_estado(parsed["frontmatter"]["estado"]) if parsed["frontmatter"].get("estado") \
         else parsed["estado_tabla"]
 
+    bloqueadas = [dict(b, id=t["id"], titulo=t["titulo"]) for t, b in ((t, _ll.bloqueo(t)) for t in tareas) if b]
+
     return {
         "slug": slug_de(path, parsed["frontmatter"]),
         "path": path,
@@ -153,10 +155,24 @@ def resumir(path, *, text=None, parsed=None):
         "en_curso": {"id": en_curso["id"], "titulo": en_curso["titulo"]} if en_curso else None,
         "en_progreso": [{"id": t["id"], "titulo": t["titulo"]}
                         for t in tareas if t["estado"] == "en-progreso"],
+        "bloqueadas": bloqueadas,
         "ia_real_h": ia_real_h,
         "ia_fuente": ia_fuente,
         "ia_real_fmt": fmt_horas(ia_real_h) if ia_real_h is not None else None,
     }
+
+
+MOTIVO_EN_LINEA = 120
+
+
+def _tramo_bloqueadas(bloqueadas):
+    """`bloqueada: T-05 desde <fecha> («<motivo>», la desbloquea <quién>) y N más`: la primera del ledger."""
+    b, motivo = bloqueadas[0], bloqueadas[0]["motivo"]
+    motivo = motivo if len(motivo) <= MOTIVO_EN_LINEA else motivo[:MOTIVO_EN_LINEA - 1].rstrip() + "…"
+    desde = f" desde {b['desde']}" if b["desde"] else ""
+    quien = f", la desbloquea {b['desbloquea'][:MOTIVO_EN_LINEA]}" if b["desbloquea"] else ""
+    resto = f" y {len(bloqueadas) - 1} más" if len(bloqueadas) > 1 else ""
+    return f"bloqueada: {b['id']}{desde} («{motivo}»{quien}){resto}"
 
 
 def linea(r):
@@ -167,6 +183,8 @@ def linea(r):
     if r["en_curso"]:
         t = r["en_curso"]
         partes.append(f"en curso: {t['id']} {t['titulo']}".rstrip())
+    if r.get("bloqueadas"):
+        partes.append(_tramo_bloqueadas(r["bloqueadas"]))
     if r["ia_real_fmt"]:
         rotulo = "IA real" if r.get("ia_fuente") == "medido" else "IA est."
         partes.append(f"{rotulo} {r['ia_real_fmt']}")

@@ -5,6 +5,8 @@ export function createPlans(app){
  let mode='list',detailData=null,detailSignature='',detailTab='board',phase='all',taskSequence=0,taskContext=null,commentRequest=null
  const drafts=new Map()
  const group=row=>situation(row).group
+ // A malformed field carries no date: its own text is shown, never dropped.
+ const blocked=b=>b.desde?'Bloqueada desde '+b.desde+': '+b.motivo_bloqueo+' · La desbloquea: '+b.desbloquea:'Bloqueada (campo sin fecha, motivo y responsable): '+b.motivo_bloqueo
  function clear(){detailData=null;detailSignature='';detailTab='board';phase='all';taskSequence++;taskContext=null;commentRequest=null;$('plan-detail').replaceChildren();$('plans-content').replaceChildren();$('task-content').replaceChildren();$('task-comments').replaceChildren();$('comment-input').value='';$('comment-submit').disabled=true}
  async function portfolio(){
   const data=await app.api('plans');state.portfolio=data
@@ -73,6 +75,7 @@ export function createPlans(app){
    for(const task of items){
     const node=el('button',undefined,'task-card');node.type='button';node.dataset.task=task.id
     node.append(el('small',task.id+' · '+(task.fase_nombre||'Sin fase')),el('strong',task.titulo))
+    if(task.bloqueo)node.append(el('span',blocked(task.bloqueo),'gap-item'))
     const footer=el('span',undefined,'task-card-footer')
     footer.append(el('span',task.gaps?task.gaps+' hallazgos pendientes':'Ver detalle'),icon('arrow'));node.append(footer)
     node.addEventListener('click',app.safe(()=>openTask(task.id)));column.append(node)
@@ -159,6 +162,9 @@ export function createPlans(app){
   if(serial!==taskSequence||state.plan!==plan||workspace!==state.workspace)return
   const task=value.tarea;$('task-title').textContent=task.titulo
   const root=$('task-content');root.replaceChildren(badge(task.estado_tarea),el('p',task.descripcion||'Sin descripción registrada.','task-description'))
+  if(task.bloqueo)root.append(el('p',blocked(task.bloqueo),'notice warning'))
+  if(task.dependencias?.length)root.append(el('p','Depende de '+task.dependencias.join(', '),'small-muted'))
+  if(task.notas)root.append(el('h3','Notas del registro'),el('p',task.notas,'task-description'))
   if(!value.complete)root.append(el('p','El detalle es parcial. Algunos criterios o hallazgos pueden quedar fuera de esta vista.','notice warning'))
   if(task.criterios?.length){
    root.append(el('h3','Cómo se acepta esta tarea'))

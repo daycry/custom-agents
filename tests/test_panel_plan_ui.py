@@ -79,7 +79,7 @@ def servidor(servicio, proyecto_plan):
 
 CLAVES_PLAN = {'version', 'source', 'status', 'complete', 'observed_at', 'id', 'slug', 'issues', 'vocabulario',
                'omitidas', 'resumen', 'tareas'}
-CLAVES_FILA = {'id', 'titulo', 'fase_nombre', 'estado_tarea', 'literal', 'horas', 'gaps', 'cerrada'}
+CLAVES_FILA = {'id', 'titulo', 'fase_nombre', 'estado_tarea', 'literal', 'horas', 'gaps', 'cerrada', 'bloqueo'}
 
 
 def test_plan_proyecta_solo_lo_del_kanban_con_su_contrato(datos, proyecto_plan):
@@ -347,7 +347,7 @@ def _plan_con(plan, tareas, **cambios):
 
 def _fila(ident, estado, titulo='t', literal=None, real=None, est=None, fuente=None, gaps=0, fase='Fase 1', cerrada=None):
     return {'id': ident, 'titulo': titulo, 'fase_nombre': fase, 'estado_tarea': estado, 'literal': literal,
-            'horas': {'real': real, 'est': est, 'fuente': fuente}, 'gaps': gaps, 'cerrada': cerrada}
+            'horas': {'real': real, 'est': est, 'fuente': fuente}, 'gaps': gaps, 'cerrada': cerrada, 'bloqueo': None}
 
 
 def test_el_kanban_tiene_exactamente_las_cinco_columnas_del_vocabulario_y_una_tarjeta_por_tarea(tmp_path, plan_alfa):
@@ -463,7 +463,7 @@ def test_page_plan_no_inserta_html_ni_usa_eval_ni_red_salvo_api_plan():
 CLAVES_ENV = {'version', 'source', 'status', 'complete', 'observed_at', 'id', 'tarea_id', 'issues', 'omitidos', 'tarea'}
 CLAVES_TAREA = {'id', 'titulo', 'fase_nombre', 'estado_tarea', 'literal', 'descripcion', 'criterios', 'verificacion',
                 'verificacion_recortada', 'ejecutada', 'salida', 'dependencias', 'archivado', 'cerrada', 'horas',
-                'revision', 'gaps'}
+                'revision', 'gaps', 'bloqueo', 'notas'}
 MARCADOR_HISTORIAL = 'MARCADOR-SOLO-DEL-HISTORIAL-ARCHIVADO'
 
 
@@ -656,7 +656,7 @@ def _tarea_js(ident, **cambios):
             'literal': None, 'descripcion': 'Descripción larga de la tarea.',
             'criterios': [{'criterio': 'Primer criterio', 'marcado': True}, {'criterio': 'Segundo criterio', 'marcado': False}],
             'verificacion': '`pytest -q` → `passed`', 'verificacion_recortada': False, 'ejecutada': 'ejecutada 2026-10-15',
-            'salida': '`pytest -q` → `3 passed`', 'dependencias': ['T-01', 'T-02'], 'archivado': None, 'cerrada': None,
+            'salida': '`pytest -q` → `3 passed`', 'dependencias': ['T-01', 'T-02'], 'archivado': None, 'cerrada': None, 'bloqueo': None, 'notas': None,
             'horas': {'ia': {'real': 1.03, 'est': 0.5, 'fuente': 'medido'}, 'supervision': {'real': None, 'est': 0.1},
                       'humano': {'real': None, 'est': 4.2}},
             'revision': {'intento': 2, 'cabecera': 'Revisión de dos lentes — intento 2: 1 gap', 'abiertos': 1},
