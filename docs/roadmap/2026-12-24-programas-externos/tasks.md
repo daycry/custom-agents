@@ -3,7 +3,7 @@ tasks: programas-externos
 descripcion: >
   Los scripts y los hooks del plugin lanzan programas externos (git, node, npm…) por su nombre. Pasan a buscarlos
   solo en las carpetas absolutas del PATH, con la misma regla en todas las piezas y una prueba de lista cerrada.
-estado: en-progreso      # borrador | en-progreso | completado | cancelado
+estado: completado      # borrador | en-progreso | completado | cancelado
 creado: 2026-12-24
 actualizado: 2026-12-24
 flujo: rapido             # vía rápida de /dev-cycle: sin spec/evaluación/plan; conserva verificación + revisión de dos lentes
@@ -16,7 +16,7 @@ test-plan: n/a (sin UI)   # scripts y hooks, con pruebas de comportamiento
 
 | | |
 |---|---|
-| **Estado** | en-progreso |
+| **Estado** | completado |
 | **Fecha** | 2026-12-24 |
 | **Plan** | n/a — **vía rápida** (sin spec, evaluación ni plan; ledger ligero, verificación y revisión de dos lentes) |
 
@@ -28,13 +28,14 @@ test-plan: n/a (sin UI)   # scripts y hooks, con pruebas de comportamiento
 
 ## Fase 1 — los programas externos se buscan solo en el PATH
 
-**Estado**: en-revision · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B + **C**
+**Estado**: completado · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B + **C**
 
 ### T-01 — Los scripts de Python buscan los programas solo en las carpetas absolutas del PATH
 
 - **Descripción**: Cada script que lanza procesos fija al arrancar, en una sola instrucción, dónde se buscan los programas. `shutil.which` se usa a través de un envoltorio que devuelve una ruta absoluta o nada. Una prueba de lista cerrada recorre todos los `.py` y falla con un lanzamiento sin proteger o un fichero sin clasificar.
 - **Changelog**: Los scripts y los hooks buscan los programas externos, como git o node, solo en las carpetas absolutas del PATH.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Dependencias**: —
@@ -81,6 +82,7 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 59 failed, 
 **Límites declarados**
 
 - Se respetan las carpetas absolutas del PATH. Los programas que lanza la aplicación anfitriona y las herramientas propias del proyecto que mide `coverage-gate.py` quedan fuera del alcance.
+- El instalador y la consulta de Codex lanzan la CLI por su ruta, pero le pasan el PATH del usuario tal como está. Lo que esa CLI busque por su cuenta queda para la tarea de endurecimiento posterior.
 
 RED: `tests/test_external_programs_come_from_the_path.py` falló con 38 de los 47 failed, 81 passed del intento 1: la instrucción nueva en los 29 scripts, el envoltorio en 7, el entorno de las sesiones de la consola (2) · 2026-12-24.
 
@@ -88,7 +90,8 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 38 de los 4
 
 - **Descripción**: El adaptador de OpenCode usa el `node` del PATH que está fuera del proyecto. El lanzador de hooks, la consulta de Codex y el instalador lanzan cada programa por su ruta. La lista cerrada cubre los `.js` y `.mjs`.
 - **Changelog**: En OpenCode, si los hooks no encuentran `node` en el PATH, un aviso lo dice una vez por sesión.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: T-01
@@ -152,4 +155,25 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 9 de los 47
 
 Selección (`review-lens-select`, `f8e314e..f1371e7`): C marcada · D marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D sin hallazgos. Resultado: 0 Critical, 1 Important, 5 Minor. Por tarea: T-01 limpia, T-02 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: T-01 y T-02 (T-01, T-02)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02"],"hallazgos":[{"correccion":"solo una sesión abierta por el usuario recibe su entorno original; toda consulta propia va con el filtrado","estado":"deuda","evidencia":"skills/plugin-panel/scripts/console_transport.py:25-35 y 110; console_claude.py:151; console_codex.py:23","gap":"CWE-426: las consultas de inventario de la consola reciben el entorno original, pensado solo para las sesiones que abre el usuario","grado":"Minor","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"el PATH que recibe la CLI contiene solo entradas absolutas","estado":"deuda","evidencia":"agent-kits/shared/codex-plugin-state.mjs:117-135; install/install.mjs:1472; con un PATH normal no se reproduce","gap":"CWE-426: el instalador y la consulta de Codex pasan el PATH sin filtrar a la CLI que lanzan; es previo","grado":"Minor","id":"H2","origen":["C"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"el respaldo recorre las entradas del PATH, acepta el nombre con o sin .exe, nunca elige un .cmd o .bat y tiene una prueba por caso","estado":"deuda","evidencia":"install/providers.mjs:193-199: python.exe, python3.exe y python.bat; afecta a --models-config","gap":"El respaldo del Python de la Microsoft Store no acepta todos los nombres y no mira si su carpeta está en el PATH","grado":"Minor","id":"H3","origen":["B","C"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"los puntos que lanzan rechazan en ejecución un programa sin ruta absoluta, como ya hace LineProcess","estado":"deuda","evidencia":"tests/test_external_programs_come_from_the_path.py: mutaciones en memoria que pasan en verde","gap":"La prueba de lista cerrada no ve los envoltorios propios ni el origen del valor; hoy ninguna de esas formas está en uso","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-01","T-02"]},{"correccion":"corregir el hallazgo 2 y retirar el límite","estado":"deuda","evidencia":"sección «Límites declarados»: añadido al cerrar esta revisión","gap":"El límite del instalador y de la consulta de Codex no estaba declarado en el ledger","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-02"]}],"id":"R2:T-01,T-02","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"ruta: scripts/bench-session-end.py (session)"},"D":{"marcada":true,"motivo":"ruta: progress-report.py (repo) y export-cases.py (export)"},"rango":"f1371e7..dfe5414"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | CWE-426: las consultas de inventario de la consola reciben el entorno original, pensado solo para las sesiones que abre el usuario (C) | T-01 | deuda: solo una sesión abierta por el usuario recibe su entorno original; toda consulta propia va con el filtrado | skills/plugin-panel/scripts/console_transport.py:25-35 y 110; console_claude.py:151; console_codex.py:23 |
+| 2 | Minor | CWE-426: el instalador y la consulta de Codex pasan el PATH sin filtrar a la CLI que lanzan; es previo (C) | T-02 | deuda: el PATH que recibe la CLI contiene solo entradas absolutas | agent-kits/shared/codex-plugin-state.mjs:117-135; install/install.mjs:1472; con un PATH normal no se reproduce |
+| 3 | Minor | El respaldo del Python de la Microsoft Store no acepta todos los nombres y no mira si su carpeta está en el PATH (B, C) | T-02 | deuda: el respaldo recorre las entradas del PATH, acepta el nombre con o sin .exe, nunca elige un .cmd o .bat y tiene una prueba por caso | install/providers.mjs:193-199: python.exe, python3.exe y python.bat; afecta a --models-config |
+| 4 | Minor | La prueba de lista cerrada no ve los envoltorios propios ni el origen del valor; hoy ninguna de esas formas está en uso (B) | T-01, T-02 | deuda: los puntos que lanzan rechazan en ejecución un programa sin ruta absoluta, como ya hace LineProcess | tests/test_external_programs_come_from_the_path.py: mutaciones en memoria que pasan en verde |
+| 5 | Minor | El límite del instalador y de la consulta de Codex no estaba declarado en el ledger (A) | T-02 | deuda: corregir el hallazgo 2 y retirar el límite | sección «Límites declarados»: añadido al cerrar esta revisión |
+
+Selección (`review-lens-select`, `f1371e7..dfe5414`): C marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D sin hallazgos. Resultado: 0 Critical, 0 Important, 5 Minor. Por tarea: T-01 limpia, T-02 limpia.
 <!-- fin del registro de revisión -->
