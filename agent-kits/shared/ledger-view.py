@@ -239,11 +239,18 @@ def hallazgos_abiertos(text):
 
 def rondas_graves(text):
     """{tarea: (rondas, hallazgos graves abiertos)} de las tareas con alguno grave sin cerrar. Las rondas son las del
-    tope que aplica `ledger-write.py`: las de la tarea que no ha perdonado un veredicto limpio ni un OK citado."""
+    tope que aplica `ledger-write.py`: las de la tarea que no ha perdonado un veredicto limpio ni un OK citado. No cuentan aquí la revisión en marcha,
+    que aún puede salir limpia, ni las archivadas que no se pueden leer sin el histórico."""
     indice = _Indice(_secciones_expandidas(secciones_revision(text), _Presupuesto()))
     graves = {ident: n for ident in indice.ultimos if (n := indice.graves(ident))}
     ciclo = _ll.secciones_de_ciclo(text) if graves else []
-    return {ident: (_ll.ciclo_de_tarea(ciclo, ident)["rondas"], n) for ident, n in graves.items()}
+    en_marcha = {}    # tarea -> ¿la última sección viva que la nombra sigue sin veredicto?
+    for s in ciclo:
+        if "sha" not in s:
+            en_marcha.update(dict.fromkeys(s["ids_cabecera"], bool(s.get("abierta") and not s.get("veredicto"))))
+    cuentas = {ident: _ll.ciclo_de_tarea(ciclo, ident) for ident in graves}
+    return {ident: (max(0, c["rondas"] - c["ilegibles"] - en_marcha.get(ident, False)), graves[ident])
+            for ident, c in cuentas.items()}
 
 
 def _tarea(t, fase, indice, archivadas):

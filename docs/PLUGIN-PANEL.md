@@ -133,8 +133,8 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
   panel exportado, el servido y la consola; el JavaScript solo pinta. El orden es fijo:
   1. Sesión de la consola que espera tu respuesta (antes la que más lleva esperando).
   2. Tarea abierta con el campo `Bloqueada` (antes la fecha más antigua; las que no tienen fecha, al final).
-  3. Tarea abierta con tres rondas de revisión o más, contadas desde la última limpia, y un hallazgo Critical o
-     Important sin cerrar.
+  3. Tarea abierta con tres rondas de revisión o más, contadas desde la última limpia o el último OK
+     citado, y un hallazgo Critical o Important sin cerrar. La revisión en marcha no cuenta hasta su veredicto.
   4. Iniciativa con más de un 50 % de horas reales sobre las estimadas; sin las dos medidas no hay fila.
   5. Spec en borrador o evaluación en revisión, si aún no ha empezado ninguna tarea.
 

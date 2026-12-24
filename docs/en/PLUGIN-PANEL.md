@@ -131,8 +131,8 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
   exported panel, the served one and the console; the JavaScript only paints. The order is fixed:
   1. A console session waiting for your answer (the longest wait first).
   2. An open task with the `Bloqueada` field (oldest date first; undated ones last).
-  3. An open task with three or more review rounds, counted since the last clean one, and a Critical or Important
-     finding still open.
+  3. An open task with three or more review rounds, counted since the last clean one or the last quoted OK,
+     and a Critical or Important finding still open. A review in progress does not count until its verdict.
   4. An initiative whose actual hours exceed the estimate by more than 50 %; without both measures there is no row.
   5. A draft spec or an evaluation in review, when no task has started yet.
 
