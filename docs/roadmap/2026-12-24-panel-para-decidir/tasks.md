@@ -39,7 +39,7 @@ test-plan: n/a (vía rápida)   # hay interfaz: las vistas tocadas se comprueban
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2.5h · real —
 - **Dependencias**: —
-- **Archivos**: `agent-kits/shared/`, `agent-kits/planner/`, `agent-kits/dev-cycle/`, `agents/`, `commands/`, `skills/plugin-panel/`, `skills/roadmap-dashboard/`, `skills/adversarial-review/`, `skills/changelog-sync/`, `interop/`, `tests/`, `docs/`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Archivos**: `agent-kits/shared/`, `agent-kits/planner/`, `agent-kits/dev-cycle/`, `agents/`, `commands/`, `skills/plugin-panel/`, `skills/roadmap-dashboard/`, `skills/adversarial-review/`, `skills/changelog-sync/`, `interop/`, `tests/`, `docs/`, `CHANGELOG.md`, `CHANGELOG.es.md`, `agent-kits/implementer/references/classic-flow.md` (al unir gastar-menos: el formato del campo Bloqueada pasa del núcleo del implementer a su flujo sin encargo)
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_ledger_view.py agent-kits/shared/test_ledger_lint.py` → verde.
   - `python scripts/lint_plugin.py` → sin errores.
@@ -134,7 +134,7 @@ Garantía del paréntesis: da cifra solo si sus cantidades suman el total (con s
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-01, T-02
-- **Archivos**: `skills/plugin-panel/`, `skills/roadmap-dashboard/`, `tests/`, `docs/`, `CHANGELOG.md`, `CHANGELOG.es.md`, `agent-kits/shared/`
+- **Archivos**: `skills/plugin-panel/`, `skills/roadmap-dashboard/`, `tests/`, `docs/`, `CHANGELOG.md`, `CHANGELOG.es.md`, `agent-kits/shared/`, `output/pdf/**` (manuales regenerados al unir gastar-menos, porque cambia la guía del panel)
 - **Verificación**:
   - `python -m pytest -q tests -k "panel or console"` → verde.
 
