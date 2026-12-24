@@ -34,11 +34,11 @@ import { fileURLToPath } from "node:url"
 import { createInterface, emitKeypressEvents } from "node:readline"
 import { execFileSync } from "node:child_process"
 import { tmpdir, homedir } from "node:os"
-import { queryCodexPlugin, runBounded, terminateProcessTree } from "../agent-kits/shared/codex-plugin-state.mjs"
+import { commandInterpreter, queryCodexPlugin, runBounded, terminateProcessTree } from "../agent-kits/shared/codex-plugin-state.mjs"
 import {validateDelivery,planProfileCopies,resolveSelection,verifyProfileTarget} from './modules.mjs'
 import {
   PROVIDERS, IDS, getProvider, buildPlan, MANIFEST, MANIFEST_PLUGIN, MANIFIESTOS,
-  enPath, rutaDe, estadoCli, manifiestoDe, sitiosManifiesto, PRECEDENCIA_SETTINGS, codexHome, MKT, PLUGIN, PLUGIN_ID,
+  enPath, rutaDe, rutaDePython, estadoCli, manifiestoDe, sitiosManifiesto, PRECEDENCIA_SETTINGS, codexHome, MKT, PLUGIN, PLUGIN_ID,
   claudeConfigDir, GLOBAL_DIR,
 } from "./providers.mjs"
 
@@ -1387,9 +1387,6 @@ function ficherosDe(from, to) {
  */
 export const TIMEOUT_DEFECTO = 120_000
 
-/** El intérprete de comandos, siempre por su ruta: sin COMSPEC, el de la carpeta del sistema. */
-const CMD_EXE = process.env.COMSPEC || join(process.env.SystemRoot || "C:\\Windows", "System32", "cmd.exe")
-
 /**
  * `CUSTOM_AGENTS_EXEC_TIMEOUT_MS` tiene que ser un entero de milisegundos > 0. Un `-1` pasaba el
  * `Number(x) || 120_000` y hacía fallar TODOS los `exec` con «timeout out of range» (sin caer al
@@ -1500,14 +1497,14 @@ function correr(cmd, args, cwd, env = process.env) {
       if (args.length === 1 && args[0] === "--version") {
         const lanzado = Date.now()
         try {
-          return execFileSync(cmdWin ? CMD_EXE : real, cmdWin ? ["/d", "/s", "/c", `"${linea}"`] : args,
+          return execFileSync(cmdWin ? commandInterpreter() : real, cmdWin ? ["/d", "/s", "/c", `"${linea}"`] : args,
             { ...opciones, windowsVerbatimArguments: cmdWin, windowsHide: true, timeout: Math.min(TIMEOUT_EXEC, 30_000), killSignal: "SIGKILL" })
         } catch (e) {
           if (expiro(e) && e.pid) terminateProcessTree(e.pid, 8_000, 8_000, { since: lanzado - 100, until: Date.now(), rootAlive: false })
           throw e
         }
       }
-      const r = runBounded({ file: cmdWin ? CMD_EXE : real, args: cmdWin ? ["/d", "/s", "/c", `"${linea}"`] : args,
+      const r = runBounded({ file: cmdWin ? commandInterpreter() : real, args: cmdWin ? ["/d", "/s", "/c", `"${linea}"`] : args,
         cwd, env: opciones.env, timeoutMs: TIMEOUT_EXEC, verbatim: cmdWin })
       if (r.expirado) {
         const err = new Error(`Command timed out: ${cmd}`)
@@ -1927,7 +1924,8 @@ export function cargarModelosNativos(provider, opts, previous = null) {
   } catch {throw new Error('model config must be an available regular project file (maximum 256 KiB; no links)')}
   let projection
   try {
-    const python=process.env.CUSTOM_AGENTS_PYTHON || (process.platform==='win32'?'python':'python3')
+    const python=rutaDePython(process.env.CUSTOM_AGENTS_PYTHON || (process.platform==='win32'?'python':'python3'))
+    if (!python) throw new Error('Python is not in PATH')
     const raw=execFileSync(python,['-I','-S',join(ROOT,'scripts/export-interop.py'),'--root',ROOT,
       '--model-config',absolute,'--runtime',provider.id,'--projection-json'],
       {encoding:'utf8',windowsHide:true,cwd:ROOT,timeout:20000,maxBuffer:4*1024*1024,stdio:['ignore','pipe','pipe']})

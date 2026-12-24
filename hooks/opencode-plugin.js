@@ -110,13 +110,15 @@ function insideOf(path, root) {
     if (dirname(dir) === dir) return false;
   }
 }
+class NodeMissing extends Error {}
 let nodeKey, nodePath;
 function nodeOutside(project) {
   const windows = process.platform === 'win32', path = process.env.PATH ?? '', key = `${path}\0${project}`;
   if (key === nodeKey && existsSync(nodePath)) return nodePath;
   const owner = process.env.HOME || process.env.USERPROFILE, bounded = !owner || !insideOf(owner, project);
   for (const entry of path.split(delimiter)) {
-    const dir = entry.trim().replace(/^"|"$/g, '');
+    // Only Windows allows quotes and blanks around an entry; elsewhere they are part of the name.
+    const dir = windows ? entry.trim().replace(/^"|"$/g, '') : entry;
     if (!(windows ? /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(dir) : isAbsolute(dir))) continue;
     const file = join(dir, windows ? 'node.exe' : 'node');
     try { accessSync(file, constants.X_OK); if (!statSync(file).isFile()) continue; } catch { continue; }
@@ -124,7 +126,7 @@ function nodeOutside(project) {
     nodeKey = key; nodePath = file;
     return file;
   }
-  throw new Error('node is not in PATH');
+  throw new NodeMissing();
 }
 
 export default {
@@ -144,6 +146,14 @@ export default {
     const invalidate = () => { cache.clear(); generation++; };
     const warn = () => console.warn('custom-agents: informational hook unavailable; continuing');
     const warnGuard = () => console.warn('custom-agents: role guard unavailable; normal permissions continue');
+    // Without `node` no hook can run: the reason is said once per session, not at every event.
+    const toldNoNode = new Set();
+    const warnNoNode = session => {
+      if (toldNoNode.has(session)) return;
+      if (toldNoNode.size >= 256) toldNoNode.clear();
+      toldNoNode.add(session);
+      console.warn('custom-agents: hooks are not running: there is no `node` in PATH outside the project');
+    };
     // Re-read the generated map for each decision; an uncertain map delegates to Python.
     async function loadGuardedIDs() {
       try {
@@ -290,7 +300,7 @@ export default {
     }
     async function project(sessionID) { return (await locate(sessionID)).directory ?? null; }
 
-    function run(script, payload) {
+    function run(script, payload, session = payload.session_id ?? payload.data?.sessionID) {
       return new Promise(resolveResult => {
         if (controller.signal.aborted) return resolveResult('');
         const guard = script === 'native-guardrail', report = guard ? warnGuard : warn;
@@ -336,7 +346,11 @@ export default {
           child.on('error', () => { diagnostic = true; report(); });
           child.on('close', async code => { await stopping; if (code || (!guard && diagnostic)) report(); finish(code || cancelled ? '' : output); });
           child.stdin.end(JSON.stringify(payload), 'utf8');
-        } catch { report(); if (child?.pid) void entry.stop(); else finish(''); }
+        } catch (error) {
+          // An empty answer: the callers read it as «nothing to add» and the guard as «no decision».
+          if (error instanceof NodeMissing) { warnNoNode(session); finish('{}'); return; }
+          report(); if (child?.pid) void entry.stop(); else finish('');
+        }
       });
     }
 
@@ -376,7 +390,7 @@ export default {
         }
         const output = await run(bindings.guard.handlers[0], {
           agent: event.agent, tool_name: event.tool, tool_input: event.input, cwd,
-        });
+        }, event.sessionID);
         decision = JSON.parse(output);
         if (!['deny', 'continue'].includes(decision?.decision)) throw new Error('guard result');
         if (decision.decision === 'deny' && (typeof decision.reason !== 'string' || !decision.reason.trim()))
@@ -477,7 +491,7 @@ export default {
         };
         const messages = [];
         for (const script of bindings.post.handlers) {
-          const output = await run(script, payload);
+          const output = await run(script, payload, event.sessionID);
           try { const text = JSON.parse(output)?.systemMessage; if (text) messages.push(String(text)); }
           catch { /* A missing diagnostic is not a failed tool execution. */ }
         }

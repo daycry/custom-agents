@@ -73,7 +73,6 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 59 failed, 
 
 - Se respetan las carpetas absolutas del PATH. Los programas que lanza la aplicación anfitriona y las herramientas propias del proyecto que mide `coverage-gate.py` quedan fuera del alcance.
 
-
 RED: `tests/test_external_programs_come_from_the_path.py` falló con 38 de los 47 failed, 81 passed del intento 1: la instrucción nueva en los 29 scripts, el envoltorio en 7, el entorno de las sesiones de la consola (2) · 2026-12-24.
 
 ### T-02 — Los hooks y el instalador de Node lanzan los programas por su ruta
@@ -84,7 +83,7 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 38 de los 4
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: T-01
-- **Archivos**: `hooks/opencode-plugin.js`, `hooks/run-hook.mjs`, `install/`, `agent-kits/shared/codex-plugin-state.mjs`, `tests/codex-plugin-state.test.mjs`, `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/roadmap/README.md`, `interop/` (generado), `tests/test_external_programs_come_from_the_path.py`, `tests/test_hook_network_egress.py` (huella del lanzador)
+- **Archivos**: `hooks/opencode-plugin.js`, `hooks/run-hook.mjs`, `install/`, `agent-kits/shared/codex-plugin-state.mjs`, `tests/codex-plugin-state.test.mjs`, `docs/observability.md`, `docs/en/observability.md`, `CHANGELOG.md`, `CHANGELOG.es.md`, `docs/roadmap/README.md`, `interop/` (generado), `tests/test_external_programs_come_from_the_path.py`, `tests/test_hook_network_egress.py` (huella del lanzador)
 - **Verificación**:
   - `python -m pytest -q tests/test_external_programs_come_from_the_path.py tests/test_hook_network_egress.py` → verde.
   - `node --test tests/opencode-plugin.test.mjs tests/hook-runtime.test.mjs tests/installer.test.mjs` → verde.
@@ -113,7 +112,6 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 6 de los 59
 - El adaptador corre dentro de OpenCode y no debe cambiar su entorno: resuelve `node` por su ruta.
 - Si el proyecto contiene la carpeta personal del usuario, el adaptador admite cualquier carpeta absoluta del PATH.
 - El instalador ya resolvía sus programas por ruta. Cambian el intérprete de comandos cuando falta `COMSPEC` (el de la carpeta del sistema) y el Python de la proyección de modelos.
-
 
 RED: `tests/test_external_programs_come_from_the_path.py` falló con 9 de los 47 failed del intento 1: las listas cerradas de JavaScript (4), el lanzador de hooks (2), la consulta de Codex (1), el aviso del adaptador (1) y la ruta absoluta en la consola (1) · 2026-12-24.
 

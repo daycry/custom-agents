@@ -30,6 +30,9 @@ const validVersion = value => typeof value==='string' && /^[A-Za-z0-9.+-]{1,64}$
 //    (sin interpolar texto en una linea de cmd). Comprueba pid + fecha de creacion JUSTO antes de cada `Stop-Process`, en la misma orden: el pid que `taskkill` libera no mata a un ajeno.
 export const TREE_KILL_TOTAL_MS=8_000
 const CLEANUP_RESERVE_MS=2_000       // limpieza del arbol (taskkill con la raiz viva) dentro del tope exterior de la consulta
+// The command interpreter, always by its path: without a usable COMSPEC, the one in the system folder.
+export const commandInterpreter=()=>isAbsolute(process.env.COMSPEC || '') ? process.env.COMSPEC
+  : join(process.env.SystemRoot || 'C:\\Windows','System32','cmd.exe')
 const alive=id=>{try {process.kill(id,0);return true} catch(error) {return error.code==='EPERM'}}
 export const sweepScript=(pid,since,until,rootAlive)=>[
   "$ErrorActionPreference='SilentlyContinue'",
@@ -71,7 +74,7 @@ export function terminateProcessTree(pid,budgetMs=TREE_KILL_TOTAL_MS,maxMs=TREE_
   try {
     const powershell=join(system,'WindowsPowerShell/v1.0/powershell.exe')
     const script=sweepScript(pid,Math.max(0,Math.floor(since)),Math.max(0,Math.floor(until)),Boolean(rootAlive))
-    const sweeper=launch(process.env.COMSPEC || join(system,'cmd.exe'),['/d','/c',`start "" /b "${powershell}" -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand ${encodedCommand(script)}`],
+    const sweeper=launch(commandInterpreter(),['/d','/c',`start "" /b "${powershell}" -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand ${encodedCommand(script)}`],
       {stdio:'ignore',windowsHide:true,detached:true,windowsVerbatimArguments:true})
     sweeper.on('error',()=>{});sweeper.unref()
   } catch {/* sin barrido */}
@@ -93,8 +96,9 @@ function executable(env) {
   // current directory, where an untrusted repository could plant a launcher.
   const absolute=dir=>process.platform==='win32' ? /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(dir) : isAbsolute(dir)
   for(const raw of String(env.PATH || env.Path || '').split(delimiter)) {
-    const dir=raw.trim().replace(/^"(.*)"$/,'$1')
-    if(!dir || !absolute(dir))continue
+    // Only Windows allows quotes and blanks around an entry; elsewhere they are part of the name.
+    const dir=process.platform==='win32' ? raw.trim().replace(/^"(.*)"$/,'$1') : raw
+    if(!absolute(dir))continue
     for(const ext of extensions) {
       const candidate=join(dir,`codex${ext.toLowerCase()}`)
       try {if(statSync(candidate).isFile()) return candidate} catch {/* next candidate */}
@@ -143,7 +147,7 @@ function queryWorker(deadline,limit,outer) {
     // Do not expand a literal '%' in a shim path into environment data.
     const quoted=String(command).split('%').map(s=>`"${s.replace(/"/g,'""')}"`).join('^%')
     args=['/d','/s','/c',`"${quoted} ${QUERY_ARGS.map(a=>`"${a}"`).join(' ')}"`]
-    command=process.env.COMSPEC || 'cmd.exe'
+    command=commandInterpreter()
     options.windowsVerbatimArguments=true
   }
   const spawnedAt=Date.now()

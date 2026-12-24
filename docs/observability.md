@@ -34,7 +34,7 @@ scripts de las puertas) solo necesita Python.
 
 
 **Qué Python usa el launcher.** `CUSTOM_AGENTS_PYTHON`, si está definido, es el único
-intérprete que se prueba. Si no, recorre el `PATH` (solo entradas absolutas) y acepta un
+intérprete que se prueba: una ruta, o un nombre que se busca en el `PATH`. Si no, recorre el `PATH` (solo entradas absolutas) y acepta un
 `python3`/`python` solo si es un fichero regular. En POSIX además exige el bit de ejecución;
 en Windows, que no lo tiene, descarta el `python.exe` de un venv cuyo `home` de
 `pyvenv.cfg` (una ruta local de unidad) consta que ya no tiene intérprete (saldría con

@@ -252,7 +252,7 @@ def _valores_js(texto):
     codigo = _sin_comentarios_js(texto)
     nombres = {n.strip() for m in _IMPORT_JS.finditer(codigo) for n in m.group(1).split(",") if n.strip()}
     codigo = _IMPORT_JS.sub("", codigo)
-    return [m.group(1) for m in re.finditer(r"(?<![\w.$])(\w+)\b(?!\s*(?:\?\.\s*)?\()", codigo) if m.group(1) in nombres]
+    return [m.group(1) for m in re.finditer(r"(?<![\w.$'\"])(\w+)\b(?!\s*(?:\?\.\s*)?\()", codigo) if m.group(1) in nombres]
 
 
 def _nombres_sueltos_js(texto):
