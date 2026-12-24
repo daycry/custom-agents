@@ -33,7 +33,7 @@ test-plan: n/a (sin UI)   # bibliotecas y documentación, con pruebas de comport
 
 - **Descripción**: Se vendorizan el comprobador, su equivalente del cliente y el contrato de casos de v0.7.0. `redactar_para`, `redactar_estructura_para` y `redactar` ocultan `mpo_` con 43 o más caracteres. Una clave privada sin su línea END se busca antes que los tokens: el envío la rechaza y la redacción local la oculta hasta el final. La regla vive solo en `redact.py`.
 - **Changelog**: Los tokens que emite Kairos 0.7.0 se ocultan en el journal, en el panel y en todo lo que se envía a un servidor de memoria. Una clave privada incompleta se oculta también, aunque lleve otra clave pegada delante.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -67,14 +67,18 @@ RED: `agent-kits/shared/test_solo_se_acepta_un_texto_si_lo_oculto_son_valores_de
 - Límite: la redacción local oculta desde una línea BEGIN sin END hasta el final del texto. También pierde el resto un texto que solo cite esa línea, y un JSON cortado así deja de ser válido.
 - Deudas menores de la iniciativa del 2026-12-23: el contrato nuevo no cubre ninguna de las dos (la comilla de cierre tras una contraseña de `curl -u` o `mysql -p` al final de una cadena JSON, y las mezclas raras del envío con un programa pegado a una clave de AWS). Siguen abiertas.
 
-**Garantía tras la revisión 1** · 2026-12-24
+**Garantía tras la revisión 2** · 2026-12-24
 
-Un texto que se guarda de forma duradera, se entrega a un agente o se somete a aprobación nunca se recorta en silencio.
+Un texto que se guarda de forma duradera, se entrega a un agente o se somete a aprobación nunca se recorta en silencio: cada tramo que `redactar` ocultaría tiene que ser un valor delimitado según una lista blanca. Cualquier otro tramo cuenta como recorte.
 
-- `redactar` no cambia de criterio: lo que se muestra o se envía sigue oculto desde una línea BEGIN sin cierre hasta el final.
-- `redact.py` es el único que sabe si eso ha pasado: `motivo_de_recorte(texto)` da el motivo o nada, y `RECORTES` dice qué hacer. Hay dos motivos: la clave privada no se cierra, o entre BEGIN y END hay algo que no es el cuerpo de una clave. Ocultar un valor delimitado (un token, una contraseña, una clave entera) no es un recorte.
-- Quien guarda, ejecuta o hace aprobar pregunta antes y rechaza con el estado `text_would_be_cut`, sin escribir ni borrar nada. Nadie más busca BEGIN.
-- Cada función que llama al redactor está clasificada en `agent-kits/shared/test_inventario_de_consumidores_del_redactor.py`. Una función nueva sin clasificar rompe la prueba.
+- `redact.py` es el único que decide, en `revisar(valor, donde)`: da el texto redactado, el motivo y un mensaje con el texto, la línea y qué hacer. La decisión sale de los mismos tramos que se acaban de ocultar, no de otra búsqueda. `motivo_de_recorte` y `redactar_valores` son esa misma función.
+- **Valor delimitado**: letras (también con tilde), cifras y los signos `. _ ~ + / = @ % : ! # ^ * ? -`, y `$` si no abre `$(`, `${` o `$[`. Al final admite hasta tres signos de cierre: `, ) ] }`. Queda fuera todo lo demás: espacios, saltos, barra invertida, comillas, comas en medio, `;`, `|`, `&`, `<`, `>`, el acento grave, los caracteres invisibles y las escrituras sin espacios.
+- **Además, se tiene que ver a quién pertenece**: el valor va en la misma línea que su nombre. `TOKEN= ./x.sh`, `X=Bearer ./x.sh`, `$token = ./x.ps1` o una línea entera tras `token:` ejecutan lo oculto, así que cuentan como recorte. Un token con formato propio (`ghp_…`, un JWT) sí puede ocupar la línea.
+- **Excepciones**: el valor entero es `${NOMBRE}`; el valor entre comillas de un par `"password": "<tu-clave>"`; una marca de redacción ya escrita; y una clave privada que se puede comprobar (la envoltura mide lo que declara), también con el mismo prefijo de diff o de cita en cada línea, o con los saltos que la rodean.
+- **Ejemplos de documentación** entre BEGIN y END, por lista blanca: vacío, puntos suspensivos, una racha de `x` o de `*`, el principio de una clave seguido de puntos suspensivos y, entre `<>`, `[]` o puntos suspensivos, unas pocas palabras que solo dicen «aquí va la clave».
+- En una estructura JSON se decide sobre cada valor original, con el nombre de su campo. Una lista de textos se lee también como los argumentos de una orden.
+- Quien guarda, ejecuta o hace aprobar rechaza con el estado `text_would_be_cut`, sin escribir ni borrar nada. En la consola, la solicitud solo se puede denegar o cancelar y dice por qué.
+- Cada función que llama al redactor está clasificada en `agent-kits/shared/test_inventario_de_consumidores_del_redactor.py`. Una función nueva sin clasificar rompe la prueba. Sigue los alias y los envoltorios del mismo fichero; un envoltorio que use otro fichero se añade a mano, y la prueba lo dice.
 
 Inventario de consumidores (`git grep` y análisis del código; la lista completa por función, con su clase, está en la prueba):
 
@@ -104,11 +108,26 @@ Inventario de consumidores (`git grep` y análisis del código; la lista complet
 - Las `serie` de actividad, panel, plan, casos y router: `23 passed, 1 failed`. Falla `test_real_opencode_v2_adapter_location_and_idle`, que espera 2,5 s a un proceso real. Con la máquina al 100 %, esa prueba y la del tope de 5 s fallan también con el código de `a09b2c2`: hay que repetirlas en una máquina libre o en la CI.
 - Límites: una clave PGP o cifrada con cabeceras no se puede comprobar, así que cuenta como otro texto y se rechaza. Un valor delimitado oculto (`token=…`) sigue siendo aprobable, con la marca a la vista.
 
+**Evidencia de la corrección 2** · 2026-12-24
+
+- Los hallazgos 1 a 6 se reproducen con las pruebas en rojo; ninguno es falso. El 1 ocurría con los tres programas: con un salto real en la orden, el JSON de la vista previa lo convertía en `\n` y el valor oculto se llevaba las líneas siguientes.
+- Se pueden aprobar: `curl -H "Authorization: Bearer …" https://…`, `TOKEN=… ./script.sh`, `docker run -e PASSWORD=… img`, `export API_KEY="…"; ls`, `curl -u ana:… https://… | jq .`, `mysql -p… base < x.sql`, `git clone https://ghp_…@…`.
+- Solo se pueden denegar: `export API_KEY=…; ls` sin comillas, `…?token=…&otro=1`, `--set password=…,replicas=0`, `TOKEN=$(orden larga)`, comillas escapadas dentro de `bash -c "…"` y una contraseña con espacios. La redacción se lleva el signo pegado al valor desde la 5.0.1; enseñarlo dejaría a la vista algo que hoy se oculta.
+- Propiedad: 25 000 textos con otra semilla, 11 285 aceptados, ninguno pierde una palabra, un salto, un espacio ni un signo. Contra `2703777` y `a09b2c2`, 30 000 textos con BEGIN y END dentro de valores: ninguno oculta menos y redactar dos veces da lo mismo.
+- De los 1159 documentos Markdown del repositorio, 25 tienen algo que ocultar y 19 se rechazarían. Son documentos que hablan de la propia redacción (`` `DB_PASSWORD=`, `` y expresiones regulares) o código como `token = secrets.token_hex(32)`.
+- Coste con 19 entradas hostiles y la máquina cargada, la peor en segundos de reloj (`redactar` / decidir / `redactar_valores`; antes, `redactar` de `a09b2c2`): 16 000 caracteres, 0,42 / 0,38 / 0,44 (0,42); 256 KiB, 6,0 / 6,9 / 7,0 (6,0); 1 MiB, 36,6 / 39,5 / 46,3 (24,0). Esa misma entrada (`curl -u a:b1` repetido) en tiempo de CPU: 256 KiB, 2,9 / 3,0 / 3,1 (3,0); 1 MiB, 11,7 / 12,9 / 12,5 (12,3). Lo que más se encarece son muchos bloques PEM seguidos: de 1,2 a 4,9 s de CPU con 1 MiB. Todo crece en proporción al texto.
+- La prueba de coste mide CPU, no reloj, y falla con el patrón cuadrático de antes (27,5 s frente a 3,5 s).
+- `send`, `answer`, `create` y la llegada de una solicitud miden el texto antes de tomar el cerrojo del gestor.
+- Suites, con la máquina al 100 %: redacción, conocimiento, planes, journal, actividad, `/doctor`, Jira, plantillas, casos, salida de red y cifras publicadas, 5816 passed, 5 failed, 25 skipped; consola y revisión del plan, 1233 passed, 1 failed, 1 skipped; coste de la decisión, 24 passed; `node --test` de la consola, 98 pass.
+- Los 6 fallos dependen del plazo. `test_missing_corrupt_or_hardlinked_ignore_preserves_state[hardlink]` y `test_inventory_command_captures_multiline_json_without_shell_or_input` pasan al repetirlos. Las tres `test_memory_journal_citations_*` (plazo de 0,25 s, que incluye cargar los módulos) y `test_real_shared_launcher_captures_metadata` pasan unas veces y otras no con el mismo código; cargar `redact.py` cuesta lo mismo que antes (42,9 ms en compilar sus patrones).
+- Sigue en rojo aquí `test_redact_para.py::test_coste_de_cadena_cr_en_frio`: 5,7 s de reloj y su tope es 5. `redactar_para` gasta la misma CPU que en `a09b2c2` (2,98 y 2,88 s). Hay que repetirla con la máquina libre.
+- `lint_plugin.py`: 0 errores, 0 avisos. `evals/check.py`: 0 errores. `export-interop.py --check`: 86 ficheros al día. `check-handbook.py`: al día.
+
 ### T-02 — La guía de migración dice que el inicio de sesión funciona y desde qué versión
 
 - **Descripción**: La guía de la 5.0.0 y su espejo retiran el aviso de que `kairos-mem login` no funciona, fijan Kairos 0.7.0 y kairos-mem 1.4.3 y explican los tokens de CI. `/doctor` avisa de la caducidad de un token usado como fichero de clave.
 - **Changelog**: La guía de migración explica cómo iniciar sesión en Kairos 0.7.0 y cómo crear un token para CI, y `/doctor` avisa cuando el token de un fichero de clave está a punto de caducar.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -143,11 +162,15 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 - GREEN: knowledge-services completas y las siete suites de redacción, `4000 passed, 8 skipped`; espejos, documentación, manuales e interop, `451 passed, 1 skipped`.
 - La guía instala kairos-mem 1.5.0 (dato del coordinador, sin comprobar aquí por falta de red). El mínimo sigue siendo 1.4.3 y la copia del contrato no cambia.
 
+**Evidencia de la corrección 2** · 2026-12-24
+
+- Hallazgo 7: las dos guías enlazan kairos-mem 1.5.1 y la recomiendan en Windows. El mínimo por contrato sigue siendo 1.4.3. El paquete lo ha comprobado el coordinador; aquí no hay red.
+
 ### T-03 — Los contratos copiados de Kairos y kairos-mem corresponden a las versiones publicadas
 
 - **Descripción**: Los esquemas, los ejemplos y el contrato de línea de comandos se comparan con v0.7.0 y con kairos-mem 1.4.3. El contrato de identidad y errores se pone al día con las respuestas de v0.7.0, que traen `kind`, `client_name` y la cabecera `WWW-Authenticate`.
 - **Changelog**: Cuando a tu credencial de Kairos le falta un permiso, `/doctor` vuelve a decir qué revisar también con Kairos 0.7.0.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: chore
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: —

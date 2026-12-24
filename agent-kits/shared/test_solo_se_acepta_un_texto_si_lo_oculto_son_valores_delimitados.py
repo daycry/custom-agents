@@ -298,11 +298,11 @@ def test_la_decision_cuesta_lineal(trozo, dentro_de_un_bloque):
     def texto(largo):
         cuerpo = trozo * (largo // len(trozo))
         return f"{ABRE}\n{cuerpo}\n{CIERRA}" if dentro_de_un_bloque else cuerpo
-    tiempos = {largo: [] for largo in (6000, 48000)}
-    for _ in range(5):                                  # el mejor de cinco: la carga de la máquina solo puede sumar
-        for largo, medidas in tiempos.items():
-            caso, inicio = texto(largo), time.perf_counter()
+    def cpu(caso, veces):                               # tiempo de CPU: la carga de la máquina no cuenta
+        inicio = time.process_time()
+        for _ in range(veces):
             redact.revisar(caso)
-            medidas.append(time.perf_counter() - inicio)
-    razon = min(tiempos[48000]) / min(tiempos[6000])
-    assert razon < 24, tiempos                          # ocho veces más texto: 8 si es lineal, 64 si es cuadrático
+        return time.process_time() - inicio
+    # El mismo número de caracteres, en ocho textos o en uno: cuesta lo mismo si es lineal y ocho veces más si es cuadrático.
+    varios, uno = (min(cpu(caso, veces) for _ in range(3)) for caso, veces in ((texto(6000), 8), (texto(48000), 1)))
+    assert uno < 3 * varios + 0.05, (varios, uno)       # Windows mide la CPU en pasos de 16 ms
