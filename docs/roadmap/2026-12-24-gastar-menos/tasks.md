@@ -57,6 +57,27 @@ GREEN: `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py a
 
 **Comprobado aparte**: las mismas aperturas con el writer anterior y el nuevo dan ledgers idénticos byte a byte (11 cabeceras), y `ledger-lint.py` da la misma salida antes y después en los 101 ledgers del repositorio y de las pruebas.
 
+**Garantía del arreglo del intento 1** (declarada antes del código):
+
+1. Lo que cuenta es lo que se lee. El writer compone la cabecera, la lee con el mismo lector que luego la cuenta y solo la escribe si nombra exactamente las tareas pedidas y lleva un OK de ciclo si y solo si se pasó `--new-cycle-ok`.
+2. El ledger manda. Lo archivado se cuenta por sus punteros. El histórico solo aporta el cuerpo de un puntero cuyo SHA-256 casa. Sin cuerpo legible, la revisión es una ronda para las tareas de su cabecera y nunca perdona. La numeración sale de las secciones vivas y de los punteros, sin mirar el histórico.
+3. Una ronda solo se perdona si se demuestra anterior al cierre: intento menor y, entre dos secciones vivas, escrita antes; si alguna está archivada, con una tarea común en las dos cabeceras, que es lo que ordena el writer. El orden de archivado no se usa.
+4. Archivar no cambia `{rondas, ciclos}` de ninguna tarea, ni ahora ni cuando llegue el cierre siguiente. Lo calcula el mismo lector, sección a sección al elegir y con los ficheros resultantes antes de escribir. La sección que lo cambiaría se queda y el informe dice por qué.
+5. Un OK perdona solo a las tareas que estaban en el tope al pedirlo. Se deduce recorriendo los cierres por número de intento.
+6. La cabecera es la del writer anterior siempre que este admitiría la apertura: el ciclo 2 en el intento 4 y el 3 en el 7.
+
+Con solo el writer y el archivador, la cuenta es exacta y nunca pide un OK de más. Con el histórico perdido o alterado puede pedir uno de más, nunca uno de menos.
+
+GREEN: ciclo, archivado, transiciones, avisos, Jira y resto de suites del ledger → `293 passed` y `1350 passed, 2 skipped, 1 failed`. El fallo es `test_doctor_recognizes_profile_and_reports_effective_lite`, un plazo de 2 s con la máquina cargada: repetida sola, esa suite da `34 passed`. Tras el último cambio, 18 suites del ledger y de los hooks → `845 passed, 5 skipped`. Barrido adicional de la propiedad, con cruces a mano: 1026 recorridos y 11815 aperturas sin fallos; las 6842 que también admitía el writer anterior dan ledgers idénticos byte a byte. `ledger-lint.py` da la misma salida en 113 ledgers del repositorio y de las pruebas, salvo la orden del aviso de tamaño.
+
+**Notas del arreglo del intento 1**: el writer pierde `cycle_state` y el filtro por número de intento. El lector pierde la zona de cada sección, el orden de archivado y la lista de contenidos repetidos. Consecuencias que hay que conocer: una tabla a mano que sigue viva no se da por anterior a un cierre ya archivado, porque puede llevar cualquier número. Un puntero con un SHA-256 que no está en el histórico cuenta ahora para la numeración, aunque sigue sin aprobar nada. La prueba que pedía lo contrario se ajustó a la regla nueva. En dos ledgers antiguos escritos a mano (`graphiti-memory` y `knowledge-services`) el archivado saca 2 secciones en vez de 4: las otras dos traen hallazgos de una tarea que su cabecera no nombra.
+
+
+RED: `agent-kits/shared/test_ledger_write_ciclo.py` falló con 23 failed, 23 passed (arreglo del intento 1): 'ok' != 'summary_claims_cycle_ok' con el resumen que empieza por la raya, 'ok' == 'review_sequence' al reabrir en el intento 1 con el histórico perdido, 'ok' == 'new_cycle_ok_required' tras archivar un hallazgo cruzado y 'review_cycle_limit' == 'new_cycle_ok_required' en la tarea que acompaña · 2026-12-24.
+
+
+RED: `agent-kits/shared/test_ledger_write_ciclo.py::test_un_ok_ajeno_no_perdona_a_quien_parece_en_el_tope_por_lo_ilegible` falló con 3 failed sobre el primer borrador del arreglo: 'ok' == 'new_cycle_ok_required'. Lo encontró la prueba de propiedad con más semillas: con el histórico perdido, una tarea parecía en el tope y el OK pedido por otra le perdonaba rondas · 2026-12-24.
+
 ### T-02 — Los avisos del ledger dicen qué hacer y no piden lo que no aplica
 
 - **Descripción**: Al crecer un ledger, el aviso y las instrucciones recomiendan archivar sin la opción que de verdad reduce el fichero. Un ledger de vía rápida recién creado recibe un aviso de tabla ausente que su plantilla no pide. El rechazo por evidencia no segura no dice qué hallazgo ni qué campo. La tabla de revisión escribe estados que la orden de registro no admite.
@@ -65,7 +86,7 @@ GREEN: `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py a
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01
-- **Archivos**: `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/ledger-write.py`, `agent-kits/shared/ledger-archive.py`, `agent-kits/shared/ledger-write.md`, `commands/dev-cycle.md`, `agent-kits/shared/`, `skills/adversarial-review/`, `interop/`, `tests/`, `agents/reviewer.md`, `agent-kits/dev-cycle/references/phase6-close.md`, `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `CHANGELOG.md`, `CHANGELOG.es.md` (nota: las otras piezas que nombran el archivado o los estados)
+- **Archivos**: `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/ledger-write.py`, `agent-kits/shared/ledger-archive.py`, `agent-kits/shared/ledger-write.md`, `commands/dev-cycle.md`, `agent-kits/shared/`, `skills/adversarial-review/`, `interop/`, `tests/`, `agents/reviewer.md`, `agent-kits/dev-cycle/references/phase6-close.md`, `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `CHANGELOG.md`, `CHANGELOG.es.md` (nota: las otras piezas que nombran el archivado o los estados), `skills/jira-sync/scripts/jira-flow.py`, `skills/jira-sync/scripts/test_jira_flow.py`, `skills/jira-sync/references/progress-sync.md` (nota: mandaban escribir una palabra que `record` no admite)
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared -k "ledger_lint or ledger_write or ledger_archive"` → verde.
 
@@ -82,6 +103,18 @@ RED: `agent-kits/shared/test_ledger_write_avisos.py` falló con 13 failed, 3 pas
 GREEN: `python -m pytest -q agent-kits/shared -k "ledger_lint or ledger_write or ledger_archive"` → `402 passed`. Suites afectadas (ledger, brief, Jira, roadmap, retro, progreso, panel, interop, documentación y casos exportados) → `2632 passed, 16 skipped`.
 
 **Notas**: el recibo lista los Minor pendientes y toda deuda aceptada de lo que se archiva, con su último estado registrado. Un Minor corregido sin que ninguna revisión posterior lo anote sigue saliendo como pendiente. Una fase con un Minor `pendiente` en su última revisión se sigue sin archivar: esa puerta no cambia. En los 101 ledgers del repositorio y de las pruebas la salida de `ledger-lint.py` solo cambia en la orden del aviso de tamaño (26) y en el aviso de tabla ausente de los ledgers rápidos (7).
+
+**Garantía del arreglo del intento 1** (declarada antes del código): un hallazgo sale del recibo solo si una revisión posterior trae otro con el mismo texto y tarea. Dentro de una misma sección, cada fila cuenta por separado. Las órdenes que mandan escribir un estado usan las palabras que admite `record`.
+
+**El aviso de tamaño** compone la ruta de `ledger-archive.py` desde la carpeta del propio script: relativa si está bajo la carpeta actual y con `$HOME` si está bajo la personal. Funciona en una terminal sin `SHAREDKIT` y no escribe el nombre de nadie. La cita entra en el escaneo de red de los hooks por la tabla nominal, sin ampliar excepciones.
+
+GREEN: `python -m pytest -q tests/test_hook_network_egress.py` junto con las suites del ledger → `845 passed, 5 skipped`, incluidas las dos pruebas de citas que estaban en rojo.
+
+
+RED: `agent-kits/shared/test_ledger_write_avisos.py y skills/jira-sync/scripts/test_jira_flow.py` falló con 3 failed (arreglo del intento 1): [] == ['pendiente'] con dos hallazgos iguales en una sección, y el mensaje de Jira manda escribir una palabra que record no admite · 2026-12-24.
+
+
+RED: `tests/test_hook_network_egress.py` falló con 2 failed: [('agent-kits/shared/ledger-lint.py', '$SHAREDKIT/ledger-archive.py')] == [] en test_toda_cita_de_script_desde_un_hook_resuelve_a_un_fichero_real y en test_activity_hook_closure_includes_real_local_modules; y 2 failed en test_ledger_write_avisos.py -k la_orden_del, porque la orden lleva la variable · 2026-12-24.
 
 ## Fase 2 — reglas del bucle e instrucciones más cortas
 
@@ -162,6 +195,30 @@ Quedan en rojo por una sola causa, a la espera de regenerar los manuales PDF: `s
 
 
 RED: `tests/test_review_scope_and_close_prose_contracts.py::test_with_a_brief_the_orchestrator_settles_undeclared_files` falló con AssertionError: el texto anterior no da esa garantía (13 failed en el fichero) · 2026-12-24.
+
+## Revisión de dos lentes — intento 1: T-01 y T-02 (T-01, T-02)
+
+**Veredicto del plugin**: gaps (T-01)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02"],"hallazgos":[{"correccion":"la cabecera compuesta lleva un OK de ciclo si y solo si se pasó la opción que lo cita, comprobado con el mismo lector que lo cuenta","estado":"pendiente","evidencia":"agent-kits/shared/ledger-write.py:513; trece intentos seguidos aceptados con un Important en todas las rondas","gap":"Un resumen que imita la frase del OK pasa la guarda y anula el tope: la frase se busca en el resumen y no en la cabecera ya compuesta","grado":"Important","id":"H1","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"cuentan todas las secciones salvo la que se reabre, sin filtrar por número, y la numeración no baja del mayor intento citado en un puntero","estado":"pendiente","evidencia":"agent-kits/shared/ledger-write.py:445","gap":"Con la fase archivada y el histórico perdido o alterado, la numeración vuelve a uno y la tarea recupera dos rondas sin OK","grado":"Important","id":"H2","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"la cuenta de cada tarea es un invariante del archivado; si el orden no se puede demostrar, la ronda no se perdona","estado":"pendiente","evidencia":"agent-kits/shared/ledger-lint.py:1195-1201","gap":"Archivar cambia la cuenta de una tarea cuando un hallazgo le llegó desde la revisión de otra en una tabla hecha a mano; puede bajarla o subirla","grado":"Important","id":"H3","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"un OK solo afecta a las tareas que estaban en el tope al pedirlo","estado":"pendiente","evidencia":"agent-kits/shared/ledger-lint.py:1192-1193","gap":"Una tarea acompañante gasta ciclos que no necesitaba, y el OK pedido por una borra las rondas de otra que no se nombró","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"cabecera idéntica para toda secuencia que acepten los dos escritores","estado":"pendiente","evidencia":"agent-kits/shared/ledger-write.py:522","gap":"El número de ciclo de la cabecera cambia respecto al escritor anterior en una misma secuencia aceptada","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"decir tercera ronda y contar el cambio del máximo","estado":"pendiente","evidencia":"docs/agents/reviewer.md:36; docs/en/agents/reviewer.md:36; CHANGELOG.md","gap":"La ficha del revisor sigue hablando de tercer intento en los dos idiomas, y las notas de cambios no dicen que desaparece el máximo de nueve","grado":"Minor","id":"H6","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"un hallazgo solo lo cierra otro de una revisión posterior","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py, hallazgos_sin_cerrar","gap":"El recibo del archivado pierde un menor pendiente si otro de la misma sección tiene igual texto y tarea","grado":"Minor","id":"H7","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"usar el vocabulario único","estado":"pendiente","evidencia":"skills/jira-sync/scripts/jira-flow.py:1555; skills/jira-sync/references/progress-sync.md:73","gap":"Quedan instrucciones de Jira con una palabra que la orden de registro no admite","grado":"Minor","id":"H8","origen":["A"],"reclasificado_desde":null,"tareas":["T-02"]}],"id":"R1:T-01,T-02","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-01":"con-hallazgos","T-02":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"sin rutas ni patrones sensibles"},"D":{"marcada":true,"motivo":"ruta progress-report.py"},"rango":"1578dfa..1a8b9d1"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Un resumen que imita la frase del OK pasa la guarda y anula el tope: la frase se busca en el resumen y no en la cabecera ya compuesta (A, B) | T-01 | pendiente: la cabecera compuesta lleva un OK de ciclo si y solo si se pasó la opción que lo cita, comprobado con el mismo lector que lo cuenta | agent-kits/shared/ledger-write.py:513; trece intentos seguidos aceptados con un Important en todas las rondas |
+| 2 | Important | Con la fase archivada y el histórico perdido o alterado, la numeración vuelve a uno y la tarea recupera dos rondas sin OK (A, B) | T-01 | pendiente: cuentan todas las secciones salvo la que se reabre, sin filtrar por número, y la numeración no baja del mayor intento citado en un puntero | agent-kits/shared/ledger-write.py:445 |
+| 3 | Important | Archivar cambia la cuenta de una tarea cuando un hallazgo le llegó desde la revisión de otra en una tabla hecha a mano; puede bajarla o subirla (A, B) | T-01 | pendiente: la cuenta de cada tarea es un invariante del archivado; si el orden no se puede demostrar, la ronda no se perdona | agent-kits/shared/ledger-lint.py:1195-1201 |
+| 4 | Minor | Una tarea acompañante gasta ciclos que no necesitaba, y el OK pedido por una borra las rondas de otra que no se nombró (B) | T-01 | pendiente: un OK solo afecta a las tareas que estaban en el tope al pedirlo | agent-kits/shared/ledger-lint.py:1192-1193 |
+| 5 | Minor | El número de ciclo de la cabecera cambia respecto al escritor anterior en una misma secuencia aceptada (A) | T-01 | pendiente: cabecera idéntica para toda secuencia que acepten los dos escritores | agent-kits/shared/ledger-write.py:522 |
+| 6 | Minor | La ficha del revisor sigue hablando de tercer intento en los dos idiomas, y las notas de cambios no dicen que desaparece el máximo de nueve (A) | T-01 | pendiente: decir tercera ronda y contar el cambio del máximo | docs/agents/reviewer.md:36; docs/en/agents/reviewer.md:36; CHANGELOG.md |
+| 7 | Minor | El recibo del archivado pierde un menor pendiente si otro de la misma sección tiene igual texto y tarea (B) | T-02 | pendiente: un hallazgo solo lo cierra otro de una revisión posterior | agent-kits/shared/ledger-archive.py, hallazgos_sin_cerrar |
+| 8 | Minor | Quedan instrucciones de Jira con una palabra que la orden de registro no admite (A) | T-02 | pendiente: usar el vocabulario único | skills/jira-sync/scripts/jira-flow.py:1555; skills/jira-sync/references/progress-sync.md:73 |
+
+Selección (`review-lens-select`, `1578dfa..1a8b9d1`): C no marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Resultado: 0 Critical, 3 Important, 5 Minor. Por tarea: T-01 con hallazgos, T-02 limpia.
+<!-- fin del registro de revisión -->
 
 ## Revisión de dos lentes — intento 1: T-03 y T-04 (T-03, T-04)
 

@@ -1080,69 +1080,65 @@ def decision_revision(secciones, tarea, archivados=None):
 # gastar-menos T-01: CICLOS de revision por tarea. El intento numera; el tope de tres se cuenta aparte.
 # Una RONDA de una tarea es toda revision que la nombra y no demuestra que salio sin Critical/Important:
 # con un hallazgo de esos grados sobre ella, abierta o sin veredicto legible, con una lente que no corrio
-# o escrita a mano con gaps. Solo dos cosas perdonan rondas: un `limpio` del plugin y un OK citado que
-# la tengan en su cabecera, y solo las que se demuestran ANTERIORES. La cuenta sale del conjunto de
-# secciones (vivas y archivadas), no del grupo, del orden de las tareas ni de su estado: por eso
-# agrupar, separar, reordenar, cancelar o archivar nunca la reduce.
+# o escrita a mano con gaps. Solo la perdona un cierre que se demuestre POSTERIOR y tenga a la tarea en su
+# cabecera: un `limpio` del plugin, o un OK citado si la tarea ya estaba en el tope. El ledger manda: lo
+# archivado cuenta por sus punteros, y el historico solo aporta el cuerpo que casa con su SHA-256.
 RONDAS_POR_CICLO = 3
 CICLOS_MAX = 3
 _OK_CICLO = " — ciclo {}, abierto con OK del usuario: «{}»"
 OK_CICLO_RE = re.compile(r" — ciclo [0-9]+, abierto con OK del usuario: «[^«»]*»")
-_ARCHIVADO_RE = re.compile(r"^SHA-256 del bloque: `([0-9a-f]{64})`\.\n\n(?=(##[^\n]*))", re.M)
+_ARCHIVADO_RE = re.compile(r"^SHA-256 del bloque: `([0-9a-f]{64})`\.\n\n", re.M)
 _PUNTERO_SECCION_RE = re.compile(
     r"^- [0-9-]{10} · «(.+)» → \[execution-history\.md\]\(execution-history\.md\) · SHA-256 `([0-9a-f]{64})`")
+_VEREDICTO_FINAL_RE = re.compile(r"\b(T-[0-9]+) (?:aprobado|cancelado) \(intento ([0-9]+)\)")
 
 
 def resumen_con_ok(resumen, ciclo, cita):
     return resumen + _OK_CICLO.format(ciclo, cita)
 
 
-def _bloques_archivados(texto, historial):
-    """(zona, bloque) de cada seccion de revision que `ledger-archive.py` saco de `texto`. Un bloque
-    cuyos bytes no casan con su SHA-256, o un puntero sin bloque, se queda en su cabecera: sin cuerpo
-    no hay veredicto legible y la revision cuenta como ronda."""
-    verificados, historial = set(), (historial or "").replace("\r\n", "\n")
-    cortes = [m.start() for m in _HDR_CUALQUIERA_RE.finditer(historial)] + [len(historial) + 1]
-    for marca in _ARCHIVADO_RE.finditer(historial):
-        sha, cabecera = marca.groups()
-        if not REVISION_HDR_RE.match(cabecera):
-            continue
-        # La seccion acaba en la siguiente cabecera `## `, salvo que esa este citada en una valla: el
-        # corte bueno es el que casa con el SHA.
-        inicio = marca.end()
-        k = _bisect_right(cortes, inicio)
-        candidatos = (historial[inicio:corte - 1] for corte in cortes[k:k + 20])
-        bloque = next((b for c in candidatos for b in (c, c[:-1])
-                       if hashlib.sha256(b.encode("utf-8")).hexdigest() == sha), None)
-        verificados.add(sha)
-        yield ("puntero", cabecera + "\n") if bloque is None else ("historico", bloque)
+def _punteros_de_revision(texto):
+    """(SHA-256, cabecera, veredictos finales) de cada linea de `## Historial archivado`."""
     dentro = False
     for ln in sin_vallas(texto).splitlines():
         if ln.startswith("## "):
             dentro = bool(_HISTORIAL_ARCHIVADO_RE.match(ln))
         marca = _PUNTERO_SECCION_RE.match(ln) if dentro else None
-        if marca and marca[2] not in verificados:
-            yield "puntero", "## " + marca[1] + "\n"
+        if marca:
+            yield marca[2], "## " + marca[1], ln[marca.end():]
 
 
 def secciones_de_ciclo(texto, historial=None):
-    """Secciones de revision vivas y archivadas, sin repetir contenido, con `zona` y `orden`: dos
-    posiciones solo se comparan dentro de la misma zona."""
+    """Secciones de revision vivas y archivadas. `orden` es la posicion de las vivas y None en las
+    archivadas: el orden de archivado no es el de escritura. Un puntero sin un bloque que case con su
+    SHA-256 se queda en su cabecera y no es `legible`. `citas` = {tarea: intento} que nombra cada una."""
     esqueleto = "\n".join(ln for ln in sin_vallas(texto).split("\n")
                           if (ln.startswith("## ") and not REVISION_HDR_RE.match(ln))
                           or _TAREA_LEDGER_RE.match(ln)) + "\n\n"
-    out, vistos = [], set()
+    historial = (historial or "").replace("\r\n", "\n")
+    cortes = [m.start() for m in _HDR_CUALQUIERA_RE.finditer(historial)] + [len(historial) + 1]
+    inicios = {}
+    for marca in _ARCHIVADO_RE.finditer(historial):
+        inicios.setdefault(marca[1], []).append(marca.end())
 
-    def anadir(zona, seccion, bloque):
-        clave = bloque.strip()
-        if clave not in vistos or zona == "puntero":
-            vistos.add(clave)
-            out.append(dict(seccion, zona=zona, orden=len(out)))
-    for seccion in secciones_revision(texto):
-        anadir("ledger", seccion, texto[seccion["inicio"]:seccion["fin"]])
-    for zona, bloque in _bloques_archivados(texto, historial):
-        for seccion in secciones_revision(esqueleto + bloque):
-            anadir(zona, seccion, bloque)
+    def cuerpo(sha):
+        # La seccion acaba en la siguiente cabecera `## `, salvo que esa este citada en una valla: el
+        # corte bueno es el que casa con el SHA.
+        for inicio in inicios.get(sha, ()):
+            k = _bisect_right(cortes, inicio)
+            for corte in cortes[k:k + 20]:
+                for bloque in (historial[inicio:corte - 1], historial[inicio:corte - 2]):
+                    if hashlib.sha256(bloque.encode("utf-8")).hexdigest() == sha:
+                        return bloque
+        return None
+    out = [dict(s, orden=n, legible=True, citas=dict.fromkeys(s["ids_cabecera"], s["intento"]))
+           for n, s in enumerate(secciones_revision(texto))]
+    for sha, cabecera, finales in _punteros_de_revision(texto):
+        bloque = cuerpo(sha)
+        for s in secciones_revision(esqueleto + (bloque or cabecera + "\n")):
+            citas = dict.fromkeys(s["ids_cabecera"], s["intento"])
+            citas.update((t, int(n)) for t, n in _VEREDICTO_FINAL_RE.findall(finales))
+            out.append(dict(s, orden=None, legible=bloque is not None, citas=citas))
     return out
 
 
@@ -1159,6 +1155,8 @@ def _hallazgo_grave(seccion, tarea):
 
 def _efecto_en_ciclo(seccion, tarea):
     """`limpio`, `ronda` o None (no la nombra, o demuestra que salio sin Critical/Important)."""
+    if not seccion["legible"]:
+        return "ronda" if tarea in seccion["ids_cabecera"] else None
     grave = _hallazgo_grave(seccion, tarea)
     if tarea not in seccion["ids_cabecera"]:
         return "ronda" if grave else None
@@ -1172,30 +1170,39 @@ def _efecto_en_ciclo(seccion, tarea):
     return None
 
 
+def _demuestra_anterior(s, cierre):
+    """`s` se escribio antes que `cierre`. Entre dos vivas lo dicen el intento y la posicion. Si alguna
+    esta archivada, el intento, y solo con una tarea comun en las cabeceras: el writer numera cada una por
+    encima de todo lo que ya la nombraba. Una tabla a mano viva puede llevar cualquier numero, asi que no
+    se demuestra anterior a un cierre archivado."""
+    if s["intento"] >= cierre["intento"]:
+        return False
+    if s["orden"] is not None and cierre["orden"] is not None:
+        return s["orden"] < cierre["orden"]
+    return bool(s["ids_cabecera"] & cierre["ids_cabecera"]) and bool(
+        s["orden"] is None or s.get("abierta") or s.get("veredicto") or s.get("registro"))
+
+
 def ciclo_de_tarea(secciones, tarea):
-    """{"rondas", "ciclos"}: rondas de `tarea` desde su ultimo `limpio` u OK de ciclo citado, y OK
-    citados desde su ultimo `limpio`. `secciones` = `secciones_de_ciclo()`."""
-    rondas, limpias, abiertas = [], [], []
-    for s in secciones:
-        efecto = _efecto_en_ciclo(s, tarea)
-        if efecto == "ronda":
-            rondas.append(s)
-        if efecto == "limpio":     # tambien cierra el ciclo que abria su propia cabecera
-            limpias.append(s)
-        elif tarea in s["ids_cabecera"] and OK_CICLO_RE.search(s["cabecera"]):
-            abiertas.append(s)
-
-    def anterior(s, cierre):
-        # El writer numera cada cabecera por encima de todo lo que ya nombraba a la tarea: entre dos
-        # cabeceras decide el intento. Un hallazgo llegado desde la revision de otra tarea lleva la
-        # numeracion de aquella, asi que ademas tiene que verse escrito antes.
-        return s["intento"] < cierre["intento"] and (
-            tarea in s["ids_cabecera"] or (s["zona"] == cierre["zona"] != "puntero"
-                                           and s["orden"] < cierre["orden"]))
-
-    def vigentes(grupo, cierres):
-        return sum(not any(anterior(s, c) for c in cierres) for s in grupo)
-    return {"rondas": vigentes(rondas, limpias + abiertas), "ciclos": vigentes(abiertas, limpias)}
+    """{"rondas", "ciclos", "sin_orden"}: rondas de `tarea` sin perdonar, OK de ciclo gastados desde su
+    ultimo `limpio` y, de esas rondas, las archivadas desde la revision de otra tarea, que un cierre
+    futuro podria no perdonar (`ledger-archive.py` no las crea). `secciones` = `secciones_de_ciclo()`."""
+    efectos = [(s, _efecto_en_ciclo(s, tarea)) for s in secciones]
+    rondas, ciclos = [s for s, efecto in efectos if efecto == "ronda"], 0
+    todo_legible = all(s["legible"] for s in secciones)
+    for cierre, efecto in sorted(efectos, key=lambda par: par[0]["intento"]):
+        limpio = efecto == "limpio"
+        if not limpio and not (tarea in cierre["ids_cabecera"] and OK_CICLO_RE.search(cierre["cabecera"])):
+            continue
+        quedan = [s for s in rondas if not _demuestra_anterior(s, cierre)]
+        # Con una ronda ilegible no se demuestra que estuviera en el tope: pudo salir limpia de ella.
+        en_el_tope = len(rondas) - len(quedan) >= RONDAS_POR_CICLO and all(s["legible"] for s in rondas)
+        if limpio or en_el_tope:
+            rondas = quedan
+        # Y con algo ilegible tampoco se demuestra lo contrario: el OK gasta el ciclo sin perdonar.
+        ciclos = 0 if limpio else ciclos + (en_el_tope or not todo_legible)
+    return {"rondas": len(rondas), "ciclos": ciclos,
+            "sin_orden": sum(s["orden"] is None and tarea not in s["ids_cabecera"] for s in rondas)}
 
 
 INITIATIVE_FOLDER = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -1831,6 +1838,16 @@ def _tdd_activo(path):
     return False
 
 
+def _ruta_de_orden(ruta):
+    """`ruta` para una orden que el usuario copia: relativa a la carpeta actual o, bajo la personal, con
+    `$HOME` (los avisos se pegan en ledgers, y ahi no va el nombre de nadie)."""
+    ruta = Path(os.path.abspath(ruta))
+    for base, prefijo in ((Path.cwd(), ""), (Path(os.path.expanduser("~")), "$HOME/")):
+        if ruta.is_relative_to(base):
+            return prefijo + ruta.relative_to(base).as_posix()
+    return ruta.as_posix()
+
+
 def lint(path, *, text=None, parsed=None, umbral_bytes=None, closed_measurements=None):
     """Validate a ledger; a composing caller may supply matching text and its shared parse."""
     errors, warnings = [], []
@@ -1964,7 +1981,8 @@ def lint(path, *, text=None, parsed=None, umbral_bytes=None, closed_measurements
         carpeta = os.path.dirname(path) or "."
         warnings.append(f"ledger de {tam} bytes (aviso a {umbral} bytes por tokens; tope de "
                         f"lectura {TOPE_LECTURA_BYTES} bytes): archiva la historia cerrada con "
-                        f"`python3 \"$SHAREDKIT/ledger-archive.py\" \"{Path(carpeta).as_posix()}\" "
+                        f"`python3 \"{_ruta_de_orden(Path(__file__).with_name('ledger-archive.py'))}\" "
+                        f"\"{_ruta_de_orden(carpeta)}\" "
                         f"--fases-cerradas --apply` (sin `--apply`, plan en seco)")
 
     # ---- Changelog por tarea (changelog-brief): AVISO, nunca incoherencia ----

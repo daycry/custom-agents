@@ -55,6 +55,11 @@ sin veredicto, la lente que no corrió, la sección escrita a mano con gaps y el
 Critical/Important llegado desde la revisión de otra tarea. Una tarea que sale limpia de
 un veredicto `gaps` ni suma ni reinicia.
 
+El OK de ciclo no borra rondas ni gasta un ciclo a las tareas que acompañan a la que estaba
+en el tope. `ledger-archive.py` deja en el ledger la sección cuyo archivado cambiaría una
+cuenta y dice por qué. Si se pierde o se altera `execution-history.md`, la numeración sigue
+y las revisiones ilegibles cuentan como rondas.
+
 ## Traspasos
 
 `usage-meter.py start/close` y `task-brief.py --dispatch` usan el mismo writer.

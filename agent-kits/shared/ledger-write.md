@@ -32,8 +32,8 @@ python3 "$SHAREDKIT/ledger-write.py" verdict docs/roadmap/<iniciativa>/tasks.md 
   cuenta sus rondas con hallazgos desde su último `limpio` u OK citado. Con tres, el
   writer da `new_cycle_ok_required` y nombra la tarea; «seguir» abre un ciclo nuevo solo
   con el OK del usuario citado: `review --attempt N --new-cycle-ok "<cita>"`. El tercer
-  ciclo sin un `limpio` es el último (`review_cycle_limit`). Agrupar, separar, reordenar,
-  cancelar o archivar no reduce la cuenta.
+  ciclo sin un `limpio` es el último (`review_cycle_limit`). El OK solo perdona a las tareas
+  que ya estaban en el tope. Agrupar, separar, reordenar, cancelar o archivar no cambia la cuenta.
 - `record` escribe el registro estructurado de la revisión abierta. La entrada JSON
   (`--input <fichero>` o `-`) trae `lentes` (`A`-`D`: `sin-hallazgos`, `hallazgos`,
   `no-aplica` solo en C/D, `no-ejecutada` o `fallida`) y `hallazgos` (`grado`,

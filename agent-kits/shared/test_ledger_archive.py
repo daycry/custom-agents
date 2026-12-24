@@ -902,9 +902,11 @@ def test_fase_cerrada_puntero_inventado_no_cuenta_como_veredicto():
             assert m.veredictos_archivados(texto, m.leer_historial(path)) == {}, m
         info, razon = jf.evidencia_aprobado(texto, ["T-02"], True, jf.leer_historial(path))
         assert info is None and "sin evidencia" in razon, razon
-        code, out, _ = _cli("ledger-write.py", "review", path, "--tasks", "T-02", "--attempt", "8",
-                            "--summary", "Fase 1", "--dry-run", "--json")
-        assert code == 1 and "review_sequence" in out, out
+        # La numeración sí lo respeta: no aprueba nada y no vuelve a un intento ya citado.
+        for intento, salida in (("1", 1), ("8", 0)):
+            code, out, _ = _cli("ledger-write.py", "review", path, "--tasks", "T-02", "--attempt", intento,
+                                "--summary", "Fase 1", "--dry-run", "--json")
+            assert code == salida and ("review_sequence" in out) == bool(salida), out
         # sin acceso al histórico → no cuenta
         _, path = _ledger_con_puntero(os.path.join(tmp, "sin"), real, None)
         texto = leer(path).decode("utf-8")

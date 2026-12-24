@@ -191,7 +191,7 @@ consumption: that measurement was not made in this initiative and is declared as
 | Who, and what it opens | Before | After |
 |---|---|---|
 | Each session and subagent in this repository: `CLAUDE.md` | 29,621 | 16,747 (−12,874). The catalogue of pieces becomes pointers; the runtime already lists them. |
-| Whoever writes the ledger: `ledger-write.md` | 11,716 | 7,272 (−4,444). The rare cases, 6,025, are in `references/ledger-write-detail.md` and are opened by section. |
+| Whoever writes the ledger: `ledger-write.md` | 11,716 | 7,331 (−4,385). The rare cases, 6,348, are in `references/ledger-write-detail.md` and are opened by section. |
 | Implementer with a brief: `agents/implementer.md` and `read-discipline.md` | 16,654, or 28,370 if it also opened `ledger-write.md` | 16,206. With a brief it no longer opens `ledger-write.md`. |
 | Implementer without a brief: the above plus `classic-flow.md`, `ledger-write.md` and `output-discipline.md` | 36,876 | 33,777 (−3,099). `classic-flow.md` grows to 9,373 because it takes the ledger rules. |
 | One lens: `agents/reviewer.md`, `lentes.md` and the two disciplines | 13,815 | 14,147 (+332: incremental review and the verification rule). |

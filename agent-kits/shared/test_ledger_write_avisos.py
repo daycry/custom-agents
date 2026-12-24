@@ -50,13 +50,26 @@ def test_la_orden_del_aviso_de_tamano_reduce_un_ledger_con_la_fase_cerrada(ledge
     closed_phase(ledger, [important], [important], [])
     before = ledger.path.stat().st_size
     warning = next(w for w in LINT.lint(str(ledger.path), umbral_bytes=1000)[1] if "ledger-archive.py" in w)
-    command = shlex.split(warning.split("`")[1].replace("$SHAREDKIT", KIT.as_posix()))
+    # The shell expands `$HOME` and nothing else: the command works without `SHAREDKIT`.
+    command = shlex.split(warning.split("`")[1].replace('"$HOME/', f'"{Path.home().as_posix()}/'))
+    assert not any("$" in word for word in command)
     assert command[0] == "python3" and "--apply" in command
     done = subprocess.run([sys.executable, *command[1:]], capture_output=True, text=True, encoding="utf-8",
                           env={**os.environ, "PYTHONUTF8": "1"}, timeout=60, check=False)
     assert done.returncode == 0, done.stderr
     assert ledger.path.stat().st_size < before * 0.7
     assert "\n## Revisión de dos lentes" not in ledger.text
+
+
+def test_la_orden_del_aviso_no_escribe_la_carpeta_personal(ledger, monkeypatch, tmp_path):
+    """The notice is pasted into ledgers: under the home folder it says `$HOME`, under the project nothing."""
+    monkeypatch.setattr(LINT, "__file__", str(tmp_path / "casa" / "kit" / "ledger-lint.py"))
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(tmp_path / "casa"))
+    monkeypatch.chdir(ledger.path.parent.parent)
+    warning = next(w for w in LINT.lint(str(ledger.path), umbral_bytes=10)[1] if "ledger-archive.py" in w)
+    assert f'`python3 "$HOME/kit/ledger-archive.py" "{ledger.path.parent.name}" --fases-cerradas' in warning
+    assert tmp_path.as_posix() not in warning
 
 
 def test_el_recibo_del_archivado_lista_los_menores_que_quedan(ledger):
@@ -72,6 +85,16 @@ def test_el_recibo_del_archivado_lista_los_menores_que_quedan(ledger):
     assert left == [("T-01", "nombre confuso", "pendiente", 1), ("T-03", "sin límite", "deuda", 2)]
     printed = ledger.archive("--fases-cerradas")
     assert "nombre confuso" in printed and "sin límite" in printed and "mensaje sin clave" not in printed
+
+
+@pytest.mark.parametrize("states", (("pendiente", "corregido"), ("corregido", "pendiente"), ("deuda", "rebatido")))
+def test_un_hallazgo_solo_lo_cierra_otro_de_una_revision_posterior(ledger, states):
+    """Two findings with the same text and task in one review: the closed one does not hide the other."""
+    same = [finding(gap="repetido", estado=state) for state in states]
+    closed_phase(ledger, [finding(grado="Important"), *same], [])
+    receipt = json.loads(run(ARCHIVE, ledger.path.parent, "--fases-cerradas", "--json")[1])
+    left = [m["estado"] for m in receipt["hallazgos_sin_cerrar"]]
+    assert left == [state for state in states if state in ("pendiente", "deuda")]
 
 
 def test_el_recibo_lista_los_menores_de_una_tabla_antigua(ledger):

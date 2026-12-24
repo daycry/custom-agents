@@ -201,7 +201,7 @@ esa medida no se ha hecho en esta iniciativa y se declara sin medir.
 | Quién y qué abre | Antes | Después |
 |---|---|---|
 | Cada sesión y subagente en este repositorio: `CLAUDE.md` | 29.621 | 16.747 (−12.874). El catálogo de piezas pasa a punteros; el runtime ya las lista. |
-| Quien escribe el ledger: `ledger-write.md` | 11.716 | 7.272 (−4.444). Los casos raros, 6.025, están en `references/ledger-write-detail.md` y se abren por sección. |
+| Quien escribe el ledger: `ledger-write.md` | 11.716 | 7.331 (−4.385). Los casos raros, 6.348, están en `references/ledger-write-detail.md` y se abren por sección. |
 | Implementer con brief: `agents/implementer.md` y `read-discipline.md` | 16.654, o 28.370 si además abría `ledger-write.md` | 16.206. Con brief ya no abre `ledger-write.md`. |
 | Implementer sin brief: lo anterior más `classic-flow.md`, `ledger-write.md` y `output-discipline.md` | 36.876 | 33.777 (−3.099). `classic-flow.md` sube a 9.373 porque recoge las reglas del ledger. |
 | Una lente: `agents/reviewer.md`, `lentes.md` y las dos disciplinas | 13.815 | 14.147 (+332: revisión incremental y regla de la verificación). |
