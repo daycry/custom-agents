@@ -28,13 +28,14 @@ test-plan: n/a (vía rápida)   # hay interfaz: las vistas tocadas se comprueban
 
 ## Fase 1 — datos: bloqueo y vacíos
 
-**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+**Estado**: completado · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — Una tarea bloqueada dice desde cuándo, por qué y quién la desbloquea
 
 - **Descripción**: El registro de tareas no tiene un campo para el bloqueo, así que el motivo acaba en `Notas`, que el panel no enseña, y la tarea sale «En marcha». Se añade el campo opcional `- **Bloqueada**: <fecha> · <motivo> · <quién la desbloquea>`, que no es un estado nuevo. Lo leen el linter, la vista de tareas, el panel y la consola; la ficha de la tarea enseña además `Notas` y dependencias.
 - **Changelog**: Una tarea puede declararse bloqueada con su fecha, su motivo y quién la desbloquea, y el panel, la consola y el progreso lo muestran.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2.5h · real —
 - **Dependencias**: —
@@ -78,7 +79,8 @@ El motivo, el responsable y las notas viajan enteros hasta el saneador del panel
 
 - **Descripción**: Cada tarjeta repite una línea por cada dato que no tiene, y la alerta «Sin estimación» sale en iniciativas cerradas, donde no hay nada que hacer. Se omite lo ausente, se resume una vez y las cerradas aparecen plegadas. Se cierran además dos deudas del panel (el desglose entre paréntesis y la ronda que nombra la tarjeta) y el recuento de canceladas en la línea de progreso.
 - **Changelog**: La página de iniciativas enseña solo lo que hay: los datos ausentes se resumen una vez y las iniciativas cerradas salen plegadas.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2.5h · real —
 - **Dependencias**: T-01
@@ -121,13 +123,13 @@ Garantía del paréntesis: da cifra solo si sus cantidades suman el total (con s
 
 ## Fase 2 — portada y páginas
 
-**Estado**: en-revision · **Estimado**: 6h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 6h IA · **Real**: — · **Lentes**: A + B
 
 ### T-03 — La portada dice qué necesita tu atención y por qué
 
 - **Descripción**: La portada tiene un título fijo («Todo listo para avanzar») y contadores de los que no depende ninguna decisión. Pasa a ser una lista única y ordenada: sesión que espera respuesta, tarea bloqueada, revisión con tres rondas y un hallazgo importante abierto, horas reales más de un 50 % por encima de lo estimado, y spec o evaluación pendiente de decisión. Cada fila lleva su motivo y un enlace o botón.
 - **Changelog**: La portada del panel y de la consola muestra una lista única de lo que necesita tu atención, con el motivo y el acceso directo.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-01, T-02
@@ -160,7 +162,7 @@ RED: `tests/test_panel_portada_dice_que_necesita_tu_atencion.py` falló con 24 f
 
 - **Descripción**: El exportado tiene siete entradas de menú. «Agentes en vivo» no puede tener datos en una copia estática, «Diagnóstico» sin informe solo da instrucciones, el índice de planes repite Iniciativas y el catálogo repite la consola. La biblioteca de gráficos se carga también donde no hay gráficos.
 - **Changelog**: El panel exportado se queda con Inicio, Iniciativas, los planes y la memoria si la hay; el catálogo se incluye solo si se pide.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2.5h · real —
 - **Dependencias**: T-02
@@ -211,4 +213,49 @@ RED: `tests/test_panel_exporta_solo_lo_compartible.py` falló con 9 failed, 1 pa
 
 Selección (`review-lens-select`, `057f8d3..8f70265`): C no marcada · D marcada.
 Lentes: A con hallazgos · B con hallazgos · C no aplica · D con hallazgos. Resultado: 0 Critical, 2 Important, 5 Minor. Por tarea: T-01 limpia, T-02 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: T-01 y T-02 (T-01, T-02)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02"],"hallazgos":[{"correccion":"el margen implícito solo vale si «base» es el papel de la cantidad, y la tolerancia se acota en proporción al total","estado":"deuda","evidencia":"skills/roadmap-dashboard/scripts/build_dashboard.py:315,318","gap":"El margen del 20 % y el redondeo dejan pasar alguna alternativa verosímil en totales pequeños; la cifra que sale es siempre el total escrito","grado":"Minor","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-02"]}],"id":"R2:T-01,T-02","intento":2,"lentes":{"A":"hallazgos","B":"sin-hallazgos","C":"sin-hallazgos","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"texto ajeno en páginas, identificadores y línea de progreso"},"D":{"marcada":true,"motivo":"lectura de cartera y línea de progreso en cada sondeo"},"rango":"057f8d3..ceefbb8"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | El margen del 20 % y el redondeo dejan pasar alguna alternativa verosímil en totales pequeños; la cifra que sale es siempre el total escrito (A) | T-02 | deuda aceptada: el margen implícito solo vale si «base» es el papel de la cantidad, y la tolerancia se acota en proporción al total | skills/roadmap-dashboard/scripts/build_dashboard.py:315,318 |
+
+Selección (`review-lens-select`, `057f8d3..ceefbb8`): C marcada · D marcada.
+Lentes: A con hallazgos · B sin hallazgos · C sin hallazgos · D sin hallazgos. Resultado: 0 Critical, 0 Important, 1 Minor. Por tarea: T-01 limpia, T-02 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 1: T-03 y T-04 (T-03, T-04)
+
+**Veredicto del plugin**: gaps (T-03, T-04)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-03","T-04"],"hallazgos":[{"correccion":"una respuesta que no viene de la última lectura nunca se da por completa, y lo decide el módulo de reglas","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_data.py:1892-1901; skills/plugin-panel/assets/page-inicio.js:70","gap":"El panel servido sigue diciendo «Nada pendiente de ti» cuando falla el recálculo de la cartera","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"ningún contenido de una iniciativa impide mostrar las demás; la que falle cuenta como no leída entera","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_attention.py:52,76-77; skills/plugin-panel/scripts/panel_data.py:394","gap":"Una sola cifra de horas desmesurada deja sin panel a todo el proyecto","grado":"Important","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"la atención conoce la situación de todas las iniciativas del escaneo: una cerrada fuera de la lista no resta completitud y una abierta genera sus filas","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_data.py:441-446,398-403; skills/plugin-panel/scripts/panel_attention.py:144","gap":"Con más de 64 iniciativas la portada nunca dice «Nada pendiente de ti» y calla una tarea bloqueada antigua","grado":"Important","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"ninguna iniciativa abierta con tareas queda sin página, y donde se listan planes se dice cuántas quedan fuera","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_data.py:441-446; skills/plugin-panel/scripts/build_panel.py:887,922-931","gap":"Por encima de 64 iniciativas, una abierta con registro de tareas puede quedarse sin página y el recorte no se dice donde se listan los planes","grado":"Important","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"el tamaño se mide sobre lo que se publica, ya oculto y recortado","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_data.py:400-402,504-506; skills/plugin-panel/scripts/panel_attention.py:57","gap":"Los motivos largos se miden sin recortar y vacían la cartera, con un motivo falso","grado":"Minor","id":"H5","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"lo que no se reconoce o se omite cuenta como sin leer, y cancelar no es empezar","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_attention.py:98-101,108","gap":"Un estado de evaluación no reconocido, una tarea cancelada que cuenta como empezada y un id de cinco cifras callan algo y dicen «Nada pendiente de ti»","grado":"Minor","id":"H6","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"conservar las últimas filas y el foco, y cambiar solo la frase","estado":"pendiente","evidencia":"skills/plugin-panel/assets/console-context.js:93","gap":"En la consola, un sondeo que falla borra la lista de asuntos","grado":"Minor","id":"H7","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"distinguir calculando de falló","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_attention.py:165","gap":"Si la primera lectura de la consola falla, dice que se está leyendo todavía","grado":"Minor","id":"H8","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"abrir solo si proyecto, vista e iniciativa siguen siendo los pulsados","estado":"pendiente","evidencia":"skills/plugin-panel/assets/console-context.js:35","gap":"Pulsar una fila y cambiar de vista durante la carga abre la ficha de otra iniciativa","grado":"Minor","id":"H9","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"ninguna","estado":"rebatido","evidencia":"rebatido: el orden es fijo y está documentado en las dos guías, y la frase dice el total real; skills/plugin-panel/scripts/panel_attention.py con_sesiones","gap":"Las sesiones pueden ocupar las 20 filas","grado":"Minor","id":"H10","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"seguir listando lo generado que aún exista, reintentar y dar el motivo real","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_pages.py:403-408","gap":"Una página retirada que no se pudo borrar sale del manifiesto y queda para siempre en la copia, con un motivo falso","grado":"Minor","id":"H11","origen":["B"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"ocultar siempre antes de recortar","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_data.py _fila_base","gap":"El título de la iniciativa se corta antes de ocultar datos sensibles; es previo, pero ahora también sale en la portada","grado":"Minor","id":"H12","origen":["C"],"reclasificado_desde":null,"tareas":["T-03"]}],"id":"R1:T-03,T-04","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-03":"con-hallazgos","T-04":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"borrado de ficheros exportados y texto ajeno en la portada"},"D":{"marcada":true,"motivo":"exportación, cartera y sondeo de la consola"},"rango":"922beee..9f2ffdb"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | El panel servido sigue diciendo «Nada pendiente de ti» cuando falla el recálculo de la cartera (B) | T-03 | pendiente: una respuesta que no viene de la última lectura nunca se da por completa, y lo decide el módulo de reglas | skills/plugin-panel/scripts/panel_data.py:1892-1901; skills/plugin-panel/assets/page-inicio.js:70 |
+| 2 | Important | Una sola cifra de horas desmesurada deja sin panel a todo el proyecto (B) | T-03 | pendiente: ningún contenido de una iniciativa impide mostrar las demás; la que falle cuenta como no leída entera | skills/plugin-panel/scripts/panel_attention.py:52,76-77; skills/plugin-panel/scripts/panel_data.py:394 |
+| 3 | Important | Con más de 64 iniciativas la portada nunca dice «Nada pendiente de ti» y calla una tarea bloqueada antigua (A) | T-03 | pendiente: la atención conoce la situación de todas las iniciativas del escaneo: una cerrada fuera de la lista no resta completitud y una abierta genera sus filas | skills/plugin-panel/scripts/panel_data.py:441-446,398-403; skills/plugin-panel/scripts/panel_attention.py:144 |
+| 4 | Important | Por encima de 64 iniciativas, una abierta con registro de tareas puede quedarse sin página y el recorte no se dice donde se listan los planes (A) | T-04 | pendiente: ninguna iniciativa abierta con tareas queda sin página, y donde se listan planes se dice cuántas quedan fuera | skills/plugin-panel/scripts/panel_data.py:441-446; skills/plugin-panel/scripts/build_panel.py:887,922-931 |
+| 5 | Minor | Los motivos largos se miden sin recortar y vacían la cartera, con un motivo falso (A, B) | T-03 | pendiente: el tamaño se mide sobre lo que se publica, ya oculto y recortado | skills/plugin-panel/scripts/panel_data.py:400-402,504-506; skills/plugin-panel/scripts/panel_attention.py:57 |
+| 6 | Minor | Un estado de evaluación no reconocido, una tarea cancelada que cuenta como empezada y un id de cinco cifras callan algo y dicen «Nada pendiente de ti» (A, B) | T-03 | pendiente: lo que no se reconoce o se omite cuenta como sin leer, y cancelar no es empezar | skills/plugin-panel/scripts/panel_attention.py:98-101,108 |
+| 7 | Minor | En la consola, un sondeo que falla borra la lista de asuntos (B) | T-03 | pendiente: conservar las últimas filas y el foco, y cambiar solo la frase | skills/plugin-panel/assets/console-context.js:93 |
+| 8 | Minor | Si la primera lectura de la consola falla, dice que se está leyendo todavía (B) | T-03 | pendiente: distinguir calculando de falló | skills/plugin-panel/scripts/panel_attention.py:165 |
+| 9 | Minor | Pulsar una fila y cambiar de vista durante la carga abre la ficha de otra iniciativa (B) | T-03 | pendiente: abrir solo si proyecto, vista e iniciativa siguen siendo los pulsados | skills/plugin-panel/assets/console-context.js:35 |
+| 10 | Minor | Las sesiones pueden ocupar las 20 filas (B) | T-03 | descartado (rebatido): ninguna | rebatido: el orden es fijo y está documentado en las dos guías, y la frase dice el total real; skills/plugin-panel/scripts/panel_attention.py con_sesiones |
+| 11 | Minor | Una página retirada que no se pudo borrar sale del manifiesto y queda para siempre en la copia, con un motivo falso (B) | T-04 | pendiente: seguir listando lo generado que aún exista, reintentar y dar el motivo real | skills/plugin-panel/scripts/panel_pages.py:403-408 |
+| 12 | Minor | El título de la iniciativa se corta antes de ocultar datos sensibles; es previo, pero ahora también sale en la portada (C) | T-03 | pendiente: ocultar siempre antes de recortar | skills/plugin-panel/scripts/panel_data.py _fila_base |
+
+Selección (`review-lens-select`, `922beee..9f2ffdb`): C marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D sin hallazgos. Resultado: 0 Critical, 4 Important, 8 Minor. Por tarea: T-03 con hallazgos, T-04 con hallazgos.
 <!-- fin del registro de revisión -->
