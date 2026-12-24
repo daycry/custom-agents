@@ -28,7 +28,7 @@
       "status": "permanente"
     },
     {
-      "pattern": "Error executing tool \\S+: (?:Resource not found|Operation not permitted|Capture is disabled for this project)",
+      "pattern": "Error executing tool \\S+: (?:Resource not found|Operation not permitted|Capture is disabled for this project(?: \\[code=capture_disabled\\])?)",
       "status": "configuracion"
     },
     {
