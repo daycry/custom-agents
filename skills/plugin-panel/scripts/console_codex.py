@@ -155,7 +155,7 @@ class Driver:
         choices=['allow','deny','cancel']
         if method=='item/commandExecution/requestApproval':
             choices=command_choices(params)
-        preview=json.dumps({k:v for k,v in params.items() if k not in ('threadId','turnId')},ensure_ascii=False)
+        preview={k:v for k,v in params.items() if k not in ('threadId','turnId')}
         self.emit({'type':'approval','id':key,'title':params.get('reason') or method.rsplit('/',1)[0],
                    'preview':preview,'choices':choices})
     def handle(self,message):

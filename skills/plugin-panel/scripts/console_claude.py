@@ -62,7 +62,7 @@ class Driver:
                     for i,q in enumerate(questions) if type(q) is dict]
             self.emit({'type':'question','id':key,'title':'Pregunta de Claude','preview':'','choices':['submit','cancel'],'fields':fields})
         else:
-            self.emit({'type':'approval','id':key,'title':str(tool),'preview':json.dumps(inputs,ensure_ascii=False),'choices':['allow','deny']})
+            self.emit({'type':'approval','id':key,'title':str(tool),'preview':inputs,'choices':['allow','deny']})
     def _assistant(self,message):
         body=message.get('message') or {};content=body.get('content') or []
         ident=body.get('id') or self.message_id or 'message'

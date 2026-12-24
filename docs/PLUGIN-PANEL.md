@@ -484,9 +484,10 @@ Secretos redactados y controles saneados se indican en pantalla. Aprobar la vist
 no aprueba los valores ocultos. Texto, enlaces, imágenes y HTML no ejecutan instrucciones
 ni cargan recursos externos. Un plan ilegible, vacío, parcial o fuera de límites
 deshabilita la decisión; nunca se aprueba un prefijo recortado. Tampoco se aprueba un plan
-con una clave privada sin cerrar, porque oculta lo que la sigue: solo admite pedir cambios. Un comentario, un mensaje, una
-respuesta o una nota de la consola que la cite no se guarda ni se envía: la interfaz explica
-por qué y lo escrito sigue en su sitio para que cierres o quites esa línea.
+si al ocultar un dato sensible se pierde algo más que su valor, por ejemplo con una clave
+privada sin cerrar o con unas comillas que no se cierran: solo admite pedir cambios. Un
+comentario, un mensaje, una respuesta o una nota de la consola en ese caso no se guarda ni se
+envía: la interfaz explica por qué y lo escrito sigue en su sitio para que lo corrijas.
 
 | Acción | Resultado |
 |---|---|

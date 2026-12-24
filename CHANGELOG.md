@@ -15,9 +15,10 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 - The tokens that Kairos 0.7.0 issues (`mpo_…`) are now hidden in the session journal, in the panel and in everything sent to a memory server. Until now, a token on its own in a text could be left in plain sight.
 - A private key whose end line is missing is now hidden up to the end of the text in all those places, even with another key joined in front of it, and it is never sent to a memory server. As the end of the key is not known, ordinary text after it is hidden too.
-- Text with an incomplete private key is no longer saved or sent with its end missing and no warning. The console rejects the message, answer or note and keeps what you wrote; knowledge proposals and templates are rejected and say how to fix them.
-- The console no longer lets you approve an operation, or a plan review, when a private key hides part of what you would approve. You can only deny, cancel or request changes.
+- When hiding a secret would take away more than its value, the text is no longer saved or sent with a part missing and no warning. This happens with an incomplete private key, with quotes that never close or with a sign such as `;` joined to the value. The console rejects the message, answer or note and keeps what you wrote; knowledge proposals and templates are rejected and say which line has the problem and how to fix it.
+- The console no longer lets you approve an operation, or a plan review, when more than the value of a secret is hidden. You can only deny, cancel or request changes, and the operation says why. An ordinary command with a token can be approved as before: you see everything except the token.
 - A private key now ends only at its own end line. Before, the end line of another kind of key left the rest in plain sight.
+- A document can include a private key example with no content, such as `...` or `<your key>`, or a whole key inside a diff or a quote: it is hidden and the rest is saved.
 - The agent activity summary no longer shows the start of a token cut by the length limit.
 
 ### Changed

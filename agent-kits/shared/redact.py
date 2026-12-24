@@ -23,6 +23,7 @@ el texto entero y lo avisa (fail-closed).
 """
 import binascii
 import collections
+import copy
 from bisect import bisect_left
 import hashlib
 import json
@@ -42,6 +43,8 @@ _CLAVES_SENSIBLES = r"api[_-]?key|secret[_-]?key|access[_-]?key|secret|token|pas
 _CLAVE_SENSIBLE_RE = re.compile(r"(?i)(?:" + _CLAVES_SENSIBLES + r")")
 # Los guiones del final no se consumen: dos líneas pegadas pueden compartirlos (`_bloques_privados`).
 _PEM_LINEA_RE = re.compile(r"-----(BEGIN|END) ([A-Z ]*PRIVATE KEY(?: BLOCK)?)(?=-----)")
+_PEM_BEGIN_5_0_1_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
+_PEM_END_5_0_1_RE = re.compile(r"-----END [A-Z ]*PRIVATE KEY-----")
 # Sin `\b` a la izquierda: la clave casa tambien tras `_`, `-` o un prefijo (`DB_PASSWORD=`, `API_TOKEN=`,
 # `AWS_SECRET_ACCESS_KEY=`, `PGPASSWORD=`; panel-redesign T-42 fix1, C-1). El `\b` final se mantiene:
 # `my_token_count=` o `tokens=` no son claves sensibles.
@@ -117,39 +120,89 @@ def _bloques_privados(texto):
     return bloques
 
 
+def _tramos_pem_completos(texto):
+    """Las claves privadas que se cierran, salvo las PGP."""
+    return [(inicio, fin) for inicio, fin, clase in _bloques_privados(texto) if fin is not None and not clase.endswith("BLOCK")]
+
+
+def _tramos_pem_5_0_1(texto):
+    """Las claves privadas como las buscaba la 5.0.1: cualquier END las cierra. Solo sirve para no ocultar menos que ella."""
+    tramos, cursor = [], 0
+    while True:
+        inicio = _PEM_BEGIN_5_0_1_RE.search(texto, cursor)
+        fin = _PEM_END_5_0_1_RE.search(texto, inicio.end()) if inicio else None
+        if fin is None:
+            return tramos
+        tramos.append((inicio.start(), fin.end()))
+        cursor = fin.end()
+
+
 def _redactar_pem(texto):
-    """Las claves privadas completas → REDACTADO. Una clave PGP o sin cierre sigue intacta aquí: la oculta `_tramos_pem`."""
-    return _redactar_tramos(texto, [(inicio, fin) for inicio, fin, clase in _bloques_privados(texto)
-                                    if fin is not None and not clase.endswith("BLOCK")], REDACTADO)
+    return _redactar_tramos(texto, _tramos_pem_5_0_1(texto), REDACTADO)
 
 
 def _tramos_pem(texto):
-    """Lo que `_redactar_pem` deja: los bloques PGP y, desde una línea BEGIN sin su END, todo lo que sigue.
+    """Todos los bloques privados y, desde una línea BEGIN sin su END, todo lo que sigue.
 
     Kairos busca la clave incompleta antes que los tokens y rechaza el texto. La redacción local no puede rechazar: oculta hasta
-    el final, porque no se sabe dónde acaba la clave. Decide sobre el texto original, así que un token pegado delante, cuyo
-    alfabeto lleva el guion, no se lleva la línea BEGIN ni deja el cuerpo a la vista."""
+    el final, porque no se sabe dónde acaba la clave."""
     return [(inicio, len(texto) if fin is None else fin) for inicio, fin, _ in _bloques_privados(texto)]
 
 
-# Quien guarda, ejecuta o hace aprobar un texto pregunta `motivo_de_recorte` antes de `redactar` y rechaza si hay motivo.
+# ---- ¿lo que se oculta son solo valores? -------------------------------------------------------------------------------------
+# Quien guarda, ejecuta o hace aprobar un texto llama a `revisar` y rechaza si hay motivo. Nadie más lo decide.
 RECORTES = {
-    "clave_privada_sin_cierre": "Una línea BEGIN … PRIVATE KEY sin su línea END de la misma clase oculta todo lo que la sigue: "
-                                "cierra el bloque o quita esa línea",
-    "bloque_privado_con_otro_texto": "Entre las líneas BEGIN y END … PRIVATE KEY hay algo que no es una clave y quedaría oculto: "
-                                     "sácalo de ahí o quita esas líneas",
+    "clave_privada_sin_cierre": "una línea BEGIN … PRIVATE KEY no tiene su línea END de la misma clase y oculta todo lo que la sigue. "
+                                "Cierra el bloque o quita esa línea",
+    "bloque_privado_sin_comprobar": "entre las líneas BEGIN y END … PRIVATE KEY hay algo que no se puede comprobar: una clave PGP, una "
+                                    "clave cifrada con cabeceras u otro texto. Quítalo o deja «...» en su lugar",
+    "valor_sin_delimitar": "al ocultar un dato sensible se perdería algo más que su valor: espacios, un salto de línea, comillas, comas "
+                           "o signos como ; | & < > ` $( pegados a él, o una palabra que no está junto a su nombre. Sepáralo o quítalo",
 }
-_SALTOS_RE = re.compile(r"(?:\\+[nrt]|\s)+")
+_SALTOS_RE = re.compile(r"(?:(?<!\\)\\+[nrt]|\s)+")
 _BASE64_RE = re.compile(r"[A-Za-z0-9+/]+={0,2}")
+# Un ejemplo sin contenido: puntos suspensivos, una racha de `x` o `*`, o entre `<>`, `[]` o puntos suspensivos unas pocas palabras
+# que solo dicen «aquí va la clave». Las palabras sueltas no valen: `. private` es una orden.
+_EJEMPLO_RE = re.compile(r"\.{3,}|…|\*{3,}|[xX]{3,}|(?:<|\[|\.{3}|…)([\w .…-]{0,60})(?:>|\]|\.{3}|…)")
+_PALABRA_RE = re.compile(r"[^\W_]+")
+_PALABRAS_DE_EJEMPLO = frozenset(
+    "tu su la el de aquí aqui va clave privada private your the key goes here contenido content cuerpo body base64 pem omitido omitida "
+    "omitted oculto oculta hidden redactado redactada redacted secreto secret ejemplo example".split())
+_PRINCIPIO_DE_CLAVE_RE = re.compile(r"(?:MI[IGHEC]|b3BlbnNzaC1rZXktdjE)[A-Za-z0-9+/]{0,61}(?:\.{3,}|…)")
+_PREFIJO_DE_LINEA_RE = re.compile(r"[ \t>+\-#*/|]{1,8}")          # un diff, una cita o un comentario
+
+
+def _es_ejemplo(linea):
+    linea = linea.strip()
+    ejemplo = _EJEMPLO_RE.fullmatch(linea) if len(linea) <= 80 else None
+    if ejemplo is None:
+        return not linea or _PRINCIPIO_DE_CLAVE_RE.fullmatch(linea) is not None
+    return all(palabra.lower() in _PALABRAS_DE_EJEMPLO or not palabra.strip("xX") for palabra in _PALABRA_RE.findall(ejemplo[1] or ""))
+
+
+def _sin_prefijo(texto, inicio, cuerpo):
+    """El cuerpo sin lo que cada línea repite delante, si es lo mismo que lleva la línea BEGIN: en un diff o una cita, `+` o `> `."""
+    antes = texto[max(0, inicio - 9):inicio]
+    prefijo = antes[antes.rfind("\n") + 1:]
+    if ("\n" not in antes and inicio > 8) or not prefijo.strip() or not _PREFIJO_DE_LINEA_RE.fullmatch(prefijo):
+        return cuerpo
+    primera, *lineas = cuerpo.split("\n")
+    if primera.strip() or not lineas or lineas[-1] != prefijo:
+        return cuerpo
+    if not all(linea.startswith(prefijo) or linea.rstrip() == prefijo.rstrip() for linea in lineas):
+        return cuerpo
+    return "\n".join(linea[len(prefijo):] for linea in lineas)
 
 
 def _es_cuerpo_de_clave(cuerpo):
     """¿Lo que hay entre BEGIN y END es una clave y nada más? Lista blanca: la envoltura (DER u OpenSSH) mide justo lo que declara.
 
-    Una clave PGP o cifrada con cabeceras no se puede comprobar así: cuenta como otro texto."""
+    Una clave PGP o cifrada con cabeceras no se puede comprobar así: cuenta como otro texto. Un ejemplo sin contenido, sí."""
+    if len(cuerpo) < 1000 and all(map(_es_ejemplo, re.split(r"\n|(?<!\\)\\+[nr]", cuerpo))):
+        return True
     lineas = [linea for linea in _SALTOS_RE.split(cuerpo) if linea]
-    if not lineas or lineas in (["..."], ["…"]):
-        return True                                      # vacío o un ejemplo sin cuerpo: no se oculta nada
+    if not lineas:
+        return True
     if len({len(linea) for linea in lineas[:-1]} | {len(lineas[0])}) > 1 or len(lineas[-1]) > len(lineas[0]):
         return False
     texto = "".join(lineas)
@@ -171,15 +224,81 @@ def _es_cuerpo_de_clave(cuerpo):
     return ancho <= 4 and 2 + ancho + declarado == len(datos)
 
 
-def motivo_de_recorte(texto):
-    """La clave de `RECORTES` que explica qué perdería `texto` al redactarlo, o None si solo se ocultan valores delimitados."""
-    texto, motivo = str(texto), None
-    for inicio, fin, clase in _bloques_privados(texto):
-        if fin is None:
-            return "clave_privada_sin_cierre"
-        if not _es_cuerpo_de_clave(texto[inicio + len(clase) + 16:fin - len(clase) - 14]):
-            motivo = "bloque_privado_con_otro_texto"
-    return motivo
+# Lista blanca de un valor delimitado: letras (también con tilde), cifras y signos que no separan nada ni en un shell ni en la prosa.
+# Quedan fuera espacios, saltos, barra invertida, comillas, coma, `;`, `|`, `&`, `<`, `>`, el acento grave, `$(` y `${`. Al final se admite la puntuación que
+# cierra una frase o un paréntesis. Excepción: el valor entero es `${NOMBRE}`, que solo lee una variable.
+_VALOR_RE = re.compile(r"(?:[A-Za-z0-9À-ÖØ-öø-ɏ._~+/=@%:!#^*?-]|\$(?![({\[]))+[,)\]}]{0,3}|\$\{[A-Za-z_][A-Za-z0-9_]*\}")
+_MARCAS_RE = re.compile(r"\[(?:secreto redactado|REDACTADO|REDACTED)\]")          # ocultar una marca no pierde nada
+_MARCADOR_JSON_RE = re.compile(r"<[A-Za-z0-9À-ÖØ-öø-ɏ_.-]{1,40}>")             # `"password": "<tu-clave>"`
+_ASIGNA_EN_POWERSHELL_RE = re.compile(r"\$[\w:{}.]{1,60}\s{0,8}\+?=\s{0,8}\Z")      # `$x = ./y.ps1` ejecuta `./y.ps1`
+_ASIGNA_RE = re.compile(r"(?:^|\W)\w+\+?=")
+
+
+def _junto_a_su_nombre(texto, inicio, final, conocidos):
+    """¿Se ve en la misma línea a qué pertenece el valor? Si no, lo oculto puede ser la orden: `TOKEN= ./x.sh`, `$token = ./x.ps1`,
+    `token:⏎./x.sh`.
+
+    Un token con formato propio (`conocidos`) se reconoce solo y puede ocupar la línea entera."""
+    if texto[inicio - 1:inicio] == "\\":
+        return False                                     # la letra siguiente es parte de un escape
+    if final <= conocidos.get(inicio, -1):
+        return True
+    if _ASIGNA_EN_POWERSHELL_RE.search(texto, max(0, inicio - 80), inicio):
+        return False
+    fin = inicio
+    if texto[fin - 1:fin] in ('"', "'"):
+        fin -= 1
+    corte = fin
+    while corte and texto[corte - 1].isspace():
+        corte -= 1
+    if corte == 0 or len(texto[corte:fin + 1].splitlines()) > 1:
+        return False
+    if corte == fin:
+        return True
+    palabra = corte
+    while palabra and not texto[palabra - 1].isspace():
+        palabra -= 1
+    nombre = texto[palabra:corte]                        # `NOMBRE= valor` y `NOMBRE=Bearer valor` ejecutan `valor`
+    return bool(nombre.count('"') % 2 or nombre.count("'") % 2) or _ASIGNA_RE.search(nombre) is None
+
+
+def _es_valor_delimitado(texto, inicio, fin, conocidos):
+    valor = _MARCAS_RE.sub("", texto[inicio:fin])
+    if not valor:
+        return True
+    if not _VALOR_RE.fullmatch(valor):
+        comilla = texto[inicio - 1:inicio]
+        return bool(comilla in ('"', "'") and texto[fin:fin + 1] == comilla and _MARCADOR_JSON_RE.fullmatch(valor)
+                    and texto[max(0, inicio - 4):inicio - 1].rstrip().endswith(":"))
+    return _junto_a_su_nombre(texto, inicio, fin, conocidos)
+
+
+def _recorte(texto, ocultos):
+    """`(motivo, posición)` del primer tramo oculto que no es un valor delimitado ni una clave privada comprobada, o None."""
+    bloques, comprobados = _bloques_privados(texto), []
+    if bloques and bloques[-1][1] is None:
+        return "clave_privada_sin_cierre", bloques[-1][0]
+    for inicio, fin, clase in bloques:
+        cuerpo = texto[inicio + len(clase) + 16:fin - len(clase) - 14]
+        if not _es_cuerpo_de_clave(_sin_prefijo(texto, inicio, cuerpo)):
+            return "bloque_privado_sin_comprobar", inicio
+        comprobados.append((inicio, fin))
+    conocidos, k = None, 0
+    aperturas, cierres = {inicio for inicio, _ in comprobados}, {fin for _, fin in comprobados}
+    for desde, hasta in ocultos:
+        while desde < hasta:                             # lo que queda del tramo al quitarle las claves comprobadas
+            while k < len(comprobados) and comprobados[k][1] <= desde:
+                k += 1
+            siguiente = comprobados[k] if k < len(comprobados) else (hasta, hasta)
+            tope = min(hasta, max(desde, siguiente[0]))
+            # Junto a una clave comprobada, unos saltos sueltos no separan nada: `"clave": "-----BEGIN…END…-----\\n"`.
+            if desde < tope and not ((desde in cierres or tope in aperturas) and _SALTOS_RE.fullmatch(texto, desde, tope)):
+                if conocidos is None:
+                    conocidos = dict(sorted((*_tramos_jwt_con_borde(texto), *map(tuple, _tramos_comunes(texto, False)))))
+                if not _es_valor_delimitado(texto, desde, tope, conocidos):
+                    return "valor_sin_delimitar", desde
+            desde = max(tope, siguiente[1])
+    return None
 
 
 def _tramos_asignaciones(texto, anidadas=False):
@@ -495,16 +614,31 @@ def _sin_barra_de_comilla(texto, tramos):
             yield inicio, fin
 
 
-def _pasada_local(texto):
-    """Une lo que ocultaba la 5.0.1 con lo que ocultan las reglas de ahora, que deciden todas sobre el mismo texto.
+def _tramos_de_la_pasada(texto):
+    """Lo que hay que ocultar en `texto`: lo que ocultaba la 5.0.1 y lo que ocultan las reglas de ahora, unido.
 
-    La unión garantiza que no se oculta menos que antes. Las reglas de ahora no se ven unas a otras los marcadores, que llevan un
-    espacio y cortarían un valor. Los bloques PEM completos van antes: ya llevan espacios, y tras `-----END …-----` empieza otro
-    secreto."""
-    texto = _redactar_pem(texto)
-    anterior = _Vista(texto)
-    for regla in _REGLAS_5_0_1:
-        anterior.sustituir(regla(anterior.texto), REDACTADO)
+    Todas las reglas miran el texto original, así que ninguna esconde a otra el principio de un secreto. Si hay claves privadas,
+    miran también el texto con ellas ya sustituidas (como la 5.0.1 y como ahora): la marca lleva un espacio y corta el valor
+    anterior, y tras `-----END …-----` empieza otro secreto. La unión garantiza que no se oculta menos en ningún caso."""
+    tramos, vistas = _tramos_pem(texto), [[]]
+    if "PRIVATE KEY" in texto:
+        for bloques in (_tramos_pem_completos(texto), _tramos_pem_5_0_1(texto)):
+            if bloques not in vistas:
+                vistas.append(bloques)
+    for bloques in vistas:
+        vista = _Vista(texto)
+        vista.sustituir(bloques, REDACTADO)
+        ahora = copy.copy(vista)
+        ahora.sustituir(_tramos_de_ahora(vista.texto), REDACTADO)
+        tramos.extend(ahora.ocultos())
+        for regla in _REGLAS_5_0_1:
+            vista.sustituir(regla(vista.texto), REDACTADO)
+        tramos.extend(vista.ocultos())
+    return _unir_tramos(tramos)
+
+
+def _tramos_de_ahora(texto):
+    """Las reglas de ahora, todas sobre el mismo texto: no ven los marcadores de las otras, que cortarían un valor."""
     tramos = _tramos_comunes(texto, borde_derecho=False)
     tramos.extend(m.span("sec") for m in _cabeceras_bearer(texto) if not _es_palabra_corriente(m["sec"]))
     tramos.extend(_tramos_jwt_con_borde(texto))
@@ -512,45 +646,109 @@ def _pasada_local(texto):
         tramos.extend(m.span("sec") for m in patron.finditer(texto))
     tramos.extend(_tramos_argumentos(texto))
     tramos.extend(_tramos_asignaciones(texto, anidadas=True))
-    tramos.extend(_tramos_pem(texto))
-    tramos = [*_sin_barra_de_comilla(texto, _unir_tramos(tramos)), *anterior.ocultos()]
-    return _redactar_tramos(texto, _unir_tramos(tramos), REDACTADO)
+    return _unir_tramos(_sin_barra_de_comilla(texto, _unir_tramos(tramos)))
 
 
-def redactar(texto):
-    """Sustituye los secretos evidentes por REDACTADO conservando el prefijo (`token=`, `Bearer `).
+def _ocultar(texto):
+    """La `_Vista` con los secretos ya sustituidos: su texto y los tramos del original que han quedado ocultos.
 
     Repite la pasada hasta que el texto no cambia: un secreto unido a otro puede reconocerse solo cuando el primero ya es un
     marcador, y así una segunda llamada da lo mismo que la primera."""
-    texto = str(texto)
+    vista = _Vista(texto)
     for _ in range(_PASADAS_LOCALES):
-        nuevo = _pasada_local(texto)
-        if nuevo == texto:
+        anterior, piezas = vista.texto, vista.piezas
+        vista.sustituir(_tramos_de_la_pasada(anterior), REDACTADO)
+        if vista.texto == anterior:
+            vista.piezas = piezas
             break
-        texto = nuevo
-    return texto
+    return vista
+
+
+def redactar(texto):
+    """Sustituye los secretos evidentes por REDACTADO conservando el prefijo (`token=`, `Bearer `)."""
+    return _ocultar(str(texto)).texto
+
+
+def revisar(valor, donde="el texto"):
+    """`(redactado, motivo, mensaje)` de un texto o de una estructura JSON. Es lo que usa quien guarda, ejecuta o hace aprobar.
+
+    Sin motivo, todo lo que se ha ocultado son valores delimitados. Con motivo (una clave de `RECORTES`), ocultar se lleva algo más
+    y hay que rechazar: el mensaje dice en qué texto, en qué línea y qué hacer. La decisión sale de los mismos tramos que se han
+    ocultado, y en una estructura se toma sobre cada valor original, no sobre el JSON ya escrito."""
+    recortes = []
+    limpio = _revisar(valor, recortes)
+    if not recortes:
+        return limpio, None, None
+    motivo, linea = recortes[0]
+    return limpio, motivo, f"En {donde}, línea {linea}: {RECORTES[motivo]}"
+
+
+def motivo_de_recorte(valor):
+    """La clave de `RECORTES` que explica qué perdería `valor` al redactarlo, o None si solo se ocultan valores delimitados."""
+    return revisar(valor)[1]
 
 
 def redactar_valores(valor):
     """`redactar` sobre cada texto de una estructura JSON. Redactar el JSON ya escrito puede llevarse sus comillas y llaves."""
+    return revisar(valor)[0]
+
+
+_NOMBRE_QUE_DECIDE_RE = re.compile(r"(?i)(?:" + _CLAVES_SENSIBLES + r"|authorization|curl|mysql|mariadb)")
+
+
+def _dentro(tramos, inicio, fin):
+    return [(max(a, inicio) - inicio, min(b, fin) - inicio) for a, b in tramos if a < fin and b > inicio]
+
+
+def _revisar_texto(texto, recortes, rodeado=(), delante=""):
+    """Un texto suelto. `rodeado` son los tramos que además oculta lo que lo rodea, y `delante`, lo que se ve justo antes de él."""
+    vista = _ocultar(texto)
+    limpio, ocultos = vista.texto, list(vista.ocultos())
+    if rodeado:
+        unidos = [tuple(tramo) for tramo in _unir_tramos([*ocultos, *rodeado])]
+        if unidos != ocultos:
+            ocultos, limpio = unidos, redactar(_redactar_tramos(texto, unidos, REDACTADO))
+    if ocultos and not recortes:
+        base = len(delante)
+        recorte = _recorte(delante + texto, [(a + base, b + base) for a, b in ocultos])
+        if recorte:
+            recortes.append((recorte[0], texto.count("\n", 0, max(0, recorte[1] - base)) + 1))
+    return limpio
+
+
+def _revisar(valor, recortes):
     if isinstance(valor, str):
-        return redactar(valor)
+        return _revisar_texto(valor, recortes)
     if isinstance(valor, list):
-        return [redactar_valores(hijo) for hijo in valor]
+        if len(valor) < 2 or not all(isinstance(hijo, str) for hijo in valor):
+            return [_revisar(hijo, recortes) for hijo in valor]
+        limpio, inicio = [], 0                           # pueden ser los argumentos de una orden: `["curl", "-u", "ana:…"]`
+        ocultos, k = list(_ocultar(" ".join(valor)).ocultos()), 0
+        for hijo in valor:
+            fin = inicio + len(hijo)
+            while k < len(ocultos) and ocultos[k][1] <= inicio:
+                k += 1
+            hasta = k
+            while hasta < len(ocultos) and ocultos[hasta][0] < fin:
+                hasta += 1
+            limpio.append(_revisar_texto(hijo, recortes, _dentro(ocultos[k:hasta], inicio, fin)))
+            inicio = fin + 1
+        return limpio
     if not isinstance(valor, dict):
         return valor
-    limpio = {}
+    limpio, repetidas = {}, {}
     for clave, hijo in valor.items():
-        nombre = redactar(clave) if isinstance(clave, str) else clave
-        if isinstance(hijo, str) and hijo:
-            junto = redactar(json.dumps({clave: hijo}, ensure_ascii=False))      # el nombre decide si el valor es un secreto
-            try:
-                (hijo,) = json.loads(junto).values()
-            except (ValueError, AttributeError):
-                hijo = REDACTADO if _CLAVE_SENSIBLE_RE.search(str(clave)) else redactar(hijo)
-            limpio[nombre] = hijo
+        nombre = _revisar_texto(clave, recortes) if isinstance(clave, str) else clave
+        while nombre in limpio:                          # dos claves ocultas dan la misma marca: ninguna entrada se pierde
+            repetidas[nombre] = repetidas.get(nombre, 1) + 1
+            nombre = f"{nombre} ({repetidas[nombre]})"
+        if isinstance(hijo, str) and hijo and isinstance(clave, str) and _NOMBRE_QUE_DECIDE_RE.search(clave):
+            delante = clave + ": "                       # el nombre decide si el valor es un secreto
+            fin = len(delante) + len(hijo)
+            tramos = [(0, len(hijo))] if es_clave_sensible(clave) else _dentro(_ocultar(delante + hijo).ocultos(), len(delante), fin)
+            limpio[nombre] = _revisar_texto(hijo, recortes, tramos, delante)
         else:
-            limpio[nombre] = redactar_valores(hijo)
+            limpio[nombre] = _revisar(hijo, recortes)
     return limpio
 
 

@@ -174,7 +174,7 @@
    blocked = true; status.textContent = 'Conflicto: no se guardó una decisión nueva. Carga la revisión actual.'; return;
   }
   if (data.reason === 'text_would_be_cut') {
-   status.textContent = notice = 'No se ha guardado: una línea BEGIN … PRIVATE KEY oculta parte del texto. Si está en tu comentario, ciérrala o quítala. Si está en el plan, no se puede aprobar: pide cambios.'; return;
+   status.textContent = notice = 'No se ha guardado: al ocultar un dato sensible se perdería algo más que su valor. Si está en tu comentario, separa el dato o quítalo, igual que una línea BEGIN … PRIVATE KEY suelta. Si está en el plan, no se puede aprobar: pide cambios.'; return;
   }
   if (data.status === 'unavailable' && data.review === null) {
    blocked = true; status.textContent = 'Revisión no disponible. Puedes continuar mediante la confirmación del workflow existente.'; return;

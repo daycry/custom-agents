@@ -109,9 +109,13 @@ Esta versión no controla ventanas Desktop, no importa automáticamente todas la
 conversaciones históricas y no admite adjuntos desde el chat. Los formularios
 nativos complejos requieren su interfaz original. Una vista previa recortada
 no permite aprobar; sólo ofrece rechazar/cancelar si el runtime lo permite. Cuenta
-como recortada si una clave privada sin cerrar, o algo que no es una clave entre sus
-líneas BEGIN y END, oculta parte de la operación. Un mensaje, una respuesta o una nota
-que perdería texto así se rechaza con `text_would_be_cut` y no se guarda.
+como recortada si ocultar un secreto se lleva algo más que su valor. Una orden corriente con
+un token se puede permitir (`TOKEN=… ./x.sh`, `curl -H "Authorization: Bearer …" https://…`,
+`docker run -e PASSWORD=… img`). Solo se puede rechazar si al valor va pegado un `;`, `|`, `&`,
+`<`, `>`, una coma, un acento grave, `$(` o una barra invertida, si lleva espacios, o si hay un
+espacio entre `NOMBRE=` y el valor; la tarjeta dice por qué. Se decide sobre los valores que
+envía el runtime, antes de escribirlos como JSON. Un mensaje, una respuesta o una nota que
+perdería texto así se rechaza con `text_would_be_cut` y no se guarda.
 No se muestra razonamiento interno. Las herramientas declaradas se distinguen
 de las operaciones realmente observadas.
 

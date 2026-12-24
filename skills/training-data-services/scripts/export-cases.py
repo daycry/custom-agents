@@ -178,10 +178,10 @@ def _limpio(texto, raiz=None):
     red = _mod("redact.py")
     if red is None:
         raise SinRedaccion("no se encuentra agent-kits/shared/redact.py: no se exporta nada sin redactar")
-    motivo = red.motivo_de_recorte(texto)
-    if motivo:
-        print(f"aviso: un texto se exporta recortado. {red.RECORTES[motivo]}", file=sys.stderr)
-    return red.anonimizar(_HOME_RE.sub(red.ANON_HOME, red.redactar(texto)), None, None, "")
+    limpio, _, mensaje = red.revisar(texto)
+    if mensaje:
+        print(f"aviso: un texto se exporta recortado. {mensaje}", file=sys.stderr)
+    return red.anonimizar(_HOME_RE.sub(red.ANON_HOME, limpio), None, None, "")
 
 
 # Etiquetas de reparse que son un ENLACE (junction y enlace simbólico); un marcador de OneDrive u otra

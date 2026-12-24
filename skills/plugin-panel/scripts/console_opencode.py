@@ -114,7 +114,7 @@ class Driver:
         if type(key) is not str or re.fullmatch('per[A-Za-z0-9_-]{1,150}',key) is None or key in self.pending:return
         C.need(len(self.pending)<8,'native_request_budget',503)
         self.pending[key]={'kind':'permission','request':request}
-        preview=json.dumps({'action':request.get('action'),'resources':request.get('resources',[]),'message':request.get('message')},ensure_ascii=False)
+        preview={'action':request.get('action'),'resources':request.get('resources',[]),'message':request.get('message')}
         self.emit({'type':'approval','id':key,'title':str(request.get('action','Permiso OpenCode')),'preview':preview,'choices':['allow','deny']})
     def form(self,request):
         if request.get('sessionID')!=self.native_id:return

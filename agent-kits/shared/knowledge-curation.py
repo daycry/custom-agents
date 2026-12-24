@@ -171,19 +171,18 @@ def _text(raw):
         raise _Failure('invalid_encoding', 2) from None
 
 
-def _entero(text):
+def _entero(text, donde):
     """El texto con sus secretos ocultos. Si ocultarlos se lleva algo más, se rechaza: nada de lo que se guarda se recorta."""
-    redact = _module('redact.py')
-    reason = redact.motivo_de_recorte(text)
-    if reason:
-        raise _Failure('text_would_be_cut', 1, [{'mensaje': redact.RECORTES[reason], 'campo': '$'}])
-    return redact.redactar(text)
+    clean, _, message = _module('redact.py').revisar(text, donde)
+    if message:
+        raise _Failure('text_would_be_cut', 1, [{'mensaje': message, 'campo': '$'}])
+    return clean
 
 
-def _payload(text):
+def _payload(text, donde='la propuesta'):
     if not isinstance(text, str) or len(text.encode('utf-8')) > MAX_BYTES:
         raise _Failure('invalid_or_large_payload', 2)
-    text = _entero(text)
+    text = _entero(text, donde)
     if len(text.encode('utf-8')) > MAX_BYTES:
         raise _Failure('large_redacted_payload', 2)
     local = _module('knowledge-local.py')
@@ -541,7 +540,7 @@ def _evidence(root, raw):
         except _Failure as exc:
             raise _Failure('invalid_evidence_source', 1, [rules._error(
                 f'la evidencia `{path}` no se puede usar ({exc.status})', path, 'fuentes')]) from None
-        redacted = _entero(text)
+        redacted = _entero(text, f'la evidencia `{path}`')
         records.append({'ruta': path, 'sha256': observed['sha256'], 'redactada': redacted,
                         'cambios': redacted != text})
     return records
@@ -772,14 +771,14 @@ def apply_decision(root, candidate, decision, *, expected_sha256, metadata=None,
             raise _Failure('invalid_reason', 2)
         if replacement_text is not None and decision != 'approve':
             raise _Failure('replacement_only_for_approve', 2)
-        reason = _entero(reason)
-        safe_metadata = json.loads(_entero(json.dumps(metadata or {}, ensure_ascii=False)))
-        safe_replacement = _entero(replacement_text) if replacement_text is not None else None
+        reason = _entero(reason, 'el motivo')
+        safe_metadata = _entero(json.loads(json.dumps(metadata or {}, ensure_ascii=False)), 'los metadatos')
+        safe_replacement = _entero(replacement_text, 'la sustitución') if replacement_text is not None else None
         with _locked(root):
             observed = _read(root, candidate)
             if observed['sha256'] != expected_sha256:
                 raise _Failure('changed_source')
-            original_redacted = _entero(_text(observed['data']))
+            original_redacted = _entero(_text(observed['data']), 'el candidato original')
             config, policy_hash = _policy(root)
             evidence = []
             if decision == 'approve':

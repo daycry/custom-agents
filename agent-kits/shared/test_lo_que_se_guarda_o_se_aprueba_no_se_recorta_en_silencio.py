@@ -81,7 +81,7 @@ def test_lo_que_no_es_el_cuerpo_de_una_clave_entre_begin_y_end_es_un_recorte(den
 def test_cada_motivo_dice_que_hacer_y_su_mensaje_no_se_oculta():
     assert set(redact.RECORTES) == {"clave_privada_sin_cierre", "bloque_privado_sin_comprobar", "valor_sin_delimitar"}
     for mensaje in redact.RECORTES.values():
-        assert re.search("qu[ií]t", mensaje) and redact.redactar(mensaje) == mensaje
+        assert re.search("[Qq]u[ií]t", mensaje) and redact.redactar(mensaje) == mensaje
 
 
 # ---- una clave solo se cierra con un END de su misma clase ----------------------------------------------------------------
@@ -167,7 +167,7 @@ def _arbol(raiz):
 def _es_recorte(respuesta):
     resultado, codigo = respuesta
     assert codigo and resultado["status"] == "text_would_be_cut", resultado
-    assert re.search("qu[ií]t", resultado["errores"][0]["mensaje"]) and "línea" in resultado["errores"][0]["mensaje"], resultado
+    assert re.search("[Qq]u[ií]t", resultado["errores"][0]["mensaje"]) and "línea" in resultado["errores"][0]["mensaje"], resultado
     return True
 
 

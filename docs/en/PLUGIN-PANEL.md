@@ -486,10 +486,11 @@ byte and view hashes. Repeated headings have separate IDs. Redacted secrets and
 sanitized controls are indicated. Approval covers the displayed view, excluding
 hidden values. Text, links, images and HTML cannot execute instructions or load
 external resources. Unreadable, empty, partial or oversized plans disable decisions;
-no clipped prefix can be approved. A plan with an unclosed private key cannot be approved
-either, because everything after it is hidden: you can only request changes. A comment, or a
-console message, answer or note that quotes one is neither saved nor sent: the interface says
-why, and your text stays there so you can close or remove that line.
+no clipped prefix can be approved. A plan cannot be approved either when hiding a secret
+takes away more than its value, for example with an unclosed private key or with quotes that
+never close: you can only request changes. A comment, or a console message, answer or note in
+that case is neither saved nor sent: the interface says why, and your text stays there so you
+can fix it.
 
 | Action | Result |
 |---|---|

@@ -15,9 +15,10 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 - Los tokens que emite Kairos 0.7.0 (`mpo_…`) se ocultan ya en el journal de sesión, en el panel y en todo lo que se envía a un servidor de memoria. Hasta ahora, un token suelto en un texto podía quedar en claro.
 - Una clave privada a la que le falta la línea final se oculta en todos esos sitios hasta el final del texto, aunque lleve otra clave pegada delante, y nunca se envía a un servidor de memoria. Como no se sabe dónde acaba la clave, también se oculta el texto corriente que la siga.
-- Un texto con una clave privada incompleta ya no se guarda ni se envía recortado sin avisar. La consola rechaza el mensaje, la respuesta o la nota y conserva lo que escribiste; las propuestas de conocimiento y las plantillas se rechazan y dicen cómo corregirlas.
-- La consola ya no deja aprobar una operación, ni la revisión de un plan, si una clave privada oculta parte de lo que apruebas. Solo puedes denegar, cancelar o pedir cambios.
+- Si al ocultar un secreto se perdería algo más que su valor, el texto ya no se guarda ni se envía recortado sin avisar. Pasa con una clave privada incompleta, con unas comillas sin cerrar o con un signo como `;` pegado al valor. La consola rechaza el mensaje, la respuesta o la nota y conserva lo que escribiste; las propuestas de conocimiento y las plantillas se rechazan y dicen en qué línea está el problema y cómo corregirlo.
+- La consola ya no deja aprobar una operación, ni la revisión de un plan, si queda oculto algo más que el valor de un secreto. Solo puedes denegar, cancelar o pedir cambios, y la operación dice por qué. Una orden corriente con un token se puede aprobar como antes: ves todo menos el token.
 - Una clave privada solo termina en su propia línea final. Antes, la línea final de otro tipo de clave dejaba el resto a la vista.
+- Un documento puede llevar un ejemplo de clave privada sin contenido, como `...` o `<tu clave>`, o una clave entera dentro de un diff o una cita: se oculta y el resto se guarda.
 - El resumen de actividad de los agentes ya no enseña el principio de un token cortado por el límite de longitud.
 
 ### Changed

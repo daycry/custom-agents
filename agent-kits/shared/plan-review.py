@@ -140,10 +140,10 @@ def _redactor():
     return module
 
 def _whole(text):
-    """The redacted text; refused when hiding a private key would also take away something else."""
-    redactor = _redactor()
-    _need(redactor.motivo_de_recorte(text) is None, 'text_would_be_cut')
-    return redactor.redactar(text)
+    """The redacted text; refused when hiding a secret would also take away something else."""
+    clean, cut, _ = _redactor().revisar(text)
+    _need(cut is None, 'text_would_be_cut')
+    return clean
 
 def _view(project, initiative, reader, deadline):
     _guard(deadline)
@@ -155,9 +155,8 @@ def _view(project, initiative, reader, deadline):
     except UnicodeError: raise _Failure('invalid_encoding') from None
     code = reader.read_bytes(HERE, 'redact.py', max_bytes=256 * 1024, include_digest=True)
     _need(code['status'] == 'ok', 'helper_unavailable')
-    redactor = _redactor()
     sanitized = CONTROLS.sub('', original)
-    text = redactor.redactar(sanitized)
+    text, cut, _ = _redactor().revisar(sanitized)
     _need(bool(text.strip()), 'empty_plan')
     sections, lines, title, level, fence = [], [], 'Plan', 0, None
     def finish():
@@ -181,7 +180,7 @@ def _view(project, initiative, reader, deadline):
             'controls_sanitized': sanitized != original, 'sections': sections}
     _guard(deadline)
     return {'version': {'raw_sha256': row['sha256'], 'view_sha256': _digest(view), 'view_version': VIEW_VERSION},
-            **view, 'complete': True, 'cut': redactor.motivo_de_recorte(sanitized) is not None}
+            **view, 'complete': True, 'cut': cut is not None}
 
 def _version(value):
     _need(type(value) is dict and set(value) == {'raw_sha256', 'view_sha256', 'view_version'}

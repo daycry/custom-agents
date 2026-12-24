@@ -120,10 +120,10 @@ def _plan(root, request):
     if not isinstance(template, str) or not template.strip() or '\x00' in template or len(template.encode('utf-8')) > MAX_TEMPLATE:
         _reject('invalid_template')
     redactor = _load('redact.py')
-    reason = redactor.motivo_de_recorte(template)
-    if reason:
-        _reject('text_would_be_cut', [{'mensaje': redactor.RECORTES[reason], 'campo': 'template_text'}])
-    if redactor.redactar(template) != template or redactor.redactar(json.dumps(patch, ensure_ascii=False)) != json.dumps(patch, ensure_ascii=False):
+    clean, _, message = redactor.revisar(template, 'la plantilla')
+    if message:
+        _reject('text_would_be_cut', [{'mensaje': message, 'campo': 'template_text'}])
+    if clean != template or redactor.redactar(json.dumps(patch, ensure_ascii=False)) != json.dumps(patch, ensure_ascii=False):
         _reject('sensitive_template_or_configuration')
     config, observed = _policy(root)
     updated = copy.deepcopy(config)

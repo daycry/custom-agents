@@ -113,8 +113,10 @@ class SessionManager:
             selected=self._workspace(workspace)
             C.need(not self.closed,'console_closed',503)
             C.need(runtime in selected.runtimes,'runtime_not_enabled',403)
-            C.need(type(title) is str and 0<len(title.strip())<=100 and type(request_id) is str and KEY.fullmatch(request_id),'invalid_session')
-            clean=C.whole(title.strip(),selected.root,100)
+        C.need(type(title) is str and 0<len(title.strip())<=100 and type(request_id) is str and KEY.fullmatch(request_id),'invalid_session')
+        clean=C.whole(title.strip(),selected.root,100)
+        with self.lock:
+            C.need(not self.closed,'console_closed',503)
             for s in self.sessions.values():
                 if s.workspace==workspace and s.create_key==request_id:
                     C.need(s.runtime==runtime and s.title==clean,'request_conflict',409);return s.summary()
@@ -155,7 +157,44 @@ class SessionManager:
             value['truncated']=True
             C.need(len(C.encoded(value))<=240*1024,'response_budget',413)
         return value
+    def _request(self,event,root):
+        """What the person decides on. A request that does not show everything it does can only be denied or cancelled."""
+        kind=event['type'];raw_choices=event.get('choices',[])
+        choices=[x for x in raw_choices if x in ('allow','deny','cancel','submit')] if type(raw_choices) is list else []
+        title,preview=event.get('title','Solicitud'),event.get('preview','')
+        title,title_reason=C.approval_view(title if type(title) is str else 'Solicitud',root,300,'el nombre de la solicitud')
+        preview,reason=C.approval_view(preview if type(preview) in (str,dict,list) else '',root,2000)
+        reason=reason or title_reason
+        if reason:choices=[x for x in choices if x in ('deny','cancel')]
+        request={'id':event['id'],'type':kind,'title':title,'preview':preview,'choices':choices,'truncated':reason is not None,'reason':reason}
+        if kind=='question':
+            fields=event.get('fields',[])
+            valid=type(fields) is list and 0<len(fields)<=8
+            request['fields']=[]
+            for field in fields if valid else []:
+                if type(field) is not dict or type(field.get('id')) is not str or not NATIVE.fullmatch(field['id']):valid=False;break
+                options=field.get('options',[])
+                label=field.get('label','Respuesta')
+                if type(label) is not str or len(label)>500 or type(options) is not list or len(options)>20 or any(type(o) is not str or len(o)>200 for o in options):valid=False;break
+                shown=[C.approval_view(label,root,500,'la pregunta'),*(C.approval_view(o,root,200,'una de las respuestas') for o in options)]
+                hidden=next((why for _,why in shown if why),None)
+                if hidden:request['reason']=reason=reason or hidden;valid=False;break
+                request['fields'].append({'id':field['id'],'label':shown[0][0],'options':[text for text,_ in shown[1:]]})
+            if len({f['id'] for f in request['fields']})!=len(request['fields']):valid=False
+            if not valid or len(C.encoded(request))>8192:
+                request['fields']=[];request['truncated']=True
+                request['reason']=reason or 'La pregunta no se puede mostrar entera'
+            if request['truncated']:request['choices']=[x for x in choices if x=='cancel']
+        return request
     def emit(self,ident,event,generation=None):
+        request=None
+        if type(event) is dict and event.get('type') in ('approval','question'):
+            if type(event.get('id')) is not str or len(event['id'])>160:return
+            with self.lock:
+                s=self.sessions.get(ident)
+                if s is None:return
+                root=self.workspaces[s.workspace].root
+            request=self._request(event,root)   # it reads the whole request: never with the cross-project lock held
         with self.lock:
             s=self.sessions.get(ident)
             if s is None or s.closed or self.closed or type(event) is not dict or (generation is not None and generation!=s.generation):return
@@ -204,39 +243,7 @@ class SessionManager:
                                  'state':event['state'],'actor':C.scrub(str(event.get('actor','')),root,100),'at':now()})
             elif kind in ('approval','question'):
                 key=event.get('id')
-                if type(key) is not str or len(key)>160 or len(s.pending)>=8:return
-                preview=event.get('preview','');preview=preview if type(preview) is str else ''
-                title=event.get('title','Solicitud');title=title if type(title) is str else 'Solicitud'
-                oversized=len(preview)>2000 or len(title)>300
-                # Never truncate before redaction: an incomplete token could leak.
-                # Oversized requests disclose no partial content and allow denial only.
-                clean_preview=C.scrub(preview if len(preview)<=2000 else '[Solicitud demasiado extensa; consulta la interfaz nativa.]',root,maximum=None)
-                clean_title=C.scrub(title if len(title)<=300 else 'Solicitud demasiado extensa',root,maximum=None)
-                raw_choices=event.get('choices',[])
-                choices=[x for x in raw_choices if x in ('allow','deny','cancel','submit')] if type(raw_choices) is list else []
-                # What stays hidden beyond a delimited value may be the command itself: such a request cannot be allowed.
-                truncated=oversized or len(clean_preview)>2000 or len(clean_title)>300 or any(C.cut_reason(x) for x in (preview,title))
-                if truncated:choices=[x for x in choices if x in ('deny','cancel')]
-                request={'id':key,'type':kind,'title':clean_title[:300],
-                         'preview':clean_preview[:2000],'choices':choices,'truncated':truncated}
-                if kind=='question':
-                    fields=event.get('fields',[])
-                    valid=type(fields) is list and 0<len(fields)<=8
-                    request['fields']=[]
-                    for field in fields if valid else []:
-                        if type(field) is not dict or type(field.get('id')) is not str or not NATIVE.fullmatch(field['id']):valid=False;break
-                        options=field.get('options',[])
-                        label=field.get('label','Respuesta')
-                        if type(label) is not str or len(label)>500 or type(options) is not list or len(options)>20 or any(type(o) is not str or len(o)>200 for o in options):valid=False;break
-                        if any(C.cut_reason(x) for x in (label,*options)):valid=False;break
-                        clean_label=C.scrub(label,root,maximum=None)
-                        clean_options=[C.scrub(o,root,maximum=None) for o in options]
-                        if len(clean_label)>500 or any(len(o)>200 for o in clean_options):valid=False;break
-                        request['fields'].append({'id':field['id'],'label':clean_label,'options':clean_options})
-                    if len({f['id'] for f in request['fields']})!=len(request['fields']):valid=False
-                    if not valid or len(C.encoded(request))>8192:
-                        request['fields']=[];request['truncated']=True
-                    if request['truncated']:request['choices']=[x for x in choices if x=='cancel']
+                if len(s.pending)>=8:return
                 s.pending[key]=request;s.status='waiting'
             elif kind=='resolved':
                 s.pending.pop(str(event.get('id','')),None)
@@ -258,10 +265,12 @@ class SessionManager:
             else:return  # thinking/reasoning and unknown native payloads never enter the view
             s.updated_at=now();s.seq+=1
     def send(self,workspace,ident,text,request_id):
+        with self.lock:self._session(workspace,ident)
+        C.need(type(text) is str and 0<len(text.strip())<=16000 and type(request_id) is str and KEY.fullmatch(request_id),'invalid_message')
+        # Checking the whole text must not hold the cross-project session lock.
+        clean=C.whole(text,maximum=16000);signature=hashlib.sha256(clean.encode('utf-8')).hexdigest()
         with self.lock:
             s=self._session(workspace,ident)
-            C.need(type(text) is str and 0<len(text.strip())<=16000 and type(request_id) is str and KEY.fullmatch(request_id),'invalid_message')
-            clean=C.whole(text,maximum=16000);signature=hashlib.sha256(clean.encode('utf-8')).hexdigest()
             if request_id in s.sent:
                 C.need(s.sent[request_id]==signature,'request_conflict',409);return s.summary()
             C.need(not s.closed and s.status in ('idle','interrupted','failed') and s.driver is not None,'session_busy',409)
@@ -279,9 +288,19 @@ class SessionManager:
                         if s.generation==generation and s.driver is driver:
                             s.status='uncertain';s.error=getattr(error,'code','delivery_uncertain');s.seq+=1
             self._background(run);return s.summary()
+    def _answers(self,request,payload):
+        C.need(set(payload['answers'])=={f['id'] for f in request['fields']} and all(type(v) is str and len(v)<=2000 for v in payload['answers'].values()),'invalid_answers')
+        return {'answers':{k:C.whole(v,maximum=2000) for k,v in payload['answers'].items()}}
     def answer(self,workspace,ident,request_id,payload):
         with self.lock:
+            s=self._session(workspace,ident);C.need(type(payload) is dict,'request_not_pending',409)
+            request=s.pending.get(request_id)
+        checked=None
+        if request and request['type']=='question' and set(payload)=={'answers'} and type(payload['answers']) is dict and 'submit' in request['choices']:
+            checked=self._answers(request,payload)       # outside the lock, like every check of a whole text
+        with self.lock:
             s=self._session(workspace,ident);C.need(request_id in s.pending and type(payload) is dict,'request_not_pending',409)
+            C.need(checked is None or s.pending[request_id] is request,'request_not_pending',409)
             request=s.pending[request_id]
             if request['type']=='approval':
                 C.need(set(payload)=={'decision'} and payload['decision'] in request['choices'],'invalid_decision')
@@ -289,9 +308,7 @@ class SessionManager:
                 cancellation=set(payload)=={'decision'} and payload['decision']=='cancel' and 'cancel' in request['choices']
                 submission=set(payload)=={'answers'} and type(payload['answers']) is dict and 'submit' in request['choices']
                 C.need(cancellation or submission,'invalid_answers')
-                if 'answers' in payload:
-                    C.need(set(payload['answers'])=={f['id'] for f in request['fields']} and all(type(v) is str and len(v)<=2000 for v in payload['answers'].values()),'invalid_answers')
-                    payload={'answers':{k:C.whole(v,maximum=2000) for k,v in payload['answers'].items()}}
+                if submission:payload=checked
             # Reserve before I/O. Lost responses are uncertain and cannot be approved twice.
             del s.pending[request_id];s.seq+=1
             driver=s.driver;generation=s.generation

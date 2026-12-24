@@ -72,25 +72,42 @@ def encoded(data):
 
 def scrub(text,root=None,maximum=12000):
     need(type(text) is str,'invalid_text')
-    redactor=bundled('redact.py')
-    clean=redactor.redactar(text)
+    return _tidy(bundled('redact.py').redactar(text),root)[:maximum]
+
+def _tidy(clean,root):
+    """What follows hiding secrets: no personal paths and no control characters."""
     if root is not None:
         import getpass
-        clean=redactor.anonimizar(clean,str(root),str(Path.home()),getpass.getuser())
-    clean=''.join(c for c in clean if c in '\n\t' or ord(c)>=32 and not 0x7f<=ord(c)<=0x9f and c not in '\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069')
-    return clean[:maximum]
+        clean=bundled('redact.py').anonimizar(clean,str(root),str(Path.home()),getpass.getuser())
+    return ''.join(c for c in clean if c in '\n\t' or ord(c)>=32 and not 0x7f<=ord(c)<=0x9f and c not in '\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069')
 
 def cut_reason(text):
-    """Why hiding a private key would also take away something else, or None. Only redact.py knows."""
+    """Why hiding a secret would also take away something else, or None. Only redact.py knows."""
     return bundled('redact.py').motivo_de_recorte(text)
 
 def whole(text,root=None,maximum=12000):
     """What a person sends or saves: scrubbed, never cut. Otherwise it is refused and the caller keeps the text."""
     need(type(text) is str,'invalid_text')
-    need(cut_reason(text) is None,'text_would_be_cut')
-    clean=scrub(text,root,maximum=None)
+    clean,cut,_=bundled('redact.py').revisar(text)
+    need(cut is None,'text_would_be_cut')
+    clean=_tidy(clean,root)
     need(len(clean)<=maximum,'text_would_be_cut')
     return clean
+
+def approval_view(value,root,maximum,where='la solicitud'):
+    """What the person sees of a request, and why it cannot be allowed (or None).
+
+    It is decided on the original values: once written as JSON, a line break is two characters that a hidden value can swallow.
+    Too long a request discloses nothing, because a cut token could leak."""
+    def written(data):return data if type(data) is str else json.dumps(data,ensure_ascii=False)
+    name=where[0].upper()+where[1:]
+    try:text=written(value)
+    except (TypeError,ValueError,RecursionError):return '',f'{name} no se puede mostrar'
+    too_long=f'{name} es demasiado larga para mostrarla entera'
+    if len(text)>maximum:return f'[{too_long}; consulta la interfaz nativa.]'[:maximum],too_long
+    clean,_,message=bundled('redact.py').revisar(value,where)
+    clean=_tidy(written(clean),root)
+    return clean[:maximum],message or (too_long if len(clean)>maximum else None)
 
 def safe_root(raw):
     import stat
