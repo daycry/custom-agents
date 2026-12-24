@@ -324,7 +324,7 @@ flowchart TD
     H -->|"start → en-progreso<br/>close → en-revision"| SC{"scope-check.py<br/>ficheros cambiados ⊆<br/>Archivos del ledger?"}
     SC -.->|"exit 1: gap Important<br/>(sin gastar revisores)"| H
     SC -->|exit 0| R["🔍 skill adversarial-review<br/>lentes A+B → agente reviewer<br/>(solo lectura, tier model-tier.py)<br/>+ C seguridad + D rendimiento<br/>(condicionales: review-lens-select.py)<br/>(fusión + dedupe)"]
-    R -.->|"verdict gaps → en-progreso"| H
+    R -.->|"verdict gaps → en-progreso<br/>siguiente ronda: diff aún sin revisar"| H
     R -->|"record + verdict limpio → completado"| I["qa · E2E local<br/>veredicto: qa-gate.py"]
     I -->|"rojo (máx. 3 intentos,<br/>luego preguntar)"| H
     I -->|verde| J["documenter<br/>una vez al final<br/>estados: roadmap-sync en Fase 6"]

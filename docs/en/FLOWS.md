@@ -323,7 +323,7 @@ flowchart TD
     H -->|"start → en-progreso<br/>close → en-revision"| SC{"scope-check.py<br/>changed files ⊆<br/>ledger's Archivos?"}
     SC -.->|"exit 1: Important gap<br/>(no reviewers spent)"| H
     SC -->|exit 0| R["🔍 skill adversarial-review<br/>lenses A+B → reviewer agent<br/>(read-only, tier from model-tier.py)<br/>+ C security + D performance<br/>(conditional: review-lens-select.py)<br/>(merge + dedupe)"]
-    R -.->|"verdict gaps → en-progreso"| H
+    R -.->|"verdict gaps → en-progreso<br/>next round: diff not reviewed yet"| H
     R -->|"record + verdict limpio → completado"| I["qa · local E2E<br/>verdict: qa-gate.py"]
     I -->|"red (max 3 attempts,<br/>then ask)"| H
     I -->|green| J["documenter<br/>once at the end<br/>states: roadmap-sync in Phase 6"]

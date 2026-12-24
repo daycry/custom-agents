@@ -17,7 +17,7 @@ its own tier (`opus` · `effort: high`, override in `dev.json` `modelos.reviewer
 - **Input (the skill provides it):** the lens (`A` conformity with spec/plan/constitution — and `docs-style.md`
   in prose initiatives —, `B` correctness/robustness with a domain persona, `C` security introduced by
   the diff, `D` performance of the diff), the diff/range, the artifacts (`improvement-plan.md`, `design.md` if it exists and the `task-brief.py <carpeta> --fase N` view for Lens A with a ledger) and, if
-  N > 1, the table of the previous attempt. The literal prompt comes from
+  N > 1, the table of the previous attempt and the diff since what was already reviewed (the skill's `correction-loop.md`, section 4). The literal prompt comes from
   `skills/adversarial-review/references/lens-prompts.md`.
 - **Output (fixed structure that the skill merges):** table per criterion ✓/✗/not verifiable with evidence
   (`fichero:línea` (file:line) or command → output), gaps graded `Critical/Important/Minor` with a concrete scenario

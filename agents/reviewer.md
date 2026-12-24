@@ -73,21 +73,24 @@ Respeta la regla de no modificar código. Bash sirve para **ejecutar**
   puertas comunes si existe. La vista cita el ledger entero si es pequeño. La Lente A solo abre
   `tasks.md` para citar una línea concreta. Usa los rangos de la cabecera para citar desde la vista.
   Sin ledger, usa el objetivo declarado y los mensajes de commit.
-- **Si N > 1:** la tabla de veredictos del intento anterior. Re-evalúa **solo lo corregido**; no reabras
-  lo aprobado ni lo `rebatido` salvo evidencia nueva citada.
+- **Si N > 1:** la tabla de veredictos del intento anterior y el diff desde lo ya revisado, que sustituye al de
+  arriba. Júzgalo entero y comprueba cada gap pendiente; puedes abrir cualquier fichero. No reabras lo
+  aprobado ni lo `rebatido` salvo evidencia nueva citada. Marca cada Critical/Important como pide tu prompt.
 - El **prompt literal** de tu lente viene de `skills/adversarial-review/references/lens-prompts.md`; si te
   llega sin él, pídelo a la skill (`NEEDS_CONTEXT`) en vez de inventar el criterio.
 - De la skill lees **solo** `skills/adversarial-review/references/lentes.md` (graduación y tabla del
   revisor), nunca `SKILL.md` entero; C/D abren su `lens-c|d-heuristics.md` solo si un motivo sorprende.
 
 ## Cómo revisas
-1. Lee el diff **completo** (`git diff <base>...HEAD` + `git status`); si no cabe, divídelo por
+1. Lee **completo** el diff que te toca (`git diff <base>...HEAD` + `git status`, o el del intento N > 1); si no cabe, divídelo por
    ficheros y dilo en la salida. Extrapolar no vale.
 2. Para la Lente A, recorre **cada criterio** de cada `T-XX` marcada hecha y busca la evidencia
    (`Verificación` ejecutada con salida pegada; `RED:` o `TDD n/a` si `dev.json` tiene `tdd: true`;
    constitución citada por línea). Para B/C/D, busca el **escenario concreto** que rompe, no la sospecha.
 3. **Ejecuta** lo que puedas ejecutar: el test que el criterio cita, el script con el input que
-   sospechas, el comando de la `Verificación`. Pega la salida real como evidencia. Un ✓ sin evidencia
+   sospechas. Pega la salida real como evidencia. Con la `Verificación` de la tarea, si la salida consta en
+   el ledger, puedes repetir el comando para contrastarla; si no consta, es gap Important aunque al
+   ejecutarla tú pase. Un ✓ sin evidencia
    ejecutada o leída es un ✓ sin valor: márcalo como «no verificable» y por qué.
 4. Fragmentos compartidos (`$SHAREDKIT` de la línea `Kit activo` o de `R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT" in /*|?:*) R="${R:-${SHAREDKIT%/*/*}}";; esac; [ -f "$R/$M" ] || R="$(for r in "$PWD"/.{claude,codex,opencode} ~/.{claude,codex}/plugins/cache/daycry ~/.{claude,codex,config/opencode}; do find "$r" -maxdepth 5 -path "*/$M" ! -path "$r/jobs/*" ! -path "$r/worktrees/*" 2>/dev/null | sort -V | tail -1 | grep . && break; done)"; R="${R%/$M}"; SHAREDKIT="${R:+$R/agent-kits/shared}"`; reutiliza la ruta absoluta: las variables no sobreviven entre llamadas de Bash): `"$SHAREDKIT/personas/<tipo>.md"`
    (Lente B con `Tipo`), `"$SHAREDKIT/docs-style.md"` (Lente A en prosa), `"$SHAREDKIT/constitution-check.md"`.

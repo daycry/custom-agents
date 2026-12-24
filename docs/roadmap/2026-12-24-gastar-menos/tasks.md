@@ -85,27 +85,33 @@ GREEN: `python -m pytest -q agent-kits/shared -k "ledger_lint or ledger_write or
 
 ## Fase 2 — reglas del bucle e instrucciones más cortas
 
-**Estado**: borrador · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
 
 ### T-03 — El bucle de corrección cambia de método cuando un arreglo rompe algo
 
 - **Descripción**: Tres reglas en el método de revisión. Si un hallazgo Critical o Important lo introdujo el arreglo anterior o sigue la misma clase, el arreglo siguiente declara antes una garantía (lista blanca, propiedad contra la versión anterior o retirar la función). Una tarea limpia no se reabre por hallazgos menores: van a deuda agrupada. A partir del segundo intento, las lentes leen el diff desde lo ya revisado, con libertad para abrir cualquier fichero, y las lentes condicionales se deciden sobre el rango completo. Se resuelve además la contradicción entre dos instrucciones sobre quién ejecuta la verificación.
 - **Changelog**: Las rondas de revisión son menos y más cortas: si un arreglo rompe algo, el siguiente parte de una garantía, y una tarea aprobada no se reabre por detalles menores.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01
-- **Archivos**: `skills/adversarial-review/`, `agents/reviewer.md`, `agents/implementer.md`, `commands/dev-cycle.md`, `skills/quick-implement/`, `agent-kits/shared/`, `interop/`, `docs/`, `tests/`
+- **Archivos**: `skills/adversarial-review/`, `agents/reviewer.md`, `agents/implementer.md`, `commands/dev-cycle.md`, `skills/quick-implement/`, `agent-kits/shared/`, `interop/`, `docs/`, `tests/`, `agent-kits/dev-cycle/references/phase6-close.md`, `CHANGELOG.md`, `CHANGELOG.es.md` (nota: la pasada de menores de seguridad abre el ritual de cierre)
 - **Verificación**:
   - `python -m pytest -q tests/test_skill_size.py` → verde.
   - `python scripts/export-interop.py --check` → al día.
 
 **Criterios de aceptación**
 
-- [ ] Las tres reglas están en una sola fuente y las demás piezas remiten a ella.
-- [ ] Los menores de seguridad tienen una pasada al cierre y no se acumulan sin destino.
-- [ ] Un Critical o Important solo se da por corregido en una revisión posterior: esa regla no cambia.
-- [ ] `reviewer.md` y los textos de las lentes dicen lo mismo sobre ejecutar la verificación.
+- [x] Las tres reglas están en una sola fuente y las demás piezas remiten a ella.
+- [x] Los menores de seguridad tienen una pasada al cierre y no se acumulan sin destino.
+- [x] Un Critical o Important solo se da por corregido en una revisión posterior: esa regla no cambia.
+- [x] `reviewer.md` y los textos de las lentes dicen lo mismo sobre ejecutar la verificación.
+
+TDD n/a: solo cambian instrucciones; ningún script cambia de comportamiento.
+
+GREEN: `python -m pytest -q tests/test_skill_size.py` → `36 passed`. `python scripts/export-interop.py --check` → `export-interop --check: 86 ficheros al día`.
+
+**Notas**: la fuente única es `skills/adversarial-review/references/correction-loop.md`; la skill, `/dev-cycle`, su ritual de cierre, el implementer y el reviewer remiten a ella, y `lens-prompts.md` lleva el texto literal que recibe cada lente. Comprobado con el writer real en una iniciativa de prueba: la marca del gap llega al brief del arreglo, un Minor registrado como `deuda` con su tarea de destino deja limpia la tarea, y la orden de la pasada de cierre lo encuentra. Sobre la verificación queda una sola regla: si la salida consta, el revisor puede repetir el comando; si no consta, es gap Important aunque a él le pase. Además se reparan cuatro pruebas de `tests/test_dev_cycle_split.py` que la Fase 1 dejó en rojo: `/dev-cycle` pasaba de su tope de 23.000 caracteres y dos párrafos habían cambiado sin registrar su sustitución.
 
 ### T-04 — Los agentes leen menos sin perder reglas
 

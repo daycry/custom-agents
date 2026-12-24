@@ -73,7 +73,7 @@ Abre la cabecera con el contrato `agent-kits/shared/ledger-write.md` (preferente
 
 Consume `reviewers` de `execution-profile.py`: `fresh_sequential` (siempre en lite) exige lentes secuenciales con contexto fresco propio; no suprimas lentes, intentos ni puertas. `fresh_parallel` conserva el despacho paralelo.
 Cada lente recibe SOLO: el diff (o cómo obtenerlo), las rutas de los artefactos contra los que
-revisa, y si N > 1 la tabla del intento anterior (ver §5). Despacho:
+revisa, y si N > 1 la tabla del intento anterior y el diff desde lo ya revisado (ver §5). Despacho:
 
 **Lente A con ledger: solo la fase revisada.** Pásale la salida de `python3 "$SHAREDKIT/task-brief.py"
 <carpeta> --fase <N>` en lugar de `tasks.md` entero: cabecera del ledger + la sección `## Fase N` íntegra
@@ -101,8 +101,8 @@ de apertura indica el rango `tasks.md:A-B` de cada bloque incluido.
 escenario); A da el **veredicto por criterio** (✓/✗); B, C y D aportan defectos (los de C con su CWE; los
 de D, el escenario de carga que lo justifica). Gradúa cada gap **`Critical / Important / Minor`**:
 Critical (pérdida de datos, seguridad explotable, criterio incumplido que rompe el objetivo) e Important
-(defecto reproducible, fuera de alcance, constitución violada) **obligan corrección**; Minor se anota sin
-bloquear el cierre. **Lente sin salida estructurada** (error, rechazo también del respaldo, vacía o
+(defecto reproducible, fuera de alcance, constitución violada) **obligan corrección**; Minor no reabre una
+tarea limpia ni bloquea el cierre: va a deuda con destino (§5). **Lente sin salida estructurada** (error, rechazo también del respaldo, vacía o
 truncada) ≠ «sin defectos»: intento `incompleto`, la traza la nombra y no pasa a `qa` sin relanzarla o OK
 explícito del usuario.
 
@@ -124,11 +124,16 @@ corrige (ese tiempo es **implementación**, medido con clave `"<slug>/T-XX-fix<N
 **Máximo 3 rondas con hallazgos por tarea** desde su último veredicto limpio (el nº de intento no
 cuenta); a la 3.ª, PARA y devuelve la decisión al orquestador/usuario (seguir / re-planificar /
 aceptar como deuda). «Seguir» abre un ciclo nuevo de hasta 3 rondas con el OK del usuario citado en
-la cabecera (`ledger-write.py review --attempt <N> --new-cycle-ok "<cita>"`). Los subagentes son de un solo uso, así que la memoria del
-revisor se consigue **por traspaso**: al lanzar las lentes del intento N+1, pásales la **tabla
-completa de veredictos y gaps del intento N — incluidos los `rebatido` con su
-evidencia** — con la instrucción "esto ya lo juzgaste así; re-evalúa SOLO lo corregido; no reabras
-ni lo aprobado ni lo rebatido salvo evidencia nueva".
+la cabecera (`ledger-write.py review --attempt <N> --new-cycle-ok "<cita>"`).
+
+**Reglas del bucle: `references/correction-loop.md` (fuente única).** Léela al fusionar una ronda con algún
+hallazgo, del grado que sea, y en el cierre de la iniciativa: garantía previa cuando un arreglo rompe algo,
+deuda agrupada de los Minor, pasada de menores de seguridad y qué diff se lee desde el intento 2.
+
+Los subagentes son de un solo uso, así que la memoria del revisor se consigue **por traspaso**: al lanzar
+las lentes del intento N+1, pásales la **tabla completa de veredictos y gaps del intento N — incluidos los
+`rebatido` con su evidencia** —, el diff desde lo ya revisado, la garantía declarada y la instrucción del
+intento N > 1 de `references/lens-prompts.md`.
 
 ### Racionalizaciones del REVISOR que NO valen
 
@@ -173,7 +178,7 @@ de la skill que lee el agente `reviewer`. Aplica también a la fusión.
 - Reutiliza sin duplicar, de `agent-kits/shared/`: `scope-check.py` (puerta), `ledger-lint.py`,
   `personas/`, `knowledge-write.md`, `review-report.template.md`, `output-discipline.md`,
   `model-tier.py` (tier del `reviewer`) y `docs-style.md` (Lente A en prosa).
-- Referencias propias (bajo demanda): `references/lens-prompts.md` (prompts literales + criterio
+- Referencias propias (bajo demanda): `references/correction-loop.md` (reglas desde el intento 2 y Minor) · `references/lens-prompts.md` (prompts literales + criterio
   docs-style) · `references/lens-c-heuristics.md` · `references/lens-d-heuristics.md`.
 - `references/lentes.md` — lo único que lee el agente `reviewer`: graduación y tabla del revisor.
 
