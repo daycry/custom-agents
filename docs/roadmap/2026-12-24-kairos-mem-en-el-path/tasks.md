@@ -32,7 +32,7 @@ test-plan: n/a (sin UI)
 
 - **Descripción**: Un enlace llamado `kairos-mem` que apunta a un `.mjs` del paquete `@daycry/kairos-mem` se sustituye por ese `.mjs`, igual que ya se hace con el `.cmd` que npm crea en Windows. Los demás enlaces cuyo nombre no clasifica como su destino se siguen rechazando.
 - **Changelog**: En Linux y macOS se encuentra kairos-mem cuando está instalado con npm, sin tener que fijar `KAIROS_MEM_BIN`.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: —
@@ -42,8 +42,10 @@ test-plan: n/a (sin UI)
 
 **Criterios de aceptación**
 
-- [ ] Con la instalación de `npm i -g` en Linux, el adaptador usa kairos-mem desde el PATH y desde `KAIROS_MEM_BIN`.
-- [ ] Un enlace con otro nombre, o hacia otro paquete, se sigue rechazando con su motivo.
-- [ ] Un lanzador que mira el nombre con el que se le llama (Volta) se sigue lanzando por su ruta original.
+- [x] Con la instalación de `npm i -g` en Linux, el adaptador usa kairos-mem desde el PATH y desde `KAIROS_MEM_BIN`.
+- [x] Un enlace con otro nombre, o hacia otro paquete, se sigue rechazando con su motivo.
+- [x] Un lanzador que mira el nombre con el que se le llama (Volta) se sigue lanzando por su ruta original.
 
 RED: `skills/knowledge-services/scripts/test_kairos_mem_instalada_con_npm.py` falló en Linux con 2 failed, 2 passed: «KAIROS_MEM_BIN no se puede usar: … su nombre no se puede lanzar tal cual» y «kairos-mem no está disponible» · 2026-12-24.
+
+GREEN: en Linux (Python 3.11, contenedor sin red), la prueba nueva y las cuatro suites de localización y lanzamiento: 181 passed, 16 skipped · 2026-12-24.
