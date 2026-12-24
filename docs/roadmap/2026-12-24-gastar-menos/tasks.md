@@ -27,13 +27,13 @@ test-plan: n/a (sin UI nueva)   # scripts e instrucciones; sin interfaz
 
 ## Fase 1 — scripts del bucle de revisión y del ledger
 
-**Estado**: en-progreso · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — El tope de tres intentos se cuenta por tarea y desde su último veredicto limpio
 
 - **Descripción**: `ledger-write.py review` usa el intento máximo del grupo: la primera revisión de una tarea nueva junto a otra ya limpia exige abrir un ciclo con el OK del usuario. El tope pasa a contar las rondas con hallazgos de cada tarea desde su último veredicto limpio. La numeración visible de los intentos no cambia, porque la usa la identidad de los hitos que se envían a la memoria.
 - **Changelog**: El tope de tres intentos de revisión se cuenta por tarea, así que ya no se te pide permiso para abrir otro ciclo solo por revisar juntas una tarea nueva y otra ya aprobada.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: —
@@ -68,6 +68,10 @@ GREEN: `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py a
 
 Con solo el writer y el archivador, la cuenta es exacta y nunca pide un OK de más. Con el histórico perdido o alterado puede pedir uno de más, nunca uno de menos.
 
+GREEN: ciclo, archivado, transiciones, avisos, Jira y resto de suites del ledger → `293 passed` y `1350 passed, 2 skipped, 1 failed`. El fallo es `test_doctor_recognizes_profile_and_reports_effective_lite`, un plazo de 2 s con la máquina cargada: repetida sola, esa suite da `34 passed`. Tras el último cambio, 18 suites del ledger y de los hooks → `845 passed, 5 skipped`. Barrido adicional de la propiedad, con cruces a mano: 1026 recorridos y 11815 aperturas sin fallos; las 6842 que también admitía el writer anterior dan ledgers idénticos byte a byte. `ledger-lint.py` da la misma salida en 113 ledgers del repositorio y de las pruebas, salvo la orden del aviso de tamaño.
+
+**Notas del arreglo del intento 1**: el writer pierde `cycle_state` y el filtro por número de intento. El lector pierde la zona de cada sección, el orden de archivado y la lista de contenidos repetidos. Consecuencias que hay que conocer: una tabla a mano que sigue viva no se da por anterior a un cierre ya archivado, porque puede llevar cualquier número. Un puntero con un SHA-256 que no está en el histórico cuenta ahora para la numeración, aunque sigue sin aprobar nada. La prueba que pedía lo contrario se ajustó a la regla nueva. En dos ledgers antiguos escritos a mano (`graphiti-memory` y `knowledge-services`) el archivado saca 2 secciones en vez de 4: las otras dos traen hallazgos de una tarea que su cabecera no nombra.
+
 
 RED: `agent-kits/shared/test_ledger_write_ciclo.py` falló con 23 failed, 23 passed (arreglo del intento 1): 'ok' != 'summary_claims_cycle_ok' con el resumen que empieza por la raya, 'ok' == 'review_sequence' al reabrir en el intento 1 con el histórico perdido, 'ok' == 'new_cycle_ok_required' tras archivar un hallazgo cruzado y 'review_cycle_limit' == 'new_cycle_ok_required' en la tarea que acompaña · 2026-12-24.
 
@@ -82,7 +86,7 @@ RED: `agent-kits/shared/test_ledger_write_ciclo.py::test_un_ok_ajeno_no_perdona_
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01
-- **Archivos**: `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/ledger-write.py`, `agent-kits/shared/ledger-archive.py`, `agent-kits/shared/ledger-write.md`, `commands/dev-cycle.md`, `agent-kits/shared/`, `skills/adversarial-review/`, `interop/`, `tests/`, `agents/reviewer.md`, `agent-kits/dev-cycle/references/phase6-close.md`, `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `CHANGELOG.md`, `CHANGELOG.es.md` (nota: las otras piezas que nombran el archivado o los estados)
+- **Archivos**: `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/ledger-write.py`, `agent-kits/shared/ledger-archive.py`, `agent-kits/shared/ledger-write.md`, `commands/dev-cycle.md`, `agent-kits/shared/`, `skills/adversarial-review/`, `interop/`, `tests/`, `agents/reviewer.md`, `agent-kits/dev-cycle/references/phase6-close.md`, `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `CHANGELOG.md`, `CHANGELOG.es.md` (nota: las otras piezas que nombran el archivado o los estados), `skills/jira-sync/scripts/jira-flow.py`, `skills/jira-sync/scripts/test_jira_flow.py`, `skills/jira-sync/references/progress-sync.md` (nota: mandaban escribir una palabra que `record` no admite)
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared -k "ledger_lint or ledger_write or ledger_archive"` → verde.
 
@@ -101,6 +105,10 @@ GREEN: `python -m pytest -q agent-kits/shared -k "ledger_lint or ledger_write or
 **Notas**: el recibo lista los Minor pendientes y toda deuda aceptada de lo que se archiva, con su último estado registrado. Un Minor corregido sin que ninguna revisión posterior lo anote sigue saliendo como pendiente. Una fase con un Minor `pendiente` en su última revisión se sigue sin archivar: esa puerta no cambia. En los 101 ledgers del repositorio y de las pruebas la salida de `ledger-lint.py` solo cambia en la orden del aviso de tamaño (26) y en el aviso de tabla ausente de los ledgers rápidos (7).
 
 **Garantía del arreglo del intento 1** (declarada antes del código): un hallazgo sale del recibo solo si una revisión posterior trae otro con el mismo texto y tarea. Dentro de una misma sección, cada fila cuenta por separado. Las órdenes que mandan escribir un estado usan las palabras que admite `record`.
+
+**El aviso de tamaño** compone la ruta de `ledger-archive.py` desde la carpeta del propio script: relativa si está bajo la carpeta actual y con `$HOME` si está bajo la personal. Funciona en una terminal sin `SHAREDKIT` y no escribe el nombre de nadie. La cita entra en el escaneo de red de los hooks por la tabla nominal, sin ampliar excepciones.
+
+GREEN: `python -m pytest -q tests/test_hook_network_egress.py` junto con las suites del ledger → `845 passed, 5 skipped`, incluidas las dos pruebas de citas que estaban en rojo.
 
 
 RED: `agent-kits/shared/test_ledger_write_avisos.py y skills/jira-sync/scripts/test_jira_flow.py` falló con 3 failed (arreglo del intento 1): [] == ['pendiente'] con dos hallazgos iguales en una sección, y el mensaje de Jira manda escribir una palabra que record no admite · 2026-12-24.
