@@ -123,13 +123,13 @@ Garantía del paréntesis: da cifra solo si sus cantidades suman el total (con s
 
 ## Fase 2 — portada y páginas
 
-**Estado**: en-revision · **Estimado**: 6h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 6h IA · **Real**: — · **Lentes**: A + B
 
 ### T-03 — La portada dice qué necesita tu atención y por qué
 
 - **Descripción**: La portada tiene un título fijo («Todo listo para avanzar») y contadores de los que no depende ninguna decisión. Pasa a ser una lista única y ordenada: sesión que espera respuesta, tarea bloqueada, revisión con tres rondas y un hallazgo importante abierto, horas reales más de un 50 % por encima de lo estimado, y spec o evaluación pendiente de decisión. Cada fila lleva su motivo y un enlace o botón.
 - **Changelog**: La portada del panel y de la consola muestra una lista única de lo que necesita tu atención, con el motivo y el acceso directo.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-01, T-02
@@ -287,4 +287,24 @@ Lentes: A con hallazgos · B sin hallazgos · C sin hallazgos · D sin hallazgos
 
 Selección (`review-lens-select`, `922beee..9f2ffdb`): C marcada · D marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D sin hallazgos. Resultado: 0 Critical, 4 Important, 8 Minor. Por tarea: T-03 con hallazgos, T-04 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: T-03 y T-04 (T-03, T-04)
+
+**Veredicto del plugin**: gaps (T-03)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-03","T-04"],"hallazgos":[{"correccion":"todo nombre fuera del escaneo cuenta como sin mirar salvo que el propio listado diga que es un fichero","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_data.py:549-550; 2025-01-01-kairos-5.0.0 con una tarea bloqueada","gap":"Con más de 128 carpetas, una con un punto en el nombre no se mira ni se cuenta, y la portada dice «Nada pendiente de ti»","grado":"Important","id":"H1","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"medir siempre lo último que se envía, o reservar ese margen al publicar","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_data.py:1974,1993; 65.607 bytes con tope 65.536","gap":"La respuesta caducada no se vuelve a medir y puede pasar de 64 KiB","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"los textos de la portada pasan por el mismo limpiador que los del plan, en un solo punto","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/panel_attention.py:59-65,72","gap":"Los caracteres de control y de inversión de texto del ledger llegan a la portada; es previo","grado":"Minor","id":"H3","origen":["C"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"conservar lo último leído y decir que falló la lectura","estado":"pendiente","evidencia":"skills/plugin-panel/assets/console-context.js, overview; leído, sin ejecutar","gap":"En la consola, un sondeo que falla vacía el recuadro de planes y lo presenta como si no hubiera ninguno; es previo","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]}],"id":"R2:T-03,T-04","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-03":"con-hallazgos","T-04":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"borrado de ficheros exportados y texto ajeno en la portada"},"D":{"marcada":true,"motivo":"más carpetas leídas en cada cartera"},"rango":"6bda118..a511861"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Con más de 128 carpetas, una con un punto en el nombre no se mira ni se cuenta, y la portada dice «Nada pendiente de ti» (A, B) | T-03 | pendiente: todo nombre fuera del escaneo cuenta como sin mirar salvo que el propio listado diga que es un fichero | skills/plugin-panel/scripts/panel_data.py:549-550; 2025-01-01-kairos-5.0.0 con una tarea bloqueada |
+| 2 | Minor | La respuesta caducada no se vuelve a medir y puede pasar de 64 KiB (B) | T-03 | pendiente: medir siempre lo último que se envía, o reservar ese margen al publicar | skills/plugin-panel/scripts/panel_data.py:1974,1993; 65.607 bytes con tope 65.536 |
+| 3 | Minor | Los caracteres de control y de inversión de texto del ledger llegan a la portada; es previo (C) | T-03 | pendiente: los textos de la portada pasan por el mismo limpiador que los del plan, en un solo punto | skills/plugin-panel/scripts/panel_attention.py:59-65,72 |
+| 4 | Minor | En la consola, un sondeo que falla vacía el recuadro de planes y lo presenta como si no hubiera ninguno; es previo (B) | T-03 | pendiente: conservar lo último leído y decir que falló la lectura | skills/plugin-panel/assets/console-context.js, overview; leído, sin ejecutar |
+
+Selección (`review-lens-select`, `6bda118..a511861`): C marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D sin hallazgos. Resultado: 0 Critical, 1 Important, 3 Minor. Por tarea: T-03 con hallazgos, T-04 limpia.
 <!-- fin del registro de revisión -->
