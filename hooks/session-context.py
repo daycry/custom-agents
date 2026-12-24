@@ -313,6 +313,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.runtime not in ('claude', 'codex', 'opencode'):
         return 0
+    with contextlib.suppress(Exception):   # the services load each other: compile each file once (without it, only slower)
+        _load('code_memo', 'code-memo.py').install()
     try:
         raw = sys.stdin.buffer.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES:

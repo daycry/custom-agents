@@ -1,4 +1,4 @@
-/* Página Inicio: iniciativas por estado de spec (gráfico + tabla), avance global y coste real frente al estimado.
+/* Página Inicio: iniciativas por estado de spec (gráfico + tabla) y avance global.
    Todas las cifras salen de la cartera (`api/cartera` o el JSON incrustado): aquí solo se muestran, no se recalculan.
    Un dato ausente se dice («sin datos»); nunca se pinta como 0. Todo el texto entra por textContent. */
 (function (raiz) {
@@ -86,36 +86,10 @@
     }
   }
 
-  function filaCoste(lista, nombre, total, n, cuantas) {
-    lista.appendChild(el('dt', '', nombre));
-    lista.appendChild(el('dd', '', n === 0
-      ? 'sin datos'
-      : C().eur(total) + ' · dato en ' + n + ' de ' + cuantas + (cuantas === 1 ? ' iniciativa' : ' iniciativas')));
-  }
-
-  function dibujarCoste(d) {
-    var contenedor = limpiar('coste-cartera');
-    var procedencia = raiz.document.getElementById('coste-procedencia');
-    if (!contenedor || !procedencia) { return; }
-    if (!hayDatos(d)) {
-      contenedor.appendChild(el('p', 'ausencia', 'Sin datos: no hay lectura de la cartera.'));
-      procedencia.textContent = '';
-      return;
-    }
-    var t = d.totales, lista = el('dl');
-    filaCoste(lista, 'Coste real', t.coste.real_eur, t.coste.real_n, t.iniciativas);
-    filaCoste(lista, 'Coste estimado', t.coste.est_eur, t.coste.est_n, t.iniciativas);
-    contenedor.appendChild(lista);
-    contenedor.appendChild(el('p', 'filter-note', 'Cada total suma solo las iniciativas con dato; una iniciativa sin estimación no suma 0.'));
-    procedencia.textContent = 'procedencia: ' + t.procedencia.medidos + ' medidos · ' + t.procedencia.estimados
-      + ' estimados · ' + t.procedencia.desconocidos + ' desconocidos';
-  }
-
   function dibujar(d, motivo) {
     pongo('cartera-estado', estadoGeneral(d, motivo));
     dibujarEstados(d);
     dibujarAvance(d);
-    dibujarCoste(d);
   }
 
   function iniciar() {

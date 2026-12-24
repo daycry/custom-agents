@@ -237,6 +237,10 @@ def test_aprobado_bloqueado_si_el_ultimo_intento_deja_gaps_pendientes(ledger, tm
     payload = json.loads(out)
     assert payload["ops"] == [] and "sin corrección registrada" in payload["error"][0]
     assert "Critical" in payload["error"][0]
+    # La palabra que manda escribir es la que admite `ledger-write.py record`, aquí y en la guía.
+    guia = (Path(__file__).resolve().parents[1] / "references" / "progress-sync.md").read_text(encoding="utf-8")
+    for texto_visible in (payload["error"][0], guia):
+        assert "`rebatido`" in texto_visible and "descartado" not in texto_visible
     plan = _plan_json("--ledger", str(p), "--event", "aprobado", "--actor", "orquestador",
                       "--task", "T-02", "--qa-verde")
     assert [o["tipo"] for o in plan["ops"]] == ["etiqueta", "transicion", "comentario"]

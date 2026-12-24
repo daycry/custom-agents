@@ -10,9 +10,10 @@ def test_curator_contract_and_catalog_descriptions_expose_new_fields():
         text = (ROOT / name).read_text(encoding='utf-8')
         for field in ('allowed_producers', 'required_metadata', 'required_sections', 'content_origin', 'proposed_by'):
             assert field in text, (name, field)
-    catalog = (ROOT / 'CLAUDE.md').read_text(encoding='utf-8')
-    assert '`knowledge-category-template`' in catalog
-    assert '`/knowledge-category-check`' in catalog
+    for name in ('docs/README.md', 'docs/en/README.md'):
+        catalog = (ROOT / name).read_text(encoding='utf-8')
+        assert '`knowledge-category-template`' in catalog, name
+        assert '`/knowledge-category-check`' in catalog, name
 
 
 def test_category_index_links_resolve_to_existing_workflow_headings():

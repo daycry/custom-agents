@@ -235,6 +235,23 @@ def test_changed_only_filtra_por_diff_en_repo_git_temporal():
     assert data["detalle"]["porcentaje"] == 90.0                  # global (55.0) habría dado exit 1
 
 
+def test_sin_historia_comun_sale_con_2_y_no_con_el_codigo_de_cobertura_baja():
+    """Si no se puede calcular la base, exit 2 con el remedio: el 1 significa «por debajo del mínimo»."""
+    d = tempfile.mkdtemp(prefix="cg-")
+    sh(d, "git", "init", "-q", "-b", "master")
+    sh(d, "git", "config", "user.email", "t@t")
+    sh(d, "git", "config", "user.name", "t")
+    write(d, "pyproject.toml", "[project]\nname='x'\n")
+    sh(d, "git", "add", "-A")
+    sh(d, "git", "commit", "-q", "-m", "init")
+    sh(d, "git", "checkout", "-q", "--orphan", "otra")
+    sh(d, "git", "commit", "-q", "-m", "otra")
+    runner = _runner_que_escribe(d, "coverage.json", json.dumps({"totals": {"percent_covered": 90.0}, "files": {}}))
+    code, data, err = run(d, ".", "--changed-only", "--runner", runner)
+    assert code == 2 and data["exit"] == 2, err
+    assert "--base" in data["aviso"] and "Traceback" not in err
+
+
 def test_changed_only_ignora_ficheros_de_test():
     d = tempfile.mkdtemp(prefix="cg-")
     sh(d, "git", "init", "-q", "-b", "master")

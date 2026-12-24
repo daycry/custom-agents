@@ -38,8 +38,9 @@ R="${CLAUDE_PLUGIN_ROOT}"; M=agent-kits/shared/ledger-lint.py; case "$SHAREDKIT"
 | **Con ledger** (desde `/dev-cycle`, `quick-implement`) | `docs/roadmap/<fecha>-<slug>/` (con `tasks.md`; `improvement-plan.md` si existe), nº de intento N, y si N > 1 la tabla de veredictos del intento anterior | `improvement-plan.md` + `tasks.md` (+ `docs/CONSTITUTION.md` si existe) |
 | **Sin plan** (a demanda: «revísame este diff», «revisión de la rama», «revisa el PR 123») | rama o rango `<base>..HEAD` (si no lo dan, pregunta la base o usa merge-base con `main`/`master`), más el **objetivo declarado por el usuario**. **PR remoto:** con un número entero (o el que sale de la URL) y `gh` respondiendo, base y head salen de `gh pr view <n> --json baseRefName,headRefOid`; el diff es `git diff <base>...<headRefOid>`, se anota el SHA en la salida y los tests de evidencia corren en un worktree de ese SHA (tráelo con `git fetch origin pull/<n>/head` y comprueba que coincide), nunca en la rama local. Sin `gh` o sin acceso, pregunta la base. Publicar el veredicto en el PR es un efecto externo (`skills/delivery-practices/references/delivery-tools.md`, «Efectos externos»): se muestra y solo se publica con OK explícito del usuario, nunca como aprobación automática | el objetivo declarado + los mensajes de commit del rango; sin criterios formales, la Lente A emite ✓/✗ por **objetivo** (uno por commit o por el objetivo único) |
 
-En ambos modos el diff es `git diff <base>...HEAD` ∪ cambios sin comitear (PR remoto: `<headRefOid>`, sin cambios
-locales). Sin git → revisa los ficheros que el usuario indique y dilo (la puerta de alcance no aplica).
+En ambos modos el diff es `git diff <base>...HEAD` ∪ cambios sin comitear ∪ ficheros sin seguimiento (PR remoto:
+`<headRefOid>`, sin cambios locales); lo fija la línea de contrato de `references/lens-prompts.md`. Sin git → revisa los ficheros que el usuario indique y dilo (la puerta de alcance no aplica). Sin `--base`, los dos scripts parten del
+merge-base más reciente entre la rama principal local y la remota que sigue (o la de `origin`), ya descargadas; con otros remotos, pasa `--base`.
 
 ## Proceso
 
@@ -72,7 +73,7 @@ Abre la cabecera con el contrato `agent-kits/shared/ledger-write.md` (preferente
 
 Consume `reviewers` de `execution-profile.py`: `fresh_sequential` (siempre en lite) exige lentes secuenciales con contexto fresco propio; no suprimas lentes, intentos ni puertas. `fresh_parallel` conserva el despacho paralelo.
 Cada lente recibe SOLO: el diff (o cómo obtenerlo), las rutas de los artefactos contra los que
-revisa, y si N > 1 la tabla del intento anterior (ver §5). Despacho:
+revisa, y si N > 1 la tabla del intento anterior y el diff desde lo ya revisado (ver §5). Despacho:
 
 **Lente A con ledger: solo la fase revisada.** Pásale la salida de `python3 "$SHAREDKIT/task-brief.py"
 <carpeta> --fase <N>` en lugar de `tasks.md` entero: cabecera del ledger + la sección `## Fase N` íntegra
@@ -100,8 +101,8 @@ de apertura indica el rango `tasks.md:A-B` de cada bloque incluido.
 escenario); A da el **veredicto por criterio** (✓/✗); B, C y D aportan defectos (los de C con su CWE; los
 de D, el escenario de carga que lo justifica). Gradúa cada gap **`Critical / Important / Minor`**:
 Critical (pérdida de datos, seguridad explotable, criterio incumplido que rompe el objetivo) e Important
-(defecto reproducible, fuera de alcance, constitución violada) **obligan corrección**; Minor se anota sin
-bloquear el cierre. **Lente sin salida estructurada** (error, rechazo también del respaldo, vacía o
+(defecto reproducible, fuera de alcance, constitución violada) **obligan corrección**; Minor no reabre una
+tarea limpia ni bloquea el cierre: va a deuda con destino (§5). **Lente sin salida estructurada** (error, rechazo también del respaldo, vacía o
 truncada) ≠ «sin defectos»: intento `incompleto`, la traza la nombra y no pasa a `qa` sin relanzarla o OK
 explícito del usuario.
 
@@ -111,7 +112,7 @@ Antes de corregir, el implementador **verifica cada gap** contra el código y la
 también se equivocan, y "corregir" un señalamiento erróneo introduce bugs donde no los había. Si un
 gap es incorrecto, se **rebate con evidencia concreta** (`fichero:línea` + por qué el comportamiento
 actual es el correcto) — nunca con "yo creo que está bien". Arbitra el orquestador (o el usuario a
-demanda): rebatido CON evidencia → `descartado (rebatido)` en la traza y no cuenta como gap
+demanda): rebatido CON evidencia → `rebatido` en la traza y no cuenta como gap
 pendiente (rebatir **no consume intento**); rebatido sin evidencia → se corrige. La graduación se
 aplica sobre los gaps que sobreviven al rebate.
 
@@ -119,14 +120,20 @@ aplica sobre los gaps que sobreviven al rebate.
 
 Si quedan gaps Critical/Important: las tareas afectadas vuelven a `en-progreso`, el implementador
 corrige (ese tiempo es **implementación**, medido con clave `"<slug>/T-XX-fix<N>"`) y se
-**relanza la revisión sobre el nuevo diff** con contador explícito ("revisión, intento 2 de 3").
-**Máximo 3 intentos**; al 3.º con gaps, PARA y devuelve la decisión al orquestador/usuario (seguir /
-re-planificar / aceptar como deuda). «Seguir» abre un ciclo nuevo de hasta 3 intentos con el OK del
-usuario citado en la cabecera (`ledger-write.py review --attempt 4 --new-cycle-ok "<cita>"`). Los subagentes son de un solo uso, así que la memoria del
-revisor se consigue **por traspaso**: al lanzar las lentes del intento N+1, pásales la **tabla
-completa de veredictos y gaps del intento N — incluidos los `descartado (rebatido)` con su
-evidencia** — con la instrucción "esto ya lo juzgaste así; re-evalúa SOLO lo corregido; no reabras
-ni lo aprobado ni lo rebatido salvo evidencia nueva".
+**relanza la revisión sobre el nuevo diff** con contador explícito ("revisión, intento N").
+**Máximo 3 rondas con hallazgos por tarea** desde su último veredicto limpio (el nº de intento no
+cuenta); a la 3.ª, PARA y devuelve la decisión al orquestador/usuario (seguir / re-planificar /
+aceptar como deuda). «Seguir» abre un ciclo nuevo de hasta 3 rondas con el OK del usuario citado en
+la cabecera (`ledger-write.py review --attempt <N> --new-cycle-ok "<cita>"`).
+
+**Reglas del bucle: `references/correction-loop.md` (fuente única).** Léela al fusionar una ronda con algún
+hallazgo, del grado que sea, y antes de despachar qa: garantía previa cuando un arreglo rompe algo,
+deuda agrupada de los Minor, pasada de menores de seguridad y qué diff se lee desde el intento 2.
+
+Los subagentes son de un solo uso, así que la memoria del revisor se consigue **por traspaso**: al lanzar
+las lentes del intento N+1, pásales la **tabla completa de veredictos y gaps del intento N — incluidos los
+`rebatido` con su evidencia** —, el diff desde lo ya revisado, la garantía declarada y la instrucción del
+intento N > 1 de `references/lens-prompts.md`.
 
 ### Racionalizaciones del REVISOR que NO valen
 
@@ -136,7 +143,7 @@ de la skill que lee el agente `reviewer`. Aplica también a la fusión.
 ### 6. Salida y traza
 
 - **Siempre:** tabla por criterio (u objetivo) ✓/✗ + lista de gaps graduados con `fichero:línea`,
-  escenario y veredicto (`corregido` · `descartado (rebatido)` · `deuda aceptada` · `pendiente`),
+  escenario y veredicto (`corregido` · `rebatido` · `deuda` · `pendiente`),
   y qué lentes corrieron (A+B, o A+B+C/D con sus motivos).
 - **Con ledger, además:** sección **`## Revisión de dos lentes — intento N: …`** al final de
   `tasks.md`. Las lentes y los gaps fusionados se registran con `ledger-write.py record`
@@ -145,7 +152,7 @@ de la skill que lee el agente `reviewer`. Aplica también a la fusión.
   tabla `# · Grado · Gap · Tarea · Corrección · Evidencia` y los totales. La decisión por
   tarea (`limpia`, `con-hallazgos`, `indeterminada`) sale de ese registro, no de la cabecera.
   Al cerrar el bucle sin gaps pendientes, la revisión queda como evidencia para Curator;
-  **no** promueve estados de memoria ni aprueba candidatos. Con gaps tras el 3.º intento,
+  **no** promueve estados de memoria ni aprueba candidatos. Con gaps tras la 3.ª ronda,
   conserva la evidencia y las propuestas pendientes sin alterar el legado.
   Tras el registro, ejecuta `ledger-write.py verdict` con los mismos IDs e intento y
   `--result gaps` (las tareas que el registro no deja limpias) o `--result limpio`, que
@@ -171,7 +178,7 @@ de la skill que lee el agente `reviewer`. Aplica también a la fusión.
 - Reutiliza sin duplicar, de `agent-kits/shared/`: `scope-check.py` (puerta), `ledger-lint.py`,
   `personas/`, `knowledge-write.md`, `review-report.template.md`, `output-discipline.md`,
   `model-tier.py` (tier del `reviewer`) y `docs-style.md` (Lente A en prosa).
-- Referencias propias (bajo demanda): `references/lens-prompts.md` (prompts literales + criterio
+- Referencias propias (bajo demanda): `references/correction-loop.md` (reglas desde el intento 2 y Minor) · `references/lens-prompts.md` (prompts literales + criterio
   docs-style) · `references/lens-c-heuristics.md` · `references/lens-d-heuristics.md`.
 - `references/lentes.md` — lo único que lee el agente `reviewer`: graduación y tabla del revisor.
 
@@ -181,7 +188,7 @@ de la skill que lee el agente `reviewer`. Aplica también a la fusión.
 - No da el verde de pruebas (`qa`/`qa-gate.py`) ni audita seguridad completa (`nemesis`).
 - No toca `docs/roadmap/` salvo la sección de revisión del `tasks.md`; no muta `docs/knowledge/` ni promueve conocimiento. Curator juzga y el servicio persiste.
 - No imputa horas: el worklog `[revisión]` por intento es del orquestador (`/dev-cycle`).
-- No decide qué hacer al 3.º intento con gaps: lo devuelve al orquestador/usuario.
+- No decide qué hacer a la 3.ª ronda con gaps: lo devuelve al orquestador/usuario.
 
 ## Degradación
 

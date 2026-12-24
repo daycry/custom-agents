@@ -64,15 +64,17 @@ def test_la_pagina_de_iniciativas_dice_cuantas_antiguas_quedan_fuera():
 
 def test_progreso_sin_too_large_falso_y_de_la_mas_nueva_a_la_mas_antigua(tmp_path):
     for n in range(12):
-        initiative(tmp_path, dated(n), padding=420)        # ~200 KiB cada uno: 12 superan 1 MiB
+        initiative(tmp_path, dated(n), padding=700 if n == 0 else 420)     # la más antigua pasa de 256 KiB
     result = load('serve_panel.py').D.progress_snapshot(tmp_path)
     assert {'status': 'too_large'} not in result['issues'], result['issues']
     titles = [row['title'] for row in result['initiatives']]
     assert titles == [f'iniciativa-{n:03}' for n in reversed(range(12))]
     by_title = {row['title']: row for row in result['initiatives']}
     oldest = by_title['iniciativa-000']
-    assert (oldest['completadas'], oldest['total'], oldest['pct']) == (1, 2, 50)
-    assert oldest['fuente'] == 'resumen' and by_title['iniciativa-011']['fuente'] == 'ledger'
+    # cifras-del-panel fix1: sin leer sus tareas no hay cifra; la tabla de cabecera (1 de 2) no la sustituye.
+    assert (oldest['completadas'], oldest['total'], oldest['pct']) == (None, None, None)
+    assert oldest['fuente'] == 'sin_lectura' and oldest['estado'] != 'unknown'
+    assert {row['fuente'] for row in result['initiatives'][:-1]} == {'ledger'}
 
 
 def _console(tmp_path):
@@ -191,7 +193,7 @@ def test_list_names_ordena_antes_de_cortar(tmp_path):
     assert listing['names'][0] == dated(139) and listing['names'][-1] == dated(12)
 
 
-def test_resumen_con_miles_de_espacios_no_bloquea(tmp_path):
+def test_cabecera_con_miles_de_espacios_no_bloquea(tmp_path):
     import time
     path = initiative(tmp_path, '2026-11-05-lenta', padding=700)
     text = path.read_text(encoding='utf-8').replace('## Fase 1 — Trabajo', '|' + ' ' * 20000 + '\n\n## Fase 1 — Trabajo', 1)
@@ -199,7 +201,7 @@ def test_resumen_con_miles_de_espacios_no_bloquea(tmp_path):
     started = time.monotonic()
     result = load('serve_panel.py').D.progress_snapshot(tmp_path)
     assert time.monotonic() - started < 5
-    assert result['initiatives'][0]['fuente'] == 'resumen'
+    assert result['initiatives'][0]['fuente'] == 'sin_lectura'
 
 
 

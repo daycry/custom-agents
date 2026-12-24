@@ -104,8 +104,8 @@ abrir. Si el fichero no coincide con su huella, las páginas muestran solo las t
 
 Las tres páginas leen el roadmap con proyecciones de **solo lectura** y no recalculan
 cifras que ya tengan dueño: `roadmap-dashboard` (`scan` + `vista_json`) da la cartera,
-`progress-report.py` el «N de M tareas» y `agent-kits/shared/ledger-view.py` lo que dice
-el ledger de cada tarea. `skills/plugin-panel/scripts/panel_data.py` solo las proyecta y es
+con los recuentos de tareas y la situación de cada iniciativa; `progress-report.py` da la fase en
+curso y `agent-kits/shared/ledger-view.py` lo que dice el ledger de cada tarea. `skills/plugin-panel/scripts/panel_data.py` solo las proyecta y es
 también el dueño de la proyección pública: el saneador único (`_scrubbed`, `_scrub_memoria`,
 `_scrub_history`), los cuerpos acotados a 64 KiB, el progreso y las rutas de datos del panel servido,
 que usan igual el servidor, la copia exportada y la consola. `serve_panel.py` queda como transporte
@@ -114,22 +114,39 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
 
 | Página | Qué muestra | API servida |
 |---|---|---|
-| Inicio | Iniciativas por estado de spec (gráfico + tabla), avance global y coste real frente al estimado | `api/cartera` |
-| Iniciativas | Kanban de solo lectura, una columna por estado de spec (`borrador`, `aprobada`, `implementada`, `obsoleta`) y una tarjeta por iniciativa con sus alertas en texto; gráficos de horas y coste con su tabla. La tarjeta con plan es un enlace a `plan-<id16>.html` | `api/cartera` |
+| Inicio | Iniciativas por estado de spec (gráfico + tabla) y avance global | `api/cartera` |
+| Iniciativas | Kanban de solo lectura, una columna por estado de spec (`borrador`, `aprobada`, `implementada`, `obsoleta`) y una tarjeta por iniciativa con sus alertas en texto; gráfico de horas con su tabla. El coste estimado del trabajo y el de generar los documentos van en líneas separadas. La tarjeta con plan es un enlace a `plan-<id16>.html` | `api/cartera` |
 | Plan (`plan-<id16>.html`) | Kanban de las tareas del ledger con las cinco columnas del vocabulario (`borrador`, `en-progreso`, `en-revision`, `completado`, `cancelado`) y una franja «Estado no reconocido» con el literal; detalle de tarea; gráficos de avance y horas por fase y burndown | `api/plan-<id16>`, `api/plan-<id16>-<T-XX>` |
 
 - **`api/cartera`**: iniciativas de `docs/roadmap/` (lee hasta 4.096 nombres, los ordena de la más nueva a la más antigua y recorre como mucho 128 carpetas;
   las demás se cuentan en `recorte.omitidas` por nombre de carpeta de iniciativa (fecha delante, sin extensión), sin tocar el disco; el progreso recorre hasta 1.024 carpetas con nombre de iniciativa y para a las 64 filas; 64 filas, respuesta
   ≤ 64 KiB). Cada iniciativa cae en UNA categoría de spec: los cuatro estados, `ilegible`,
   `sin_spec` (vía rápida) o `no_reconocido` (con su literal). El coste estimado se muestra
-  como lo escribe `evaluation.md`; solo el primer importe en euros se extrae para sumar.
+  como lo escribe `evaluation.md`; solo se suma si es una cifra única, con su
+  desglose entre paréntesis o sin él; un rango, un cálculo o varias alternativas no se suman.
+- **Sin medir no es cero, y dos costes no se comparan**: un «0 / 40h» sin más es la plantilla del ledger
+  y sale como «sin datos»; un cero real se anota con su procedencia («0 (medido) / 40h»). El coste estimado
+  es el del trabajo humano y el medido es el de generar los documentos: no hay bloque ni gráfico que los
+  enfrente.
+- **Mismas cifras en el panel exportado, el servido y la consola**: las tareas canceladas no cuentan
+  ni como pendientes ni en el avance. Cada iniciativa trae su `situacion` (`cerrada`, `activa`,
+  `por_preparar`, `cancelada` o `sin_datos`), que sale de sus artefactos y de los estados de sus tareas:
+  una iniciativa cerrada sale como cerrada aunque su ledger pase de 256 KiB y sus tareas no se cuenten.
+  Si el progreso no puede leer entero un ledger, su fila sale sin cifras (`fuente: sin_lectura`): la
+  tabla de resumen de la cabecera no las sustituye.
+- **Hallazgos abiertos**: de cada tarea cuenta su última ronda de revisión registrada y completa (con
+  veredicto y lentes corridas): lo que esa ronda no repite está cerrado. Siguen abiertos los pendientes de
+  esa ronda y los anotados después; una tabla escrita a mano añade hallazgos, pero no cierra los
+  anteriores. Un hallazgo cuya tarea no existe en el ledger cuenta, y el que afecta a varias tareas cuenta
+  una vez mientras siga abierto en alguna. Es solo lo que se muestra: cerrar una tarea sigue exigiendo un
+  veredicto limpio.
 - **Plan por id16**: `<id16>` son 16 hex del inventario de planes que el servidor publica;
   el navegador nunca envía una ruta. Una tarea trae horas IA reales y estimadas con su procedencia
   (`medido`/`estimado`), supervisión y humanas, criterios con su casilla, la `Verificación` y su
   salida, dependencias, la última revisión con sus gaps abiertos y la marca «archivado»
   (solo el enlace a `execution-history.md`; su contenido no se lee). El detalle se abre
   con clic o Enter, se anuncia en una región `aria-live` y Escape lo cierra devolviendo el foco.
-- **Gráficos**: avance por fase = completadas/total como las cuenta el ledger; horas por fase =
+- **Gráficos**: avance por fase = completadas/total sin las canceladas; horas por fase =
   suma de lo presente, «sin datos» si ninguna tarea trae el dato, con «(medido)», «(estimado)»
   o «(medido y estimado)». El **burndown** parte de las tareas no canceladas menos las cerradas
   hasta cada fecha, con solo las fechas de cierre reales; sin ninguna completada dice
@@ -226,8 +243,8 @@ Requiere proyecto y excluye HTML/JSON y raíces personales. Las declaraciones
 de proyecto se leen para la instantánea inicial. Catálogo y diagnóstico quedan
 fijados al arranque; Progreso relee ledgers cada cinco segundos, con botón de
 actualización, búsqueda y filtro de estado. Las respuestas comparten una lectura
-durante dos segundos; pasado ese tiempo solo se comprueba la firma de los ledgers (un `lstat` por
-carpeta) y, si cambió, el recálculo va en segundo plano mientras se sirve la versión anterior: un
+durante dos segundos; pasado ese tiempo solo se comprueba la firma de los ledgers (un `lstat` de
+`tasks.md`, `spec.md` y `evaluation.md` por carpeta) y, si cambió, el recálculo va en segundo plano mientras se sirve la versión anterior: un
 progreso lento no retiene esa ni ninguna otra petición. La pestaña oculta suspende peticiones; cada consulta vence
 a los cuatro segundos. Un fallo conserva la vista y su fecha anterior con aviso.
 
@@ -239,7 +256,8 @@ backends, ni escribe estados. Memoria se consulta solo por una acción explícit
 La lectura rechaza redirecciones y cambios durante el acceso. Límites: hasta 4.096
 nombres ordenados de la más nueva a la más antigua (por encima, se ordena el prefijo que
 devuelve el sistema de ficheros y la lectura queda incompleta), 128 carpetas recorridas,
-las que no caben en 1 MiB por su cabecera de 16 KiB, 256 KiB por ledger, 1 MiB acumulado, 64 iniciativas, ocho tareas visibles
+256 KiB por ledger y 8 MiB acumulados (de lo que no cabe solo se lee el estado, en una cabecera de 16 KiB, y la
+fila sale sin cifras), 64 iniciativas, ocho tareas visibles
 por iniciativa y 64 KiB JSON. Lectura incompleta, ledger ilegible, estado
 desconocido o recorte se indican como parciales. Texto redactado y acotado;
 sin cuerpos, verificaciones libres o rutas absolutas.

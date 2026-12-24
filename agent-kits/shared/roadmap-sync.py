@@ -20,8 +20,10 @@ artefactos, con la tabla de transiciones de `agent-kits/dev-cycle/references/pha
   Evaluación | Plan |`: la que enlaza a su carpeta en una columna de enlaces (o, si ninguna, la que la nombra en
   la celda de identidad sin ser de otra); marca `· estado: <etiqueta>` en la celda de identidad (solo el
   valor de la marca: el texto del autor se conserva) o, si la tabla tiene columna `Estado`, esa celda; y
-  enlaces a los artefactos que existen. Si falta, la añade; con dos filas candidatas avisa y no escribe;
-  el índice no se crea.
+  enlaces a los artefactos que existen. Si falta, la añade con el tiempo y el coste estimados de la evaluación (o las
+  horas del ledger; «—» si no existen), cada dato en la columna que lo nombra. Después solo rellena esas dos celdas si
+  la fila es suya y siguen como él las escribe sin dato (`_es_fila_propia`, `_SIN_DATO`): lo redactado a mano no se
+  toca. Con dos filas candidatas avisa y no escribe; el índice no se crea.
 
 Proyectos con otros formatos (T-43): una celda `Estado` descriptiva del índice («spec `implementada` · plan
 `completado` (38/38 tareas…)») que concuerda con lo derivado no es desfase; si discrepa, solo cambian sus tokens de
@@ -51,6 +53,7 @@ o con una escritura fallida (restaurada) · 2 uso/E-S · 3 `gate` o `--cerrar` a
 `escritos`/`no_escritos`). `--cerrar` escribe todo o nada (fix3).
 """
 import argparse
+import functools
 import hashlib
 import importlib.util
 import json
@@ -269,7 +272,7 @@ def analizar(carpeta, root, cerrar=False, presentes=None, previos=None, exenta=F
         nuevo = _subir(estados[clave], objetivo, rango)
         if nuevo and docs[clave].get("grande"):
             avisos.append({"iniciativa": nombre, "tipo": "no-escrito",
-                           "detalle": f"{FICHERO[clave]} > 256 KiB: debería ser `{nuevo}` (archívalo con ledger-archive.py)"})
+                           "detalle": f"{FICHERO[clave]} > 256 KiB: debería ser `{nuevo}` (archívalo con ledger-archive.py --fases-cerradas --apply)"})
         elif nuevo:
             nuevos[clave] = nuevo
             cambios.append({"iniciativa": nombre, "tipo": clave, "artefacto": FICHERO[clave],
@@ -292,7 +295,7 @@ def analizar(carpeta, root, cerrar=False, presentes=None, previos=None, exenta=F
     sin_derivar = None
     if ledger and ledger.get("grande") and estados["ledger"] not in ("completado", "cancelado"):
         sin_derivar = ("no-verificable", "tasks.md > 256 KiB sin cerrar: no se puede verificar; no se escribe ni se "
-                                         "propone nada de esta iniciativa (archívalo con ledger-archive.py)", "too_large")
+                                         "propone nada de esta iniciativa (archívalo con ledger-archive.py --fases-cerradas --apply)", "too_large")
     elif ledger_ilegible:
         sin_derivar = ("no-verificable", "tasks.md ilegible: no se escribe ni se propone nada de esta iniciativa",
                        "unreadable_ledger")
@@ -603,21 +606,76 @@ def _fila_editada(linea, viejas, nuevas):
     return linea
 
 
-def _celda_nueva(nombre, plan, columna, disp, i):
-    """Celda `i` de una fila nueva en un índice con columnas propias (formato con Slug/Estado)."""
+# Lista cerrada de cabeceras que reciben una cifra: «Coste real» u «Horas reales» no son la estimación.
+_COLUMNA_TIEMPO = {"tiempo", "tiempo estimado", "horas", "horas estimadas", "esfuerzo", "time", "estimated time", "hours",
+                   "estimated hours", "effort"}
+_COLUMNA_COSTE = {"coste", "coste estimado", "presupuesto", "cost", "estimated cost", "budget"}
+# Lo que el generador escribe (o escribía) en una celda sin dato. Comparación exacta: cualquier otro texto es de alguien.
+_SIN_DATO = {"", "—", "-", "No estimado", "No medido"}
+
+
+@functools.lru_cache(maxsize=1)
+def _lector_evaluacion():
+    """`roadmap-dashboard` es el dueño de las etiquetas de la evaluación y de la tabla de progreso: aquí no se repite
+    su lector. None si el bundle está incompleto (la fila lleva guiones, nunca una cifra inventada)."""
+    ruta = Path(__file__).resolve().parents[2] / "skills" / "roadmap-dashboard" / "scripts" / "build_dashboard.py"
+    try:
+        spec = importlib.util.spec_from_file_location("roadmap_sync_dashboard", ruta)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        return modulo
+    except Exception:  # noqa: BLE001 - bundle incompleto
+        return None
+
+
+def _cifras(plan):
+    """(tiempo, coste) estimados de la iniciativa: los de `evaluation.md` y, si no trae horas, las humanas
+    estimadas del total del ledger. Lo que no existe, o no es una cifra única (`estimacion_unica`), es «—»."""
+    docs = plan.get("docs") or {}
+    lector = _lector_evaluacion() if docs.get("evaluacion") or docs.get("ledger") else None
+    if lector is None:
+        return "—", "—"
+    rec = {}
+    if docs.get("evaluacion"):
+        lector._scan_leer_eval(rec, docs["evaluacion"]["text"])
+    horas = lector.estimacion_unica(rec.get("esfuerzo"), "h")
+    importe = lector.estimacion_unica(rec.get("coste"), "eur")
+    tiempo = horas[1] if horas else None
+    if tiempo is None and docs.get("ledger"):
+        est = ((lector.parse_progress_totals(docs["ledger"]["text"]) or {}).get("humanas") or (None, None))[1]
+        tiempo = f"{est:g}".replace(".", ",") if est else None
+    aprox = (importe[0] + " ").lstrip() if importe else ""
+    return (f"{tiempo} h (estimado)" if tiempo else "—",
+            f"{aprox}{importe[1]} € (estimado)" if importe else "—")
+
+
+def _cifra_de_columna(columna, cifras):
+    return cifras[0] if columna in _COLUMNA_TIEMPO else cifras[1] if columna in _COLUMNA_COSTE else "—"
+
+
+def _es_fila_propia(celda, plan, vigente):
+    """¿Escribió el generador esta fila? Su celda de identidad es, sin la marca de estado, exactamente la que él pone:
+    `<slug> — <título de uno de sus artefactos>` (formato vigente) o `<slug>` (formato con Slug/Estado)."""
+    slug, identidad = plan["nombre"][11:], celda.split(MARCA)[0].strip()
+    if not vigente:
+        return identidad == slug
+    titulos = {titulo_de(doc["text"]) for doc in (plan.get("docs") or {}).values() if doc}
+    return identidad in {_celdas(f"| {slug} — {t} |")[0] for t in titulos | {plan["titulo"], slug} if t}
+
+
+def _celda_nueva(nombre, plan, columna, disp, i, cifras, vigente):
+    """Celda `i` de una fila nueva, según el nombre de su columna: lo que el generador no conoce lleva guion."""
     if i == 0:
         return nombre[:10]
     if i == disp["ident"]:
-        return nombre[11:]
+        return f"{nombre[11:]} — {plan['titulo'] or nombre[11:]}{MARCA}{plan['etiqueta']}" if vigente else nombre[11:]
     if i == disp["estado"]:
         return plan["etiqueta"]
     if i in disp["enlaces"]:
         fichero = disp["enlaces"][i]
         enlaces = [(f, label) for f, label in plan["enlaces"] if fichero is None or f == fichero]
         return " · ".join(f"[{label}]({nombre}/{f})" for f, label in enlaces) or "—"
-    if "coste" in columna or "cost" in columna:
-        return "No estimado"
-    return "No medido" if "tiempo" in columna or "horas" in columna else "—"
+    return _cifra_de_columna(columna, cifras)
 
 
 def editar_indice(text, planes):
@@ -667,13 +725,8 @@ def editar_indice(text, planes):
             problemas.append(f"{nombre}: {len(propias)} filas la nombran {donde}; no se escribe")
             continue
         if not propias:
-            if vigente:
-                titulo = plan["titulo"] or nombre[11:]
-                celdas = [nombre[:10], f"{nombre[11:]} — {titulo}{MARCA}{plan['etiqueta']}"]
-                celdas += ["No estimado", "No medido"][:max(columnas - 3, 0)] + ["—"] * max(columnas - 5, 0)
-                celdas.append(" · ".join(f"[{label}]({nombre}/{f})" for f, label in plan["enlaces"]))
-            else:
-                celdas = [_celda_nueva(nombre, plan, col, disp, n) for n, col in enumerate(disp["nombres"])]
+            cifras = _cifras(plan)
+            celdas = [_celda_nueva(nombre, plan, col, disp, n, cifras, vigente) for n, col in enumerate(disp["nombres"])]
             nuevas.append(_fila(celdas))
             cambios.append({"iniciativa": nombre, "tipo": "indice", "artefacto": "README.md",
                             "de": "sin fila", "a": plan["etiqueta"]})
@@ -684,6 +737,13 @@ def editar_indice(text, planes):
         if len(celdas) < 3 or len(celdas) <= max([ident, disp["estado"] or 0] + list(disp["enlaces"])):
             problemas.append(f"{nombre}: su fila tiene menos columnas que la cabecera; no se escribe")
             continue
+        huecos = [n for n, col in enumerate(disp["nombres"]) if n < len(celdas) and col in _COLUMNA_TIEMPO | _COLUMNA_COSTE
+                  and n not in disp["enlaces"] and celdas[n] in _SIN_DATO]
+        if huecos and plan.get("docs") and _es_fila_propia(celdas[ident], plan, vigente):
+            cifras = _cifras(plan)
+            for n in huecos:
+                nueva = _cifra_de_columna(disp["nombres"][n], cifras)
+                celdas[n] = nueva if nueva != "—" else celdas[n]
         if disp["estado"] is not None:
             previa = celdas[disp["estado"]].strip()
             celdas[disp["estado"]] = _celda_estado(previa, plan)
@@ -711,6 +771,8 @@ def editar_indice(text, planes):
         if celdas != viejas:
             lineas[fila_i] = _fila_editada(lineas[fila_i], viejas, celdas)
             de = previa if previa not in (None, "") else "sin marca"
+            if any(celdas[n] != viejas[n] for n in huecos):
+                de += " · faltan cifras"
             if puestos:
                 de += " · faltan " + ", ".join(label for _, label in puestos)
             # fix1 (gap 5): `a` es lo que de verdad se escribe (la celda Estado entera, o el valor de la marca).
@@ -854,7 +916,7 @@ def sincronizar(objetivo, *, escribir=True, deadline=None, cerrar=False, exenta=
                                                                 "se puede verificar que todas las tareas estén cerradas")
             raise SyncError("not_found", 2)
         if plan["docs"]["ledger"].get("grande"):
-            raise SyncError("too_large", 1, detalle="ledger > 256 KiB: archívalo con ledger-archive.py antes de "
+            raise SyncError("too_large", 1, detalle="ledger > 256 KiB: archívalo con ledger-archive.py --fases-cerradas --apply antes de "
                                                     "cerrar (no se puede verificar que todas las tareas estén cerradas)")
         if not plan["cerrable"]:
             raise SyncError("open_tasks", 1)

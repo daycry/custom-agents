@@ -63,6 +63,9 @@ fecha (la más reciente arriba):
 - **T-02 — Tarea sin resumen en el ledger** ([ledger](docs/roadmap/2026-09-03-mi-iniciativa/tasks.md))
 ```
 
+Una tarea con `- **Estado**: cancelado` no genera bullet. Si lo están todas, la iniciativa no tiene sección ni
+cuenta como pendiente.
+
 ### La escalera del resumen (determinista, en este orden)
 
 | # | Camino | Cuándo | Qué sale |

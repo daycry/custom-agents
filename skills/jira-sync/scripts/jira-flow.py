@@ -1552,7 +1552,7 @@ def evidencia_aprobado(texto, tareas, qa_verde, historial=None):
             for f in pendientes)
         return None, (f"`aprobado` bloqueado: {', '.join(tareas)} deja(n) {len(pendientes)} gap(s) "
                       f"sin corrección registrada en las secciones de revisión que los citan → "
-                      f"{detalle}. Corrígelos (o anótalos como `descartado (rebatido)` con "
+                      f"{detalle}. Corrígelos (o anótalos como `rebatido` con "
                       f"evidencia) y vuelve a intentarlo")
     intento = max(intentos)
     if vivas:

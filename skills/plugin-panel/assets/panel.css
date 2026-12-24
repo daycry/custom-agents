@@ -134,9 +134,6 @@ footer { color: var(--tenue); font-size: .9rem; margin-top: 1.5rem; }
 }
 
 /* --- Inicio e Iniciativas (cartera). Solo variables de :root. --- */
-#coste-cartera dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; }
-#coste-cartera dt { color: var(--tenue); }
-#coste-cartera dd { margin: 0; }
 .kanban { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .75rem; align-items: start; }
 .kanban .columna { margin: 0; background: var(--fondo); }
 .kanban .columna h2 { font-size: 1.05rem; margin: 0 0 .5rem; }

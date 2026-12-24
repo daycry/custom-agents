@@ -892,9 +892,7 @@ def _cuerpo_inicio():
         '<div id="grafico-estados"></div>'
         '<noscript><p>Sin JavaScript no se leen las cifras de la cartera ni se dibuja el gráfico.</p></noscript></section>'
         '<section id="cartera-avance"><h2>Avance global</h2><p id="avance-global" role="status">Sin datos todavía.</p>'
-        '<div id="avance-fuera-de-tope"></div></section>'
-        '<section id="cartera-coste"><h2>Coste real frente al estimado</h2><div id="coste-cartera"></div>'
-        '<p id="coste-procedencia"></p></section>')
+        '<div id="avance-fuera-de-tope"></div></section>')
 
 
 def _cuerpo_iniciativas():
@@ -905,9 +903,9 @@ def _cuerpo_iniciativas():
         '<p>Solo lectura: una columna por estado y una tarjeta por iniciativa. La tarjeta con plan lleva a su Plan.</p></div></div>'
         '<div id="kanban-iniciativas" class="kanban"></div>'
         '<noscript><p>Sin JavaScript no se leen las iniciativas.</p></noscript></section>'
-        '<section id="iniciativas-graficos"><div class="section-head"><div><h2>Horas y coste por iniciativa</h2>'
+        '<section id="iniciativas-graficos"><div class="section-head"><div><h2>Horas por iniciativa</h2>'
         '<p>Real frente a estimado. Una iniciativa sin datos aparece en la tabla como «sin datos» y no en las barras.</p></div></div>'
-        '<div id="grafico-horas"></div><div id="grafico-coste"></div></section>')
+        '<div id="grafico-horas"></div></section>')
 
 
 def _cuerpo_plan_indice(planes):

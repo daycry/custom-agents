@@ -99,9 +99,9 @@ Comprobación del plan:
 
 | Pieza | Obligatorio |
 |---|---|
-| Agente nuevo | `docs/agents/<nombre>.md`, fila en la tabla de agentes de `docs/README.md` y en `CLAUDE.md` |
-| Skill nueva | fila en «Skills compartidas» de `docs/README.md` y en `CLAUDE.md` |
-| Comando nuevo | fila en la tabla de comandos de `docs/README.md` y en `CLAUDE.md` |
+| Agente nuevo | `docs/agents/<nombre>.md`, fila en la tabla de agentes de `docs/README.md` |
+| Skill nueva | fila en «Skills compartidas» de `docs/README.md` |
+| Comando nuevo | fila en la tabla de comandos de `docs/README.md` |
 | Cualquiera que cambie un flujo | actualizar el diagrama en `docs/FLOWS.md` |
 | Todo | `CHANGELOG.md` (EN, bajo `[Unreleased]`) y `CHANGELOG.es.md` (ES, bajo `[Sin publicar]`) |
 

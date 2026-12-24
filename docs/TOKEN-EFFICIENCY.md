@@ -186,9 +186,36 @@ Con el registro estructurado de revisión de auditoria-astra T-14 y su fix1 (el 
 
 Con auditoria-astra T-10, toda receta consulta la línea `SHAREDKIT` inyectada antes del `find` con el preámbulo único de `agent-kits/shared/kit-resolution.md` (3.371 caracteres, que solo se lee para escribir o revisar una receta). La consulta suma 65 caracteres por receta en las 33 piezas que no la tenían y resta 41 en las de los 10 agentes y en `capability-check.md`, que pasan a la misma forma corta. Seis recetas repetidas en una misma skill o referencia se funden y el README del kit cita el fragmento en vez de copiarlo: las 33 piezas bajan 51 caracteres en total (+244 en las de entrada, −295 en las referencias). `commands/doctor.md` queda hoy en 5.498, `skills/adversarial-review/SKILL.md` en 17.103, `agents/implementer.md` en 15.615 y el núcleo de `capability-check.md` en 1.938; el ahorro de la vía rápida pasa a 7.710.
 
+Al explicar cómo se elige la rama principal con la que se compara el diff, `skills/adversarial-review/SKILL.md` queda en 17.290 caracteres; el ahorro de la vía rápida no cambia.
+
 La medición actual de `agents/implementer.md` con `context-footprint.py` da 15.546 caracteres al normalizar los saltos de línea a LF.
 
 El aviso de envío episódico deja `commands/dev-cycle.md` en 22.963 caracteres. El ahorro estimado de la vía rápida pasa a 7.697 tokens.
+
+## Lo que lee siempre cada rol (24 de diciembre de 2026)
+
+Mismo método de tamaño: caracteres UTF-8 con LF medidos con `context-footprint.py`, antes y después de la
+fase 2 de [gastar menos](roadmap/2026-12-24-gastar-menos/tasks.md). No es consumo observado ni facturado:
+esa medida no se ha hecho en esta iniciativa y se declara sin medir.
+
+| Quién y qué abre | Antes | Después |
+|---|---|---|
+| Cada sesión y subagente en este repositorio: `CLAUDE.md` | 29.621 | 16.747 (−12.874). El catálogo de piezas pasa a punteros; el runtime ya las lista. |
+| Quien escribe el ledger: `ledger-write.md` | 11.716 | 7.573 (−4.143). Los casos raros, 6.563, están en `references/ledger-write-detail.md` y se abren por sección. |
+| Implementer con brief: `agents/implementer.md` y `read-discipline.md` | 16.654, o 28.370 si además abría `ledger-write.md` | 16.206. Con brief ya no abre `ledger-write.md`. |
+| Implementer sin brief: lo anterior más `classic-flow.md`, `ledger-write.md` y `output-discipline.md` | 36.876 | 34.078 (−2.798). `classic-flow.md` sube a 9.373 porque recoge las reglas del ledger. |
+| Una lente: `agents/reviewer.md`, `lentes.md` y las dos disciplinas | 13.815 | 14.147 (+332: revisión incremental y regla de la verificación). |
+| QA sin interfaz: `agents/qa.md`, `sin-ui.md` y las dos disciplinas | 21.979 | 22.503 (+524: cómo leer el ledger por partes). |
+| Orquestador: `commands/dev-cycle.md` y `skills/adversarial-review/SKILL.md` | 40.637 | 40.816 (+179). `correction-loop.md`, 6.858, se abre solo si hay hallazgos, antes de qa y al cerrar. |
+
+`agents/implementer.md` mide hoy 15.098 caracteres, `commands/dev-cycle.md`, 22.979, y
+`skills/adversarial-review/SKILL.md`, 17.837. El ahorro estimado de la vía rápida es de 7.657 tokens.
+
+QA y el implementer sin brief ya no leen el ledger entero cuando supera 60.000 bytes. QA lee el índice de todos los
+criterios y la vista de las fases que prueba, o el fichero entero si no tiene secciones `## Fase N`: les pasa a dos de los 20 ledgers
+grandes de este repositorio. En los 20 ledgers de este repositorio que pasan de ese tamaño, el índice
+ocupa el 9 % del total. El ahorro depende de cuántas fases se prueben: con todas, índice y vistas suman casi lo mismo que el ledger.
+`ledger-lint.py` y `coverage-check.py` siguen leyendo el fichero completo.
 
 ## Evitar contexto de poco valor durante la ejecución
 

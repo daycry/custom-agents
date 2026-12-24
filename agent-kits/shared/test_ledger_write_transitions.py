@@ -830,7 +830,7 @@ def api(module, name):
     return getattr(module, name)
 
 
-def seleccion(c=False, d=False, rango="b22dcba..HEAD"):
+def seleccion(c=False, d=False, rango="b22dcba..c897f3d"):
     """Selección de `review-lens-select` que el registro conserva (T-14 fix1, fila 6)."""
     return {"rango": rango, "C": {"marcada": c, "motivo": "ruta x.py" if c else "sin motivos"},
             "D": {"marcada": d, "motivo": "bucle con E/S" if d else "sin motivos"}}
@@ -847,6 +847,27 @@ def registro_entrada(tmp_path, hallazgos=(), sel=None, **lentes):
 def hallazgo(grado="Important", tareas=("T-02",), estado="pendiente", origen=("B",), **extra):
     return {"grado": grado, "tareas": list(tareas), "estado": estado, "origen": list(origen),
             "gap": "falta validar `a|b`", "evidencia": "x.py:3", **extra}
+
+
+def test_un_hallazgo_escrito_despues_se_muestra_aunque_su_intento_sea_menor(ledger, tmp_path):
+    """T-01 cierra en el intento 2; luego el intento 1 de T-02 deja un Important sobre T-01: la puerta y la vista lo ven."""
+    def ronda(tarea, intento, hallazgos, *veredicto):
+        args = ("--tasks", tarea, "--attempt", str(intento))
+        entrada = registro_entrada(tmp_path, hallazgos, **({"B": "hallazgos"} if hallazgos else {}))
+        for paso in (("review", *args, "--summary", "Fixture"), ("record", *args, "--input", entrada),
+                     *([("verdict", *args, "--result", *veredicto)] if veredicto else [])):
+            result = writer(ledger, *paso)
+            assert result.returncode == 0, result.stdout + result.stderr
+
+    vista, lint = load_script(KIT / "ledger-view.py"), load_script(KIT / "ledger-lint.py")
+    ronda("T-01", 1, [hallazgo(tareas=("T-01",))], "gaps", "--gap-tasks", "T-01")
+    ronda("T-01", 2, [], "limpio")
+    assert vista.hallazgos_abiertos(source(ledger)) == 0
+    ronda("T-02", 1, [hallazgo(tareas=("T-01",))])
+    text = source(ledger)
+    assert lint.decision_revision(lint.secciones_revision(text), "T-01")["resultado"] == "con-hallazgos"
+    assert vista.hallazgos_abiertos(text) == 1
+    assert [len(t["gaps"]) for t in vista.proyectar(text)["tareas"]] == [1, 0]
 
 
 def decisiones_de_todos(ledger, task, monkeypatch, sin_kit=False):
@@ -1206,7 +1227,7 @@ def test_registro_estructurado_conserva_la_seleccion_de_lentes(ledger, tmp_path,
                 registro_entrada(tmp_path, sel=seleccion(c=True, d=True), C="sin-hallazgos", D="no-ejecutada"))
     assert ok.returncode == 0, ok.stdout + ok.stderr
     text = source(ledger)
-    assert "Selección (`review-lens-select`, `b22dcba..HEAD`): C marcada · D marcada." in text
+    assert "Selección (`review-lens-select`, `b22dcba..c897f3d`): C marcada · D marcada." in text
     lint = load_script(KIT / "ledger-lint.py")
     record = lint.secciones_revision(text)[0]["registro"]
     assert record["seleccion"]["C"] == {"marcada": True, "motivo": "ruta x.py"}
@@ -1380,3 +1401,21 @@ def test_writer_retries_only_initial_unpinned_conflict(ledger, monkeypatch, stag
     assert module.main(args) == exit_code
     assert len(calls) == reads
     assert source(ledger).count("- **Estado**: en-progreso") == int(exit_code == 0)
+
+
+@pytest.mark.parametrize("rango,vale", [
+    ("b22dcba..HEAD", False), ("HEAD..b22dcba", False), ("b22dcba..feature/x", False), ("main..b22dcba", False),
+    ("origin/main...b22dcba", False), ("b22dcba..b22dcba~1", True), ("b44adf9~1..c31b33c", True),
+    ("b22dcba...c897f3d", True), ("a" * 40 + ".." + "b" * 40, True), ("sin-git..sin-git", True)])
+def test_record_solo_acepta_un_rango_que_no_se_mueve(ledger, tmp_path, rango, vale):
+    """gastar-menos T-03, fix2: the next attempt starts at the end of the range, so it cannot be HEAD or a branch."""
+    tasks = ("--tasks", "T-01,T-02", "--attempt", "1")
+    assert writer(ledger, "review", *tasks, "--summary", "Fixture").returncode == 0
+    before = source(ledger)
+    result = writer(ledger, "record", *tasks, "--input", registro_entrada(tmp_path, sel=seleccion(rango=rango)))
+    row = json.loads(result.stdout)
+    if vale:
+        assert result.returncode == 0, row
+    else:
+        assert (result.returncode, row["status"]) == (1, "invalid_record") and "SHA" in row["message"], row
+        assert source(ledger) == before

@@ -163,7 +163,10 @@ def test_apply_archiva_solo_la_superada_y_deja_el_resto_con_motivo():
         assert d["secciones"][0]["sha256"] == sha
         linea = (f"- {FECHA} · «Revisión de dos lentes — intento 1: Fase 1 (T-01) — un Important» → "
                  f"[execution-history.md](execution-history.md) · SHA-256 `{sha}`")
-        assert nuevo.rstrip("\n").endswith("## Historial archivado\n\n" + linea), nuevo[-600:]
+        # Debajo del puntero, su `cuenta`: el sitio que ocupaba, a quién suma ronda y el sello.
+        puntero, cuenta = nuevo.rstrip("\n").rsplit("\n", 1)
+        assert puntero.endswith("## Historial archivado\n\n" + linea), nuevo[-600:]
+        assert re.fullmatch(r"  - cuenta 0 · rondas T-01 · `[0-9a-f]{12}`", cuenta), cuenta
         motivos = {o["cabecera"][:45]: o["motivo"] for o in d["omitidas"]}
         assert len(d["omitidas"]) == 3, d["omitidas"]
         assert "pendiente" in motivos["Revisión de dos lentes — intento 2: Fase 1 (T"]
@@ -902,9 +905,11 @@ def test_fase_cerrada_puntero_inventado_no_cuenta_como_veredicto():
             assert m.veredictos_archivados(texto, m.leer_historial(path)) == {}, m
         info, razon = jf.evidencia_aprobado(texto, ["T-02"], True, jf.leer_historial(path))
         assert info is None and "sin evidencia" in razon, razon
-        code, out, _ = _cli("ledger-write.py", "review", path, "--tasks", "T-02", "--attempt", "8",
-                            "--summary", "Fase 1", "--dry-run", "--json")
-        assert code == 1 and "review_sequence" in out, out
+        # La numeración sí lo respeta: no aprueba nada y no vuelve a un intento ya citado.
+        for intento, salida in (("1", 1), ("8", 0)):
+            code, out, _ = _cli("ledger-write.py", "review", path, "--tasks", "T-02", "--attempt", intento,
+                                "--summary", "Fase 1", "--dry-run", "--json")
+            assert code == salida and ("review_sequence" in out) == bool(salida), out
         # sin acceso al histórico → no cuenta
         _, path = _ledger_con_puntero(os.path.join(tmp, "sin"), real, None)
         texto = leer(path).decode("utf-8")

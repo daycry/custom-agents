@@ -20,6 +20,14 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 - A private key now ends only at its own end line. Before, the end line of another kind of key left the rest in plain sight.
 - The agent activity summary no longer shows the start of a token cut by the length limit.
 
+### Changed
+
+- The three-attempt review cap is now counted per task, so you are no longer asked to open another cycle just because a new task is reviewed together with one that is already approved. The limit of nine attempts per review is gone: what stops a task now is three cycles without a clean verdict. Archiving a task ledger, or losing its history, never gives rounds back.
+- Task ledger notices now say which finding and which field to fix, recommend the archiving option that really shrinks the file, and no longer ask the fast track for a summary table. When archiving, the receipt lists the minor findings still open.
+- Review rounds are fewer and shorter: when a fix breaks something, the next one starts from a guarantee, and an approved task is not reopened over minor details. From the second round on, only what has not been reviewed yet is read.
+- Before an initiative is closed, a command checks whether the code has changed since what qa tested, and only then asks you to repeat the review and the tests. Documentation, unrelated files and a pending commit do not block the close.
+- Agents load fewer instructions in each task, without losing any rule or gate. With a brief, only the orchestrator writes the ledger, and qa reads it by phase when it is large.
+
 ### Fixed
 
 - The 5.0.0 migration guide explains how to sign in with Kairos 0.7.0 and kairos-mem 1.4.3 or later, and how to create a token for CI. Kairos no longer creates `mp_` keys; the ones you have stay valid.
@@ -27,6 +35,13 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 - When your Kairos credential lacks a permission, `/doctor` says what to check with Kairos 0.7.0 too, and the pending item stays in the queue as a configuration problem. The same applies when capture is disabled for the project.
 - The migration guide says which permission each CI token needs: `write_key_file` takes a read and write token, even if you only capture.
 - If Kairos is slow to say when a token expires, `/doctor` still checks the queue and the other memory services.
+- The roadmap index shows the estimated hours and cost as soon as they exist, each in its own column, instead of always saying there are none. What you wrote by hand in a row is left alone.
+- Roadmap metrics no longer treat what was never measured as zero, and the panel drops a cost comparison that mixed two different things.
+- The panel and the console no longer count cancelled tasks or resolved review findings as pending, and show closed initiatives as closed. When a task ledger is too large to read, progress shows no figures instead of wrong ones.
+- With the old Confluence settings file, bringing documents in points again to the tool that does it, instead of one that was removed.
+- Generated release notes no longer include cancelled tasks, and an initiative whose tasks were all cancelled gets no section.
+- The scope check, the review lens selector and the coverage gate for changed files no longer count files that are already merged when your local main branch is behind the remote copy you have downloaded. They only look at the remote main branch that yours follows, or at `origin`; if that copy is behind too, as with an outdated fork, use `--base`.
+- Starting a session uses less CPU, because the hooks no longer compile the same files several times: between 24 % and 44 % less in our Windows measurements, depending on the project.
 
 ## [5.0.2] - 2026-12-23
 

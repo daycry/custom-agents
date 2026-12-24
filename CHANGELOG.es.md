@@ -20,6 +20,14 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 - Una clave privada solo termina en su propia línea final. Antes, la línea final de otro tipo de clave dejaba el resto a la vista.
 - El resumen de actividad de los agentes ya no enseña el principio de un token cortado por el límite de longitud.
 
+### Changed
+
+- El tope de tres intentos de revisión se cuenta por tarea, así que ya no se te pide permiso para abrir otro ciclo solo por revisar juntas una tarea nueva y otra ya aprobada. Desaparece el máximo de nueve intentos por revisión: lo que detiene a una tarea son tres ciclos sin un veredicto limpio. Archivar el registro de tareas, o perder su histórico, no devuelve rondas.
+- Los avisos del registro de tareas dicen qué hallazgo y qué campo corregir, recomiendan el archivado que de verdad reduce el fichero y dejan de pedir una tabla a la vía rápida. Al archivar, el recibo lista los hallazgos menores que siguen abiertos.
+- Las rondas de revisión son menos y más cortas: si un arreglo rompe algo, el siguiente parte de una garantía, y una tarea aprobada no se reabre por detalles menores. Desde la segunda ronda se revisa solo lo que aún no se ha visto.
+- Antes de cerrar una iniciativa, un comando comprueba si el código ha cambiado desde lo que probó qa, y solo entonces te pide repetir la revisión y las pruebas. La documentación, los ficheros ajenos y un commit pendiente no bloquean el cierre.
+- Los agentes cargan menos instrucciones en cada tarea, sin perder ninguna regla ni puerta. Con encargo, solo el orquestador escribe el ledger, y qa lo lee por fases cuando es grande.
+
 ### Fixed
 
 - La guía de migración a la 5.0.0 explica cómo iniciar sesión con Kairos 0.7.0 y kairos-mem 1.4.3 o posterior, y cómo crear un token para CI. Kairos ya no crea claves `mp_`; las que tienes siguen valiendo.
@@ -27,6 +35,13 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 - Cuando a tu credencial de Kairos le falta un permiso, `/doctor` dice qué revisar también con Kairos 0.7.0, y lo pendiente sigue en la cola como un problema de configuración. Lo mismo ocurre si el proyecto tiene la captura desactivada.
 - La guía de migración dice qué permiso necesita cada token de CI: `write_key_file` pide uno de lectura y escritura, también si solo capturas.
 - Si Kairos tarda en decir cuándo caduca un token, `/doctor` sigue comprobando la cola y los demás servicios de memoria.
+- El índice del roadmap muestra las horas y el coste estimados en cuanto existen, cada uno en su columna, en lugar de decir siempre que no los hay. Lo que hayas escrito a mano en una fila no se toca.
+- Las métricas del roadmap ya no toman por cero lo que no se ha medido, y el panel retira una comparación de coste que mezclaba dos cosas distintas.
+- El panel y la consola dejan de contar como pendientes las tareas canceladas y los hallazgos de revisión ya resueltos, y muestran como cerradas las iniciativas cerradas. Si un ledger es demasiado grande para leerlo, el progreso sale sin cifras en vez de con cifras equivocadas.
+- Con el fichero de configuración antiguo de Confluence, traer documentos vuelve a apuntar a la herramienta que lo hace, y no a una retirada.
+- Las notas de cambios generadas ya no incluyen tareas canceladas, y una iniciativa con todas sus tareas canceladas no genera sección.
+- La comprobación de alcance, el selector de lentes y la puerta de cobertura de los ficheros cambiados ya no cuentan ficheros que ya están integrados cuando tu rama principal local va por detrás de la copia remota descargada. Solo miran la rama principal remota que sigue la tuya, o la de `origin`; si esa copia también está atrasada, como en un fork sin actualizar, usa `--base`.
+- Arrancar una sesión gasta menos CPU, porque los hooks dejan de compilar los mismos ficheros varias veces: entre un 24 % y un 44 % menos en nuestras medidas en Windows, según el proyecto.
 
 ## [5.0.2] - 2026-12-23
 

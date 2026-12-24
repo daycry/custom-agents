@@ -12,7 +12,9 @@ Es deliberadamente barato: solo lee dos cosas del disco y no ejecuta nada.
 Ejecutar: python3 -m pytest -q tests/test_roadmap_index.py
 """
 import os
+import posixpath
 import re
+import subprocess
 
 import pytest
 
@@ -93,3 +95,37 @@ def test_el_detector_pilla_la_fila_suelta():
     assert len(dentro) == 2 and not fuera
     dentro, fuera = tabla_y_cola(malo)
     assert len(dentro) == 1 and len(fuera) == 1 and "2026-01-02-b" in fuera[0]
+
+
+def _publicados():
+    """Rutas versionadas del repo (lo que ve quien lo clona), o None fuera de un clon de git."""
+    try:
+        r = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return set(r.stdout.decode("utf-8").split("\0")) - {""}
+
+
+def test_los_enlaces_del_indice_llevan_a_ficheros_publicados():
+    """Un fichero que solo existe en la copia local (p. ej. la memoria del proyecto) es un enlace roto para el resto."""
+    with open(INDICE, encoding="utf-8") as f:
+        texto = f.read()
+    publicados = _publicados()
+    if publicados is None:
+        pytest.skip("sin clon de git no se sabe qué está publicado")
+    carpetas = {posixpath.dirname(p) for p in publicados}
+    rotos = []
+    for destino in re.findall(r"\]\((?!https?://)([^)#\s]+)", texto):
+        ruta = posixpath.normpath("docs/roadmap/" + destino)
+        if ruta not in publicados and ruta not in carpetas:
+            rotos.append(destino)
+    assert not rotos, "enlaces del índice a rutas no publicadas: " + ", ".join(rotos)
+
+
+def test_el_indice_no_tiene_caracteres_perdidos_por_una_codificacion_equivocada():
+    """Una letra acentuada o un separador convertidos en `?` (o en U+FFFD) son texto dañado, no una pregunta."""
+    with open(INDICE, encoding="utf-8") as f:
+        lineas = f.read().split("\n")
+    danadas = [f"línea {n}: {linea[:90]}" for n, linea in enumerate(lineas, 1)
+               if re.search(r"[^\W\d_]\?[^\W\d_]|\s\?\s|\ufffd", re.sub(r"`[^`]*`|\]\([^)]*\)", "]", linea))]
+    assert not danadas, "\n".join(danadas)
