@@ -2,11 +2,12 @@
 """Cada función que llama al redactor dice qué hace con el resultado. Ejecutar:
 python -m pytest -q agent-kits/shared/test_inventario_de_consumidores_del_redactor.py
 
-`redactar` puede ocultar más que un valor. Eso vale para mostrar o enviar; quien guarda, ejecuta o
-hace aprobar tiene que preguntar antes a `redact.revisar`. Una función nueva que llame al redactor rompe esta prueba
-hasta que alguien la clasifique:
+`redactar` puede ocultar más que un valor. Eso vale para mostrar o enviar; quien guarda o entrega a un agente tiene que
+preguntar antes a `redact.revisar`, y quien hace aprobar enseña el texto exacto. Una función nueva que llame al redactor
+rompe esta prueba hasta que alguien la clasifique:
 
-- `rechaza`: guarda, entrega a un agente o hace aprobar. Pregunta por el recorte y rechaza.
+- `rechaza`: guarda o entrega a un agente. Pregunta por el recorte y rechaza.
+- `aprueba`: enseña lo que se va a aprobar. Si la vista no es el texto exacto, no se puede permitir sin pedir el original.
 - `intacto`: rechaza si la redacción cambia CUALQUIER cosa, así que nunca usa un texto recortado.
 - `avisa`: no puede rechazar (un hook, un registro que se deriva solo) y dice que falta texto.
 - `envia`: sale a un servidor. `redactar_para` lanza un error con una clave sin cierre.
@@ -20,8 +21,8 @@ import pytest
 
 RAIZ = Path(__file__).resolve().parents[2]
 CARPETAS = ("agent-kits", "skills", "hooks", "scripts", "statusline", "install", "interop", "evals")
-REDACTOR = {"redactar", "redactar_para", "redactar_estructura_para", "redactar_valores", "preparar_envio", "revisar", "scrub", "approval_view", "whole"}
-PREGUNTA = ("motivo_de_recorte", "mensaje_de_recorte", "revisar(", "whole(", "_entero(", "cut_reason(", "approval_view(")
+REDACTOR = {"redactar", "redactar_para", "redactar_estructura_para", "redactar_valores", "preparar_envio", "revisar", "scrub", "approval_view", "whole", "reviewed"}
+PREGUNTA = ("revisar(", "whole(", "_entero(", "reviewed(", "approval_view(")
 PROPIOS = {"agent-kits/shared/redact.py", "agent-kits/shared/redact_comprobador.py"}
 PANEL = "skills/plugin-panel/scripts/"
 
@@ -40,7 +41,7 @@ INVENTARIO = {
         "muestra": "_consultar_backend _imprimir_resultado _normalizar_respuesta_generada acierto_remoto"},
     "agent-kits/shared/knowledge-view.py": {"muestra": "query.clean", "intacto": "journal_citations"},
     "agent-kits/shared/ledger-write.py": {"intacto": "single_line"},
-    "agent-kits/shared/plan-review.py": {"rechaza": "_comments _feedback_text _view _whole"},
+    "agent-kits/shared/plan-review.py": {"rechaza": "_comments _feedback_text _whole", "aprueba": "_view"},
     "agent-kits/shared/project-pieces.py": {"muestra": "<modulo>"},
     "agent-kits/shared/source-snapshot.py": {"intacto": "collect", "muestra": "main"},
     "evals/run.py": {"muestra": "_texto_cleanup_seguro ejecutar_caso main"},
@@ -60,13 +61,13 @@ INVENTARIO = {
     PANEL + "console_claude.py": {"muestra": "discover"},
     PANEL + "console_codex.py": {"muestra": "discover"},
     PANEL + "console_opencode.py": {"muestra": "discover"},
-    PANEL + "console_common.py": {"muestra": "scrub", "rechaza": "approval_view whole"},
+    PANEL + "console_common.py": {"muestra": "scrub", "rechaza": "reviewed whole", "aprueba": "approval_view"},
     PANEL + "console_service.py": {
         "rechaza": "Service.prepare",
         "muestra": "Service.activity Service.activity_run Service.catalog.compute Service.document Service.memory.compute Service.portfolio "
                    "Service.memory_query Service.public Service.resolve_transitions"},
     PANEL + "console_sessions.py": {
-        "rechaza": "SessionManager._answers SessionManager._request SessionManager.create SessionManager.send",
+        "rechaza": "SessionManager._answers SessionManager.create SessionManager.send", "aprueba": "SessionManager._request",
         "muestra": "SessionManager.__init__ SessionManager.emit SessionManager.get"},
     PANEL + "console_state.py": {"rechaza": "Notes.add", "avisa": "Notes.list"},
     PANEL + "console_transport.py": {"muestra": "LineProcess._stderr"},

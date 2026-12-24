@@ -34,6 +34,10 @@ def _cargar(ruta, nombre):
 redact = _cargar("agent-kits/shared/redact.py", "redact_recortes")
 
 
+def _motivo(texto):
+    return redact.revisar(texto)[1]
+
+
 def _lineas(datos, ancho=64):
     texto = base64.b64encode(datos).decode()
     return "\n".join(texto[i:i + ancho] for i in range(0, len(texto), ancho))
@@ -57,7 +61,7 @@ CUERPO_OPENSSH = _lineas(b"openssh-key-v1\0" + _campo(b"none") + _campo(b"none")
     f"-----BEGIN OPENSSH PRIVATE KEY-----\n{CUERPO_OPENSSH}\n-----END OPENSSH PRIVATE KEY-----",
 ])
 def test_ocultar_un_valor_delimitado_no_es_un_recorte(texto):
-    assert redact.motivo_de_recorte(texto) is None
+    assert _motivo(texto) is None
 
 
 @pytest.mark.parametrize("texto", [
@@ -66,7 +70,7 @@ def test_ocultar_un_valor_delimitado_no_es_un_recorte(texto):
     f"-----BEGIN RSA PRIVATE KEY-----\n{CUERPO}\n{CIERRA}\nresto",
 ])
 def test_una_clave_sin_su_cierre_es_un_recorte_hasta_el_final(texto):
-    assert redact.motivo_de_recorte(texto) == "clave_privada_sin_cierre"
+    assert _motivo(texto) == "clave_privada_sin_cierre"
     assert "resto" not in redact.redactar(texto) and "pega aqui" not in redact.redactar(texto)
 
 
@@ -75,11 +79,11 @@ def test_una_clave_sin_su_cierre_es_un_recorte_hasta_el_final(texto):
     f"{CUERPO}\npoweroff", "no olvides avisar a Marta", "Comment: $(reboot)\n" + CUERPO, CUERPO + "\n" + CUERPO_CORTO,
 ])
 def test_lo_que_no_es_el_cuerpo_de_una_clave_entre_begin_y_end_es_un_recorte(dentro):
-    assert redact.motivo_de_recorte(f"echo a\n{ABRE}\n{dentro}\n{CIERRA}\necho b") == "bloque_privado_sin_comprobar"
+    assert _motivo(f"echo a\n{ABRE}\n{dentro}\n{CIERRA}\necho b") == "bloque_privado_sin_comprobar"
 
 
 def test_cada_motivo_dice_que_hacer_y_su_mensaje_no_se_oculta():
-    assert set(redact.RECORTES) == {"clave_privada_sin_cierre", "bloque_privado_sin_comprobar", "valor_sin_delimitar"}
+    assert set(redact.RECORTES) == {"clave_privada_sin_cierre", "bloque_privado_sin_comprobar", "valor_sin_delimitar", "direccion_oculta"}
     for mensaje in redact.RECORTES.values():
         assert re.search("[Qq]u[ií]t", mensaje) and redact.redactar(mensaje) == mensaje
 
@@ -313,16 +317,57 @@ def revision(tmp_path):
         assert abierta["status"] == "ok", abierta
         return abierta["review"]
 
-    def decidir(r, choice, comments=()):
-        return modulo.submit_decision(tmp_path, r["review_id"], r["version"], choice, list(comments), expected_revision=r["revision"], **estado)
+    def decidir(r, choice, comments=(), **mas):
+        return modulo.submit_decision(tmp_path, r["review_id"], r["version"], choice, list(comments), expected_revision=r["revision"], **estado, **mas)
+    decidir.original = lambda r: modulo.get_original(tmp_path, r["review_id"], r["version"], **estado)
+    decidir.modulo, decidir.plan, decidir.estado = modulo, plan, estado["state_root"]
     return abrir, decidir
 
 
 @pytest.mark.parametrize("cita", [f"{ABRE} y sigue", '{"token": "abc y no cierra'], ids=["begin", "json-abierto"])
-def test_un_plan_con_el_final_oculto_no_se_puede_aprobar_pero_si_pedir_cambios(revision, cita):
+def test_un_plan_con_el_final_oculto_se_aprueba_solo_tras_ver_su_texto_exacto(revision, cita):
     abrir, decidir = revision
     r = abrir(f'# Plan\n\n## Alcance\nCita {cita}\n\n## Fase 2\nBorrar datos\n\n## Fase 3\nDecir "adios"\n')
-    assert decidir(r, "approve")["reason"] == "text_would_be_cut"
+    assert r["exact"] is False and decidir(r, "approve")["reason"] == "original_not_shown"
+    assert decidir(r, "approve", receipt=r["version"]["raw_sha256"])["reason"] == "original_not_shown"
+    visto = decidir.original(r)
+    assert visto["status"] == "ok" and visto["text"] == decidir.plan.read_text(encoding="utf-8")
+    assert decidir(r, "approve", receipt=visto["receipt"])["status"] == "ok"
+    assert decidir.original(r)["reason"] == "decision_sealed"
+
+
+SECRETO = "canario" + "Inventado77"
+
+
+@pytest.mark.parametrize("texto,visible", [
+    (f"token={SECRETO} y ya", None), ("rm \u202egnp\u202c", "rm \u27e8U+202E\u27e9gnp\u27e8U+202C\u27e9"), ("uno\u200bdos", "uno\u27e8U+200B\u27e9dos"),
+])
+def test_un_plan_que_no_se_ve_exacto_pide_ver_el_original_y_no_lo_guarda(revision, texto, visible):
+    abrir, decidir = revision
+    r = abrir(f"# Plan\n\n{texto}\n")
+    assert r["exact"] is False and SECRETO not in json.dumps(r)
+    nota = [{"comment_id": "uno", "section_id": r["sections"][-1]["section_id"], "text": "Quita eso"}]
+    assert decidir(r, "approve", nota)["reason"] == "original_not_shown"
+    visto = decidir.original(r)
+    assert visto["text"] == f"# Plan\n\n{visible or texto}\n"
+    assert decidir(r, "approve", nota, receipt=visto["receipt"])["status"] == "ok"
+    assert not [f for f in decidir.estado.rglob("*") if f.is_file() and SECRETO.encode() in f.read_bytes()]
+
+
+def test_un_plan_que_se_ve_exacto_se_aprueba_como_antes_y_uno_cambiado_no_hereda_el_recibo(revision):
+    abrir, decidir = revision
+    exacto = abrir("# Plan\n\nHacer *x*.\n")
+    assert exacto["exact"] is True and decidir(exacto, "approve")["status"] == "ok"
+    r = abrir(f"# Plan\n\ntoken={SECRETO}\n")
+    visto = decidir.original(r)
+    otro = abrir(f"# Plan\n\ntoken={SECRETO}2\n")
+    assert decidir(otro, "approve", receipt=visto["receipt"])["reason"] == "original_not_shown"
+    assert decidir(r, "approve", receipt=visto["receipt"])["status"] == "version_changed"
+
+
+def test_un_plan_con_cambios_pedidos_no_necesita_ver_el_original(revision):
+    abrir, decidir = revision
+    r = abrir(f"# Plan\n\ntoken={SECRETO}\n")
     nota = [{"comment_id": "uno", "section_id": r["sections"][-1]["section_id"], "text": "Quita esa linea"}]
     assert decidir(r, "request_changes", nota)["status"] == "ok"
 

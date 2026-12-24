@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`redact.revisar`: un texto se guarda, se ejecuta o se aprueba solo si cada tramo oculto es un valor delimitado. Ejecutar:
+"""`redact.revisar`: un texto se guarda o se entrega a un agente solo si cada tramo oculto es un valor delimitado. Ejecutar:
 python -m pytest -q agent-kits/shared/test_solo_se_acepta_un_texto_si_lo_oculto_son_valores_delimitados.py
 
 La decisión sale de los tramos que `redactar` oculta de verdad, contra una lista blanca. La prueba de propiedad genera textos con
@@ -25,6 +25,7 @@ ABRE, CIERRA = "-----BEGIN PRIVATE KEY-----", "-----END PRIVATE KEY-----"
 MARCA = "[secreto redactado]"
 TOKEN = "gh" + "p_" + "Ab1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2"
 LARGO = "Zb1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV"
+MOTIVOS = ("valor_sin_delimitar", "direccion_oculta")
 
 
 def _cargar(nombre, ruta):
@@ -37,6 +38,10 @@ def _cargar(nombre, ruta):
 
 redact = _cargar("redact_valores_delimitados", SHARED / "redact.py")
 referencia = _cargar("redact_valores_referencia", FIXTURES / "redact-referencia-66f4c31.py")
+
+
+def _motivo(valor):
+    return redact.revisar(valor)[1]
 
 
 def _lineas(datos, salto="\n"):
@@ -87,8 +92,61 @@ def test_una_orden_corriente_con_un_secreto_se_acepta_y_solo_oculta_el_valor(ord
 def test_ocultar_algo_mas_que_un_valor_no_se_acepta(texto):
     limpio, motivo, mensaje = redact.revisar(texto)
     assert limpio == redact.redactar(texto) != texto
-    assert motivo == redact.motivo_de_recorte(texto) == "valor_sin_delimitar", limpio
+    assert motivo == _motivo(texto) and motivo in MOTIVOS, limpio
     assert "línea" in mensaje and "quít" in mensaje
+
+
+# ---- direcciones: el servidor y la ruta no se pierden ---------------------------------------------------------------------------
+@pytest.mark.parametrize("texto,visto", [
+    ("git clone https://token:abc12345@servidor.example.com/equipo/repo.git && ls",
+     f"git clone https://token:{MARCA}@servidor.example.com/equipo/repo.git && ls"),
+    ("https://usuario:token=abc12345@s.example.com/x", f"https://usuario:token={MARCA}@s.example.com/x"),
+    ("ver (https://api_token:x9y8z7w6@h.example.com:8443/ruta/larga).", f"ver (https://api_token:{MARCA}@h.example.com:8443/ruta/larga)."),
+    ("postgres://clave:abc12345@localhost/base\nfin", f"postgres://clave:{MARCA}@localhost/base\nfin"),
+    (f"https://{TOKEN}@h.example.com/x", f"https://{MARCA}@h.example.com/x"),
+    (f"https://ana:{TOKEN}@h.example.com/x", f"https://ana:{MARCA}@h.example.com/x"),
+    ('{"url": "https://token:abc12345@h.example.com/x"}', f'{{"url": "https://token:{MARCA}@h.example.com/x"}}'),
+])
+def test_en_una_direccion_solo_se_oculta_la_credencial(texto, visto):
+    assert redact.revisar(texto) == (visto, None, None) and redact.redactar(visto) == visto
+
+
+@pytest.mark.parametrize("texto", [
+    "curl token:abc12345@servidor.example.com/ruta", "https://token:abc12345@h.example.com/x?modo=1", "https://token:ab/c12345@h.example.com/x",
+    "https://token:ab@c12345@h.example.com/x", "https://token:abc12345@h.example.com/x;rm", f"https://token:abc12345@h.example.com/{LARGO}",
+    f"https://token:abc12345@h.example.com/{TOKEN}", "https://h.example.com/a/token:abc12345/b", "TOKEN=https://h.example.com/x1",
+    "https://token:abc12345@h.example.com/a%20b#x1", "scp x token:abc12345@servidor:/srv", "clave: ./ficheros/clave1.pem", "clave: ~/clave1.pem",
+    "clave: /etc/ssl/clave1.pem", "password=@/etc/x1y2z3", "TOKEN= ./borrar2.sh", "$token = ./borrar2.ps1", "clave: C:/datos/clave1.txt",
+])
+def test_si_tambien_se_ocultaria_un_servidor_o_una_ruta_se_rechaza(texto):
+    limpio, motivo, mensaje = redact.revisar(texto)
+    assert motivo == "direccion_oculta" and "servidor" in mensaje and "ruta" in mensaje and "quít" in mensaje, (limpio, motivo)
+    assert "abc12345" not in limpio and LARGO not in limpio
+
+
+def test_un_valor_que_solo_lleva_barras_o_arrobas_no_es_una_direccion():
+    for texto in ("aws_secret_access_key = abcd/1234+x", "PASSWORD=p@ssw0rd1 x", "https://h.example.com/x?token=abc/def12", "TOKEN= abc12345 x"):
+        assert _motivo(texto) is None, texto
+
+
+def test_destapar_el_servidor_no_ensena_ningun_secreto_que_antes_se_ocultaba():
+    azar, destapados = random.Random(20261227), 0
+    for _ in range(6000):
+        secretos = [_palabra(azar, azar.choice((8, 12, 24, 44))) + azar.choice(("1a", "9Z")) for _ in range(3)]
+        credencial = azar.choice(("token:{}", "ana:token={}", "clave:{}", "api_key:{}", "ana:{}", "token:a@{}", "token:a/{}", "{}")).format(secretos[0])
+        ruta = "/".join(azar.choice(("equipo", "repo.git", "v1.2", "una-ruta-bastante-larga", secretos[1], "gh" + "p_" + LARGO)) for _ in range(azar.randint(0, 3)))
+        cola = azar.choice(("", "", "", ".", ");", "?token=" + secretos[2], "?a=1&clave=" + secretos[2], "#" + secretos[2], ";TOKEN=" + secretos[2]))
+        texto = azar.choice(("", "git clone ", 'x="', "TOKEN=", "curl -u ", "(")) + f"https://{credencial}@h.example.com/{ruta}{cola}" + azar.choice(("", " fin", '" fin', "\nfin"))
+        antes, ahora = referencia.redactar(texto), redact.redactar(texto)
+        destapados += "@h.example.com" in ahora and "@h.example.com" not in antes
+        for secreto in (*secretos, LARGO):
+            for i in range(len(secreto) - 5):
+                assert not (secreto[i:i + 6] in ahora and secreto[i:i + 6] not in antes), (texto, antes, ahora)
+        assert redact.redactar(ahora) == ahora, texto
+        limpio, motivo, _ = redact.revisar(texto)
+        if motivo is None:
+            assert "h.example.com/" + ruta in limpio.replace(MARCA, "") or any(s in ruta for s in (*secretos, LARGO)), (texto, limpio)
+    assert destapados > 300, destapados
 
 
 def test_el_mensaje_dice_en_que_texto_y_en_que_linea_esta_y_no_se_oculta():
@@ -114,7 +172,7 @@ def test_una_clave_entera_en_un_diff_o_en_una_cita_se_acepta(prefijo):
     texto = "\n".join(prefijo + linea for linea in ("antes", *BLOQUE.split("\n"), "despues"))
     assert redact.revisar(texto) == (f"{prefijo}antes\n{prefijo}{MARCA}\n{prefijo}despues", None, None)
     colada = texto.replace(f"\n{prefijo}{CIERRA}", f"\n{prefijo}reboot\n{prefijo}{CIERRA}")
-    assert redact.motivo_de_recorte(colada) == "bloque_privado_sin_comprobar"
+    assert _motivo(colada) == "bloque_privado_sin_comprobar"
 
 
 @pytest.mark.parametrize("dentro", [
@@ -128,8 +186,8 @@ def test_lo_que_no_se_puede_comprobar_se_rechaza_con_un_mensaje_cierto(dentro):
 
 
 def test_un_valor_unido_a_una_clave_entera_se_mide_aparte():
-    assert redact.motivo_de_recorte(f"token=abc12345{BLOQUE}") is None
-    assert redact.motivo_de_recorte(f"token=abc12345;rm{BLOQUE}") == "valor_sin_delimitar"
+    assert _motivo(f"token=abc12345{BLOQUE}") is None
+    assert _motivo(f"token=abc12345;rm{BLOQUE}") == "valor_sin_delimitar"
 
 
 # ---- estructuras: se decide sobre cada valor, no sobre el JSON ya escrito -------------------------------------------------------
@@ -137,16 +195,16 @@ def test_una_estructura_se_decide_sobre_sus_valores_originales():
     orden = "export TOKEN=abc12345\nrm -rf x\nls"
     limpio, motivo, _ = redact.revisar({"command": orden, "description": "x", "n": [1, None, True]})
     assert motivo is None and limpio == {"command": f"export TOKEN={MARCA}\nrm -rf x\nls", "description": "x", "n": [1, None, True]}
-    assert redact.motivo_de_recorte({"a": [{"command": r"TOKEN=abc12345\nrm"}]}) == "valor_sin_delimitar"
-    assert redact.motivo_de_recorte({f"nota {ABRE} y mas": 1}) == "clave_privada_sin_cierre"
+    assert _motivo({"a": [{"command": r"TOKEN=abc12345\nrm"}]}) == "valor_sin_delimitar"
+    assert _motivo({f"nota {ABRE} y mas": 1}) == "clave_privada_sin_cierre"
 
 
 def test_el_nombre_del_campo_decide_si_su_valor_es_un_secreto():
     valor = {"password": "S3creto\\99", "env": {"DB_PASSWORD": "S3creto99"}, "Authorization": "Basic YWJjOmRlZg==", "token": "corto"}
     assert redact.redactar_valores(valor) == {"password": MARCA, "env": {"DB_PASSWORD": MARCA}, "Authorization": f"Basic {MARCA}",
                                               "token": MARCA}
-    assert redact.motivo_de_recorte({"password": "correcto caballo"}) == "valor_sin_delimitar"
-    assert redact.motivo_de_recorte({"password": "correcto"}) is None
+    assert _motivo({"password": "correcto caballo"}) == "valor_sin_delimitar"
+    assert _motivo({"password": "correcto"}) is None
 
 
 def test_un_valor_con_comillas_o_barras_no_se_corta_por_estar_en_un_json():
@@ -157,7 +215,7 @@ def test_un_valor_con_comillas_o_barras_no_se_corta_por_estar_en_un_json():
 def test_una_lista_de_argumentos_se_lee_tambien_como_orden():
     limpio, motivo, _ = redact.revisar(["curl", "-u", "ana:S3creto99", "--user=ana:S3creto99", "https://a.example.com"])
     assert motivo is None and limpio == ["curl", "-u", f"ana:{MARCA}", f"--user=ana:{MARCA}", "https://a.example.com"]
-    assert redact.motivo_de_recorte(["echo", "token:", "./borrar2.sh"]) == "valor_sin_delimitar"
+    assert _motivo(["echo", "token:", "./borrar2.sh"]) in MOTIVOS
 
 
 def test_dos_claves_que_al_ocultarse_coinciden_no_pierden_ninguna_entrada():
