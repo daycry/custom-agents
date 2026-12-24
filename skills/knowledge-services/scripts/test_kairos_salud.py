@@ -288,7 +288,18 @@ def match_error(rules, text):
     return "fallo", None
 
 
+# Textos de `mcp/tests/test_refusals.py` de Kairos 0.7.0: el MCP dice qué permiso le falta a la credencial.
+FALTA_PERMISO = [
+    'this key does not have the "write" permission. Use one that has it',
+    'this key does not have the "publish" and "validate" permissions. Use one that has them',
+    'this key does not have the "validate" permission, which this call may need. Use one that has it',
+    'this application does not have the "write" permission. Connect it to Kairos again and choose an access level that includes writing',
+    'this application does not have the "read" and "write" permissions. Connect it to Kairos again and choose an access level that includes reading and writing',
+]
+
+
 @pytest.mark.parametrize("message,status,retry_after", [
+    *[(f"Error executing tool remember: Operation not permitted: {message}", "configuracion", None) for message in FALTA_PERMISO],
     *[(f"Error executing tool remember: {message}", "permanente", None) for message in PERMANENT_MESSAGES],
     *[(f"Error executing tool search: {message}", "transitorio", None) for message in TRANSIENT_MESSAGES],
     ("Input validation error: 'project_id' is a required property", "permanente", None),

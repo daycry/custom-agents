@@ -142,6 +142,8 @@ def test_http_404_da_el_remedio_de_base_url(sondear):
                  id="proyecto-no-visible"),
     pytest.param("Operation not permitted", ("intersección", "scopes", "propietario", "falta", "read"),
                  id="permiso-efectivo"),
+    pytest.param('Operation not permitted: this key does not have the "read" permission. Use one that has it',
+                 ("intersección", "scopes", "propietario", "falta", "read"), id="permiso-efectivo-kairos-0-7"),
 ])
 def test_error_de_herramienta_da_el_remedio_de_permisos(sondear, error, fragmentos):
     filas, peticiones = sondear(tool_error=error)

@@ -79,12 +79,12 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 ### T-03 — Los contratos copiados de Kairos y kairos-mem corresponden a las versiones publicadas
 
 - **Descripción**: Los esquemas, los ejemplos y el contrato de línea de comandos se comparan con v0.7.0 y con kairos-mem 1.4.3. El contrato de identidad y errores se pone al día con las respuestas de v0.7.0, que traen `kind`, `client_name` y la cabecera `WWW-Authenticate`.
-- **Changelog**: n/a (contratos de prueba)
+- **Changelog**: Cuando a tu credencial de Kairos le falta un permiso, `/doctor` vuelve a decir qué revisar también con Kairos 0.7.0.
 - **Estado**: en-progreso
 - **Tipo**: chore
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: —
-- **Archivos**: `skills/knowledge-services/backends/kairos_assets/schema-provenance.json`, `skills/knowledge-services/scripts/fixtures/kairos_contract/` (contrato y respuestas), `skills/knowledge-services/scripts/fixtures/kairos_mem_cli_v1/PROCEDENCIA.json`, `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py`, `agent-kits/shared/test_mcp_client_clasificacion_errores.py`
+- **Archivos**: `skills/knowledge-services/backends/kairos_assets/schema-provenance.json`, `skills/knowledge-services/backends/kairos_assets/errores.json`, `skills/knowledge-services/backends/kairos.py`, `skills/knowledge-services/scripts/test_kairos_salud.py`, `skills/knowledge-services/scripts/test_kairos_doctor.py`, `CHANGELOG.md`, `CHANGELOG.es.md`, `skills/knowledge-services/scripts/fixtures/kairos_contract/` (contrato y respuestas), `skills/knowledge-services/scripts/fixtures/kairos_mem_cli_v1/PROCEDENCIA.json`, `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py`, `agent-kits/shared/test_mcp_client_clasificacion_errores.py`
 - **Verificación**:
   - `python -m pytest -q skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py skills/knowledge-services/scripts/test_kairos_mem_contrato_cli.py agent-kits/shared/test_mcp_client_clasificacion_errores.py` → verde.
 
@@ -93,6 +93,10 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 - [ ] Los ficheros copiados coinciden con las etiquetas publicadas y su procedencia lo dice.
 - [ ] La respuesta de identidad del contrato de Kairos 0.7.0 y sus 401 pasan el validador, y un campo desconocido se sigue detectando.
 - [ ] El adaptador trata igual un 401 con `WWW-Authenticate`.
+- [ ] El rechazo que dice qué permiso falta, nuevo en el MCP de 0.7.0, conserva la clase `configuracion` y su remedio.
 
 RED: `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py` falló con 44 failed, 93 passed: el validador rechaza las respuestas de identidad y de error de Kairos 0.7.0 · 2026-12-24.
+
+
+RED: `skills/knowledge-services/scripts/test_kairos_salud.py,test_kairos_doctor.py` falló con 6 failed, 55 passed: el texto de Kairos 0.7.0 que dice que permiso falta no se reconoce y pierde su clase y su remedio · 2026-12-24.
 
