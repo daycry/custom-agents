@@ -100,7 +100,7 @@ RED: `tests/test_panel_iniciativas_calla_lo_ausente.py` falló con 32 failed, 11
 
 ## Fase 2 — portada y páginas
 
-**Estado**: en-progreso · **Estimado**: 6h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 6h IA · **Real**: — · **Lentes**: A + B
 
 ### T-03 — La portada dice qué necesita tu atención y por qué
 
@@ -139,7 +139,7 @@ RED: `tests/test_panel_portada_dice_que_necesita_tu_atencion.py` falló con 24 f
 
 - **Descripción**: El exportado tiene siete entradas de menú. «Agentes en vivo» no puede tener datos en una copia estática, «Diagnóstico» sin informe solo da instrucciones, el índice de planes repite Iniciativas y el catálogo repite la consola. La biblioteca de gráficos se carga también donde no hay gráficos.
 - **Changelog**: El panel exportado se queda con Inicio, Iniciativas, los planes y la memoria si la hay; el catálogo se incluye solo si se pide.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2.5h · real —
 - **Dependencias**: T-02
@@ -150,12 +150,21 @@ RED: `tests/test_panel_portada_dice_que_necesita_tu_atencion.py` falló con 24 f
 
 **Criterios de aceptación**
 
-- [ ] El menú exportado tiene cuatro entradas como mucho, y ninguna lleva a una página que no pueda tener datos.
-- [ ] Toda iniciativa con registro de tareas se puede abrir, aunque no tenga plan.
-- [ ] La opción para incluir el catálogo está documentada en los dos idiomas.
-- [ ] La biblioteca de gráficos solo se carga en páginas con gráficos.
-- [ ] El panel servido y la consola conservan sus páginas.
-- [ ] Exportar de nuevo sobre una carpeta antigua no deja páginas retiradas enlazadas ni borra ficheros que no haya generado el panel.
+- [x] El menú exportado tiene cuatro entradas como mucho, y ninguna lleva a una página que no pueda tener datos.
+- [x] Toda iniciativa con registro de tareas se puede abrir, aunque no tenga plan.
+- [x] La opción para incluir el catálogo está documentada en los dos idiomas.
+- [x] La biblioteca de gráficos solo se carga en páginas con gráficos.
+- [x] El panel servido y la consola conservan sus páginas.
+- [x] Exportar de nuevo sobre una carpeta antigua no deja páginas retiradas enlazadas ni borra ficheros que no haya generado el panel.
 
 RED: `tests/test_panel_exporta_solo_lo_compartible.py` falló con 9 failed, 1 passed: el menú lleva siete entradas, un proyecto vacío exporta siete páginas, la iniciativa sin plan da KeyError en la copia y 404 en el servido, SystemExit 2 porque no hay opción para el catálogo y las páginas retiradas siguen en la carpeta · 2026-12-24.
 
+**Verificación ejecutada (2026-12-24)**:
+
+- `python -m pytest -q tests -k "panel"`, dentro de una pasada con `-n 4` que añade consola, dashboard, interop, documentación, red de los hooks y cifras publicadas → `5 failed, 3553 passed, 9 skipped in 1283.98s`. Cuatro fallos pedían declarar `panel_attention.py` en la prueba de codificación de consola; el quinto era un tiempo agotado de `test_project_pieces.py` con la máquina cargada. Declarado el módulo y repetidas esas pruebas → `88 passed in 62.79s`.
+- `python scripts/export-interop.py --check` → `86 ficheros al día`.
+- `tests/e2e/control-center.mjs` en Edge, con la consola de mentira → 8 de 9 en la primera pasada; la novena esperaba un contador retirado y pasa tras adaptarla.
+- Edge sin interfaz con el proyecto sintético, exportando sobre una carpeta de siete páginas hecha por la versión anterior: desaparecen Agentes, Diagnóstico y Catálogo, se conserva un fichero ajeno, el menú pasa de 7 a 4 entradas y las 9 páginas abren sin errores de consola ni desplazamiento horizontal, a 1280 y a 375 px. Chart.js se carga en 7 de las 9, las que tienen gráficos.
+- Copia de este repositorio: 3 entradas de menú, 66 páginas, ningún enlace roto, y se abren 63 de las 64 iniciativas mostradas; antes, las 28 con plan. Ocupa 2,1 MB, porque hay 35 páginas más.
+
+**Notas**: lo que generó el panel es lo que lista `export-manifest.json` con su SHA-256; un fichero de esa lista que haya cambiado se conserva, sin enlazar, con un aviso. El catálogo (`--with-catalog`) y el diagnóstico (`--diagnostics-report`) se enlazan desde Inicio, así que el menú no pasa de cuatro. `tiene_plan` del progreso servido pasa a llamarse `tiene_pagina`, que es lo que dice. Una exportación sin `--project` ni `--with-catalog` lleva solo Inicio y avisa.

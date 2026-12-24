@@ -16,7 +16,8 @@ señales recientes de actividad.
 
 1. Localiza esta skill en las raíces del bundle del runtime actual.
 2. Ejecuta scripts/build_panel.py con Python nativo, `--root <bundle>` y
-   `--export <carpeta>` (7 páginas, `assets/`, `vendor/chart.js/` y `export-manifest.json`). Para el proyecto actual añade `--project <raíz>` y
+   `--export <carpeta>`: escribe Inicio y, si tienen datos, Iniciativas, Plan y Memoria, con sus recursos y `export-manifest.json`. Añade
+   `--with-catalog` si piden el catálogo del plugin en la copia. Para el proyecto actual añade `--project <raíz>` (sin él, la copia solo lleva Inicio) y
    `--cwd <paquete>` si está anidado; fija `--runtime` según la sesión.
    Añade `--json` si necesitas inventario estructurado.
    Para un informe ya generado y seleccionado explícitamente, añade
@@ -36,10 +37,11 @@ señales recientes de actividad.
 
 ## Páginas y modos
 
-Siete páginas con menú común: Inicio, Iniciativas (cartera; aterrizaje de `/roadmap-status`),
-Plan, Agentes en vivo, Memoria, Catálogo y Diagnóstico. **Exportado** (`--export`): estático,
-`file://`, sin red, CSP por `<meta>`; las páginas con datos vivos lo dicen. **Servido** (`--serve`):
-mismas páginas más scripts vivos, CSP por cabecera con nonce. Las gráficas usan Chart.js 4.5.1
+**Servido** (`--serve`): siete páginas con menú común: Inicio (lo que necesita tu atención), Iniciativas (cartera;
+aterrizaje de `/roadmap-status`), Plan, Agentes en vivo, Memoria, Catálogo y Diagnóstico, con scripts vivos, CSP por cabecera con nonce. **Exportado** (`--export`): estático, `file://`, sin red, CSP por `<meta>`, con cuatro
+entradas de menú como mucho; el catálogo (`--with-catalog`) y el diagnóstico (`--diagnostics-report`) se abren desde
+Inicio, y Agentes en vivo no sale. Al repetir la exportación se borra solo lo que lista el manifiesto anterior y no ha
+cambiado; un aviso nombra lo que se conserva. Las gráficas usan Chart.js 4.5.1
 vendorizado en `assets/vendor/chart.js/` (huella en `PROVENANCE.json`; sin CDN ni descarga; si no
 coincide, solo tablas). Lee la tabla de páginas y la CSP en `docs/PLUGIN-PANEL.md` solo al explicarlos.
 
@@ -120,6 +122,6 @@ indisponibles; las otras vistas conservan sus propios contratos.
 |---|---|
 | [Uso y límites](../../../docs/PLUGIN-PANEL.md) | Al explicar inventario, exportación y diferencias con el roadmap |
 | [Extensiones propias](../../../docs/PROJECT-EXTENSIONS.md) | Carpetas nativas, selección por ID, personas y disponibilidad |
-| [Páginas, modos, CSP y Chart.js](../../../docs/PLUGIN-PANEL.md) | Al explicar las siete páginas, exportado vs servido o la procedencia de Chart.js |
-| [Plantilla de páginas](../scripts/panel_pages.py) | Plantilla común de las siete páginas (menú, cabecera de modo, CSP); sin recursos de red |
+| [Páginas, modos, CSP y Chart.js](../../../docs/PLUGIN-PANEL.md) | Al explicar las páginas, exportado vs servido o la procedencia de Chart.js |
+| [Plantilla de páginas](../scripts/panel_pages.py) | Plantilla común de las páginas (menú, cabecera de modo, CSP); sin recursos de red |
 | [Vista de actividad](../assets/panel-activity.js) | Al mantener la vista servida de señales, sus metadatos y caducidad local |

@@ -91,6 +91,8 @@ summary { cursor: pointer; }
 .atencion-asunto { display: block; font-size: .85rem; color: var(--aviso); }
 .atencion-enlace { display: inline-block; min-height: 24px; color: var(--acento); }
 #atencion-frase { font-size: 1.1rem; margin: .25rem 0; }
+.otras-paginas { list-style: none; margin: 1rem 0 0; padding: 0; }
+.otras-paginas a { display: inline-block; min-height: 24px; }
 #atencion-titulo:focus { outline: none; }
 details { margin-top: .5rem; }
 .hook-handlers { list-style: none; padding: 0; margin: .75rem 0 0; }

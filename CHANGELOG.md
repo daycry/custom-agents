@@ -14,6 +14,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 ### Changed
 
 - The panel and the console open with a list of what needs your attention: sessions waiting for an answer, blocked tasks, reviews that do not close, hours far above the estimate and pending decisions. Each row gives its reason and leads to the exact place, and "Nada pendiente de ti" (nothing pending) only appears when everything could be read.
+- The exported panel keeps Home, Initiatives, the plans and the memory, when they have data, and an initiative with tasks opens even without a plan. The catalogue is included with `--with-catalog`, and exporting again removes only what the panel generated.
 
 ### Fixed
 

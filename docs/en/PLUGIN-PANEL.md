@@ -39,21 +39,29 @@ and focus; Sources stays reachable on mobile.
 
 The plugin-catalog command uses plugin-panel to explore agents, skills, commands,
 declared tools and global hooks. Search and filters run in a standalone
-seven-page HTML panel. Served mode adds local progress, memory queries and opt-in recent activity signals. The
+served panel and, with `--with-catalog`, in the exported copy too. Served mode adds local progress, memory queries and opt-in recent activity signals. The
 portfolio (evaluations and budgets) is presented on the Initiatives page; its data is computed by roadmap-dashboard.
 
 From a checkout:
 
 ```powershell
-python skills/plugin-panel/scripts/build_panel.py --export panel
+python skills/plugin-panel/scripts/build_panel.py --project . --export panel
+python skills/plugin-panel/scripts/build_panel.py --project . --export panel --with-catalog
 python skills/plugin-panel/scripts/build_panel.py --json
-python skills/plugin-panel/scripts/build_panel.py --project . --runtime codex --export panel
 ```
 
-`--export <dir>` replaces the former `--html`: it writes seven pages (`index.html`,
-`iniciativas.html`, `plan.html`, `agentes.html`, `memoria.html`, `catalogo.html`,
-`diagnostico.html`) sharing one menu, `assets/`, `vendor/chart.js/` (with its license
-and provenance) and an `export-manifest.json` listing each owned file with its SHA-256.
+`--export <dir>` writes only what can be shared, with a menu of four entries at most: Home always;
+Initiatives if there are any; Plan if any of them has tasks or a plan; and Memory if there is something in it. A page
+without data is neither written nor linked. "Live agents" is never exported, because a copy cannot have them. The
+catalogue is included with `--with-catalog` and the diagnostics with `--diagnostics-report <report.json>`; both open
+from Home and take no menu entry. The copy carries the `assets/` its pages use, `vendor/chart.js/` (with its license
+and provenance) if any page has charts, and an `export-manifest.json` listing each owned file with its SHA-256.
+
+**Exporting again onto the same folder.** What belongs to the panel is what the previous `export-manifest.json` lists
+with the SHA-256 it wrote. That, and nothing else, is deleted when it is no longer part of the copy: this is how pages
+from an earlier version go away, or the catalogue when you stop asking for it. A listed file that has changed since
+then is kept, unlinked, and a warning names it. Anything not on the list is left alone.
+
 The folder opens from `file://` and makes no network requests. Only an HTML file with
 the panel marker, or a manifest file whose hash is the one it wrote, is overwritten; a
 foreign file with the same name aborts the export with exit code 2 before anything is
@@ -66,26 +74,26 @@ finds its own bundle; `--root <bundle>` inspects another catalog without importi
 its code. Native Python supports Windows without WSL, Tkinter, extra Python
 packages. Standalone export needs no server.
 
-## Multi-page panel: seven pages, two modes
+## Multi-page panel: two modes
 
 One command (`/plugin-catalog`; `/roadmap-status` invokes it for the portfolio) produces
-the same seven-page panel with a shared menu, in two modes:
+the panel in two modes. The served one has the seven pages; the exported copy, only those stated here:
 
 | Page | File | What it shows |
 |---|---|---|
 | Inicio (Home) | `index.html` | What needs your attention and, in served mode, ledger progress and recent activity |
 | Iniciativas (Initiatives) | `iniciativas.html` | Portfolio from `docs/roadmap/` (state, budget); the landing page of `/roadmap-status` |
 | Plan | `plan.html` (index) and `plan-<id16>.html` | Task kanban per initiative, charts and burndown; in served mode, plan review from the panel |
-| Agentes en vivo (Live agents) | `agentes.html` | Runs, timeline and recent activity signals (served only; opt-in) |
-| Memoria (Memory) | `memoria.html` | Entries, curator tray, timeline, relations, backends and journal; local queries (served; on demand) |
-| Catálogo (Catalogue) | `catalogo.html` | Agents, skills, commands, tools and hooks |
-| Diagnóstico (Diagnostics) | `diagnostico.html` | Imported doctor report, with date and scope |
+| Agentes en vivo (Live agents) | `agentes.html` | Runs, timeline and recent activity signals. Served only; opt-in |
+| Memoria (Memory) | `memoria.html` | In the copy, only if there is memory. Entries, curator tray, timeline, relations, backends and journal; local queries (served; on demand) |
+| Catálogo (Catalogue) | `catalogo.html` | In the copy, only with `--with-catalog`. Agents, skills, commands, tools and hooks |
+| Diagnóstico (Diagnostics) | `diagnostico.html` | In the copy, only with `--diagnostics-report`. Imported doctor report, with date and scope |
 
 - **Exported** (`--export <folder>`): static files opened from `file://`; no server and
-  no network requests; pages that need live data say so instead of inventing it. CSP via
+  no network requests. CSP via
   `<meta>`: `default-src 'none'`, `script-src 'self' file:`, `style-src 'self'
   'unsafe-inline'`, `img-src data:`. Plan review is never opened from here.
-- **Served** (`--serve`, 127.0.0.1 only): the same pages plus the live scripts
+- **Served** (`--serve`, 127.0.0.1 only): the seven pages and the live scripts
   (`panel-live.js`, `panel-memory.js`, `panel-activity.js`, `panel-review.js`). CSP via
   header with a nonce and `connect-src 'self'`; no CDN. The `api/*` routes keep their shape.
 
@@ -93,6 +101,7 @@ Charts use **Chart.js 4.5.1 (MIT), vendored** in `assets/vendor/chart.js/`, unmo
 extracted once from the official npm tarball with its integrity verified;
 `PROVENANCE.json` records version, SHA-256 and license, and nothing downloads it when
 generating or opening. If the file does not match its fingerprint, pages show tables only.
+Only the pages with charts load it: Initiatives, each plan's page, Memory and Catalogue.
 `roadmap-dashboard` no longer generates HTML: it computes the portfolio data
 (`dashboard.md`, `--json`, `--metrics-md`) and the panel presents it (relationship in
 `agents/ROLES.md`). The installer copies the whole `skills/plugin-panel/assets/`,
@@ -113,7 +122,7 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
 | Page | What it shows | Served API |
 |---|---|---|
 | Inicio (Home) | "Necesita tu atención" (needs your attention): one ordered list with the reason and a link to the exact place (rules below) | `api/cartera` |
-| Iniciativas (Initiatives) | Read-only kanban with the open initiatives, by spec state, and their alerts as text; closed and cancelled ones go in a disclosure that opens with the keyboard. Searching or filtering by situation looks in both parts and opens the closed ones if any matches. Hours chart with its table folded. The estimated cost of the work and the cost of generating the documents are on separate lines. A card with a plan links to `plan-<id16>.html` | `api/cartera` |
+| Iniciativas (Initiatives) | Read-only kanban with the open initiatives, by spec state, and their alerts as text; closed and cancelled ones go in a disclosure that opens with the keyboard. Searching or filtering by situation looks in both parts and opens the closed ones if any matches. Hours chart with its table folded. The estimated cost of the work and the cost of generating the documents are on separate lines. A card with a task ledger or a plan links to `plan-<id16>.html` | `api/cartera` |
 | Plan (`plan-<id16>.html`) | Kanban of the ledger tasks with the five vocabulary columns (`borrador`, `en-progreso`, `en-revision`, `completado`, `cancelado`) and an "unrecognised state" strip showing the literal; task detail; progress and hours per phase charts and a burndown | `api/plan-<id16>`, `api/plan-<id16>-<T-XX>` |
 
 - **Needs your attention**: the rules live only in `skills/plugin-panel/scripts/panel_attention.py`, used by the

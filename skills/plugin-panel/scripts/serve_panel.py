@@ -192,7 +192,7 @@ class PanelServer(D.RutasDatos, ThreadingMixIn, HTTPServer):
 
     def plan_page(self, route):
         """`plan-<id16>.html`: the page rendered at startup or, for a plan created afterwards, rendered once from the
-        same template when its id resolves to a current roadmap folder with a plan (H-20). `None` -> 404."""
+        same template when its id resolves to a current roadmap folder with tasks or a plan (H-20). `None` -> 404."""
         page = self.plan_pages.get(route)
         if page is not None or not PLAN_PAGE.fullmatch(route) or len(self.plan_pages) >= 2 * MAX_INITIATIVES:
             return page
@@ -704,14 +704,16 @@ def create_server(project, inventory, *, port=0, review_selection=None, review_s
         server.warnings = warnings
         # The portfolio is computed ONCE here, before `serving`: the same reading feeds the plan inventory and the first
         # `api/cartera` answer (no request computes it afterwards; see `PanelServer.cartera`).
-        planes = []
+        planes, con_plan = [], {}
         try:
             data = _load_data()
             firma = data.cartera_firma(project)
             body_cartera = _encoded(D._scrubbed(data.cartera(project), scrub))
             if len(body_cartera) > MAX_RESPONSE_BYTES:
                 raise ValueError('response budget')
-            planes = D._planes_de(json.loads(body_cartera))
+            inicial = json.loads(body_cartera)
+            planes = D._planes_de(inicial)
+            con_plan = {fila['id']: fila['tiene_plan'] for fila in inicial['iniciativas']}
             built = time.monotonic()
             server._cartera, server._cartera_at, server._cartera_built, server._cartera_firma = body_cartera, built, built, firma
         except Exception:
@@ -732,16 +734,20 @@ def create_server(project, inventory, *, port=0, review_selection=None, review_s
                                                    datos=pages.datos_de_pagina(slug, inventory, modo='servido'),
                                                    cuerpo=bodies[slug], scripts_omitidos=hidden).encode('utf8')
                         for slug, archivo, _ in pages.PAGES}
-        # plan-<id16>.html: una pagina por iniciativa con plan, del inventario leido al arrancar (su contenido llega
+        # plan-<id16>.html: una pagina por iniciativa con tareas o plan, del inventario leido al arrancar (su contenido llega
         # por `api/plan-<id16>`, asi que servirlas no toca disco). Sin los JS vivos del indice (progreso, revision).
         def render_plan_page(plan_id):
+            # Created after startup: looked up now. Without a plan there is nothing to review.
+            if plan_id not in con_plan:
+                con_plan[plan_id] = D.plan_page_path(project, plan_id, ('improvement-plan.md',)) is not None
             # One template for the startup inventory and for plans created later (H-20).
             return pages.render_page(
                 'plan', modo='servido', generado=generated, chart_ok=chart_ok, nonce=nonce, plan_id=plan_id,
                 datos=pages.datos_de_pagina('plan', inventory, modo='servido', plan_id=plan_id),
                 scripts_omitidos=hidden,
                 cuerpo=builder.cuerpo_plan_iniciativa(
-                    'activa' if review_scope is not None and plan_id in reviewable else 'inactiva', plan_id)).encode('utf8')
+                    None if not con_plan[plan_id] else 'activa' if review_scope is not None and plan_id in reviewable else 'inactiva',
+                    plan_id)).encode('utf8')
         server.render_plan_page = render_plan_page
         server.plan_pages = {f"plan-{plan['id']}.html": render_plan_page(plan['id']) for plan in planes}
         server.assets = {rel: (content, ASSET_TYPES.get(Path(rel).suffix, 'application/octet-stream'))

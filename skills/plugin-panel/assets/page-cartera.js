@@ -42,7 +42,7 @@
     if (!CATEGORIAS.some(function (c) { return c[0] === f.categoria; })) { return false; }
     if (f.literal !== undefined && !texto(f.literal, 48)) { return false; }
     if (f.motivo !== undefined && !Object.prototype.hasOwnProperty.call(MOTIVOS, f.motivo)) { return false; }
-    if (typeof f.tiene_plan !== 'boolean' || !incluye(ESTADOS_LEDGER, f.ledger) || !validaTareas(f.tareas)
+    if (typeof f.tiene_plan !== 'boolean' || typeof f.tiene_pagina !== 'boolean' || !incluye(ESTADOS_LEDGER, f.ledger) || !validaTareas(f.tareas)
         || !Object.prototype.hasOwnProperty.call(SITUACIONES, f.situacion)) { return false; }
     var h = f.horas, c = f.coste, p = f.procedencia;
     if (!par(h) || !par(h.humanas)) { return false; }

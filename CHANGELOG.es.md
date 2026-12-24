@@ -14,6 +14,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 ### Changed
 
 - El panel y la consola abren con una lista de lo que necesita tu atención: sesiones que esperan respuesta, tareas bloqueadas, revisiones que no se cierran, horas muy por encima de lo previsto y decisiones pendientes. Cada fila dice el motivo y lleva al sitio exacto, y «Nada pendiente de ti» solo aparece cuando se ha podido leer todo.
+- El panel exportado se queda con Inicio, Iniciativas, los planes y la memoria, si tienen datos, y una iniciativa con tareas se abre aunque no tenga plan. El catálogo se incluye con `--with-catalog`, y al exportar otra vez se retira solo lo que generó el panel.
 
 ### Fixed
 

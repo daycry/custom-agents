@@ -249,6 +249,7 @@ assert.match(filas()[0].textContent,/Tarea bloqueada/);assert.match(filas()[0].t
 assert.match(filas()[0].textContent,/falta la clave de pruebas/);
 assert.match(ids['atencion-frase'].textContent,/^4 asuntos/);assert.match(ids['atencion-fuentes'].textContent,/solo se ven en la consola/);
 assert.equal(new Set(filas().map(f=>enlace(f).attrs['aria-label']||enlace(f).textContent)).size,4,'cada enlace dice a dónde lleva');
+assert.ok(filas().map(f=>enlace(f).textContent).includes('Ver la iniciativa'),'la spec no se lee aquí: el enlace no promete enseñarla');
 ''', _exportado(DATOS.cartera(cinco)))
 
 

@@ -128,11 +128,14 @@ def test_un_plan_creado_tras_arrancar_tiene_pagina(tmp_path):
     folder = '2026-11-02-nueva'
     initiative(tmp_path, folder).with_name('improvement-plan.md').write_text('# Plan\n', encoding='utf-8')
     initiative(tmp_path, '2026-11-03-sin-plan')
+    (tmp_path / 'docs/roadmap/2026-11-04-vacia').mkdir()
     ident = hashlib.sha256(folder.encode()).hexdigest()[:16]
     assert server.D.plan_page_path(tmp_path, ident) is not None
     assert server.D.plan_page_path(tmp_path, '0' * 16) is None
     sin_plan = hashlib.sha256(b'2026-11-03-sin-plan').hexdigest()[:16]
-    assert server.D.plan_page_path(tmp_path, sin_plan) is None, 'como `tiene_plan`: sin improvement-plan.md no hay página'
+    assert server.D.plan_page_path(tmp_path, sin_plan) is not None, 'con registro de tareas se abre aunque no tenga plan'
+    vacia = hashlib.sha256(b'2026-11-04-vacia').hexdigest()[:16]
+    assert server.D.plan_page_path(tmp_path, vacia) is None, 'sin tareas ni plan no hay página'
     assert server.D.plan_page_path(tmp_path, '../../etc/passwd') is None
     assert 'plan_page_path' in source
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Plantilla común del panel multi-página: menú, cabecera de modo y escritura exportada.
 
-Una sola plantilla sirve a las 7 páginas, en modo servido y exportado. Aquí no se lee el
-inventario: las páginas reciben ya el contenido y los datos que deben mostrar.
+Una sola plantilla sirve a todas las páginas, en modo servido (las 7) y exportado (solo las que tienen algo que
+enseñar: `paginas_exportadas`). Aquí no se lee el inventario: las páginas reciben ya el contenido y los datos.
 """
 import datetime
 import hashlib
@@ -33,6 +33,11 @@ PAGES = (
     ('catalogo', 'catalogo.html', 'Catálogo'),
     ('diagnostico', 'diagnostico.html', 'Diagnóstico'),
 )
+
+# El menú de la copia exportada sale de estas cuatro; el catálogo y el diagnóstico, si se piden, se enlazan desde Inicio.
+MENU_EXPORTADO = ('inicio', 'iniciativas', 'plan', 'memoria')
+# Páginas con algún gráfico: solo ellas cargan Chart.js y su adaptador. `plan` es la de UNA iniciativa, no el índice.
+CON_GRAFICOS = ('iniciativas', 'memoria', 'catalogo')
 
 # Política decidida en el pico T-03: exportado = <meta>; servido = cabecera (la pone el servidor).
 CSP_EXPORTADO = "default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src data:"
@@ -75,9 +80,36 @@ def json_seguro(valor):
     return texto
 
 
-def _nav(archivo_actual):
+def scripts_de(slug, *, modo, plan_id=None, chart_ok=True, omitidos=()):
+    """Scripts de una página, en orden, como rutas relativas al sitio. Fuente única de lo que carga y de lo que se copia."""
+    graficos = plan_id is not None or slug in CON_GRAFICOS
+    rutas = [CHART_REL] if graficos and chart_ok else []
+    propios = ('panel-core.js',) + (('panel-charts.js',) if graficos else ())
+    if plan_id is not None:
+        propios += PLAN_SCRIPTS + (PLAN_LIVE_SCRIPTS if modo == 'servido' else ())
+    else:
+        propios += PAGE_SCRIPTS.get(slug, ()) + (LIVE_SCRIPTS.get(slug, ()) if modo == 'servido' else ())
+    return rutas + ['assets/' + nombre for nombre in propios if nombre not in omitidos]
+
+
+def paginas_exportadas(datos, *, cartera=None, planes=None, memoria=None, catalogo=False):
+    """Slugs de las páginas de una copia estática: las que tienen datos que enseñar. «Agentes en vivo» nunca, porque una
+    copia no puede tenerlos; el catálogo, si se pide; el diagnóstico, si se aportó un informe."""
+    memoria = memoria or {}
+    bandeja = memoria.get('bandeja') or {}
+    hay_memoria = (memoria.get('entradas') or (memoria.get('journal') or {}).get('sesiones')
+                   or any(e.get('items') for e in (bandeja.get('estados') or {}).values()))
+    hay = {'inicio': True, 'iniciativas': bool(cartera and cartera.get('iniciativas')), 'plan': bool(planes),
+           'memoria': bool(hay_memoria), 'catalogo': catalogo,
+           'diagnostico': (datos.get('diagnostics') or {}).get('status', 'not_provided') != 'not_provided'}
+    return tuple(slug for slug, _, _ in PAGES if hay.get(slug))
+
+
+def _nav(archivo_actual, paginas):
     items = []
-    for _, archivo, titulo in PAGES:
+    for slug, archivo, titulo in PAGES:
+        if paginas is not None and slug not in paginas:
+            continue
         actual = ' aria-current="page"' if archivo == archivo_actual else ''
         items.append(f'<li><a href="{archivo}"{actual}>{_esc(titulo)}</a></li>')
     return '<nav id="panel-nav" aria-label="Secciones del panel"><ul>' + ''.join(items) + '</ul></nav>'
@@ -91,7 +123,7 @@ def _cabecera_modo(modo, generado):
 
 
 def render_page(slug, *, modo, generado, datos, cuerpo='', chart_ok=True, nonce=None, scripts_omitidos=(),
-                plan_id=None):
+                plan_id=None, paginas=None):
     """Devuelve el HTML de una página. `cuerpo` es HTML ya escapado por quien lo genera.
 
     `nonce` (modo servido) va en TODAS las etiquetas `<script …>` que se generan aquí; los scripts
@@ -99,6 +131,7 @@ def render_page(slug, *, modo, generado, datos, cuerpo='', chart_ok=True, nonce=
     `scripts_omitidos` quita scripts por nombre (p. ej. la revisión cuando no está activa).
     `plan_id` (solo con `slug == 'plan'`): es la página Plan de UNA iniciativa, `plan-<id16>.html`; el menú sigue
     marcando «Plan» y sus scripts son `PLAN_SCRIPTS`, no los de la vista viva del índice.
+    `paginas`: slugs del menú; `None` = las 7 (modo servido).
     """
     pagina = next((p for p in PAGES if p[0] == slug), None)
     if pagina is None:
@@ -111,15 +144,9 @@ def render_page(slug, *, modo, generado, datos, cuerpo='', chart_ok=True, nonce=
 
     def script(ruta):
         return f'<script{atributo} src="{ruta}"></script>'
-    scripts = script(CHART_REL) if chart_ok else ''
-    scripts += script('assets/panel-core.js') + script('assets/panel-charts.js')
-    if plan_id is not None:
-        if slug != 'plan' or not ID16_RE.fullmatch(plan_id):
-            raise ValueError('plan_id solo para la página Plan y con la forma de un id16')
-        propios = PLAN_SCRIPTS + (PLAN_LIVE_SCRIPTS if modo == 'servido' else ())
-    else:
-        propios = PAGE_SCRIPTS.get(slug, ()) + (LIVE_SCRIPTS.get(slug, ()) if modo == 'servido' else ())
-    scripts += ''.join(script('assets/' + nombre) for nombre in propios if nombre not in scripts_omitidos)
+    if plan_id is not None and (slug != 'plan' or not ID16_RE.fullmatch(plan_id)):
+        raise ValueError('plan_id solo para la página Plan y con la forma de un id16')
+    scripts = ''.join(script(r) for r in scripts_de(slug, modo=modo, plan_id=plan_id, chart_ok=chart_ok, omitidos=scripts_omitidos))
     datos_pagina = {**datos, 'chartjs_disponible': bool(chart_ok)}
     return (MARKER + '<html lang="es"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">' + csp
@@ -129,7 +156,7 @@ def render_page(slug, *, modo, generado, datos, cuerpo='', chart_ok=True, nonce=
             '<header class="cabecera"><span class="marca">custom-agents</span>'
             '<button id="menu-toggle" type="button" aria-controls="panel-nav" aria-expanded="false" hidden>Menú</button>'
             + _cabecera_modo(modo, generado) + '</header>'
-            + _nav(archivo)
+            + _nav(archivo, paginas)
             + f'<main id="main" tabindex="-1"><h1>{_esc(titulo)}</h1>{cuerpo}</main>'
             + f'<script{atributo} type="application/json" id="panel-data">{json_seguro(datos_pagina)}</script>'
             + scripts + '</body></html>')
@@ -205,14 +232,17 @@ def datos_de_pagina(slug, datos, modo='exportado', cartera=None, plan_id=None, m
 PLACEHOLDER = '<section><p>Esta página todavía no muestra contenido.</p></section>'
 
 
-def construir_paginas(datos, *, generado, chart_ok, cuerpos=None, cartera=None, memoria=None):
-    """HTML (bytes UTF-8) de las 7 páginas del modo exportado. `cuerpos`: {slug: HTML} ya escapado."""
+def construir_paginas(datos, *, generado, chart_ok, paginas, cuerpos=None, cartera=None, memoria=None):
+    """HTML (bytes UTF-8) de las páginas `paginas` del modo exportado. `cuerpos`: {slug: HTML} ya escapado."""
     cuerpos = cuerpos or {}
     return {archivo: render_page(slug, modo='exportado', generado=generado, chart_ok=chart_ok,
                                  datos=datos_de_pagina(slug, datos, cartera=cartera, memoria=memoria),
-                                 cuerpo=cuerpos.get(slug, PLACEHOLDER),
-                                 scripts_omitidos=('panel-review.js',)).encode('utf8')
-            for slug, archivo, _ in PAGES}
+                                 cuerpo=cuerpos.get(slug, PLACEHOLDER), paginas=menu_exportado(paginas)).encode('utf8')
+            for slug, archivo, _ in PAGES if slug in paginas}
+
+
+def menu_exportado(paginas):
+    return tuple(slug for slug in MENU_EXPORTADO if slug in paginas)
 
 
 _SHA256_RE = re.compile(r'[0-9a-f]{64}')
@@ -308,24 +338,36 @@ def _escribir_atomico(ruta, contenido):
 
 
 def exportar_sitio(destino, datos, *, generado=None, unsafe_link=lambda ruta: ruta.is_symlink(), cuerpos=None,
-                   cartera=None, planes=None, memoria=None):
-    """Escribe las 7 páginas, una `plan-<id16>.html` por cada plan de `planes` (`[{'id', 'cuerpo', 'datos'}]`),
-    `assets/`, `vendor/chart.js/` y `export-manifest.json` en `destino`.
+                   cartera=None, planes=None, memoria=None, catalogo=False):
+    """Escribe las páginas de `paginas_exportadas`, una `plan-<id16>.html` por cada plan de `planes` (`[{'id', 'cuerpo',
+    'datos'}]`), los `assets/` y `vendor/chart.js/` que usan y `export-manifest.json` en `destino`.
 
+    Lo que generó el panel es lo que lista el manifiesto anterior con el SHA-256 que escribió. Al exportar otra vez, eso
+    es lo único que se retira si ya no hace falta; si cambió desde entonces se conserva, sin enlazar, y se avisa.
     Solo sobrescribe HTML con MARKER o ficheros del manifiesto previo cuyo hash sea el que se escribió;
     cualquier otro choque aborta ANTES de escribir nada. Devuelve (rutas escritas, avisos).
     """
     destino = Path(destino).absolute()
     if generado is None:
         generado = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-    ficheros, chart_ok, avisos = cargar_assets()
-    ficheros.update(construir_paginas(datos, generado=generado, chart_ok=chart_ok, cuerpos=cuerpos, cartera=cartera,
-                                      memoria=memoria))
+    paginas = paginas_exportadas(datos, cartera=cartera, planes=planes, memoria=memoria, catalogo=catalogo)
+    disponibles, chart_ok, avisos = cargar_assets()
+    usados = {'assets/panel.css'}
+    for slug in paginas:
+        usados.update(scripts_de(slug, modo='exportado', chart_ok=chart_ok))
+    if planes:
+        usados.update(scripts_de('plan', modo='exportado', chart_ok=chart_ok, plan_id=planes[0]['id']))
+    if CHART_REL in usados:
+        usados.update(VENDOR_FILES)
+    ficheros = {rel: contenido for rel, contenido in disponibles.items() if rel in usados}
+    ficheros.update(construir_paginas(datos, generado=generado, chart_ok=chart_ok, paginas=paginas, cuerpos=cuerpos,
+                                      cartera=cartera, memoria=memoria))
     for plan in planes or ():
         if not isinstance(plan.get('id'), str) or not ID16_RE.fullmatch(plan['id']):
             raise ValueError('plan id is not an id16')
         ficheros[f"plan-{plan['id']}.html"] = render_page(
             'plan', modo='exportado', generado=generado, chart_ok=chart_ok, plan_id=plan['id'], cuerpo=plan['cuerpo'],
+            paginas=menu_exportado(paginas),
             datos={**datos_de_pagina('plan', datos, plan_id=plan['id']), **plan['datos']}).encode('utf8')
 
     if unsafe_link(destino) or any(unsafe_link(p) for p in destino.absolute().parents):
@@ -360,7 +402,8 @@ def exportar_sitio(destino, datos, *, generado=None, unsafe_link=lambda ruta: ru
     resueltos = {(destino / rel).resolve() for rel in ficheros}
     for rel, sha in previo.items():
         if rel not in ficheros and _clave_fs(rel) not in escritos:
-            _borrar_si_es_nuestro(destino, raiz, rel, sha, unsafe_link, resueltos)
+            if not _borrar_si_es_nuestro(destino, raiz, rel, sha, unsafe_link, resueltos) and (destino / rel).is_file():
+                avisos.append(f'{rel} ya no forma parte de la copia y no se ha borrado porque ha cambiado desde que se generó.')
     manifiesto = {'generador': GENERADOR, 'version': 1, 'generado': generado,
                   'ficheros': [{'ruta': rel, 'sha256': _sha256(c), 'bytes': len(c)} for rel, c in sorted(ficheros.items())]}
     _escribir_atomico(destino / MANIFEST, (json.dumps(manifiesto, ensure_ascii=False, indent=2) + '\n').encode('utf8'))

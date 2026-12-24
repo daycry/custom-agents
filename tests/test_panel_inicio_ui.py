@@ -75,13 +75,11 @@ def test_inicio_exportado_lleva_el_esqueleto_los_scripts_en_orden_y_la_cartera_i
     pp = panel._load_pages()
     cuerpos = panel.cuerpos_paginas(inventory)
     html = pp.render_page('inicio', modo='exportado', generado='2026-10-15 10:00 UTC', cuerpo=cuerpos['inicio'],
-                          datos=pp.datos_de_pagina('inicio', inventory, modo='exportado', cartera=cartera),
-                          scripts_omitidos=('panel-review.js',))
+                          datos=pp.datos_de_pagina('inicio', inventory, modo='exportado', cartera=cartera))
     for ident in IDS_INICIO:
         assert f'id="{ident}"' in html, ident
     orden = [m.group(1) for m in re.finditer(r'<script[^>]*\ssrc="([^"]+)"', html)]
-    assert orden == ['vendor/chart.js/chart.umd.min.js', 'assets/panel-core.js', 'assets/panel-charts.js',
-                     'assets/page-cartera.js', 'assets/page-inicio.js']
+    assert orden == ['assets/panel-core.js', 'assets/page-cartera.js', 'assets/page-inicio.js']
     bruto = re.search(r'<script type="application/json" id="panel-data">(.*?)</script>', html, re.S).group(1)
     assert '<' not in bruto and '>' not in bruto and '&' not in bruto
     datos = json.loads(bruto)

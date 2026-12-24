@@ -806,9 +806,7 @@ def _seccion_progreso():
 <p id="progress-results" aria-live="polite"></p><div id="progress-cards" class="grid"></div></section>'''
 
 
-def _seccion_actividad(live, disponible):
-    if not live:
-        return '<section id="activity"><h2>Señales de actividad</h2><p>Sin servicio: este archivo estático no consulta señales de actividad.</p></section>'
+def _seccion_actividad(disponible):
     if not disponible:
         return '<section id="activity"><h2>Señales de actividad</h2><p>Señales no disponibles: falta el recurso local de esta vista.</p></section>'
     return '''<section id="activity"><div class="section-head"><div><h2>Señales de actividad</h2>
@@ -883,14 +881,19 @@ def _seccion_revision(review_id):
 <p class="filter-note">Cerrar conserva el borrador y no crea una decisión. Este panel no inicia agentes ni acredita QA.</p></section>'''
 
 
-def _cuerpo_inicio():
-    """Esqueleto de Inicio: lo rellena `page-inicio.js` con `cartera.atencion` (api/cartera o el JSON incrustado)."""
+def _cuerpo_inicio(paginas=None):
+    """Esqueleto de Inicio: lo rellena `page-inicio.js` con `cartera.atencion` (api/cartera o el JSON incrustado).
+    `paginas` = slugs de la copia exportada; `None` en el panel servido, que las tiene todas en el menú."""
+    enlaces = [] if paginas is not None and 'iniciativas' not in paginas else [('iniciativas.html', 'Ver todas las iniciativas')]
+    enlaces += [(f'{slug}.html', texto) for slug, texto in (('catalogo', 'Ver el catálogo del plugin'), ('diagnostico', 'Ver el diagnóstico'))
+                if slug in (paginas or ())]
     return (
         '<section id="atencion" aria-labelledby="atencion-titulo"><h2 id="atencion-titulo" tabindex="-1">Necesita tu atención</h2>'
         '<p id="atencion-frase" role="status" aria-live="polite">Leyendo el proyecto…</p>'
         '<ol id="atencion-lista" class="atencion-lista" aria-labelledby="atencion-titulo"></ol>'
         '<p id="atencion-fuentes" class="filter-note"></p><p id="cartera-estado" class="filter-note"></p>'
-        '<p><a href="iniciativas.html">Ver todas las iniciativas</a></p>'
+        + (('<ul class="otras-paginas">' + ''.join(f'<li><a href="{ruta}">{texto}</a></li>' for ruta, texto in enlaces) + '</ul>')
+           if enlaces else '') +
         '<noscript><p>Sin JavaScript no se puede mostrar qué necesita tu atención.</p></noscript></section>')
 
 
@@ -899,7 +902,7 @@ def _cuerpo_iniciativas():
     return (
         '<p id="cartera-estado" class="filter-note" role="status" aria-live="polite">Leyendo la cartera…</p>'
         '<section id="iniciativas-kanban"><div class="section-head"><div><h2>Iniciativas abiertas por estado de spec</h2>'
-        '<p>Solo lectura: una tarjeta por iniciativa, con lo que se sabe de ella. La que tiene plan lleva a su Plan.</p></div></div>'
+        '<p>Solo lectura: una tarjeta por iniciativa, con lo que se sabe de ella. La que tiene tareas o plan lleva a su página.</p></div></div>'
         '<div id="iniciativas-controles" class="iniciativas-controles" hidden>'
         '<label for="iniciativas-buscar">Buscar por nombre o título<input type="search" id="iniciativas-buscar" autocomplete="off"></label>'
         '<label for="iniciativas-filtro">Situación<select id="iniciativas-filtro"><option value="todas">Todas</option>'
@@ -917,17 +920,14 @@ def _cuerpo_iniciativas():
 
 
 def _cuerpo_plan_indice(planes):
-    """Índice de `plan.html`: un enlace por iniciativa con plan, estático (sin JS y válido en servido y exportado).
-    `planes` = `[{'id', 'slug', 'titulo'}]` ya saneados; `None` = copia estática sin `--project`."""
-    if planes is None:
-        return ('<section id="plan-indice"><h2>Planes por iniciativa</h2><p class="ausencia">Sin datos: esta copia '
-                'estática no incluye los planes (se genera con --project).</p></section>')
+    """Índice de `plan.html`: un enlace por iniciativa con tareas o plan, estático (sin JS y válido en servido y exportado).
+    `planes` = `[{'id', 'slug', 'titulo'}]` ya saneados."""
     if not planes:
         return ('<section id="plan-indice"><h2>Planes por iniciativa</h2><p class="ausencia">Ninguna iniciativa del '
-                'roadmap tiene plan (improvement-plan.md).</p></section>')
+                'roadmap tiene tareas ni plan.</p></section>')
     items = ''.join(f'<li><a href="plan-{html.escape(p["id"])}.html">{html.escape(p["slug"])}</a>'
                     f' <span class="filter-note">{html.escape(p["titulo"])}</span></li>' for p in planes)
-    return ('<section id="plan-indice"><h2>Planes por iniciativa</h2><p>Cada plan muestra el kanban de sus tareas, en solo '
+    return ('<section id="plan-indice"><h2>Planes por iniciativa</h2><p>Cada página muestra el kanban de sus tareas, en solo '
             'lectura.</p><nav aria-label="Planes por iniciativa"><ul>' + items + '</ul></nav></section>')
 
 
@@ -935,9 +935,11 @@ REVISION_ACTIVAR = '--serve --project &lt;proyecto&gt; --review-panel --review-s
 
 
 def _bloque_revision_plan(revision, plan_id=None):
-    """Bloque de revisión de `plan-<id16>.html` según el modo (CA-52, CA-53): `exportado` (copia estática, nunca
-    controles ni lectura de `.claude/plan-review/`), `inactiva` (servido sin `--review-panel`: explica cómo activarla) o
-    `activa` (servido con `--review-panel`: el estado y el botón «Revisar este plan», que `panel-review.js` muestra)."""
+    """Bloque de revisión de `plan-<id16>.html` según el modo (CA-52, CA-53): `None` (sin plan que revisar), `exportado`
+    (copia estática, nunca controles ni lectura de `.claude/plan-review/`), `inactiva` (servido sin `--review-panel`:
+    explica cómo activarla) o `activa` (servido con `--review-panel`: el estado y el botón «Revisar este plan», que `panel-review.js` muestra)."""
+    if revision is None:
+        return ''
     if revision == 'activa':
         ident = f' data-initiative-id="{html.escape(plan_id)}"' if plan_id else ''
         return ('<section id="plan-revision" data-revision="activa"' + ident + '><div class="section-head"><h2 id="plan-revision-titulo">'
@@ -955,7 +957,7 @@ def _bloque_revision_plan(revision, plan_id=None):
 
 def cuerpo_plan_iniciativa(revision='exportado', plan_id=None):
     """Esqueleto de `plan-<id16>.html`: lo rellena `page-plan.js` con `api/plan-<id16>` (servido) o con el plan
-    incrustado en `panel-data` (exportado). `revision`: `exportado` (por defecto), `inactiva` o `activa`."""
+    incrustado en `panel-data` (exportado). `revision`: `exportado` (por defecto), `inactiva`, `activa` o `None`."""
     return (
         '<p><a href="plan.html">Todos los planes</a> · <a href="iniciativas.html">Iniciativas</a></p>'
         '<p id="plan-estado" class="filter-note" role="status" aria-live="polite">Leyendo el ledger…</p>'
@@ -977,27 +979,27 @@ def cuerpo_plan_iniciativa(revision='exportado', plan_id=None):
         '<div id="grafico-burndown"></div></section>')
 
 
-def cuerpos_paginas(data, *, live=False, review_enabled=False, review_id='', actividad=True, planes=None, review_panel=False):
-    """Cuerpo HTML (ya escapado) de cada una de las 7 páginas, por slug.
+def cuerpos_paginas(data, *, live=False, review_enabled=False, review_id='', actividad=True, planes=None, review_panel=False,
+                    paginas=None):
+    """Cuerpo HTML (ya escapado) de cada una de las 7 páginas, por slug. `paginas`: slugs de la copia exportada.
 
-    `planes` (`[{'id', 'slug', 'titulo'}]`, ya saneados; `None` sin `--project`) alimenta el índice de `plan.html`.
+    `planes` (`[{'id', 'slug', 'titulo'}]`, ya saneados) alimenta el índice de `plan.html`.
 
-    Catálogo y Diagnóstico llevan hoy todo su contenido; el resto lleva, en modo servido, la sección viva
-    que le toca (progreso → Inicio y Plan; revisión → Plan; actividad → Agentes; memoria → Memoria) y,
-    en el exportado, su marcador provisional.
+    Catálogo y Diagnóstico llevan todo su contenido; el resto lleva, en modo servido, la sección viva que le toca
+    (progreso → Inicio y Plan; revisión → Plan; actividad → Agentes; memoria → Memoria).
     """
     pages = _load_pages()
     cuerpos = {slug: pages.PLACEHOLDER for slug, _, _ in pages.PAGES}
     cuerpos['catalogo'] = _cuerpo_catalogo(data, live)
     cuerpos['diagnostico'] = _diagnostics_html(data.get('diagnostics', {'status': 'not_provided'}))
-    cuerpos['agentes'] = _seccion_actividad(live, actividad)
-    cuerpos['inicio'] = _cuerpo_inicio()
+    cuerpos['inicio'] = _cuerpo_inicio(paginas)
     cuerpos['iniciativas'] = _cuerpo_iniciativas()
     if review_panel:  # servido con `--review-panel`: las tarjetas piden `api/review-summary` (T-58)
         cuerpos['iniciativas'] += '<p id="iniciativas-revision" data-revision="activa" hidden></p>'
     cuerpos['plan'] = _cuerpo_plan_indice(planes)
     cuerpos['memoria'] = _cuerpo_memoria()
     if live:
+        cuerpos['agentes'] = _seccion_actividad(actividad)
         cuerpos['inicio'] += _seccion_progreso()
         cuerpos['plan'] += _seccion_progreso() + (_seccion_revision(review_id) if review_enabled else '')
         cuerpos['memoria'] += _seccion_memoria()
@@ -1049,7 +1051,7 @@ def _cartera_exportada(args, scrub):
 
 
 def _planes_exportados(args, scrub, cartera):
-    """Páginas Plan de la copia estática: una por iniciativa con plan de la cartera (ya anonimizada), con su plan
+    """Páginas Plan de la copia estática: una por iniciativa con tareas o plan de la cartera (ya anonimizada), con su plan
     proyectado y saneado por el MISMO saneador que el servidor. Sin `--project`, `None` (el índice lo dice)."""
     if cartera is None or not args.project:
         return None
@@ -1057,7 +1059,7 @@ def _planes_exportados(args, scrub, cartera):
         data = _load_data()
         planes = []
         for fila in cartera.get('iniciativas', []):
-            if not fila.get('tiene_plan'):
+            if not fila.get('tiene_pagina'):
                 continue
             proyectado = data.plan_y_detalles(Path(args.project), fila['id'])   # UNA lectura y UNA proyección por plan
             if proyectado is None:
@@ -1070,7 +1072,7 @@ def _planes_exportados(args, scrub, cartera):
                 detalle = proyectados.get(fila_tarea['id'])
                 if detalle is not None:
                     detalles[fila_tarea['id']] = data._scrubbed(detalle, scrub)
-            planes.append({'id': fila['id'], 'slug': fila['slug'], 'titulo': fila['titulo'],
+            planes.append({'id': fila['id'], 'slug': fila['slug'], 'titulo': fila['titulo'], 'tiene_plan': fila['tiene_plan'],
                            'datos': {'plan': limpio, 'detalles': detalles}})
         return planes
     except (OSError, ValueError, ImportError, AttributeError, SyntaxError):
@@ -1092,10 +1094,15 @@ def _memoria_exportada(args, scrub):
 def _export(args, data, cartera=None, planes=None, memoria=None):
     pages = _load_pages()
     indice = None if planes is None else [{k: p[k] for k in ('id', 'slug', 'titulo')} for p in planes]
-    paginas = None if planes is None else [{'id': p['id'], 'cuerpo': cuerpo_plan_iniciativa(), 'datos': p['datos']} for p in planes]
+    detalle = None if planes is None else [{'id': p['id'], 'datos': p['datos'],
+                                            'cuerpo': cuerpo_plan_iniciativa('exportado' if p['tiene_plan'] else None)} for p in planes]
+    paginas = pages.paginas_exportadas(data, cartera=cartera, planes=planes, memoria=memoria, catalogo=args.with_catalog)
     written, warnings = pages.exportar_sitio(args.export, data, unsafe_link=_unsafe_link,
-                                             cuerpos=cuerpos_paginas(data, planes=indice), cartera=cartera,
-                                             planes=paginas, memoria=memoria)
+                                             cuerpos=cuerpos_paginas(data, planes=indice, paginas=paginas),
+                                             cartera=cartera, planes=detalle, memoria=memoria, catalogo=args.with_catalog)
+    if paginas == ('inicio',):
+        warnings = [*warnings, 'la copia solo lleva Inicio: no se han encontrado iniciativas ni memoria. Indica el proyecto con '
+                    '--project o añade el catálogo con --with-catalog.']
     for warning in warnings:
         print(f'plugin-panel: aviso: {warning}', file=sys.stderr)
     return written
@@ -1121,7 +1128,8 @@ def _load_server():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', default=str(Path(__file__).resolve().parents[3]))
-    parser.add_argument('--export', metavar='DIR', help='exporta el panel multi-página (7 páginas + assets + manifiesto) a una carpeta')
+    parser.add_argument('--export', metavar='DIR', help='exporta el panel a una carpeta: solo las páginas con datos, sus assets y un manifiesto')
+    parser.add_argument('--with-catalog', action='store_true', help='añade el catálogo del plugin a la copia exportada; solo con --export')
     parser.add_argument('--json', action='store_true')
     parser.add_argument('--serve', action='store_true', help='explicit loopback dashboard with canonical ledger refresh')
     parser.add_argument('--port', type=int, help='local server port; default ephemeral; only with --serve')
@@ -1139,6 +1147,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.serve and (not args.project or args.export or args.json or args.home or args.user_root):
         parser.error('--serve requires --project and excludes --export, --json, --home and --user-root')
+    if args.with_catalog and not args.export:
+        parser.error('--with-catalog requires --export')
     if args.port is not None and (not args.serve or not 0 <= args.port <= 65535):
         parser.error('--port requires --serve and a value from 0 to 65535')
     if (args.review_initiative is not None or args.review_state_root is not None or args.review_gate_key is not None) and (
@@ -1168,7 +1178,7 @@ def main(argv=None):
             cartera = _cartera_exportada(args, scrub)
             written = _export(args, data, cartera, _planes_exportados(args, scrub, cartera),
                              _memoria_exportada(args, scrub))
-            print(f'plugin-panel: exportados {len(written)} ficheros (7 páginas, assets y vendor) con su export-manifest.json',
+            print(f'plugin-panel: exportados {len(written)} ficheros ({sum(1 for f in written if f.endswith(".html"))} páginas y sus recursos) con su export-manifest.json',
                   file=sys.stderr if args.json else sys.stdout)
         if args.json or not args.export:
             print(json.dumps(data, ensure_ascii=False, indent=2))

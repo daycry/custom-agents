@@ -2,7 +2,7 @@
    desplegable, búsqueda y filtro sobre las dos, y el gráfico de horas (con su tabla).
    Las cifras salen de la cartera (`api/cartera` o el JSON incrustado) y aquí no se recalculan. Una tarjeta enseña lo
    que hay; lo que falta se cuenta una vez, en el resumen, y nunca se pinta como 0. Sin arrastre y sin HTML insertado:
-   todo el texto entra por textContent. La tarjeta con plan es un enlace nativo a `plan-<id16>.html`. */
+   todo el texto entra por textContent. La tarjeta con tareas o plan es un enlace nativo a `plan-<id16>.html`. */
 (function (raiz) {
   'use strict';
 
@@ -147,7 +147,7 @@
     art.setAttribute('id', 'ini-' + f.id);
     art.setAttribute('tabindex', '-1');   // destino de los enlaces de Inicio
     var titulo = el('h3'), enlace = null;
-    if (f.tiene_plan) {
+    if (f.tiene_pagina) {
       enlace = el('a', 'enlace-tarjeta', f.slug);
       enlace.setAttribute('href', 'plan-' + f.id + '.html');
       titulo.appendChild(enlace);

@@ -745,7 +745,7 @@ flowchart LR
     Doctor[Explicit doctor with --panel-json] --> Projection[Portable report with date and scope]
     Projection -->|explicit selection| Panel
     Panel --> View[JSON with sources and limits]
-    Panel -->|--export| Exported["Seven static file:// pages with vendored Chart.js"]
+    Panel -->|--export| Exported["Static file:// copy with the pages that have data"]
     Portfolio["roadmap-dashboard: portfolio data"] --> Panel
     Status["/roadmap-status"] -->|"dashboard.md and export to docs/roadmap/panel"| Exported
     Panel -->|explicit --serve| Server[Loopback server with private access]
@@ -764,9 +764,9 @@ flowchart LR
     Server -->|POST api/review-open, requested-review gate| Owner[plan-review: local receipts]
 ```
 
-One command, two modes, seven pages (Home, Initiatives, Plan, Live agents, Memory,
-Catalogue, Diagnostics): the exported panel is static and network-free; the served one adds
-the live scripts under a nonce CSP. `roadmap-dashboard` computes the portfolio data and no
+One command, two modes. The served panel has seven pages (Home, Initiatives, Plan, Live agents, Memory,
+Catalogue, Diagnostics) with live scripts under a nonce CSP. The exported one is static and network-free, and carries
+only Home, Initiatives, Plan and Memory, when they have data; the catalogue, with `--with-catalog`. `roadmap-dashboard` computes the portfolio data and no
 longer generates HTML; `/roadmap-status` delegates presentation to the panel
 (`docs/en/PLUGIN-PANEL.md`).
 

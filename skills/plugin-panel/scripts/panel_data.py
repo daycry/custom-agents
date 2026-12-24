@@ -182,6 +182,8 @@ def _fila_base(carpeta, rec):
     fila = {'id': _id16(carpeta), 'slug': _limpio(carpeta, 'slug'), 'titulo': _limpio((rec or {}).get('titulo') or carpeta, 'titulo'),
             'fecha': _fecha(carpeta, rec or {}), 'categoria': categoria, 'tiene_plan': bool((rec or {}).get('has_plan')),
             'ledger': 'sin_ledger', 'tareas': None, 'situacion': 'sin_datos'}
+    # Tiene página propia (`plan-<id16>.html`) quien tiene algo que abrir: un registro de tareas o un plan.
+    fila['tiene_pagina'] = fila['tiene_plan'] or bool((rec or {}).get('has_tasks'))
     if literal is not None:
         fila['literal'] = literal
     if motivo is not None:
@@ -1791,9 +1793,10 @@ def _unavailable_memory(operation):
             'related': None, 'budget': {'files': 0, 'bytes': 0, 'entries': 0}}
 
 
-def plan_page_path(project, ident):
-    """Roadmap folder of the plan `ident` (id16) when it resolves NOW to a folder with `improvement-plan.md` (the
-    same rule as `tiene_plan`), else `None`. Only ids listed by the bounded reader resolve: never a path."""
+def plan_page_path(project, ident, names=('tasks.md', 'improvement-plan.md')):
+    """Roadmap folder of the plan `ident` (id16) when it resolves NOW to a folder with `tasks.md` or
+    `improvement-plan.md` (the same rule as `tiene_pagina`), else `None`. Only ids listed by the bounded reader
+    resolve: never a path."""
     if not isinstance(ident, str) or not re.fullmatch(r'[a-f0-9]{16}', ident):
         return None
     try:
@@ -1801,15 +1804,16 @@ def plan_page_path(project, ident):
         folder = _carpeta(project, ident, reader)
         if folder is None:
             return None
-        found = reader.read_bytes(project, 'docs/roadmap/' + folder + '/improvement-plan.md', max_bytes=1)
+        found = any(reader.read_bytes(project, f'docs/roadmap/{folder}/{name}', max_bytes=1)['status'] in ('ok', 'too_large')
+                    for name in names)
     except Exception:  # noqa: BLE001 - a missing helper is a 404, never a page with a guessed plan
         return None
-    return folder if found['status'] in ('ok', 'too_large') else None
+    return folder if found else None
 
 
 def _planes_de(cartera):
     return [{'id': fila['id'], 'slug': fila['slug'], 'titulo': fila['titulo']}
-            for fila in cartera.get('iniciativas', []) if fila.get('tiene_plan')]
+            for fila in cartera.get('iniciativas', []) if fila.get('tiene_pagina')]
 
 
 class RutasDatos:
@@ -1822,7 +1826,7 @@ class RutasDatos:
         of `tasks.md`, `spec.md` and `evaluation.md` per folder); unchanged, the same version is served (for up to `CACHE_MAX_AGE`, which keeps
         `observed_at` honest). A change is recomputed on ONE background thread while the previous version
         keeps being served, like the portfolio: a slow projection never holds this or another request. Only
-        the very first version is computed in the request. `tiene_plan` is applied when serving: the plan
+        the very first version is computed in the request. `tiene_pagina` is applied when serving: the plan
         inventory can grow after the projection."""
         now = time.monotonic()
         with self._snapshot_lock:
@@ -1836,7 +1840,7 @@ class RutasDatos:
                         self._snapshot_hilo = threading.Thread(target=self._recalcular_progreso, args=(firma,), daemon=True)
                         self._snapshot_hilo.start()
             datos = self._snapshot
-        datos = dict(datos, initiatives=[dict(fila, tiene_plan=fila.get('id') in self.plan_ids)
+        datos = dict(datos, initiatives=[dict(fila, tiene_pagina=fila.get('id') in self.plan_ids)
                                          for fila in datos['initiatives']])
         return _encoded(datos)
 

@@ -134,7 +134,7 @@ conservan el campo enabled declarado; OpenCode también invierte el disabled
 explícito. Ninguno de esos estados prueba conexión.
 
 ```powershell
-python skills/plugin-panel/scripts/build_panel.py --project . --runtime codex --export panel
+python skills/plugin-panel/scripts/build_panel.py --project . --runtime codex --export panel --with-catalog
 python agent-kits/shared/project-pieces.py --project . --runtime codex --project-only --json
 ```
 

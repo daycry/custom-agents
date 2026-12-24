@@ -37,11 +37,14 @@
     var firma = JSON.stringify(f), clave = f.caso + ' ' + destino(f.destino);
     var previa = pintadas.filter(function (p) { return p.clave === clave; })[0];
     if (previa && previa.firma === firma) { return previa; }
-    var nodo = el('li', 'atencion-fila'), titulo = el('h3'), enlace = el('a', 'atencion-enlace', f.accion);
+    var nodo = el('li', 'atencion-fila'), titulo = el('h3');
+    // Aquí no se puede leer la spec ni la evaluación: el enlace lleva a la ficha de su iniciativa, y lo dice.
+    var accion = f.destino.lugar === 'documento' ? 'Ver la iniciativa' : f.accion;
+    var enlace = el('a', 'atencion-enlace', accion);
     var que = (f.destino.tarea ? f.destino.tarea + ' · ' + f.tarea_titulo + ' · ' : '') + f.titulo;
     titulo.append(el('span', 'atencion-asunto', f.asunto), el('span', '', que));
     enlace.setAttribute('href', destino(f.destino));
-    enlace.setAttribute('aria-label', f.accion + ': ' + que);
+    enlace.setAttribute('aria-label', accion + ': ' + que);
     nodo.append(titulo, el('p', '', f.motivo_atencion), enlace);
     return { clave: clave, firma: firma, nodo: nodo, enlace: enlace };
   }

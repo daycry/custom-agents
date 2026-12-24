@@ -280,14 +280,13 @@ def test_el_exportado_escribe_una_pagina_plan_por_iniciativa_con_plan_y_la_decla
     assert orden[-2:] == ['assets/page-cartera.js', 'assets/page-plan.js'] and not any('panel-live' in s for s in orden)
 
 
-def test_el_indice_plan_exportado_enlaza_cada_plan_y_la_copia_sin_project_lo_dice(exportado, tmp_path):
+def test_el_indice_plan_exportado_enlaza_cada_plan_y_sin_project_no_hay_indice(exportado, tmp_path):
     html = (exportado / 'plan.html').read_text(encoding='utf8')
     assert sorted(re.findall(r'href="(plan-[a-f0-9]{16}\.html)"', html)) == sorted(f'plan-{i}.html' for i in (ALFA, GAMMA, EPSILON, IOTA))
     build = _cargar('build_panel_plan_sin', SCRIPTS / 'build_panel.py')
     assert build.main(['--root', str(BUNDLE), '--export', str(tmp_path / 'sin')]) == 0
-    sin = (tmp_path / 'sin/plan.html').read_text(encoding='utf8')
-    assert 'esta copia estática no incluye los planes' in sin.lower() and not list((tmp_path / 'sin').glob('plan-*.html'))
-    assert not re.findall(r'href="plan-[a-f0-9]{16}\.html"', sin)
+    assert [p.name for p in (tmp_path / 'sin').glob('*.html')] == ['index.html']
+    assert 'plan.html' not in (tmp_path / 'sin/index.html').read_text(encoding='utf8')
 
 
 def test_un_segundo_exportado_no_deja_paginas_plan_obsoletas(proyecto_plan, tmp_path):
