@@ -39,21 +39,31 @@ and focus; Sources stays reachable on mobile.
 
 The plugin-catalog command uses plugin-panel to explore agents, skills, commands,
 declared tools and global hooks. Search and filters run in a standalone
-seven-page HTML panel. Served mode adds local progress, memory queries and opt-in recent activity signals. The
+served panel and, with `--with-catalog`, in the exported copy too. Served mode adds local progress, memory queries and opt-in recent activity signals. The
 portfolio (evaluations and budgets) is presented on the Initiatives page; its data is computed by roadmap-dashboard.
 
 From a checkout:
 
 ```powershell
-python skills/plugin-panel/scripts/build_panel.py --export panel
+python skills/plugin-panel/scripts/build_panel.py --project . --export panel
+python skills/plugin-panel/scripts/build_panel.py --project . --export panel --with-catalog
 python skills/plugin-panel/scripts/build_panel.py --json
-python skills/plugin-panel/scripts/build_panel.py --project . --runtime codex --export panel
 ```
 
-`--export <dir>` replaces the former `--html`: it writes seven pages (`index.html`,
-`iniciativas.html`, `plan.html`, `agentes.html`, `memoria.html`, `catalogo.html`,
-`diagnostico.html`) sharing one menu, `assets/`, `vendor/chart.js/` (with its license
-and provenance) and an `export-manifest.json` listing each owned file with its SHA-256.
+`--export <dir>` writes only what can be shared, with a menu of four entries at most: Home always;
+Initiatives if there are any; Plan if any of them has tasks or a plan; and Memory if there is something in it. A page
+without data is neither written nor linked. "Live agents" is never exported, because a copy cannot have them. The
+catalogue is included with `--with-catalog` and the diagnostics with `--diagnostics-report <report.json>`; both open
+from Home and take no menu entry. The copy carries the `assets/` its pages use, `vendor/chart.js/` (with its license
+and provenance) if any page has charts, and an `export-manifest.json` listing each owned file with its SHA-256.
+
+**Exporting again onto the same folder.** What belongs to the panel is what the previous `export-manifest.json` lists
+with the SHA-256 it wrote. That, and nothing else, is deleted when it is no longer part of the copy: this is how pages
+from an earlier version go away, or the catalogue when you stop asking for it. If a listed file has
+changed since then, or cannot be deleted (for example, because another program has it open), it is kept, unlinked, and a
+warning gives its name and the reason. It stays in the manifest as retired and the next export tries again. Anything not
+on the list is left alone.
+
 The folder opens from `file://` and makes no network requests. Only an HTML file with
 the panel marker, or a manifest file whose hash is the one it wrote, is overwritten; a
 foreign file with the same name aborts the export with exit code 2 before anything is
@@ -66,26 +76,26 @@ finds its own bundle; `--root <bundle>` inspects another catalog without importi
 its code. Native Python supports Windows without WSL, Tkinter, extra Python
 packages. Standalone export needs no server.
 
-## Multi-page panel: seven pages, two modes
+## Multi-page panel: two modes
 
 One command (`/plugin-catalog`; `/roadmap-status` invokes it for the portfolio) produces
-the same seven-page panel with a shared menu, in two modes:
+the panel in two modes. The served one has the seven pages; the exported copy, only those stated here:
 
 | Page | File | What it shows |
 |---|---|---|
-| Inicio (Home) | `index.html` | Summary and, in served mode, ledger progress |
+| Inicio (Home) | `index.html` | What needs your attention and, in served mode, ledger progress and recent activity |
 | Iniciativas (Initiatives) | `iniciativas.html` | Portfolio from `docs/roadmap/` (state, budget); the landing page of `/roadmap-status` |
 | Plan | `plan.html` (index) and `plan-<id16>.html` | Task kanban per initiative, charts and burndown; in served mode, plan review from the panel |
-| Agentes en vivo (Live agents) | `agentes.html` | Runs, timeline and recent activity signals (served only; opt-in) |
-| Memoria (Memory) | `memoria.html` | Entries, curator tray, timeline, relations, backends and journal; local queries (served; on demand) |
-| Catálogo (Catalogue) | `catalogo.html` | Agents, skills, commands, tools and hooks |
-| Diagnóstico (Diagnostics) | `diagnostico.html` | Imported doctor report, with date and scope |
+| Agentes en vivo (Live agents) | `agentes.html` | Runs, timeline and recent activity signals. Served only; opt-in |
+| Memoria (Memory) | `memoria.html` | In the copy, only if there is memory. Entries, curator tray, timeline, relations, backends and journal; local queries (served; on demand) |
+| Catálogo (Catalogue) | `catalogo.html` | In the copy, only with `--with-catalog`. Agents, skills, commands, tools and hooks |
+| Diagnóstico (Diagnostics) | `diagnostico.html` | In the copy, only with `--diagnostics-report`. Imported doctor report, with date and scope |
 
 - **Exported** (`--export <folder>`): static files opened from `file://`; no server and
-  no network requests; pages that need live data say so instead of inventing it. CSP via
+  no network requests. CSP via
   `<meta>`: `default-src 'none'`, `script-src 'self' file:`, `style-src 'self'
   'unsafe-inline'`, `img-src data:`. Plan review is never opened from here.
-- **Served** (`--serve`, 127.0.0.1 only): the same pages plus the live scripts
+- **Served** (`--serve`, 127.0.0.1 only): the seven pages and the live scripts
   (`panel-live.js`, `panel-memory.js`, `panel-activity.js`, `panel-review.js`). CSP via
   header with a nonce and `connect-src 'self'`; no CDN. The `api/*` routes keep their shape.
 
@@ -93,6 +103,7 @@ Charts use **Chart.js 4.5.1 (MIT), vendored** in `assets/vendor/chart.js/`, unmo
 extracted once from the official npm tarball with its integrity verified;
 `PROVENANCE.json` records version, SHA-256 and license, and nothing downloads it when
 generating or opening. If the file does not match its fingerprint, pages show tables only.
+Only the pages with charts load it: Initiatives, each plan's page, Memory and Catalogue.
 `roadmap-dashboard` no longer generates HTML: it computes the portfolio data
 (`dashboard.md`, `--json`, `--metrics-md`) and the panel presents it (relationship in
 `agents/ROLES.md`). The installer copies the whole `skills/plugin-panel/assets/`,
@@ -112,17 +123,40 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
 
 | Page | What it shows | Served API |
 |---|---|---|
-| Inicio (Home) | Initiatives by spec state (chart + table) and overall progress | `api/cartera` |
-| Iniciativas (Initiatives) | Read-only kanban, one column per spec state (`borrador`, `aprobada`, `implementada`, `obsoleta`) and one card per initiative with its alerts as text; hours chart with its table. The estimated cost of the work and the cost of generating the documents are on separate lines. A card with a plan links to `plan-<id16>.html` | `api/cartera` |
+| Inicio (Home) | "Necesita tu atención" (needs your attention): one ordered list with the reason and a link to the exact place (rules below) | `api/cartera` |
+| Iniciativas (Initiatives) | Read-only kanban with the open initiatives, by spec state, and their alerts as text; closed and cancelled ones go in a disclosure that opens with the keyboard. Searching or filtering by situation looks in both parts and opens the closed ones if any matches. Hours chart with its table folded. The estimated cost of the work and the cost of generating the documents are on separate lines. A card with a task ledger or a plan links to `plan-<id16>.html` | `api/cartera` |
 | Plan (`plan-<id16>.html`) | Kanban of the ledger tasks with the five vocabulary columns (`borrador`, `en-progreso`, `en-revision`, `completado`, `cancelado`) and an "unrecognised state" strip showing the literal; task detail; progress and hours per phase charts and a burndown | `api/plan-<id16>`, `api/plan-<id16>-<T-XX>` |
 
-- **`api/cartera`**: initiatives of `docs/roadmap/` (reads up to 4,096 names, sorts them newest first and walks at most 128 folders; the others are
-  counted in `recorte.omitidas` by initiative folder name (date first, no extension) without touching the disk;
-  progress walks up to 1,024 initiative-named folders and stops at 64 rows; 64 rows, response
-  <= 64 KiB). Each initiative falls in ONE spec category: the four states, `ilegible`,
+- **Needs your attention**: the rules live only in `skills/plugin-panel/scripts/panel_attention.py`, used by the
+  exported panel, the served one and the console; the JavaScript only paints. The order is fixed:
+  1. A console session waiting for your answer (the longest wait first).
+  2. An open task with the `Bloqueada` field (oldest date first; undated ones last).
+  3. An open task with three or more review rounds, counted since the last clean one or the last quoted OK,
+     and a Critical or Important finding still open. A review in progress does not count until its verdict.
+  4. An initiative whose actual hours exceed the estimate by more than 50 %; without both measures there is no row.
+  5. A draft spec or an evaluation in review, when no task has started yet.
+
+  Ties go to the newest initiative. Closed and cancelled ones never produce rows, and at most 20 are shown, with the
+  total. "Nada pendiente de ti" (nothing pending) only appears when everything that applies has been read and the
+  reading is the latest one: if an open initiative could not be read or has a state that is not recognised, if there are
+  more than 128 folders (the rest count as not looked at, whatever their name), or if the last read failed, the page says so instead. Closed ones that
+  do not fit in the list do not count as unread. If the console cannot refresh, it keeps the rows and only the sentence
+  changes. Sessions only exist in the console, and those opened in other applications do not report whether they wait.
+- **What is missing is said once**: a card only has the lines that have data. A summary above the kanban
+  counts, over all the initiatives, how many lack tasks, plan, date, hours or cost, and says they are not
+  zeros. "Sin estimación" only warns on open ones. An unreadable or over-limit ledger is still stated on its card.
+- **`api/cartera`**: initiatives of `docs/roadmap/` (reads up to 4,096 names, sorts them newest first and walks at most 128 folders; all the others are
+  counted in `recorte.sin_mirar` without opening them: the listing gives the type, loose files do not count and the name
+  decides nothing; progress walks up to 1,024 folders and stops at 64 rows; 64 rows, response
+  <= 64 KiB). The situation of every folder walked is known. Open initiatives take the 64 rows first, and every open one
+  with tasks or a plan has its page even if it does not fit. `recorte` counts what is left out (`cerradas`, closed;
+  `abiertas`, open; `sin_mirar`, not looked at) and carries the sentence shown wherever initiatives are listed. Sensitive
+  data is hidden before texts are cut, and the size is measured last: if it does not fit, rows leave the list and the page
+  says how many. An initiative whose content cannot be read shows as "sin datos" and does not affect the others. Each initiative falls in ONE spec category: the four states, `ilegible`,
   `sin_spec` (fast path) or `no_reconocido` (with its literal). The estimated cost is shown as
-  `evaluation.md` writes it; it is added up only when it is a single figure, with or
-  without its breakdown in parentheses; a range, a calculation or several alternatives are not added.
+  `evaluation.md` writes it; it is added up only when it is a single figure. Parentheses
+  do not prevent it if their amounts add up to that figure, with their margin and up to rounding ("X h base" without a
+  percentage takes 20%), or if they hold the previous value ("antes 48 h"); any other text, range, calculation or alternative is not added.
 - **Not measured is not zero, and two costs are not compared**: a bare "0 / 40h" is the ledger template
   and shows as "sin datos"; a real zero is written with its source ("0 (medido) / 40h"). The estimated
   cost is that of the human work and the measured one is that of generating the documents: no block or
@@ -159,6 +193,16 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
 - **Exported**: the same from the JSON embedded in `panel-data` (keys `plan` and `detalles`),
   with no requests; live data is declared absent.
 
+### The `Bloqueada` ledger field
+
+`- **Bloqueada**: YYYY-MM-DD · <reason> · <who unblocks it>` is an optional field of an open task; it is not
+a state. It shows on the card and in the detail of the Plan (exported, served and console) and in the progress
+line. In a `completado` or `cancelado` task it is ignored. Only `ledger-lint.py` parses it: a malformed field
+gives a warning, closes no gate and is shown as written, so the block is not lost. The detail also shows
+the task's `Notas` and dependencies. In the panel and the console, the reason, the person and the notes go
+through the single scrubber (secrets, paths, user and e-mails) and are drawn as text, never as HTML. The progress
+line only hides secrets: paths and e-mails come out as they are in the ledger. Hiding always comes before cutting.
+
 ### The `Cerrada` ledger field
 
 `- **Cerrada**: YYYY-MM-DD` is an optional field with the actual closing date. `ledger-write.py`
@@ -176,7 +220,8 @@ python agent-kits/shared/ledger-view.py docs/roadmap/<date>-<slug> --json
 
 Pure projection of a `tasks.md` (folder or file): phases, tasks, state (from the vocabulary or
 `literal` if it does not match), hours, criteria, description, verification, dependencies,
-`archivado`, `cerrada`, `revision` and `gaps`. It does not validate (that is `ledger-lint.py`),
+`archivado`, `cerrada`, `bloqueo`, `notas`, `revision` and `gaps`. `revision` names the round that left the last open
+finding and, with none, the last one in the ledger that cites the task: its position counts, not its attempt number. It does not validate (that is `ledger-lint.py`),
 does not summarise (that is `progress-report.py`) and reuses their parsers. `status`: `ok`,
 `fuera_de_tope` (> 256 KiB, no figures), `ilegible`, `sin_ledger`, `sin_tareas` or `sin_lectura`.
 Exit 0 for a usable path, 2 for incorrect usage.

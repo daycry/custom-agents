@@ -749,7 +749,7 @@ flowchart LR
     Doctor[Doctor explícito con --panel-json] --> Proyeccion[Informe portable con fecha y alcance]
     Proyeccion -->|selección explícita| Panel
     Panel --> Vista[JSON con fuentes y límites]
-    Panel -->|--export| Exportado["Siete páginas estáticas file:// con Chart.js vendorizado"]
+    Panel -->|--export| Exportado["Copia estática file:// con las páginas que tienen datos"]
     Cartera["roadmap-dashboard: datos de cartera"] --> Panel
     Estado["/roadmap-status"] -->|"dashboard.md y export a docs/roadmap/panel"| Exportado
     Panel -->|--serve explícito| Servidor[Servidor loopback con acceso privado]
@@ -768,9 +768,9 @@ flowchart LR
     Servidor -->|POST api/review-open, puerta requested-review| Dueno[plan-review: recibos locales]
 ```
 
-Un solo comando, dos modos, siete páginas (Inicio, Iniciativas, Plan, Agentes en vivo,
-Memoria, Catálogo, Diagnóstico): el exportado es estático y sin red; el servido añade los
-scripts vivos bajo CSP con nonce. `roadmap-dashboard` calcula los datos de cartera y ya no
+Un solo comando, dos modos. El servido tiene siete páginas (Inicio, Iniciativas, Plan, Agentes en vivo,
+Memoria, Catálogo, Diagnóstico) con scripts vivos bajo CSP con nonce. El exportado es estático y sin red, y lleva
+solo Inicio, Iniciativas, Plan y Memoria, si tienen datos; el catálogo, con `--with-catalog`. `roadmap-dashboard` calcula los datos de cartera y ya no
 genera HTML; `/roadmap-status` delega la presentación en el panel (`docs/PLUGIN-PANEL.md`).
 
 Inicio, Iniciativas y Plan proyectan la cartera y el ledger (`ledger-view.py`) en solo lectura. Con

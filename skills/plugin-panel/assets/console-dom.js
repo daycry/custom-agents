@@ -101,6 +101,15 @@ export function newMessageAnnouncements(seen,messages,limit=280){
  }
  return out
 }
+// What to warn about a portfolio reading, or '' when there is nothing to warn about. A list cut by its cap is not a
+// warning: every view that lists plans says it with `recorte.frase`.
+export function portfolioNotice(data){
+ if(!data||['not_found','calculating'].includes(data.status))return ''
+ if(data.status==='unavailable')return 'No se pudo leer la cartera. Se vuelve a intentar en la próxima actualización.'
+ if(data.freshness?.state==='refresh_failed'||data.freshness?.after_failure)return 'La actualización de la cartera falló. Se conserva la lectura anterior con su fecha original.'
+ if(data.complete||data.recorte&&data.issues?.every(issue=>['row_budget','output_budget'].includes(issue.status)))return ''
+ return 'La cartera es parcial. Algunas fuentes no se han podido leer; sus datos no cuentan como cero.'
+}
 export function loading(root,text='Preparando esta vista…'){root.replaceChildren(el('div',text,'loading'))}
 export function empty(root,title,description,symbol='box',actions=[],compact=false){
  const box=el('div',undefined,'empty-state'+(compact?' compact':''))

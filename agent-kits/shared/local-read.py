@@ -319,7 +319,8 @@ def windows_change_stamps(directory, max_entries, checkpoint):
         kernel.CloseHandle(handle)
 
 
-def list_names(root, relative, *, max_entries=128, scan_limit=None, newest_first=False, include_metadata=False):
+def list_names(root, relative, *, max_entries=128, scan_limit=None, newest_first=False, include_metadata=False,
+               include_files=False):
     """List at most max_entries names, counting every directory entry.
 
     An incomplete scan is deliberately not a complete sorted inventory: its names
@@ -331,7 +332,9 @@ def list_names(root, relative, *, max_entries=128, scan_limit=None, newest_first
     `newest_first` without `scan_limit` reads up to MAX_SORTED_NAMES names: beyond that
     many, the sorted prefix is the one the filesystem returned and the result is incomplete
     (documented cap, fix2). With include_metadata, the same scan includes non-following stat
-    results for the returned names whose entries still exist.
+    results for the returned names whose entries still exist. With include_files, `files` holds the
+    returned names that the listing itself reports as regular files, opening nothing: a link, a
+    junction or an entry of unknown type is never in it.
     """
     def result(status, names=None, complete=False):
         return {'status': status, 'names': [] if names is None else names, 'complete': complete}
@@ -362,6 +365,7 @@ def list_names(root, relative, *, max_entries=128, scan_limit=None, newest_first
         snapshots.append((target, _identity(info)))
         names = []
         metadata = {}
+        files = set()
         complete = True
         with os.scandir(target) as entries:
             if (not _unchanged(snapshots)
@@ -372,6 +376,12 @@ def list_names(root, relative, *, max_entries=128, scan_limit=None, newest_first
                     complete = False
                     break
                 names.append(entry.name)
+                if include_files:
+                    try:
+                        if entry.is_file(follow_symlinks=False):
+                            files.add(entry.name)
+                    except OSError:
+                        pass
                 if include_metadata:
                     try:
                         metadata[entry.name] = entry.stat(follow_symlinks=False)
@@ -384,6 +394,8 @@ def list_names(root, relative, *, max_entries=128, scan_limit=None, newest_first
         if len(names) > max_entries:
             names, complete = names[:max_entries], False
         listed = result('ok' if complete else 'incomplete', names, complete)
+        if include_files:
+            listed['files'] = [name for name in names if name in files]
         if include_metadata:
             listed['metadata'] = {name: metadata[name] for name in names if name in metadata}
             listed['directory_identity'] = _identity(info)

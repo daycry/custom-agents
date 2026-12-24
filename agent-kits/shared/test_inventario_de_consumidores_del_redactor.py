@@ -56,14 +56,14 @@ INVENTARIO = {
     "skills/knowledge-services/scripts/episodic-sync.py": {"muestra": "_breve _linea_verbosa main"},
     "skills/outcome-evals/scripts/report_outcomes.py": {"muestra": "_redact.clean main"},
     "skills/training-data-services/scripts/export-cases.py": {"avisa": "_limpio"},
-    PANEL + "build_panel.py": {"muestra": "_cartera_exportada _load_redactor _memoria_exportada _planes_exportados build_inventory main"},
+    PANEL + "build_panel.py": {"muestra": "_cartera_exportada _load_redactor _memoria_exportada _plan_exportado _planes_exportados build_inventory main"},
     PANEL + "console_claude.py": {"muestra": "discover"},
     PANEL + "console_codex.py": {"muestra": "discover"},
     PANEL + "console_opencode.py": {"muestra": "discover"},
     PANEL + "console_common.py": {"muestra": "scrub", "rechaza": "approval_view whole"},
     PANEL + "console_service.py": {
         "rechaza": "Service.prepare",
-        "muestra": "Service.activity Service.activity_run Service.catalog.compute Service.document Service.memory.compute "
+        "muestra": "Service.activity Service.activity_run Service.catalog.compute Service.document Service.memory.compute Service.portfolio "
                    "Service.memory_query Service.public Service.resolve_transitions"},
     PANEL + "console_sessions.py": {
         "rechaza": "SessionManager._answers SessionManager._request SessionManager.create SessionManager.send",
@@ -75,7 +75,7 @@ INVENTARIO = {
         "muestra": "RutasDatos._progress RutasDatos._recalcular_cartera RutasDatos._recalcular_memoria RutasDatos.actividad_run "
                    "RutasDatos.actividad_runs RutasDatos.memory RutasDatos.plan RutasDatos.tarea _entradas_memoria _identidad_saneada "
                    "_plan_body _redactado _scrub_history.clean _scrub_memoria _scrub_memoria.ident _scrub_memoria.iniciativa _scrubbed "
-                   "_tarea_body progress_snapshot.clean"},
+                   "_tarea_body progress_snapshot.clean publicar_cartera"},
     PANEL + "serve_panel.py": {"muestra": "PanelServer.review create_server run"},
 }
 DECLARADO = {(fichero, funcion): clase for fichero, clases in INVENTARIO.items() for clase, funciones in clases.items()

@@ -176,9 +176,7 @@ With auditoria-astra T-14's structured review record and its fix1 (the record ke
 
 With auditoria-astra T-10, every recipe consults the injected `SHAREDKIT` line before the `find` through the single preamble in `agent-kits/shared/kit-resolution.md` (3,371 characters, read only to write or review a recipe). The check adds 65 characters per recipe to the 33 pieces that lacked it and removes 41 from the 10 agents and `capability-check.md`, which move to the same short form. Six recipes repeated within one skill or reference are merged and the kit README cites the fragment instead of copying it: the 33 pieces shrink by 51 characters in total (+244 in entry files, −295 in references). `commands/doctor.md` now stands at 5,498, `skills/adversarial-review/SKILL.md` at 17,103, `agents/implementer.md` at 15,615 and the `capability-check.md` core at 1,938; the quick-path saving moves to 7,710.
 
-With the explanation of how the main branch for the diff comparison is chosen, `skills/adversarial-review/SKILL.md` is at 17,290 characters; the quick-path saving does not change.
-
-The current `context-footprint.py` measurement for `agents/implementer.md` is 15,546 characters with LF line endings.
+The current `context-footprint.py` measurement, with LF line endings, is 15,662 characters for `agents/implementer.md` (it names the `Bloqueada` field) and 17,290 for `skills/adversarial-review/SKILL.md`.
 
 The episodic sync note brings `commands/dev-cycle.md` to 22,963 characters. The estimated quick-path saving is now 7,697 tokens.
 
@@ -193,7 +191,7 @@ consumption: that measurement was not made in this initiative and is declared as
 | Each session and subagent in this repository: `CLAUDE.md` | 29,621 | 16,747 (−12,874). The catalogue of pieces becomes pointers; the runtime already lists them. |
 | Whoever writes the ledger: `ledger-write.md` | 11,716 | 7,573 (−4,143). The rare cases, 6,563, are in `references/ledger-write-detail.md` and are opened by section. |
 | Implementer with a brief: `agents/implementer.md` and `read-discipline.md` | 16,654, or 28,370 if it also opened `ledger-write.md` | 16,206. With a brief it no longer opens `ledger-write.md`. |
-| Implementer without a brief: the above plus `classic-flow.md`, `ledger-write.md` and `output-discipline.md` | 36,876 | 34,078 (−2,798). `classic-flow.md` grows to 9,373 because it takes the ledger rules. |
+| Implementer without a brief: the above plus `classic-flow.md`, `ledger-write.md` and `output-discipline.md` | 36,876 | 34,211 (−2,665). `classic-flow.md` grows to 9,506 because it takes the ledger rules. |
 | One lens: `agents/reviewer.md`, `lentes.md` and the two disciplines | 13,815 | 14,147 (+332: incremental review and the verification rule). |
 | QA without a UI: `agents/qa.md`, `sin-ui.md` and the two disciplines | 21,979 | 22,503 (+524: how to read the ledger in parts). |
 | Orchestrator: `commands/dev-cycle.md` and `skills/adversarial-review/SKILL.md` | 40,637 | 40,816 (+179). `correction-loop.md`, 6,858, is opened only when there are findings, before qa and at the close. |

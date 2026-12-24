@@ -1,8 +1,9 @@
-"""T-18: página Inicio (estados de spec y avance global).
+"""T-18: página Inicio (carga, refresco y actividad reciente). Qué filas salen y en qué orden lo cubre
+`test_panel_portada_dice_que_necesita_tu_atencion.py`.
 
 Dos capas: el HTML que sale del exportador/servidor (esqueleto, scripts, datos incrustados) y el JS de la página
 ejecutado en Node con un DOM falso, alimentado con la cartera REAL que produce `panel_data.cartera()` sobre la
-fixture de T-01 y comparado con las salidas de `build_dashboard.py --json` y `progress-report.py`.
+fixture de T-01.
 """
 import importlib.util
 import json
@@ -23,7 +24,7 @@ ASSETS = ROOT / 'skills/plugin-panel/assets'
 SCRIPTS = ROOT / 'skills/plugin-panel/scripts'
 DASHBOARD = ROOT / 'skills/roadmap-dashboard/scripts/build_dashboard.py'
 PROGRESS = ROOT / 'agent-kits/shared/progress-report.py'
-IDS_INICIO = ('cartera-estado', 'grafico-estados', 'avance-global', 'avance-fuera-de-tope')
+IDS_INICIO = ('cartera-estado', 'atencion-titulo', 'atencion-frase', 'atencion-lista', 'atencion-fuentes')
 
 
 def _panel_data():
@@ -74,13 +75,11 @@ def test_inicio_exportado_lleva_el_esqueleto_los_scripts_en_orden_y_la_cartera_i
     pp = panel._load_pages()
     cuerpos = panel.cuerpos_paginas(inventory)
     html = pp.render_page('inicio', modo='exportado', generado='2026-10-15 10:00 UTC', cuerpo=cuerpos['inicio'],
-                          datos=pp.datos_de_pagina('inicio', inventory, modo='exportado', cartera=cartera),
-                          scripts_omitidos=('panel-review.js',))
+                          datos=pp.datos_de_pagina('inicio', inventory, modo='exportado', cartera=cartera))
     for ident in IDS_INICIO:
         assert f'id="{ident}"' in html, ident
     orden = [m.group(1) for m in re.finditer(r'<script[^>]*\ssrc="([^"]+)"', html)]
-    assert orden == ['vendor/chart.js/chart.umd.min.js', 'assets/panel-core.js', 'assets/panel-charts.js',
-                     'assets/page-cartera.js', 'assets/page-inicio.js']
+    assert orden == ['assets/panel-core.js', 'assets/page-cartera.js', 'assets/page-inicio.js']
     bruto = re.search(r'<script type="application/json" id="panel-data">(.*?)</script>', html, re.S).group(1)
     assert '<' not in bruto and '>' not in bruto and '&' not in bruto
     datos = json.loads(bruto)
@@ -203,114 +202,58 @@ def _exportado(cartera, **extra):
     return {'pagina': 'inicio', 'modo': 'exportado', 'chartjs_disponible': True, 'cartera': cartera, **extra}
 
 
-def test_estados_iguales_a_dashboard_json_y_la_ilegible_aparte(tmp_path, cartera, esperado):
-    _correr(tmp_path, '''
-const fig=ids['grafico-estados'].children[0];
-const f=filas(fig);
-const etiquetas=f.map(r=>r[0]);
-assert.deepEqual(etiquetas,['Borrador','Aprobada','Implementada','Obsoleta','Ilegible','Sin spec','Estado no reconocido']);
-const por=Object.fromEntries(f.map(r=>[r[0],r[1]]));
-assert.equal(por.Borrador,String(ESP.borrador));assert.equal(por.Aprobada,String(ESP.aprobada));
-assert.equal(por.Implementada,String(ESP.implementada));assert.equal(por.Obsoleta,String(ESP.obsoleta));
-assert.equal(por.Ilegible,'1','la iniciativa ilegible va en su propia fila');
-assert.equal(f.reduce((a,r)=>a+Number(r[1]),0),TOTAL,'cada iniciativa cuenta en UNA sola fila');
-assert.equal(creados.length,1);assert.deepEqual(creados[0].config.data.datasets[0].data,f.map(r=>Number(r[1])));
-'''.replace('ESP', json.dumps(esperado['estados'])).replace('TOTAL', str(esperado['iniciativas'])), datos=_exportado(cartera))
+SIN_LECTURA = {'version': 1, 'source': 'roadmap_cartera', 'status': 'unavailable', 'complete': False,
+               'observed_at': '2026-10-15T10:00:30Z', 'issues': [{'status': 'reader_unavailable'}], 'iniciativas': [],
+               'atencion': _panel_data().ATENCION.del_roadmap([], leido=False),
+               'totales': {'iniciativas': 0, 'por_estado': {}, 'tareas': None, 'fuera_de_tope': [],
+                           'coste': {'real_eur': None, 'real_n': 0, 'est_eur': None, 'est_n': 0},
+                           'procedencia': {'medidos': 0, 'estimados': 0, 'desconocidos': 0}}}
 
 
-def test_avance_global_igual_a_la_suma_de_progress_report_y_el_ledger_grande_va_aparte(tmp_path, cartera, esperado):
-    _correr(tmp_path, '''
-assert.equal(ids['avance-global'].textContent.startsWith(EXP),true,ids['avance-global'].textContent);
-const aparte=ids['avance-fuera-de-tope'].textContent;
-assert.match(aparte,/fuera del tope de lectura/);assert.ok(aparte.includes('2026-01-14-epsilon'));
-assert.ok(!ids['avance-global'].textContent.includes('2026-01-14-epsilon'));
-'''.replace('EXP', json.dumps(f"{esperado['completadas']} de {esperado['total']} tareas completadas ({esperado['pct']} %)")),
-            datos=_exportado(cartera))
-
-
-def test_estados_sin_datos_cuando_la_cartera_no_se_pudo_leer(tmp_path):
-    _correr(tmp_path, '''
-assert.match(ids['cartera-estado'].textContent,/Sin datos|no disponible/);
-const fig=ids['grafico-estados'].children[0];
-assert.equal(creados.length,0,'sin ningún valor no se dibuja el gráfico');
-assert.ok(filas(fig).every(r=>r[1]==='sin datos'));
-assert.match(ids['avance-global'].textContent,/Sin datos/);
-assert.ok(!/\\b0\\b/.test(ids['avance-global'].textContent));
-''', datos=_exportado({'version': 1, 'source': 'roadmap_cartera', 'status': 'unavailable', 'complete': False,
-                       'observed_at': '2026-10-15T10:00:00Z', 'issues': [{'status': 'reader_unavailable'}],
-                       'iniciativas': [], 'totales': {'iniciativas': 0, 'por_estado': {}, 'tareas': None,
-                                                       'fuera_de_tope': [], 'coste': {'real_eur': None, 'real_n': 0, 'est_eur': None, 'est_n': 0},
-                                                       'procedencia': {'medidos': 0, 'estimados': 0, 'desconocidos': 0}}}))
-
-
-def test_exportado_sin_cartera_o_con_una_invalida_lo_dice_y_no_inventa_cifras(tmp_path, cartera):
-    for datos, mensaje in (({'pagina': 'inicio', 'modo': 'exportado', 'chartjs_disponible': True}, 'no incluye la cartera'),
-                           (_exportado({**cartera, 'version': 2}), 'No se pudo leer la cartera')):
+def test_sin_cartera_o_con_una_invalida_lo_dice_y_no_afirma_que_no_haya_nada(tmp_path, cartera):
+    for datos, mensaje in (({'pagina': 'inicio', 'modo': 'exportado', 'chartjs_disponible': True}, 'no incluye las iniciativas'),
+                           (_exportado({**cartera, 'version': 2}), 'No se pudieron leer'),
+                           (_exportado(SIN_LECTURA), 'No se pudieron leer')):
         _correr(tmp_path, '''
-assert.ok(ids['cartera-estado'].textContent.includes(MENSAJE),ids['cartera-estado'].textContent);'''.replace('MENSAJE', json.dumps(mensaje)) + '''
-assert.match(ids['avance-global'].textContent,/Sin datos/);
-assert.equal(creados.length,0);
-''', datos=datos)
-
-
-def test_el_texto_del_repo_entra_por_textcontent(tmp_path, cartera):
-    hostil = json.loads(json.dumps(cartera))
-    hostil['totales']['fuera_de_tope'][0]['slug'] = '<img src=x onerror=alert(1)>'
-    _correr(tmp_path, '''
-assert.ok(ids['avance-fuera-de-tope'].textContent.includes('<img src=x onerror=alert(1)>'));
-''', datos=_exportado(hostil))
-
-
-def test_cartera_vacia_dice_que_el_roadmap_no_tiene_iniciativas(tmp_path):
-    vacia = {'version': 1, 'source': 'roadmap_cartera', 'status': 'ok', 'complete': True,
-             'observed_at': '2026-10-15T10:00:00Z', 'issues': [], 'iniciativas': [],
-             'totales': {'iniciativas': 0, 'por_estado': {k: 0 for k in ('borrador', 'aprobada', 'implementada', 'obsoleta',
-                                                                         'ilegible', 'sin_spec', 'no_reconocido')},
-                         'tareas': None, 'fuera_de_tope': [],
-                         'coste': {'real_eur': None, 'real_n': 0, 'est_eur': None, 'est_n': 0},
-                         'procedencia': {'medidos': 0, 'estimados': 0, 'desconocidos': 0}}}
-    _correr(tmp_path, '''
-assert.match(ids['cartera-estado'].textContent,/no tiene iniciativas/);
-assert.match(ids['avance-global'].textContent,/Sin datos: ningún ledger legible/);
-''', datos=_exportado(vacia))
+assert.ok(ids['cartera-estado'].textContent.includes(MENSAJE),ids['cartera-estado'].textContent);
+assert.match(ids['atencion-frase'].textContent,/No se puede decir/);assert.equal(ids['atencion-lista'].children.length,0);
+'''.replace('MENSAJE', json.dumps(mensaje)), datos=datos)
 
 
 SERVIDO = {'pagina': 'inicio', 'modo': 'servido', 'chartjs_disponible': True}
 
 
-def test_servido_pide_api_cartera_con_ruta_relativa_sin_credenciales_y_pinta_lo_recibido(tmp_path, cartera, esperado):
+def test_servido_pide_api_cartera_con_ruta_relativa_sin_credenciales_y_pinta_lo_recibido(tmp_path, cartera):
     _correr(tmp_path, '''
 assert.equal(requests.length,1);assert.equal(requests[0].url,'api/cartera');
 assert.equal(requests[0].options.credentials,'omit');assert.equal(requests[0].options.cache,'no-store');
 assert.ok(requests[0].options.signal);
 await respond(DATOS);
-assert.ok(ids['avance-global'].textContent.startsWith(EXP));
+assert.equal(ids['atencion-frase'].textContent,DATOS.atencion.frase);
 assert.equal(pendientes(10000),1,'refresco programado cada 10 s');
-'''.replace('DATOS', json.dumps(cartera)).replace('EXP', json.dumps(f"{esperado['completadas']} de {esperado['total']}")),
-            datos=SERVIDO)
+'''.replace('DATOS', json.dumps(cartera)), datos=SERVIDO)
 
 
 def test_servido_un_fallo_conserva_la_ultima_vista_y_su_fecha_y_no_solapa_peticiones(tmp_path, cartera):
     _correr(tmp_path, '''
 await respond(DATOS);
-const antes=ids['avance-global'].textContent;
+const antes=ids['atencion-lista'].children;
 fire(10000);assert.equal(requests.length,2);
 fire(4000);assert.equal(requests[1].options.signal.aborted,true);
 requests[1].reject(Error('PRIVADO'));await settle();
-assert.equal(ids['avance-global'].textContent,antes);
-assert.match(ids['cartera-estado'].textContent,/Se conserva la última vista/);
+assert.equal(ids['atencion-lista'].children,antes);
+assert.match(ids['cartera-estado'].textContent,/No se pudo actualizar/);
 assert.ok(ids['cartera-estado'].textContent.includes(OBS));
 assert.ok(!ids['cartera-estado'].textContent.includes('PRIVADO'));
 assert.equal(pendientes(10000),1);
-'''.replace('DATOS', json.dumps(cartera)).replace('OBS', json.dumps(cartera['observed_at'])), datos=SERVIDO)
+'''.replace('DATOS', json.dumps(cartera)).replace('OBS', json.dumps(cartera['observed_at'][:10])), datos=SERVIDO)
 
 
 def test_servido_respuesta_invalida_o_no_disponible_sin_vista_previa_dice_sin_datos(tmp_path, cartera):
     _correr(tmp_path, '''
 await respond({...DATOS,version:2});
-assert.match(ids['cartera-estado'].textContent,/No se pudo leer la cartera/);
-assert.match(ids['avance-global'].textContent,/Sin datos/);
-assert.equal(creados.length,0);
+assert.match(ids['cartera-estado'].textContent,/No se pudieron leer/);
+assert.match(ids['atencion-frase'].textContent,/No se puede decir/);
 '''.replace('DATOS', json.dumps(cartera)), datos=SERVIDO)
 
 
@@ -333,37 +276,13 @@ assert.equal(requests.length,2,'con una lectura en vuelo no se abre otra');
 
 
 def test_servido_un_unavailable_con_vista_previa_no_la_pisa_y_avisa(tmp_path, cartera):
-    caida = {'version': 1, 'source': 'roadmap_cartera', 'status': 'unavailable', 'complete': False,
-             'observed_at': '2026-10-15T10:00:30Z', 'issues': [{'status': 'reader_unavailable'}], 'iniciativas': [],
-             'totales': {'iniciativas': 0, 'por_estado': {}, 'tareas': None, 'fuera_de_tope': [],
-                         'coste': {'real_eur': None, 'real_n': 0, 'est_eur': None, 'est_n': 0},
-                         'procedencia': {'medidos': 0, 'estimados': 0, 'desconocidos': 0}}}
     _correr(tmp_path, '''
 await respond(DATOS);
-const antes=ids['avance-global'].textContent;assert.ok(!/Sin datos/.test(antes));
+const antes=ids['atencion-lista'].children;
 fire(10000);await respond(CAIDA);
-assert.equal(ids['avance-global'].textContent,antes,'la vista previa no se pisa con una cartera caída');
-assert.match(ids['cartera-estado'].textContent,/Se conserva la última vista/);
-'''.replace('DATOS', json.dumps(cartera)).replace('CAIDA', json.dumps(caida)), datos=SERVIDO)
-
-
-def test_el_grafico_no_se_redibuja_si_las_cifras_no_cambian(tmp_path, cartera):
-    _correr(tmp_path, '''
-await respond(DATOS);const primero=ids['grafico-estados'].children[0];
-fire(10000);await respond({...DATOS,observed_at:'2026-10-15T10:05:00Z'});
-assert.equal(ids['grafico-estados'].children[0],primero,'mismas cifras: se conserva el gráfico');
-assert.equal(creados.length,1);
-assert.ok(ids['cartera-estado'].textContent.includes('10:05'));
-'''.replace('DATOS', json.dumps(cartera)), datos=SERVIDO)
-
-
-def test_sin_chartjs_la_pagina_sigue_entera_con_la_tabla_y_el_aviso(tmp_path, cartera):
-    _correr(tmp_path, '''
-assert.equal(creados.length,0);
-const fig=ids['grafico-estados'].children[0];
-assert.equal(tag(fig,'table').length,1);assert.match(fig.textContent,/Chart\\.js no está disponible/);
-assert.ok(ids['avance-global'].textContent.includes(' tareas completadas'));
-''', datos=_exportado(cartera, chartjs_disponible=False))
+assert.equal(ids['atencion-lista'].children,antes,'la vista previa no se pisa con una cartera caída');
+assert.match(ids['cartera-estado'].textContent,/No se pudo actualizar/);
+'''.replace('DATOS', json.dumps(cartera)).replace('CAIDA', json.dumps(SIN_LECTURA)), datos=SERVIDO)
 
 
 def test_el_js_de_inicio_no_usa_innerhtml_ni_red_ajena_ni_eval():
@@ -449,14 +368,6 @@ await responderA('api/actividad-runs',actividad({recientes:[{key16:'zz',runtime:
 assert.equal(walk(seccion(),n=>n.tagName==='li').length,0);assert.ok(!textoActividad().includes('<img>'));
 assert.match(textoActividad(),/No se pudo leer la actividad/);
 ''', datos=_servido(), extra=ACTIVIDAD_EXTRA)
-
-
-def test_exportado_dice_que_la_actividad_solo_existe_en_servido_y_no_pide_nada(tmp_path, cartera):
-    _correr(tmp_path, '''
-await settle();
-assert.equal(pedidos('api/actividad-runs').length,0);
-assert.ok(textoActividad().includes('La actividad de los agentes solo existe en el panel servido'));
-''', datos=_exportado(cartera), extra=ACTIVIDAD_EXTRA)
 
 
 # --- T-50 fix1 (B1): «Actividad reciente» resumes after the tab was hidden ---------------------------------------

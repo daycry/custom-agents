@@ -82,7 +82,7 @@
     {
       "before_sha256": "7c1d9803defe78ddcac981606263451619922a2c072121f82ee5d9263ced2d8a",
       "before_file": "agent-kits/dev-cycle/references/phase3-subagents.md",
-      "after_sha256": "41980337eb3b64170dbda772a8cc3158ece9fe4bdc21945b8cfb6172f57b03c0",
+      "after_sha256": "beabf7a22dd5d30f5b224f774e18b824aefdf2503ee7d826117c82887868f26b",
       "after_file": "agent-kits/dev-cycle/references/phase3-subagents.md",
       "reason": "Audit H-6/H-7: brief-only dispatch uses subagent_type = native implementer ID from native-roles.json with the brief as prompt, never a generic subagent (native-guardrail.py only protects that identity), with the bare `implementer` type when the bundle is copied into .claude/agents/; the fallback after the second attempt is a direct dispatch to the native implementer instead of the main context; return states, gates and parallel batch unchanged. plugin-audit-2 T-12: the parenthesis on tdd now says the brief carries the essential of the tdd skill (hard law, RED: format, what is not TDD) and the subagent opens the skill only when in doubt; the skill stays the single source. T-40: task handoffs call the writer, preserving measurement, review and QA gates. T-40 fix1: pass the runtime explicitly at dispatch and review. gastar-menos T-04: the orchestrator is the single ledger writer when there is a brief, so handling DONE now names what it records from the report. Validation, states and gates unchanged. gastar-menos phase 2 fix1: the security-minor pass runs before qa and no code change after the last green qa reaches the close; the orchestrator settles the undeclared files listed in the report and repeats scope-check.py."
     },

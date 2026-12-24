@@ -1,4 +1,4 @@
-import {$,el,icon,button,badge,provider,providers,busy,relative,time,empty,loading,panel,progress,markdown,observedSessionCount,sessionCountLabel,focusById,situation} from './console-dom.js'
+import {$,el,icon,button,badge,provider,providers,busy,relative,time,empty,loading,panel,progress,markdown,observedSessionCount,sessionCountLabel,focusById,situation,portfolioNotice} from './console-dom.js'
 
 const taskStates={'borrador':'Borrador','en-progreso':'En marcha','en-revision':'En revisión','completado':'Completada','cancelado':'Cancelada'}
 const activityOutcomes={
@@ -14,9 +14,9 @@ export function createContext(app){
  let overviewSignature='',activitySignature='',transitionSignature='',memorySignature='',integrationSignature='',catalogSignature='',catalogData=null,catalogUi=null,memoryResult=null
  let memorySearch=null,memoryDetail=false,memoryPending=false,memoryRequest=0,memoryNavigation
  let detailHost=null,selectedRun=null,detailSequence=0,detailSignature='',activityLegend=null
- let overviewReads=new Map(),overviewRequest=0
+ let overviewReads=new Map(),overviewRequest=0,home=null
  function clear(){
-  overviewReads.clear();overviewRequest++
+  overviewReads.clear();overviewRequest++;home=null
   detailHost=null;selectedRun=null;detailSignature='';detailSequence++;activityLegend=null
   overviewSignature='';activitySignature='';transitionSignature='';memorySignature='';integrationSignature='';catalogSignature='';catalogData=null;catalogUi=null;memoryResult=null;catalogFilters.scope=catalogFilters.runtime=catalogFilters.kind='all'
   memorySearch=null;memoryDetail=false;memoryPending=false;memoryRequest++
@@ -26,6 +26,52 @@ export function createContext(app){
  function metric(label,value,detail,symbol){
   const card=el('div',undefined,'metric-card'),header=el('div',label,'metric-label');header.append(icon(symbol))
   card.append(header,el('div',value??'—','metric-value'),el('small',detail));return card
+ }
+ // The rules and their order live in panel_attention.py: this only paints the rows and turns a closed set of ids into a
+ // navigation. A row whose target is not one of those ids gets no button.
+ function visit(target){
+  const plan=/^[a-f0-9]{16}$/.test(target?.plan||'')?target.plan:null
+  if(target?.lugar==='sesion'&&/^[a-f0-9]{32}$/.test(target.sesion||''))return()=>app.navigate('sessions',{session:target.sesion})
+  if(plan&&target.lugar==='tarea'&&/^T-[0-9]{1,4}$/.test(target.tarea||''))return async()=>{
+   const workspace=state.workspace,going=app.navigate('plan',{plan}),navigation=state.navigation
+   await going   // the person may have gone elsewhere meanwhile: then this task is no longer what they asked for
+   if(navigation===state.navigation&&workspace===state.workspace&&state.view==='plan'&&state.plan===plan)await app.plans.openTask(target.tarea)
+  }
+  if(plan&&target.lugar==='documento'&&['spec','evaluation'].includes(target.documento))return()=>app.navigate('plan',{plan,document:target.documento})
+  return plan&&target.lugar==='plan'?()=>app.navigate('plan',{plan}):null
+ }
+ function attentionPanel(){
+  const box=panel('Necesita tu atención'),title=box.children[0].children[0].children[0]
+  title.tabIndex=-1
+  const phrase=el('p',undefined,'attention-phrase'),list=el('ol',undefined,'attention-list'),sources=el('p',undefined,'small-muted attention-sources')
+  phrase.setAttribute('role','status');box.append(phrase,list,sources)
+  return {box,title,phrase,list,sources,rows:[],signature:'[]',read:false}
+ }
+ function say(node,text){if(node.textContent!==text)node.textContent=text}   // an unchanged sentence is not announced again
+ function paintAttention(value){
+  const host=home.attention
+  if(!value){   // a failed poll keeps the rows and the focus: only the sentence changes
+   say(host.phrase,host.read?'No se pudo actualizar: la lista puede haber cambiado desde la última lectura.':
+    'No se puede decir si hay algo pendiente de ti: no se pudo leer el proyecto.')
+   return
+  }
+  host.read=true;say(host.phrase,value.frase);say(host.sources,value.fuentes.map(source=>source.detalle).join(' '))
+  const signature=JSON.stringify(value.filas)
+  if(signature===host.signature)return
+  host.signature=signature
+  const at=host.rows.findIndex(row=>row.action&&row.action===document.activeElement),held=host.rows[at]?.key
+  host.rows=value.filas.map(item=>{
+   const node=el('li',undefined,'attention-row'),copy=el('div',undefined,'row-copy'),go=visit(item.destino)
+   const subject=(item.destino.tarea?item.destino.tarea+' · '+item.tarea_titulo+' · ':'')+item.titulo
+   copy.append(el('span',item.asunto,'attention-kind'),el('strong',subject),el('p',item.motivo_atencion))
+   node.append(copy)
+   const action=go&&button(item.accion,app.safe(go),'secondary','arrow')
+   if(action){action.setAttribute('aria-label',item.accion+': '+subject);node.append(action)}
+   return {key:JSON.stringify([item.caso,item.destino]),node,action}
+  })
+  host.list.replaceChildren(...host.rows.map(row=>row.node))
+  // The focused row may be gone: its place in the list, then the heading, keep the keyboard position.
+  if(at>=0)(host.rows.find(row=>row.key===held)?.action||host.rows[Math.min(at,host.rows.length-1)]?.action||host.title).focus({preventScroll:true})
  }
  async function overview(automatic=false){
   const epoch=state.epoch,request=++overviewRequest,now=Date.now()
@@ -45,36 +91,34 @@ export function createContext(app){
   const sessionCount=sessionCountLabel(inventory,sessions)
   if(sessions)state.sessions=sessions;if(runtimes)state.runtimes=runtimes
   $('nav-sessions-count').textContent=sessionCount??'—'
-  if(portfolio?.freshness?.state==='refresh_failed')app.notice('La actualización de la cartera falló. Se conserva la lectura anterior con su fecha original.','warning')
-  else if(results.some(r=>r.status==='rejected'))app.notice('Algunas fuentes no se han podido actualizar. Los datos ausentes se muestran sin cifra.','warning')
-  else if(portfolio&&!portfolio.complete&&portfolio.status!=='not_found')app.notice('La cartera es parcial; se indican únicamente los datos observados.','warning')
-  else app.notice('')
-  const signature=JSON.stringify([portfolio?.iniciativas,portfolio?.totales,portfolio?.status,portfolio?.complete,
-   portfolio?.freshness?.state==='refresh_failed',results.map(r=>r.status),sessions?.map(s=>[s.id,s.title,s.status]),runtimes,sessionCount])
+  app.notice(results.some(r=>r.status==='rejected')?'Algunas fuentes no se han podido actualizar. Los datos ausentes se muestran sin cifra.':portfolioNotice(portfolio),'warning')
+  const root=$('overview-content')
+  if(!home){
+   home={attention:attentionPanel(),rest:el('div',undefined,'overview-grid')}
+   root.replaceChildren(home.attention.box,home.rest)
+  }
+  paintAttention(portfolio?.atencion)
+  // A failed reading is not an empty list: the panel keeps the last plans read and says so.
+  const reading=portfolio?.status==='calculating',known=portfolio&&!reading&&portfolio.status!=='unavailable'
+  if(known)home.portfolio=portfolio
+  const shown=home.portfolio,stale=!known&&!!shown
+  const signature=JSON.stringify([shown?.iniciativas,shown?.recorte,stale,reading,sessions?.map(s=>[s.id,s.title,s.status]),runtimes])
   if(signature===overviewSignature)return;overviewSignature=signature
-  const root=$('overview-content');root.replaceChildren()
-  const rows=portfolio?.iniciativas||[],totals=portfolio?.totales?.tareas
-  const measured=portfolio&&['ok','partial'].includes(portfolio.status)
-  const prefix=portfolio&&!portfolio.complete?'≥ ':''
-  const metrics=el('div',undefined,'metric-grid')
-  metrics.append(metric('Planes con tareas',measured?prefix+rows.filter(r=>r.tareas).length:null,'Registro del proyecto','board'),
-   metric('Tareas pendientes',totals?prefix+Math.max(0,totals.total-totals.completadas):null,totals?totals.total+' tareas observadas, sin las canceladas':'Sin registro medible','clock'),
-   metric('Sesiones del proyecto',sessionCount,'Sesiones observadas · incluidas externas','chat'),
-   metric('Entrega completada',totals?.total?totals.pct+'%':null,totals?.total?totals.completadas+' de '+totals.total+' tareas':'Sin datos de progreso','check'))
-  root.append(metrics)
-  const grid=el('div',undefined,'overview-grid'),left=el('div'),right=el('div')
-  const work=panel('Continúa donde lo dejaste.','Conversaciones de este proyecto',button('Ver sesiones',app.safe(()=>app.navigate('sessions')),'quiet','arrow'))
+  const rows=shown?.iniciativas||[],held=home.rest.contains(document.activeElement)?document.activeElement.dataset?.focusKey:null
+  const actions=new Map(),keep=(id,node)=>{node.dataset.focusKey=id;actions.set(id,node);return node}
+  const left=el('div'),right=el('div')
+  const work=panel('Continúa donde lo dejaste.','Conversaciones de este proyecto',keep('sessions',button('Ver sesiones',app.safe(()=>app.navigate('sessions')),'quiet','arrow')))
   if(sessions?.length){
    for(const session of sessions.slice(0,4)){
     const row=el('div',undefined,'compact-row'),copy=el('div',undefined,'row-copy')
     copy.append(el('strong',session.title),el('small',(providers[session.runtime]||session.runtime)+' · '+relative(session.updated_at)))
-    row.append(provider(session.runtime),copy,badge(session.status),button('Abrir',app.safe(()=>app.navigate('sessions',{session:session.id})),'quiet','arrow'));work.append(row)
+    row.append(provider(session.runtime),copy,badge(session.status),keep('session '+session.id,button('Abrir',app.safe(()=>app.navigate('sessions',{session:session.id})),'quiet','arrow')));work.append(row)
    }
   }else{
    const start=el('div',undefined,'quick-start'),copy=el('div'),mark=el('div',undefined,'illustration-icon');mark.append(icon('chat'))
    copy.append(el('h3',sessions?'Tu equipo empieza con una conversación.':'Sesiones sin confirmar.'),
     el('p',sessions?'Concreta una idea, retoma un plan o pide una revisión. Elige el entorno que mejor encaje con el trabajo.':'Actualiza para comprobar las sesiones; no se interpreta una lectura fallida como una lista vacía.'))
-   const actions=el('div',undefined,'quick-start-actions');actions.append(button('Abrir una sesión',app.safe(()=>app.newSession()),'primary','plus'),button('Preparar un plan',()=>app.openDialog('idea-dialog'),'secondary','board'));copy.append(actions);start.append(mark,copy);work.append(start)
+   const actionsRow=el('div',undefined,'quick-start-actions');actionsRow.append(keep('new-session',button('Abrir una sesión',app.safe(()=>app.newSession()),'primary','plus')),keep('idea',button('Preparar un plan',()=>app.openDialog('idea-dialog'),'secondary','board')));copy.append(actionsRow);start.append(mark,copy);work.append(start)
   }
   const strip=el('div',undefined,'runtime-strip')
   for(const runtime of runtimes||[]){
@@ -84,11 +128,11 @@ export function createContext(app){
   }
   if(!strip.childElementCount)strip.append(el('span','Entornos sin comprobar.','small-muted'))
   work.append(strip);left.append(work)
-  const plans=panel('Planes del proyecto',measured?rows.length+' iniciativas observadas':'Preparando la cartera',button('Ver cartera',app.safe(()=>app.navigate('plans')),'quiet','arrow'))
+  const plans=panel('Planes del proyecto',stale?'No se pudo actualizar: estos son los últimos planes leídos.':shown?shown.recorte?.frase||rows.length+' iniciativas observadas':reading?'Preparando la cartera':'No se pudo leer la cartera',keep('plans',button('Ver cartera',app.safe(()=>app.navigate('plans')),'quiet','arrow')))
   if(rows.length){
    for(const plan of rows.slice(0,5)){
     const row=el('div',undefined,'compact-row'),copy=el('div',undefined,'row-copy')
-    const open=button(plan.titulo||plan.slug,app.safe(()=>app.navigate('plan',{plan:plan.id})),'quiet');open.className='plan-title-button'
+    const open=keep('plan '+plan.id,button(plan.titulo||plan.slug,app.safe(()=>app.navigate('plan',{plan:plan.id})),'quiet'));open.className='plan-title-button'
     const status=situation(plan),counted=plan.tareas?.total>0
     copy.append(open,el('small',counted?plan.tareas.completadas+' de '+plan.tareas.total+' tareas':plan.tareas?'Tareas canceladas':'Sin recuento de tareas'))
     const value=el('div',undefined,'compact-progress')
@@ -96,9 +140,13 @@ export function createContext(app){
     row.append(copy,value);plans.append(row)
    }
   }else{
-   const container=el('div');empty(container,'Una idea puede convertirse en un plan.','Explica el objetivo y acuerda pasos que el equipo pueda comprobar.','board',[],true);plans.append(container)
+   const container=el('div'),[title,text]=shown?['Una idea puede convertirse en un plan.','Explica el objetivo y acuerda pasos que el equipo pueda comprobar.']:
+    reading?['Se están leyendo los planes.','Aparecerán aquí en cuanto termine la lectura.']:
+    ['No se pudieron leer los planes.','No se interpreta una lectura fallida como una lista vacía. Se vuelve a intentar sola.']
+   empty(container,title,text,'board',[],true);plans.append(container)
   }
-  right.append(plans);grid.append(left,right);root.append(grid)
+  right.append(plans);home.rest.replaceChildren(left,right)
+  if(held)(actions.get(held)||home.attention.title).focus({preventScroll:true})
  }
  function timeline(root,events){
   root.replaceChildren()
