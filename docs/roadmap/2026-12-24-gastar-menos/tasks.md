@@ -27,13 +27,13 @@ test-plan: n/a (sin UI nueva)   # scripts e instrucciones; sin interfaz
 
 ## Fase 1 — scripts del bucle de revisión y del ledger
 
-**Estado**: en-revision · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — El tope de tres intentos se cuenta por tarea y desde su último veredicto limpio
 
 - **Descripción**: `ledger-write.py review` usa el intento máximo del grupo: la primera revisión de una tarea nueva junto a otra ya limpia exige abrir un ciclo con el OK del usuario. El tope pasa a contar las rondas con hallazgos de cada tarea desde su último veredicto limpio. La numeración visible de los intentos no cambia, porque la usa la identidad de los hitos que se envían a la memoria.
 - **Changelog**: El tope de tres intentos de revisión se cuenta por tarea, así que ya no se te pide permiso para abrir otro ciclo solo por revisar juntas una tarea nueva y otra ya aprobada.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: —
@@ -127,3 +127,27 @@ GREEN: `python -m pytest -q agent-kits/shared -k "ledger_lint or ledger_write or
 - [ ] Con encargo no queda ninguna orden contradictoria sobre quién escribe el ledger.
 - [ ] qa sigue cubriendo todos los criterios con un ledger grande; los scripts de cobertura y validación leen el fichero completo.
 - [ ] `docs/TOKEN-EFFICIENCY.md` y su espejo inglés recogen el cambio y separan tamaño medido de consumo observado.
+
+## Revisión de dos lentes — intento 1: T-01 y T-02 (T-01, T-02)
+
+**Veredicto del plugin**: gaps (T-01)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02"],"hallazgos":[{"correccion":"la cabecera compuesta lleva un OK de ciclo si y solo si se pasó la opción que lo cita, comprobado con el mismo lector que lo cuenta","estado":"pendiente","evidencia":"agent-kits/shared/ledger-write.py:513; trece intentos seguidos aceptados con un Important en todas las rondas","gap":"Un resumen que imita la frase del OK pasa la guarda y anula el tope: la frase se busca en el resumen y no en la cabecera ya compuesta","grado":"Important","id":"H1","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"cuentan todas las secciones salvo la que se reabre, sin filtrar por número, y la numeración no baja del mayor intento citado en un puntero","estado":"pendiente","evidencia":"agent-kits/shared/ledger-write.py:445","gap":"Con la fase archivada y el histórico perdido o alterado, la numeración vuelve a uno y la tarea recupera dos rondas sin OK","grado":"Important","id":"H2","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"la cuenta de cada tarea es un invariante del archivado; si el orden no se puede demostrar, la ronda no se perdona","estado":"pendiente","evidencia":"agent-kits/shared/ledger-lint.py:1195-1201","gap":"Archivar cambia la cuenta de una tarea cuando un hallazgo le llegó desde la revisión de otra en una tabla hecha a mano; puede bajarla o subirla","grado":"Important","id":"H3","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"un OK solo afecta a las tareas que estaban en el tope al pedirlo","estado":"pendiente","evidencia":"agent-kits/shared/ledger-lint.py:1192-1193","gap":"Una tarea acompañante gasta ciclos que no necesitaba, y el OK pedido por una borra las rondas de otra que no se nombró","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"cabecera idéntica para toda secuencia que acepten los dos escritores","estado":"pendiente","evidencia":"agent-kits/shared/ledger-write.py:522","gap":"El número de ciclo de la cabecera cambia respecto al escritor anterior en una misma secuencia aceptada","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"decir tercera ronda y contar el cambio del máximo","estado":"pendiente","evidencia":"docs/agents/reviewer.md:36; docs/en/agents/reviewer.md:36; CHANGELOG.md","gap":"La ficha del revisor sigue hablando de tercer intento en los dos idiomas, y las notas de cambios no dicen que desaparece el máximo de nueve","grado":"Minor","id":"H6","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"un hallazgo solo lo cierra otro de una revisión posterior","estado":"pendiente","evidencia":"agent-kits/shared/ledger-archive.py, hallazgos_sin_cerrar","gap":"El recibo del archivado pierde un menor pendiente si otro de la misma sección tiene igual texto y tarea","grado":"Minor","id":"H7","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"usar el vocabulario único","estado":"pendiente","evidencia":"skills/jira-sync/scripts/jira-flow.py:1555; skills/jira-sync/references/progress-sync.md:73","gap":"Quedan instrucciones de Jira con una palabra que la orden de registro no admite","grado":"Minor","id":"H8","origen":["A"],"reclasificado_desde":null,"tareas":["T-02"]}],"id":"R1:T-01,T-02","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-01":"con-hallazgos","T-02":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"sin rutas ni patrones sensibles"},"D":{"marcada":true,"motivo":"ruta progress-report.py"},"rango":"1578dfa..1a8b9d1"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Un resumen que imita la frase del OK pasa la guarda y anula el tope: la frase se busca en el resumen y no en la cabecera ya compuesta (A, B) | T-01 | pendiente: la cabecera compuesta lleva un OK de ciclo si y solo si se pasó la opción que lo cita, comprobado con el mismo lector que lo cuenta | agent-kits/shared/ledger-write.py:513; trece intentos seguidos aceptados con un Important en todas las rondas |
+| 2 | Important | Con la fase archivada y el histórico perdido o alterado, la numeración vuelve a uno y la tarea recupera dos rondas sin OK (A, B) | T-01 | pendiente: cuentan todas las secciones salvo la que se reabre, sin filtrar por número, y la numeración no baja del mayor intento citado en un puntero | agent-kits/shared/ledger-write.py:445 |
+| 3 | Important | Archivar cambia la cuenta de una tarea cuando un hallazgo le llegó desde la revisión de otra en una tabla hecha a mano; puede bajarla o subirla (A, B) | T-01 | pendiente: la cuenta de cada tarea es un invariante del archivado; si el orden no se puede demostrar, la ronda no se perdona | agent-kits/shared/ledger-lint.py:1195-1201 |
+| 4 | Minor | Una tarea acompañante gasta ciclos que no necesitaba, y el OK pedido por una borra las rondas de otra que no se nombró (B) | T-01 | pendiente: un OK solo afecta a las tareas que estaban en el tope al pedirlo | agent-kits/shared/ledger-lint.py:1192-1193 |
+| 5 | Minor | El número de ciclo de la cabecera cambia respecto al escritor anterior en una misma secuencia aceptada (A) | T-01 | pendiente: cabecera idéntica para toda secuencia que acepten los dos escritores | agent-kits/shared/ledger-write.py:522 |
+| 6 | Minor | La ficha del revisor sigue hablando de tercer intento en los dos idiomas, y las notas de cambios no dicen que desaparece el máximo de nueve (A) | T-01 | pendiente: decir tercera ronda y contar el cambio del máximo | docs/agents/reviewer.md:36; docs/en/agents/reviewer.md:36; CHANGELOG.md |
+| 7 | Minor | El recibo del archivado pierde un menor pendiente si otro de la misma sección tiene igual texto y tarea (B) | T-02 | pendiente: un hallazgo solo lo cierra otro de una revisión posterior | agent-kits/shared/ledger-archive.py, hallazgos_sin_cerrar |
+| 8 | Minor | Quedan instrucciones de Jira con una palabra que la orden de registro no admite (A) | T-02 | pendiente: usar el vocabulario único | skills/jira-sync/scripts/jira-flow.py:1555; skills/jira-sync/references/progress-sync.md:73 |
+
+Selección (`review-lens-select`, `1578dfa..1a8b9d1`): C no marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Resultado: 0 Critical, 3 Important, 5 Minor. Por tarea: T-01 con hallazgos, T-02 limpia.
+<!-- fin del registro de revisión -->
