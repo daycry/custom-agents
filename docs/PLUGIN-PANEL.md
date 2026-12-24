@@ -140,14 +140,14 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
 
   A igualdad va antes la iniciativa más nueva. Las cerradas y canceladas no generan filas y salen 20 como mucho,
   con el total. «Nada pendiente de ti» solo aparece si se ha leído todo lo que aplica y la lectura es la última: si una
-  iniciativa abierta no se pudo leer o tiene un estado que no se reconoce, si hay más de 128 carpetas y alguna queda
-  sin mirar o si falló la última lectura, la página lo dice en su lugar. Las cerradas que no caben en la lista no
+  iniciativa abierta no se pudo leer o tiene un estado que no se reconoce, si hay más de 128 carpetas (las demás
+  cuentan como sin mirar, se llamen como se llamen) o si falló la última lectura, la página lo dice en su lugar. Las cerradas que no caben en la lista no
   cuentan como pendientes de leer. Si la consola no puede actualizar, conserva las filas y solo cambia la frase. Las sesiones solo existen en la consola, y las abiertas en otras aplicaciones no informan de si esperan.
 - **Lo ausente se dice una vez**: una tarjeta solo lleva las líneas que tienen dato. Un resumen encima del
   kanban cuenta, de todas las iniciativas, cuántas no tienen tareas, plan, fecha, horas o coste, y dice que
   no son ceros. «Sin estimación» solo avisa en las abiertas. Un ledger ilegible o fuera de tope sí se dice en su tarjeta.
 - **`api/cartera`**: iniciativas de `docs/roadmap/` (lee hasta 4.096 nombres, los ordena de la más nueva a la más antigua y recorre como mucho 128 carpetas;
-  las demás se cuentan en `recorte.sin_mirar` por nombre de carpeta de iniciativa (fecha delante, sin extensión), sin tocar el disco; el progreso recorre hasta 1.024 carpetas con nombre de iniciativa y para a las 64 filas; 64 filas, respuesta
+  todas las demás se cuentan en `recorte.sin_mirar` sin abrirlas: el tipo lo da el listado, los ficheros sueltos no cuentan y el nombre no decide nada; el progreso recorre hasta 1.024 carpetas y para a las 64 filas; 64 filas, respuesta
   ≤ 64 KiB). La situación se conoce de todas las carpetas recorridas. En las 64 filas entran primero las abiertas, y toda
   abierta con tareas o plan tiene su página aunque no quepa. `recorte` cuenta lo que queda fuera (`cerradas`, `abiertas`,
   `sin_mirar`) y trae la frase que enseñan las pantallas que listan iniciativas. Los datos sensibles se ocultan antes de

@@ -85,7 +85,7 @@ class Service:
         if attention and fresh and (value['freshness']['age_seconds'] or 0)>DATA.CARTERA_MAX_AGE:   # a recompute that hangs
             attention=DATA.ATENCION.caducada(attention,fallo=False)
         value['atencion']=DATA.ATENCION.con_sesiones(attention,sessions,vigente=fresh)
-        return value
+        return DATA.ajustar_cartera(value)   # the sessions are added after publishing: measured again, last
     def ledger_signature(self,workspace,plan):
         """Ledger signature of `plan`, or None when there is none to validate against (unresolved id, unreadable
         or failed): then nothing is served from nor stored in the cache."""

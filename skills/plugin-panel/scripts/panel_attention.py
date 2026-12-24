@@ -15,8 +15,9 @@ genera filas. «Nada pendiente de ti» solo se dice cuando se ha leído TODO lo 
 fuente dice si se leyó (`leida`), si faltó algo (`parcial`, `no_leida`) o si en esa pantalla no existe (`no_aplica`). Lo
 que no se reconoce o no se puede enlazar cuenta como sin leer; nunca se calla.
 
-Los textos que salen de ledgers, specs o sesiones viajan en `titulo`, `tarea_titulo` y `motivo_atencion`, que sanea
-`panel_data._scrubbed`; los destinos son ids de forma cerrada, nunca rutas ni enlaces.
+Los textos que salen de ledgers, specs o sesiones viajan en `titulo`, `tarea_titulo` y `motivo_atencion`. Toda fila se
+construye en `_fila`, que les quita los controles (`limpio`); después `panel_data._scrubbed` oculta y recorta. Los destinos son
+ids de forma cerrada, nunca rutas ni enlaces.
 """
 from decimal import Decimal, InvalidOperation
 import re
@@ -38,9 +39,20 @@ EMPEZADA = ('en-progreso', 'en-revision', 'completado')         # cancelar una t
 EVALUACIONES = ('borrador', 'en-progreso', 'en-revision', 'completado', 'cancelado', 'aprobada', 'implementada', 'obsoleta')
 
 
+# Controles, inversión del sentido del texto, separadores de línea Unicode y sustitutos sueltos.
+CONTROLES = re.compile('[' + chr(0) + '-' + chr(0x1f) + chr(0x7f) + '-' + chr(0x9f) + chr(0x202a) + '-' + chr(0x202e) + chr(0x2066) + '-' + chr(0x2069) + chr(0x2028) + '-' + chr(0x2029) + chr(0xd800) + '-' + chr(0xdfff) + ']')
+
+
+def limpio(valor):
+    """El texto sin caracteres de control y ENTERO: el único limpiador del panel (`panel_data._limpio` es este). No
+    recorta: los topes son `panel_data._CAPS` y se aplican después de ocultar los datos sensibles; antes, el corte podría
+    dejar a la vista un trozo de uno."""
+    return None if valor is None else CONTROLES.sub('', str(valor))
+
+
 def _fila(caso, asunto, titulo, motivo, accion, destino, tarea_titulo=None):
-    return {'caso': caso, 'asunto': asunto, 'titulo': titulo, 'tarea_titulo': tarea_titulo, 'motivo_atencion': motivo,
-            'accion': accion, 'destino': destino}
+    return {'caso': caso, 'asunto': asunto, 'titulo': limpio(titulo), 'tarea_titulo': limpio(tarea_titulo),
+            'motivo_atencion': limpio(motivo), 'accion': accion, 'destino': destino}
 
 
 def _cifra(valor):
@@ -146,7 +158,7 @@ def _resumen(filas, omitidas, fuentes):
 
 def del_roadmap(filas, *, leido, existe=True, sin_leer=0, omitidas=0, completo=True):
     """Atención del panel sin consola. `filas` van en el orden de la cartera; el orden de casos se aplica aquí.
-    `sin_leer` = abiertas (o carpetas) de las que no se sabe todo; `omitidas` = iniciativas que no se han mirado."""
+    `sin_leer` = abiertas (o carpetas) de las que no se sabe todo; `omitidas` = carpetas que no se han mirado."""
     ordenadas = sorted(filas, key=lambda f: (CASOS.index(f['caso']), f.get('_orden', '')))
     visibles = [{k: v for k, v in f.items() if k != '_orden'} for f in ordenadas[:MAX_FILAS]]
     if not existe:
@@ -155,7 +167,7 @@ def del_roadmap(filas, *, leido, existe=True, sin_leer=0, omitidas=0, completo=T
         fuente = ('no_leida', 'No se pudieron leer las iniciativas.')
     elif sin_leer or omitidas or not completo:
         partes = ([_plural(sin_leer, 'abierta no se pudo leer entera', 'abiertas no se pudieron leer enteras')] if sin_leer else []) \
-            + ([_plural(omitidas, 'más antigua no se ha mirado', 'más antiguas no se han mirado')] if omitidas else [])
+            + ([_plural(omitidas, 'carpeta no se ha mirado', 'carpetas no se han mirado')] if omitidas else [])
         fuente = ('parcial', 'Iniciativas leídas solo en parte' + (': ' + ' y '.join(partes) if partes else '') + '.')
     else:
         fuente = ('leida', 'Iniciativas leídas.')

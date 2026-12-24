@@ -123,13 +123,13 @@ Garantía del paréntesis: da cifra solo si sus cantidades suman el total (con s
 
 ## Fase 2 — portada y páginas
 
-**Estado**: en-progreso · **Estimado**: 6h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 6h IA · **Real**: — · **Lentes**: A + B
 
 ### T-03 — La portada dice qué necesita tu atención y por qué
 
 - **Descripción**: La portada tiene un título fijo («Todo listo para avanzar») y contadores de los que no depende ninguna decisión. Pasa a ser una lista única y ordenada: sesión que espera respuesta, tarea bloqueada, revisión con tres rondas y un hallazgo importante abierto, horas reales más de un 50 % por encima de lo estimado, y spec o evaluación pendiente de decisión. Cada fila lleva su motivo y un enlace o botón.
 - **Changelog**: La portada del panel y de la consola muestra una lista única de lo que necesita tu atención, con el motivo y el acceso directo.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-01, T-02
@@ -186,6 +186,13 @@ RED: `tests/test_panel_portada_no_calla_lo_que_no_sabe.py` falló con revisión 
 
 
 RED: `tests/test_panel_portada_no_calla_lo_que_no_sabe.py` falló con revisión 2: 21 failed, 21 passed: con más carpetas que el escaneo «Nada pendiente de ti» calla las que llevan un punto y, dentro de él, las que acaban en punto o espacio; 65.652 bytes en la respuesta caducada, U+202E en la portada y el recuadro de planes vacío tras un sondeo fallido · 2026-12-24.
+
+**Corrección de la revisión 2 (2026-12-24)**. Por debajo de 128 carpetas también se callaba algo: Windows no abre un nombre acabado en punto o espacio, y el progreso servido descartaba los nombres con punto. Las dos cosas entran en la misma partición.
+
+- Portada, exportado, `test_panel_data`, `test_console_service`, roadmaps grandes, servidor y `test_local_read` (con `-n 3`) → `535 passed, 8 skipped, 15 errors in 714.81s`. Los 15 errores son de `test_local_read` y los provocó una opción de limpieza de temporales puesta para ahorrar disco; repetido sin ella → `70 passed, 5 skipped in 6.72s`.
+- Red de los hooks, cifras publicadas, documentación y las demás páginas del panel → `1261 passed, 1 skipped in 549.45s`.
+- `node --test tests/console-live.test.mjs tests/console-inventory.test.mjs` → 98 de 98.
+- `tests/e2e/control-center.mjs` en Edge, con la consola de mentira → 7 de 9 a la vez que las suites (un tiempo agotado y un nodo que se repintó); los dos, repetidos solos → 2 de 2.
 
 ### T-04 — El panel exportado lleva solo lo que se comparte
 

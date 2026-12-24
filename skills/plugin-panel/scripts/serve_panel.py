@@ -48,7 +48,7 @@ def _load_builder():
 # Public projection (single scrubber, bounded bodies, progress, activity) and the data routes: panel_data (T-29).
 D = _load('panel_service_data_public', HERE / 'panel_data.py')
 _encoded, MAX_RESPONSE_BYTES, CACHE_MAX_AGE = D._encoded, D.MAX_RESPONSE_BYTES, D.CACHE_MAX_AGE
-_INITIATIVE_FOLDER = D._INITIATIVE_FOLDER
+_INITIATIVE_FOLDER = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(?:-[a-z0-9]+)*')   # names a plan review accepts
 
 PLAN_PAGE = re.compile(r'plan-[a-f0-9]{16}\.html')
 PLAN_API = re.compile(r'api/plan-([a-f0-9]{16})')

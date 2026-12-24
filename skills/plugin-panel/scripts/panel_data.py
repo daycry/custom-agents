@@ -38,7 +38,6 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 MAX_SCAN = 128                      # carpetas de docs/roadmap que se listan
 MAX_NOMBRES = 4096                  # nombres que se leen para ordenar ANTES de cortar (fix1, B2: baratos)
-_FECHADA = re.compile(r'\d{4}-\d{2}-\d{2}-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*', re.ASCII)   # carpeta de iniciativa (fullmatch: sin extensión)
 MAX_INITIATIVES = 64                # filas de la respuesta
 MAX_FILE_BYTES = 256 * 1024         # tope de lectura de un ledger (local-read.py)
 MAX_ARTIFACT_BYTES = 1024 * 1024    # un artefacto mayor no se abre
@@ -49,7 +48,6 @@ ESTADOS_SPEC = ('borrador', 'aprobada', 'implementada', 'obsoleta')
 CATEGORIAS = ESTADOS_SPEC + ('ilegible', 'sin_spec', 'no_reconocido')
 ARTEFACTOS = ('spec.md', 'evaluation.md', 'design.md', 'improvement-plan.md', 'tasks.md')
 _FECHA = re.compile(r'\d{4}-\d{2}-\d{2}', re.ASCII)   # `\d` de str casa dígitos Unicode; el validador de JS, no
-_CONTROLES = re.compile('[' + chr(0) + '-' + chr(0x1f) + chr(0x7f) + '-' + chr(0x9f) + chr(0x202a) + '-' + chr(0x202e) + chr(0x2066) + '-' + chr(0x2069) + chr(0x2028) + '-' + chr(0x2029) + chr(0xd800) + '-' + chr(0xdfff) + ']')
 
 
 def _load(name, path):
@@ -77,6 +75,7 @@ def _load_ledger_view():
 
 
 ATENCION = _load('panel_data_attention', Path(__file__).with_name('panel_attention.py'))   # reglas de la portada
+_CONTROLES, _limpio = ATENCION.CONTROLES, ATENCION.limpio      # un solo limpiador para la portada, el plan y la memoria
 
 
 def _load_dashboard():
@@ -91,12 +90,6 @@ ID16_RE = re.compile(r'[a-f0-9]{16}')
 # Vocabulario de estados del ledger (`ledger-lint.ESTADOS`, en el orden de las columnas). Solo se repite aquí para
 # poder contestar «no disponible» cuando `ledger-view.py` no carga; un test lo compara con el de `ledger-view`.
 ESTADOS_LEDGER = ('borrador', 'en-progreso', 'en-revision', 'completado', 'cancelado')
-
-
-def _limpio(valor):
-    """El texto sin caracteres de control y ENTERO: aquí no se recorta nada. Los topes son `_CAPS` y los aplica
-    `_scrubbed` después de ocultar los datos sensibles; antes, el corte podría dejar a la vista un trozo de uno."""
-    return None if valor is None else _CONTROLES.sub('', str(valor))
 
 
 def _eur(dashboard, texto):
@@ -355,6 +348,15 @@ def _estado_fichero(ruta, lectura=None):
 CON_CONTENIDO = ('tasks.md', 'retro.md')   # los dos ficheros que cambian a mano dentro de la misma ventana de mtime
 
 
+def _carpetas_roadmap(project, reader):
+    """`(listado, carpetas)` de `docs/roadmap`, de la más nueva a la más antigua. Parte lo listado en dos y no hay un tercer
+    caso: lo que el propio listado da como fichero (los índices del roadmap) y todo lo demás, que es carpeta y hay que
+    mirarla o contarla. El nombre no decide nada; un enlace o una entrada de tipo desconocido van con las carpetas."""
+    listado = reader.list_names(project, 'docs/roadmap', max_entries=MAX_NOMBRES, newest_first=True, include_files=True)
+    ficheros = set(listado.get('files', ()))
+    return listado, sorted((n for n in listado['names'] if n not in ficheros), reverse=True)
+
+
 def cartera_firma(project):
     """Firma barata de todo lo que lee `cartera`: `docs/roadmap` y, por iniciativa, sus artefactos, `retro.md` y
     `testing/` (nombre, mtime, tamaño; `tasks.md` y `retro.md` también con un hash de su contenido). Dos firmas
@@ -362,11 +364,13 @@ def cartera_firma(project):
     leer, la firma es única cada vez: nunca sirve una copia vieja."""
     raiz = os.path.join(str(project), 'docs', 'roadmap')
     try:
-        lectura = _LecturaFirma(project, _load_shared('local-read.py'))
+        reader = _load_shared('local-read.py')
+        lectura = _LecturaFirma(project, reader)
         firma = [_estado_fichero(raiz)]
-        with os.scandir(raiz) as it:
-            nombres = sorted((e.name for e in it), reverse=True)      # las mismas carpetas que recorre `cartera`
-        for nombre in nombres[:MAX_SCAN]:
+        listado, carpetas = _carpetas_roadmap(project, reader)        # las mismas carpetas que recorre `cartera`
+        if listado['status'] not in ('ok', 'incomplete'):
+            return object()
+        for nombre in carpetas[:MAX_SCAN]:
             ruta = os.path.join(raiz, nombre)
             firma.append((nombre, _estado_fichero(ruta), tuple(
                 _estado_fichero(os.path.join(ruta, a), lectura if a in CON_CONTENIDO else None) for a in ARTEFACTOS + ('retro.md', 'testing'))))
@@ -460,47 +464,47 @@ def _presentar(project, vista, ayudantes, presupuesto, issue):
 
 def _escanear(project, carpetas, ayudantes, issue):
     """`(vistas, carpetas sin leer)`: lo que se sabe de cada carpeta de iniciativa sin leer todavía su ledger entero. Una
-    carpeta sin spec, evaluación ni tareas no es una iniciativa y no cuenta."""
+    carpeta cuyo listado no tiene spec, evaluación ni tareas no es una iniciativa y no cuenta; una que no se puede listar,
+    sí (el sistema no abre un nombre acabado en punto o espacio, ni se sigue un enlace)."""
     reader, _, _, dashboard = ayudantes
     vistas, sin_leer, escaneado = [], 0, 0
     for carpeta in carpetas:
         directorio = reader.list_names(project, 'docs/roadmap/' + carpeta, max_entries=MAX_SCAN)
-        if directorio['status'] in ('not_found', 'not_regular'):
-            continue                                            # los índices del roadmap son ficheros
         if directorio['status'] not in ('ok', 'incomplete'):
             issue(directorio['status']); sin_leer += 1; continue
         ruta = os.path.join(str(project), 'docs', 'roadmap', carpeta)
-        rec, situacion, tamano = None, 'sin_datos', _tamano_artefactos(ruta)
+        rec, situacion, tamano, escaneada = None, 'sin_datos', _tamano_artefactos(ruta), False
         if tamano is not None and escaneado + tamano > MAX_SCAN_BYTES:
             issue('scan_budget'); tamano = None
         if tamano is not None:
             escaneado += tamano
             try:
                 rec = dashboard._scan_una(ruta)
-                situacion = dashboard.situacion(rec)
+                situacion, escaneada = dashboard.situacion(rec), True
             except Exception:  # noqa: BLE001 - ningún contenido de una iniciativa impide mostrar las demás
                 rec = None; issue('unreadable')
-        if rec is None and not set(directorio['names']) & {'spec.md', 'evaluation.md', 'tasks.md'} \
-                and (tamano is not None or directorio['status'] == 'ok'):
+        if rec is None and not {n.lower() for n in directorio['names']} & {'spec.md', 'evaluation.md', 'tasks.md'} \
+                and (escaneada or directorio['status'] == 'ok'):
             continue
         vistas.append({'carpeta': carpeta, 'rec': rec, 'situacion': situacion, 'fuera_de_tope': tamano is None, 'asuntos': [], 'entera': True})
     return vistas, sin_leer
 
 
 def _fuera(cerradas, abiertas, sin_mirar):
-    """Qué queda fuera de una lista de iniciativas, en una frase; `None` si no falta ninguna."""
+    """Qué queda fuera de una lista de iniciativas, en una frase; `None` si no falta nada. De una carpeta sin mirar no se
+    sabe si es una iniciativa: se cuenta como carpeta."""
     partes = [f'{n} {uno if n == 1 else varios}' for n, uno, varios in (
         (abiertas, 'abierta', 'abiertas'), (cerradas, 'cerrada o cancelada', 'cerradas o canceladas'),
-        (sin_mirar, 'más antigua sin mirar', 'más antiguas sin mirar')) if n]
+        (sin_mirar, 'carpeta sin mirar', 'carpetas sin mirar')) if n]
     return 'Fuera de la lista: ' + ', '.join(partes) + '.' if partes else None
 
 
 def _recorte(mostradas, cerradas, abiertas, sin_mirar):
     """Lo que la lista deja fuera, con la frase que enseñan todas las pantallas que listan iniciativas."""
-    omitidas = cerradas + abiertas + sin_mirar
+    omitidas, vistas = cerradas + abiertas + sin_mirar, mostradas + cerradas + abiertas
     return {'mostradas': mostradas, 'omitidas': omitidas, 'cerradas': cerradas, 'abiertas': abiertas, 'sin_mirar': sin_mirar,
             'criterio': 'abiertas_primero',
-            'frase': f'Se muestran {mostradas} de {mostradas + omitidas} iniciativas. ' + _fuera(cerradas, abiertas, sin_mirar)} \
+            'frase': f'Se muestran {mostradas} de {vistas} iniciativas. ' + _fuera(cerradas, abiertas, sin_mirar)} \
         if omitidas else None
 
 
@@ -532,7 +536,7 @@ def cartera(project):
         if len(issues) < 16 and {'status': status} not in issues:
             issues.append({'status': status})
 
-    listado = ayudantes[0].list_names(project, 'docs/roadmap', max_entries=MAX_NOMBRES, newest_first=True)
+    listado, carpetas = _carpetas_roadmap(project, ayudantes[0])
     if listado['status'] not in ('ok', 'incomplete'):
         resultado = _vacia('not_found' if listado['status'] == 'not_found' else 'unavailable', listado['status'])
         resultado['complete'] = False
@@ -540,21 +544,18 @@ def cartera(project):
     if not listado['complete']:
         issue('incomplete_scan')
     # H-17: de la más nueva a la más antigua (las carpetas empiezan por su fecha): los topes de lectura recortan siempre
-    # las más ANTIGUAS. fix2 (D-1, C-1): se recorren como mucho MAX_SCAN carpetas; las demás con nombre de iniciativa
-    # (fecha delante) se cuentan POR NOMBRE, sin tocar el disco.
-    carpetas = sorted(listado['names'], reverse=True)
-    restantes = carpetas[MAX_SCAN:]
-    if restantes:
+    # las más ANTIGUAS. fix2 (D-1, C-1): se recorren como mucho MAX_SCAN carpetas; TODAS las demás cuentan como sin mirar,
+    # sin tocar el disco.
+    sin_mirar = max(0, len(carpetas) - MAX_SCAN)
+    if sin_mirar:
         issue('scan_budget')
-    sin_mirar = sum(1 for nombre in restantes if _FECHADA.fullmatch(nombre))
-    dudosas = any('.' not in nombre and not _FECHADA.fullmatch(nombre) for nombre in restantes)   # carpetas sin fecha
     vistas, sin_leer = _escanear(project, carpetas[:MAX_SCAN], ayudantes, issue)
     presupuesto = [MAX_LEDGER_BYTES]
 
     def atencion():
         return ATENCION.del_roadmap([a for v in vistas for a in v['asuntos']], leido=True,
                                     sin_leer=sin_leer + sum(not v['entera'] for v in vistas), omitidas=sin_mirar,
-                                    completo=listado['complete'] and not dudosas)
+                                    completo=listado['complete'])
     for vista in vistas:                                        # las abiertas, antes: el presupuesto de lectura es suyo
         if vista['situacion'] not in CERRADAS:
             _presentar(project, vista, ayudantes, presupuesto, issue)
@@ -581,12 +582,19 @@ def cartera(project):
 
 def publicar_cartera(datos, scrub):
     """`(cartera, paginas)` tal como se enseñan. Es el único camino de `cartera()` a una pantalla, y siempre en este orden:
-    ocultar los datos sensibles, recortar cada texto a su tope y medir la respuesta (`MAX_RESPONSE_BYTES`). Si no cabe,
-    salen iniciativas de la lista (la última en preferencia primero) y, sin ninguna, asuntos: lo que sale se cuenta.
+    ocultar los datos sensibles, recortar cada texto a su tope y medir la respuesta (`ajustar_cartera`).
     `paginas` = `{'planes': [{id, slug, titulo, tiene_plan}], 'fuera': frase o None}`."""
     publica = _scrubbed(datos, scrub)
     paginas = publica.pop('paginas', None) or {'planes': [], 'fuera': None}
-    filas, con_asunto = publica.get('iniciativas') or [], _enlazadas(publica.get('atencion'))
+    return ajustar_cartera(publica), paginas
+
+
+def ajustar_cartera(cartera):
+    """La misma cartera en `MAX_RESPONSE_BYTES`, sin tocar la recibida. Es SIEMPRE el último paso: quien añade algo a una
+    cartera ya publicada (`cartera_caducada`, la consola con sus sesiones) termina aquí y después solo codifica. Si no
+    cabe, salen iniciativas de la lista (la última en preferencia primero) y, sin ninguna, asuntos: lo que sale se cuenta."""
+    filas, con_asunto = list(cartera.get('iniciativas') or []), _enlazadas(cartera.get('atencion'))
+    publica = {**cartera, 'iniciativas': filas} if 'iniciativas' in cartera else dict(cartera)
     while len(_encoded(publica)) > MAX_RESPONSE_BYTES:
         if filas:
             i = max(range(len(filas)), key=lambda n: (_preferencia(filas[n]['situacion'], filas[n]['id'], con_asunto), n))
@@ -599,15 +607,19 @@ def publicar_cartera(datos, scrub):
         else:
             raise ValueError('response budget')
         publica['complete'], publica['status'] = False, 'partial'
-        if {'status': 'output_budget'} not in publica['issues']:
-            publica['issues'] = publica['issues'][:15] + [{'status': 'output_budget'}]
-    return publica, paginas
+        avisos = publica.get('issues') or []
+        if {'status': 'output_budget'} not in avisos:
+            publica['issues'] = avisos[:15] + [{'status': 'output_budget'}]
+    return publica
 
 
 def cartera_caducada(cartera, *, fallo=True):
-    """Una cartera ya publicada que no viene de la última lectura: conserva sus datos y su `observed_at`, y su portada
-    deja de darse por completa."""
-    return {**cartera, 'atencion': ATENCION.caducada(cartera['atencion'], fallo=fallo)}
+    """Una cartera ya publicada que no viene de la última lectura: conserva sus datos y su `observed_at`, lo avisa si fue
+    un fallo (`recalculo_fallido`) y su portada deja de darse por completa."""
+    avisos = cartera['issues']
+    if fallo and {'status': 'recalculo_fallido'} not in avisos:
+        avisos = avisos[:15] + [{'status': 'recalculo_fallido'}]
+    return ajustar_cartera({**cartera, 'issues': avisos, 'atencion': ATENCION.caducada(cartera['atencion'], fallo=fallo)})
 
 
 # --- Plan de una iniciativa (T-23/T-24) -----------------------------------------------------------------------
@@ -1327,7 +1339,6 @@ MEMORIA_MAX_AGE = 10               # `api/memoria` lee corpus, candidatos, manif
 CARTERA_MAX_AGE = 60               # la firma cubre contenidos (tasks.md, retro.md): la frescura no depende de un tope corto
 STATES = {'borrador', 'en-progreso', 'en-revision', 'completado', 'cancelado'}
 # Misma forma que plan-review.py INITIATIVE (el dueño la valida otra vez antes de escribir).
-_INITIATIVE_FOLDER = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(?:-[a-z0-9]+)*')
 
 
 def _memoria_no_disponible(motivo='reader_unavailable'):
@@ -1589,13 +1600,12 @@ def _progress_firma(project):
     trusted from the cache."""
     roadmap = os.path.join(str(project), 'docs', 'roadmap')
     try:
-        names = sorted((entry.name for entry in os.scandir(roadmap) if _INITIATIVE_FOLDER.fullmatch(entry.name)),
-                       reverse=True)
-    except OSError:
-        return None
-    try:
-        redirected = _load_shared('local-read.py')._redirected
+        reader = _load_shared('local-read.py')
+        redirected = reader._redirected
+        listing, names = _carpetas_roadmap(project, reader)
     except (OSError, ValueError, ImportError, AttributeError, SyntaxError):
+        return None
+    if listing['status'] not in ('ok', 'incomplete'):
         return None
     firma = [len(names)]
     for name in names[:MAX_WALK]:
@@ -1647,7 +1657,7 @@ def progress_snapshot(project, scrub=None):
             issue('text_budget')
         return value[:limit]
 
-    listing = reader.list_names(project, 'docs/roadmap', max_entries=4096, newest_first=True)  # fix1 (B2)
+    listing, names = _carpetas_roadmap(project, reader)     # the same folders as the portfolio, whatever their name
     if listing['status'] not in ('ok', 'incomplete'):
         issue(listing['status']); result['status'] = 'not_found' if listing['status'] == 'not_found' else 'unavailable'
         return result
@@ -1659,15 +1669,12 @@ def progress_snapshot(project, scrub=None):
     # budget cuts the OLDEST ledgers. A ledger that does not fit in the remaining budget (or
     # exceeds MAX_FILE_BYTES) keeps its row and declared state but carries NO figures
     # (`fuente: sin_lectura`): its summary table counts cancelled tasks and may be stale.
-    # fix3: initiative-shaped names only, newest first; walk at most MAX_WALK of them (stopping at
-    # MAX_INITIATIVES rows), so newer folders without a ledger cannot hide the older ledgers.
-    names = [name for name in sorted(listing['names'], reverse=True) if _INITIATIVE_FOLDER.fullmatch(name)]
+    # fix3: walk at most MAX_WALK folders, newest first (stopping at MAX_INITIATIVES rows), so newer
+    # folders without a ledger cannot hide the older ledgers.
     if len(names) > MAX_WALK:
         issue('scan_budget')
     for folder in names[:MAX_WALK]:
         directory = reader.list_names(project, 'docs/roadmap/' + folder, max_entries=1)
-        if directory['status'] in ('not_found', 'not_regular'):
-            continue  # Roadmap indexes are files, not initiative directories.
         if directory['status'] not in ('ok', 'incomplete'):
             issue(directory['status']); continue
         relative = 'docs/roadmap/' + folder + '/tasks.md'
@@ -1707,7 +1714,7 @@ def progress_snapshot(project, scrub=None):
         if len(active) > 8:
             issue('task_budget')
         phase = summary['fase']
-        row = {'id': hashlib.sha256(folder.encode('utf8')).hexdigest()[:16],
+        row = {'id': _id16(folder),
                'title': clean(summary['slug']), 'estado': state,
                'total': summary['total'], 'completadas': summary['completadas'], 'pct': summary['pct'],
                'fase': {'indice': phase['indice'], 'total': phase['total'], 'nombre': clean(phase['nombre'])} if phase else None,
@@ -1988,8 +1995,6 @@ class RutasDatos:
                 except ValueError:
                     previa = None
                 if previa is not None and previa.get('status') != 'unavailable':
-                    if {'status': 'recalculo_fallido'} not in previa['issues']:
-                        previa['issues'] = (previa['issues'] + [{'status': 'recalculo_fallido'}])[:16]
                     self._cartera, self._cartera_at = _encoded(cartera_caducada(previa)), built   # same `observed_at`, same signature: retried later
                     return
                 body = _encoded(_unavailable_cartera())

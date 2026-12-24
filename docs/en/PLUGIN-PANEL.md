@@ -139,15 +139,15 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
   Ties go to the newest initiative. Closed and cancelled ones never produce rows, and at most 20 are shown, with the
   total. "Nada pendiente de ti" (nothing pending) only appears when everything that applies has been read and the
   reading is the latest one: if an open initiative could not be read or has a state that is not recognised, if there are
-  more than 128 folders and some are not looked at, or if the last read failed, the page says so instead. Closed ones that
+  more than 128 folders (the rest count as not looked at, whatever their name), or if the last read failed, the page says so instead. Closed ones that
   do not fit in the list do not count as unread. If the console cannot refresh, it keeps the rows and only the sentence
   changes. Sessions only exist in the console, and those opened in other applications do not report whether they wait.
 - **What is missing is said once**: a card only has the lines that have data. A summary above the kanban
   counts, over all the initiatives, how many lack tasks, plan, date, hours or cost, and says they are not
   zeros. "Sin estimación" only warns on open ones. An unreadable or over-limit ledger is still stated on its card.
-- **`api/cartera`**: initiatives of `docs/roadmap/` (reads up to 4,096 names, sorts them newest first and walks at most 128 folders; the others are
-  counted in `recorte.sin_mirar` by initiative folder name (date first, no extension) without touching the disk;
-  progress walks up to 1,024 initiative-named folders and stops at 64 rows; 64 rows, response
+- **`api/cartera`**: initiatives of `docs/roadmap/` (reads up to 4,096 names, sorts them newest first and walks at most 128 folders; all the others are
+  counted in `recorte.sin_mirar` without opening them: the listing gives the type, loose files do not count and the name
+  decides nothing; progress walks up to 1,024 folders and stops at 64 rows; 64 rows, response
   <= 64 KiB). The situation of every folder walked is known. Open initiatives take the 64 rows first, and every open one
   with tasks or a plan has its page even if it does not fit. `recorte` counts what is left out (`cerradas`, closed;
   `abiertas`, open; `sin_mirar`, not looked at) and carries the sentence shown wherever initiatives are listed. Sensitive

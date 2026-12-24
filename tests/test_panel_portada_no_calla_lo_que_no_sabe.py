@@ -559,13 +559,13 @@ def _textos(valor):
 
 def test_ningun_texto_de_la_portada_lleva_controles_ni_inversion(tmp_path):
     tareas = ledger('en-progreso', ('en-progreso', BLOQUEADA.format('2026-01-02').replace('clave', SUCIO).replace('equipo', SUCIO)))
-    raiz = proyecto(tmp_path, {'2026-06-01-a': {'spec.md': spec('aprobada', SUCIO), 'tasks.md': tareas.replace('Tarea 1', SUCIO)},
+    raiz = proyecto(tmp_path / 'p', {'2026-06-01-a': {'spec.md': spec('aprobada', SUCIO), 'tasks.md': tareas.replace('Tarea 1', SUCIO)},
                                '2026-06-02-b': {'spec.md': spec('borrador', SUCIO)}})
     for datos in (DATOS.cartera(raiz), servida(raiz), de_la_consola(raiz, {**SESION, 'title': SUCIO})):
         filas = datos['atencion']['filas']
         assert {'bloqueo', 'decision'} <= {f['caso'] for f in filas} and any('clave' in t for t in _textos(filas))
         assert [t for t in _textos(datos) if DATOS._CONTROLES.search(t)] == []
-    assert 'Sup3r' not in json.dumps(servida(raiz), ensure_ascii=False)
+    assert not any('Sup3r' in html for html in paginas(exportar(tmp_path / 's', raiz)).values())
 
 
 # --- Revisión 2: el recuadro de planes de la consola ------------------------------------------------------------------------------

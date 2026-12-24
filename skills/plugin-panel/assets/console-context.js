@@ -98,11 +98,14 @@ export function createContext(app){
    root.replaceChildren(home.attention.box,home.rest)
   }
   paintAttention(portfolio?.atencion)
-  const signature=JSON.stringify([portfolio?.iniciativas,portfolio?.status,portfolio?.recorte,sessions?.map(s=>[s.id,s.title,s.status]),runtimes])
+  // A failed reading is not an empty list: the panel keeps the last plans read and says so.
+  const reading=portfolio?.status==='calculating',known=portfolio&&!reading&&portfolio.status!=='unavailable'
+  if(known)home.portfolio=portfolio
+  const shown=home.portfolio,stale=!known&&!!shown
+  const signature=JSON.stringify([shown?.iniciativas,shown?.recorte,stale,reading,sessions?.map(s=>[s.id,s.title,s.status]),runtimes])
   if(signature===overviewSignature)return;overviewSignature=signature
-  const rows=portfolio?.iniciativas||[],held=home.rest.contains(document.activeElement)?document.activeElement.dataset?.focusKey:null
+  const rows=shown?.iniciativas||[],held=home.rest.contains(document.activeElement)?document.activeElement.dataset?.focusKey:null
   const actions=new Map(),keep=(id,node)=>{node.dataset.focusKey=id;actions.set(id,node);return node}
-  const measured=portfolio&&['ok','partial'].includes(portfolio.status)
   const left=el('div'),right=el('div')
   const work=panel('Continúa donde lo dejaste.','Conversaciones de este proyecto',keep('sessions',button('Ver sesiones',app.safe(()=>app.navigate('sessions')),'quiet','arrow')))
   if(sessions?.length){
@@ -125,7 +128,7 @@ export function createContext(app){
   }
   if(!strip.childElementCount)strip.append(el('span','Entornos sin comprobar.','small-muted'))
   work.append(strip);left.append(work)
-  const plans=panel('Planes del proyecto',measured?portfolio.recorte?.frase||rows.length+' iniciativas observadas':portfolio?.status==='unavailable'?'No se pudo leer la cartera':'Preparando la cartera',keep('plans',button('Ver cartera',app.safe(()=>app.navigate('plans')),'quiet','arrow')))
+  const plans=panel('Planes del proyecto',stale?'No se pudo actualizar: estos son los últimos planes leídos.':shown?shown.recorte?.frase||rows.length+' iniciativas observadas':reading?'Preparando la cartera':'No se pudo leer la cartera',keep('plans',button('Ver cartera',app.safe(()=>app.navigate('plans')),'quiet','arrow')))
   if(rows.length){
    for(const plan of rows.slice(0,5)){
     const row=el('div',undefined,'compact-row'),copy=el('div',undefined,'row-copy')
@@ -137,7 +140,10 @@ export function createContext(app){
     row.append(copy,value);plans.append(row)
    }
   }else{
-   const container=el('div');empty(container,'Una idea puede convertirse en un plan.','Explica el objetivo y acuerda pasos que el equipo pueda comprobar.','board',[],true);plans.append(container)
+   const container=el('div'),[title,text]=shown?['Una idea puede convertirse en un plan.','Explica el objetivo y acuerda pasos que el equipo pueda comprobar.']:
+    reading?['Se están leyendo los planes.','Aparecerán aquí en cuanto termine la lectura.']:
+    ['No se pudieron leer los planes.','No se interpreta una lectura fallida como una lista vacía. Se vuelve a intentar sola.']
+   empty(container,title,text,'board',[],true);plans.append(container)
   }
   right.append(plans);home.rest.replaceChildren(left,right)
   if(held)(actions.get(held)||home.attention.title).focus({preventScroll:true})
