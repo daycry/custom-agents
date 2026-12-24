@@ -954,7 +954,6 @@ _SUBAGENT_TOOLS = frozenset(('Agent', 'Task', 'spawn_agent'))
 # Linear (T-44 fix1, C-2): the rest of the line, stripped in Python; `(.+?)\s*$` backtracked
 # quadratically on a long run of spaces inside the name.
 _PATCH_FILE = re.compile(r'^\*\*\* (?:Add|Update|Delete) File: ([^\n]*)', re.M)
-_PEM_OPEN = re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----.*', re.S)
 _PRECUT = 8192
 # scheme://[userinfo@]host[:port]: only the host is ever kept (no urllib: this hook has no network code)
 _URL_HOST = re.compile(r'[A-Za-z][A-Za-z0-9+.\-]*://(?:[^/?#@]*@)?(\[[0-9A-Fa-f:.]+\]|[^/?#:@\[\]\s]+)')
@@ -1032,7 +1031,7 @@ def summarize(root, tool, tool_input, *, home=None, usuario=None):
         text = _raw_summary(root, tool, tool_input)
         if not text or _redact is None:
             return NO_SUMMARY
-        text = _PEM_OPEN.sub(_redact.REDACTADO, _redact.redactar(text[:_PRECUT]))
+        text = _redact.redactar(text[:_PRECUT])
         root = os.path.abspath(root)
         home = os.path.expanduser('~') if home is None else home
         if usuario is None:

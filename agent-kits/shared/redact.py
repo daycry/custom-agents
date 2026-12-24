@@ -95,7 +95,7 @@ def _tramos_jwt_con_borde(texto):
 def _redactar_pem(texto):
     """First valid BEGIN through the next valid END, independently of family.
 
-    An unterminated block remains intact. Search its missing END only once,
+    An unterminated block remains intact here: `_tramos_pem` hides it. Search its missing END only once,
     rather than retrying the entire remaining body at every nested BEGIN.
     """
     partes, cursor = [], 0
@@ -110,6 +110,21 @@ def _redactar_pem(texto):
         cursor = fin.end()
     partes.append(texto[cursor:])
     return "".join(partes)
+
+
+def _tramos_pem(texto):
+    """Lo que `_redactar_pem` deja: los bloques PGP y, desde una línea BEGIN sin su END, todo lo que sigue.
+
+    Kairos busca la clave incompleta antes que los tokens y rechaza el texto. La redacción local no puede rechazar: oculta hasta
+    el final, porque no se sabe dónde acaba la clave. Decide sobre el texto original, así que un token pegado delante, cuyo
+    alfabeto lleva el guion, no se lleva la línea BEGIN ni deja el cuerpo a la vista."""
+    cursor = 0
+    while inicio := _PEM_INICIO_PARA_RE.search(texto, cursor):
+        fin = _PEM_FIN_PARA_RE.search(texto, inicio.end())
+        yield inicio.start(), fin.end() if fin else len(texto)
+        if fin is None:
+            return
+        cursor = fin.end()
 
 
 def _tramos_asignaciones(texto, anidadas=False):
@@ -429,7 +444,8 @@ def _pasada_local(texto):
     """Une lo que ocultaba la 5.0.1 con lo que ocultan las reglas de ahora, que deciden todas sobre el mismo texto.
 
     La unión garantiza que no se oculta menos que antes. Las reglas de ahora no se ven unas a otras los marcadores, que llevan un
-    espacio y cortarían un valor. Los bloques PEM van antes: ya llevan espacios, y tras `-----END …-----` empieza otro secreto."""
+    espacio y cortarían un valor. Los bloques PEM completos van antes: ya llevan espacios, y tras `-----END …-----` empieza otro
+    secreto."""
     texto = _redactar_pem(texto)
     anterior = _Vista(texto)
     for regla in _REGLAS_5_0_1:
@@ -441,6 +457,7 @@ def _pasada_local(texto):
         tramos.extend(m.span("sec") for m in patron.finditer(texto))
     tramos.extend(_tramos_argumentos(texto))
     tramos.extend(_tramos_asignaciones(texto, anidadas=True))
+    tramos.extend(_tramos_pem(texto))
     tramos = [*_sin_barra_de_comilla(texto, _unir_tramos(tramos)), *anterior.ocultos()]
     return _redactar_tramos(texto, _unir_tramos(tramos), REDACTADO)
 
@@ -693,7 +710,7 @@ _PREFIJOS_5_0_1 = (
     r'|glpat-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{30,}|npm_[A-Za-z0-9]{36,}|mp_[A-Za-z0-9_-]{43,}'
 )
 _TOKEN_PREFIJO_5_0_1_RE = re.compile('(?:' + _PREFIJOS_5_0_1 + ')')
-_TOKEN_PREFIJO_RE = re.compile('(?:' + _PREFIJOS_5_0_1 + r'|kinv_[A-Za-z0-9_-]{43,}|GOCSPX-[A-Za-z0-9_-]{20,})')
+_TOKEN_PREFIJO_RE = re.compile('(?:' + _PREFIJOS_5_0_1 + r'|mpo_[A-Za-z0-9_-]{43,}|kinv_[A-Za-z0-9_-]{43,}|GOCSPX-[A-Za-z0-9_-]{20,})')
 _CURL_COMMAND = re.compile(r'curl(?:\.exe)?', re.IGNORECASE | re.ASCII)
 _CURL_WRAPPERS = frozenset(('sudo', 'env'))
 _CURL_LONG = r'--(?:proxy-)?user'

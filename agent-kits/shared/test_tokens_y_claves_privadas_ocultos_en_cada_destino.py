@@ -71,7 +71,7 @@ def test_una_clave_privada_sin_cierre_no_llega_al_destino_ni_pegada_a_un_token(d
 
 def test_el_envio_a_un_servidor_oculta_el_token_y_rechaza_la_clave_sin_cierre():
     redact = _cargar("agent-kits/shared/redact.py")
-    assert redact.preparar_envio({"nota": TOKEN, TOKEN: 1}, "[REDACTADO]")[0] == b'{"nota":"[REDACTADO]","[REDACTADO]":1}'
+    assert redact.preparar_envio({"nota": TOKEN, TOKEN: 1}, "[REDACTADO]")[0] == b'{"[REDACTADO]":1,"nota":"[REDACTADO]"}'
     with pytest.raises(redact.RedaccionInvalida):
         redact.preparar_envio({"nota": f"{TOKEN}{PEM}\n{CUERPO}"}, "[REDACTADO]")
 
@@ -83,7 +83,7 @@ def test_nadie_mas_guarda_su_propia_lista_de_formatos_de_secreto():
     for carpeta in ("agent-kits", "skills", "hooks", "scripts", "statusline", "install", "interop"):
         for ruta in (RAIZ / carpeta).rglob("*"):
             rel = ruta.relative_to(RAIZ).as_posix()
-            if ruta.suffix not in (".py", ".js", ".mjs", ".sh") or rel in permitidos or ruta.name.startswith("test_") or "/fixtures/" in rel:
+            if not ruta.is_file() or ruta.suffix not in (".py", ".js", ".mjs", ".sh") or rel in permitidos or ruta.name.startswith("test_") or "/fixtures/" in rel:
                 continue
             texto = ruta.read_text(encoding="utf-8", errors="replace")
             if any(marca in texto for marca in ("ghp_", "gh[pousr]_", "glpat-", "kinv_", "GOCSPX", "BEGIN [A-Z ]*PRIVATE")):
