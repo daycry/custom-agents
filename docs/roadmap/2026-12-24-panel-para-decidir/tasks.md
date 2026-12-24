@@ -134,7 +134,7 @@ Garantía del paréntesis: da cifra solo si sus cantidades suman el total (con s
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-01, T-02
-- **Archivos**: `skills/plugin-panel/`, `skills/roadmap-dashboard/`, `tests/`, `docs/`, `CHANGELOG.md`, `CHANGELOG.es.md`, `agent-kits/shared/`, `output/pdf/**` (manuales regenerados al unir gastar-menos, porque cambia la guía del panel)
+- **Archivos**: `skills/plugin-panel/`, `skills/roadmap-dashboard/`, `tests/`, `docs/`, `CHANGELOG.md`, `CHANGELOG.es.md`, `agent-kits/shared/`, `output/pdf/**` (manuales regenerados al unir gastar-menos, porque cambia la guía del panel), `agent-kits/shared/test_rondas_de_la_portada.py`
 - **Verificación**:
   - `python -m pytest -q tests -k "panel or console"` → verde.
 
@@ -153,6 +153,8 @@ Garantía del paréntesis: da cifra solo si sus cantidades suman el total (con s
 - `node --test tests/console-live.test.mjs tests/console-inventory.test.mjs` → `pass 98 · fail 0`.
 - Edge sin interfaz, a 1280 y a 375 px, con un proyecto sintético: la copia exportada enseña 4 filas y la consola 5 (la quinta es la sesión que espera); cada enlace o botón llega a su iniciativa, tarea, plan, documento o sesión; un proyecto sin asuntos dice «Nada pendiente de ti.». Sin errores de consola ni desplazamiento horizontal.
 - En el mismo navegador, solo con teclado: el tabulador llega a la primera fila, Intro abre su destino y el foco sigue en la misma fila después de varios refrescos.
+
+RED: `agent-kits/shared/test_rondas_de_la_portada.py` falló con 3 failed, 1 passed (revisión de la unión con gastar-menos): `3 == 2` con la tercera revisión en marcha, `1 == 0` con el OK ya dado y `4 == 1` con rondas archivadas ilegibles · 2026-12-24.
 
 **Notas**: las reglas están en `skills/plugin-panel/scripts/panel_attention.py` y su orden, en `docs/PLUGIN-PANEL.md` y su espejo. Las rondas salen de un solo punto, `ledger-view.rondas_graves`: cuenta los intentos con hallazgos desde la última revisión completa limpia que siguen en `tasks.md`; las archivadas en otro fichero no se cuentan. Sale una fila de desvío por iniciativa, no por tarea. La spec solo cuenta como pendiente mientras no haya empezado ninguna tarea. Con más de 64 iniciativas se listan 64, las abiertas primero, y se conoce la situación de todas; solo por encima de 128 carpetas quedan algunas sin mirar, y entonces la portada no dice «Nada pendiente de ti».
 
