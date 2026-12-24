@@ -11,7 +11,7 @@ actualizado: 2026-12-24
 flujo: rapido             # vía rápida de /dev-cycle: sin spec/evaluación/plan; conserva verificación + revisión de dos lentes
 changelog: Changed
 verificacion: obligatoria # cada `### T-XX` lleva `- **Verificación**:`; ledger-lint lo exige
-test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
+test-plan: n/a (vía rápida)   # hay interfaz: las vistas tocadas se comprueban en un navegador local antes de cerrar
 ---
 
 # Checklist de Tareas — panel-para-decidir (vía rápida)
