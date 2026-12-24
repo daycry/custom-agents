@@ -1,8 +1,8 @@
 {
   "origen": {
-    "commit": "6d8590b",
+    "commit": "6227b5a",
     "repositorio": "kairos",
-    "procedencia": "contrato acordado con la sesión kairos el 2026-12-16 sobre 6d8590b"
+    "procedencia": "etiqueta v0.7.0: server/memory_platform/models.py y docs/contracts/kairos-oauth-clients.examples.json, leidos el 2026-12-24"
   },
   "ilustrativo": [
     "El cuerpo JSON {\"error_code\": 1010} es ilustrativo: es la forma supuesta de Cloudflare, no un campo del contrato de Kairos."

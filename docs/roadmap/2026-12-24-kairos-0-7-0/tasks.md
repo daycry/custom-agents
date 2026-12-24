@@ -80,7 +80,7 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 
 - **Descripción**: Los esquemas, los ejemplos y el contrato de línea de comandos se comparan con v0.7.0 y con kairos-mem 1.4.3. El contrato de identidad y errores se pone al día con las respuestas de v0.7.0, que traen `kind`, `client_name` y la cabecera `WWW-Authenticate`.
 - **Changelog**: n/a (contratos de prueba)
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tipo**: chore
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: —
@@ -93,3 +93,6 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 - [ ] Los ficheros copiados coinciden con las etiquetas publicadas y su procedencia lo dice.
 - [ ] La respuesta de identidad del contrato de Kairos 0.7.0 y sus 401 pasan el validador, y un campo desconocido se sigue detectando.
 - [ ] El adaptador trata igual un 401 con `WWW-Authenticate`.
+
+RED: `skills/knowledge-services/scripts/test_kairos_contrato_fixtures.py` falló con 44 failed, 93 passed: el validador rechaza las respuestas de identidad y de error de Kairos 0.7.0 · 2026-12-24.
+

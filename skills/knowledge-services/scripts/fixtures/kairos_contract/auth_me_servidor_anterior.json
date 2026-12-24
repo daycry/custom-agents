@@ -1,0 +1,36 @@
+{
+  "origen": {
+    "commit": "6227b5a",
+    "repositorio": "kairos",
+    "procedencia": "etiqueta v0.7.0: server/memory_platform/models.py y docs/contracts/kairos-oauth-clients.examples.json, leidos el 2026-12-24"
+  },
+  "peticion": {
+    "metodo": "GET",
+    "ruta": "/v1/auth/me"
+  },
+  "respuesta": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "cuerpo": {
+      "actor": {
+        "id": "a",
+        "scopes": [],
+        "project_ids": []
+      },
+      "csrf_token": "",
+      "key": {
+        "id": "k",
+        "name": "n",
+        "prefix": "mp_AbCdE"
+      },
+      "capabilities": {
+        "actions": [],
+        "delegate": {},
+        "delegate_keys": {}
+      }
+    }
+  },
+  "nota": "Sin los campos aditivos: la forma minima que admite el modelo."
+}
