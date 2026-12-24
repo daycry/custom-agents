@@ -168,7 +168,7 @@ RED: `agent-kits/shared/test_scope_check_codigo_probado_por_qa.py::test_the_exec
 
 De `tests/test_review_scope_and_close_prose_contracts.py` quedan tres pruebas, que ejecutan las órdenes que dan los textos. Se borran las demás: solo comparaban frases. Quedan sin prueba, a juicio de la revisión, las reglas que son solo prosa: «ignora los no seguidos» añadido al texto, quién añade un fichero a `Archivos`, leer el ledger entero si no hay sección de fase y saltarse un exit 1.
 
-GREEN fix2: `python -m pytest -q agent-kits/shared/test_scope_check_codigo_probado_por_qa.py` → `38 passed`. `python -m pytest -q tests/test_review_scope_and_close_prose_contracts.py` → `3 passed`. `python -m pytest -q tests/test_skill_size.py` → `36 passed`. `python scripts/export-interop.py --check` → `export-interop --check: 86 ficheros al día`.
+GREEN fix2: `python -m pytest -q agent-kits/shared/test_scope_check_codigo_probado_por_qa.py` → `38 passed`. `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py -k "rango or seleccion"` → `11 passed`. `python -m pytest -q tests/test_review_scope_and_close_prose_contracts.py` → `3 passed`. `python -m pytest -q tests/test_skill_size.py` → `36 passed`. `python scripts/export-interop.py --check` → `export-interop --check: 86 ficheros al día`.
 
 ### T-04 — Los agentes leen menos sin perder reglas
 
