@@ -45,11 +45,56 @@ def closed_phase(ledger, *rounds):
         ledger.verdict(PHASES[0], attempt, "limpio" if attempt == len(rounds) else "gaps")
 
 
+def size_warning(ledger):
+    """The notice as the command line of `ledger-lint.py` prints it."""
+    done = subprocess.run([sys.executable, str(KIT / "ledger-lint.py"), str(ledger.path), "--umbral-bytes", "1000"],
+                          capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1"},
+                          timeout=60, check=False)
+    return next(line for line in done.stdout.splitlines() if "ledger de " in line)
+
+
+def test_el_aviso_no_recomienda_archivar_si_no_reduce_nada(ledger):
+    ledger.round(["T-01"], 1, gaps=["T-01"])
+    warning = size_warning(ledger)
+    assert "--apply" not in warning and "no lo reduce" in warning
+    assert "tarea(s) abierta(s): T-01" in warning
+    # Hooks and writer do not compute the plan: they send to the command that does.
+    assert "ledger-lint.py" in next(w for w in LINT.lint(str(ledger.path), umbral_bytes=10)[1] if "ledger de " in w)
+
+
+def test_un_hallazgo_de_dos_tareas_dice_que_revision_conjunta_lo_cierra(ledger):
+    assert ledger.open(PHASES[0], 1) == "ok"
+    assert record(ledger, 1, finding(grado="Important", tareas=["T-01", "T-02"]), tasks=PHASES[0])[0] == 0
+    ledger.verdict(PHASES[0], 1, "gaps")
+    for task in PHASES[0]:
+        assert ledger.write("state", "--task", task, "--state", "cancelado")[0] == 0
+    assert "revisión limpia que incluya juntas T-01, T-02" in ledger.archive("--fases-cerradas")
+    ledger.round(["T-02", "T-01"], 2)
+    ledger.archive("--fases-cerradas")
+    assert ledger.live == 0
+
+
+@pytest.mark.parametrize("closed", (True, False))
+def test_review_dice_que_la_causa_es_el_tamano(ledger, closed):
+    """Over the reading cap the writer names the size, and archives or says why archiving does not help."""
+    closed_phase(ledger, [finding(grado="Important")], [])
+    anchor = "**Veredicto del plugin**: gaps (T-01)" if closed else "> Ledger canónico."
+    ledger.path.write_text(ledger.text.replace(anchor, anchor + "\n\n" + "relleno del registro\n" * 14000, 1),
+                           encoding="utf-8")
+    code, row = ledger.write("review", "--tasks", "T-04", "--attempt", 1, "--summary", "Fixture")
+    assert (code, row["status"]) == (2, "ledger_budget")
+    assert "262144" in row["message"]
+    assert ("--apply" in row["message"] and "por encima" not in row["message"]) is closed
+    if closed:
+        ledger.archive("--fases-cerradas")
+        assert ledger.open(["T-04"], 1) == "ok"
+
+
 def test_la_orden_del_aviso_de_tamano_reduce_un_ledger_con_la_fase_cerrada(ledger):
     important = finding(grado="Important", gap="falla " * 60)
     closed_phase(ledger, [important], [important], [])
     before = ledger.path.stat().st_size
-    warning = next(w for w in LINT.lint(str(ledger.path), umbral_bytes=1000)[1] if "ledger-archive.py" in w)
+    warning = size_warning(ledger)
     # The shell expands `$HOME` and nothing else: the command works without `SHAREDKIT`.
     command = shlex.split(warning.split("`")[1].replace('"$HOME/', f'"{Path.home().as_posix()}/'))
     assert not any("$" in word for word in command)
@@ -67,9 +112,12 @@ def test_la_orden_del_aviso_no_escribe_la_carpeta_personal(ledger, monkeypatch, 
     for name in ("HOME", "USERPROFILE"):
         monkeypatch.setenv(name, str(tmp_path / "casa"))
     monkeypatch.chdir(ledger.path.parent.parent)
-    warning = next(w for w in LINT.lint(str(ledger.path), umbral_bytes=10)[1] if "ledger-archive.py" in w)
-    assert f'`python3 "$HOME/kit/ledger-archive.py" "{ledger.path.parent.name}" --fases-cerradas' in warning
-    assert tmp_path.as_posix() not in warning
+    order = f'"{ledger.path.parent.name}" --fases-cerradas'
+    for advice, expected in ((None, f'`python3 "$HOME/kit/ledger-lint.py" "{ledger.path.parent.name}/tasks.md"`'),
+                             (LINT.consejo_de_archivado, f'`python3 "$HOME/kit/ledger-archive.py" {order}`')):
+        warning = next(w for w in LINT.lint(str(ledger.path), umbral_bytes=10, consejo=advice)[1] if "ledger de " in w)
+        assert expected in warning
+        assert tmp_path.as_posix() not in warning and str(tmp_path) not in warning
 
 
 def test_el_recibo_del_archivado_lista_los_menores_que_quedan(ledger):

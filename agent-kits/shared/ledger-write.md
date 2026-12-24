@@ -34,6 +34,7 @@ python3 "$SHAREDKIT/ledger-write.py" verdict docs/roadmap/<iniciativa>/tasks.md 
   con el OK del usuario citado: `review --attempt N --new-cycle-ok "<cita>"`. El tercer
   ciclo sin un `limpio` es el último (`review_cycle_limit`). El OK solo perdona a las tareas
   que ya estaban en el tope. Agrupar, separar, reordenar, cancelar o archivar no cambia la cuenta.
+  No edites la línea `cuenta` que `ledger-archive.py` deja bajo cada puntero, ni las cabeceras de revisión.
 - `record` escribe el registro estructurado de la revisión abierta. La entrada JSON
   (`--input <fichero>` o `-`) trae `lentes` (`A`-`D`: `sin-hallazgos`, `hallazgos`,
   `no-aplica` solo en C/D, `no-ejecutada` o `fallida`) y `hallazgos` (`grado`,
@@ -77,6 +78,7 @@ El archivo debe ser un `tasks.md` regular de hasta 256 KiB. Conserva contenido
 ajeno, BOM UTF-8, LF/CRLF uniformes y permisos POSIX; rechaza enlaces, hardlinks,
 rutas con traversal y UTF-8 inválido. Para ledgers mayores, archiva primero con
 `ledger-archive.py <carpeta> --fases-cerradas --apply`; no aumentes el límite para saltar la validación.
+Por encima del tope el escritor da `ledger_budget` y dice si archivar basta o qué lo impide.
 
 Si Python, el escritor o el ledger no están disponibles, avisa y sigue con el
 traspaso autorizado. Conserva la evidencia y reintenta la transición cuando se

@@ -56,9 +56,12 @@ Critical/Important llegado desde la revisión de otra tarea. Una tarea que sale 
 un veredicto `gaps` ni suma ni reinicia.
 
 El OK de ciclo no borra rondas ni gasta un ciclo a las tareas que acompañan a la que estaba
-en el tope. `ledger-archive.py` deja en el ledger la sección cuyo archivado cambiaría una
-cuenta y dice por qué. Si se pierde o se altera `execution-history.md`, la numeración sigue
-y las revisiones ilegibles cuentan como rondas.
+en el tope. `ledger-archive.py` deja bajo
+cada puntero una línea `cuenta` con el orden y las rondas de la sección. Con ella, perder
+`execution-history.md` no cambia nada. Un puntero sin esa línea, o que no encaja con el
+ledger, cuenta como ronda si su bloque no se puede leer, y nunca cierra el último ciclo:
+se pide el OK. Retocar a mano la cabecera de una revisión viva después de archivar rompe
+ese encaje y puede devolver rondas ya limpias.
 
 ## Traspasos
 
