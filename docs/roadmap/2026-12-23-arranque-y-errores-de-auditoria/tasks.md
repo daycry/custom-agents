@@ -3,7 +3,7 @@ tasks: arranque-y-errores-de-auditoria
 descripcion: >
   El arranque de sesión compila los mismos módulos decenas de veces, y tres scripts dan resultados equivocados: una pieza de
   Confluence que ya no existe, tareas canceladas en las notas de cambios y avisos falsos de alcance.
-estado: en-progreso     # borrador | en-progreso | completado | cancelado
+estado: completado     # borrador | en-progreso | completado | cancelado
 creado: 2026-12-23
 actualizado: 2026-12-23
 flujo: rapido             # vía rápida de /dev-cycle: sin spec/evaluación/plan; conserva verificación + revisión de dos lentes
@@ -16,7 +16,7 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 | | |
 |---|---|
-| **Estado** | en-progreso |
+| **Estado** | completado |
 | **Fecha** | 2026-12-23 |
 | **Plan** | n/a — **vía rápida** (sin spec, evaluación ni plan; ledger ligero, verificación y revisión de dos lentes) |
 
@@ -26,13 +26,14 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 ## Fase 1 — arranque más ligero y tres errores
 
-**Estado**: en-revision · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
+**Estado**: completado · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — El arranque de sesión compila cada módulo una sola vez
 
 - **Descripción**: Los hooks cargan módulos por ruta y crean una instancia nueva cada vez, lo que recompila el mismo fichero en cada carga. Se memoriza el código compilado por ruta y contenido dentro del proceso, sin compartir instancias ni escribir ficheros `.pyc`.
 - **Changelog**: El arranque de sesión gasta menos CPU, porque deja de compilar los mismos ficheros varias veces.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -95,7 +96,8 @@ export-interop --check: 86 ficheros al día
 
 - **Descripción**: Con `.claude/confluence.json` activo, el router declara la skill `confluence-pull`, retirada hace tiempo. La lectura es el modo pull de `confluence-publish`.
 - **Changelog**: Con la configuración antigua de Confluence, traer documentos vuelve a encontrar la herramienta correcta.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 0.5h · real —
 - **Dependencias**: —
@@ -121,7 +123,8 @@ RED: `tests/test_integration_route.py::test_every_bundled_skill_the_router_decla
 
 - **Descripción**: `changelog-sync` no lee el estado de cada tarea y publica como novedad las canceladas de una iniciativa cerrada.
 - **Changelog**: Las notas de cambios ya no incluyen tareas canceladas.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 0.5h · real —
 - **Dependencias**: —
@@ -155,7 +158,8 @@ RED: `test_cancelada_es_lo_que_el_linter_da_por_cancelado (fix1)` falló con _ca
 
 - **Descripción**: `scope-check.py` y `review-lens-select.py` toman como base el `master` local. Si está atrasado respecto al remoto ya descargado, señalan ficheros que no son del cambio.
 - **Changelog**: La comprobación de alcance ya no señala ficheros ajenos cuando la copia local de la rama principal está atrasada.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: —
@@ -217,4 +221,24 @@ RED: `test_sin_historia_comun_sale_con_2_y_no_con_el_codigo_de_cobertura_baja (f
 
 Selección (`review-lens-select`, `2703777..ba9ff36`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 1 Important, 5 Minor. Por tarea: T-01 limpia, T-02 limpia, T-03 limpia, T-04 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 2: T-01, T-02, T-03 y T-04 (T-01, T-02, T-03, T-04)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02","T-03","T-04"],"hallazgos":[{"correccion":"deuda: meter la lista de ficheros en el mismo control de errores","estado":"deuda","evidencia":"skills/unit-tests/scripts/coverage-gate.py:496-502","gap":"Con una base escrita a mano que no existe, la puerta de cobertura sigue saliendo con 1 y una traza","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"deuda: avisar","estado":"deuda","evidencia":"agent-kits/shared/scope-check.py:315-324","gap":"Si la rama principal sigue a una URL en lugar de un remoto con nombre, se ignora sin aviso la copia de origin ya descargada; sobran ficheros, no faltan","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"deuda: quitar repetidos","estado":"deuda","evidencia":"agent-kits/shared/scope-check.py:315-323","gap":"Con el seguimiento repetido con el mismo valor se descarta uno correcto y el aviso confunde; sobran ficheros, no faltan","grado":"Minor","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"deuda: avisar si el estado no es del vocabulario","estado":"deuda","evidencia":"skills/changelog-sync/scripts/changelog-sync.py:506","gap":"Una tarea con el motivo pegado al estado cancelado se publica como novedad sin aviso; el linter ya rechaza ese estado","grado":"Minor","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-03"]}],"id":"R2:T-01,T-02,T-03,T-04","intento":2,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"limpia","T-03":"limpia","T-04":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"ruta hooks/session-context.py"},"D":{"marcada":false,"motivo":"sin patrones de rendimiento"},"rango":"2703777..7740da5"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | Con una base escrita a mano que no existe, la puerta de cobertura sigue saliendo con 1 y una traza (B) | T-04 | deuda aceptada: deuda: meter la lista de ficheros en el mismo control de errores | skills/unit-tests/scripts/coverage-gate.py:496-502 |
+| 2 | Minor | Si la rama principal sigue a una URL en lugar de un remoto con nombre, se ignora sin aviso la copia de origin ya descargada; sobran ficheros, no faltan (B) | T-04 | deuda aceptada: deuda: avisar | agent-kits/shared/scope-check.py:315-324 |
+| 3 | Minor | Con el seguimiento repetido con el mismo valor se descarta uno correcto y el aviso confunde; sobran ficheros, no faltan (B) | T-04 | deuda aceptada: deuda: quitar repetidos | agent-kits/shared/scope-check.py:315-323 |
+| 4 | Minor | Una tarea con el motivo pegado al estado cancelado se publica como novedad sin aviso; el linter ya rechaza ese estado (A) | T-03 | deuda aceptada: deuda: avisar si el estado no es del vocabulario | skills/changelog-sync/scripts/changelog-sync.py:506 |
+
+Selección (`review-lens-select`, `2703777..7740da5`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 4 Minor. Por tarea: T-01 limpia, T-02 limpia, T-03 limpia, T-04 limpia.
 <!-- fin del registro de revisión -->
