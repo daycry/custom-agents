@@ -505,6 +505,13 @@
 
   /* --- estado, sondeo y arranque ----------------------------------------------------------------------------- */
 
+  /* `plan-<id16>.html#T-XX`: abre la ficha de esa tarea al llegar, una sola vez y solo si existe. */
+  var anclaPendiente = true;
+  function irAlAncla() {
+    var m = /^#(T-[0-9]{1,4})$/.exec((raiz.location && raiz.location.hash) || '');
+    anclaPendiente = false;
+    if (m && ctx.nodos[m[1]]) { abrir(m[1], ctx.nodos[m[1]].boton); }
+  }
   function dibujar(d, motivo) {
     ctx.aviso = false;
     pongo('plan-estado', textoEstado(d, motivo));
@@ -512,6 +519,7 @@
     if (d && d.slug) { pongo('plan-titulo', 'Tareas del plan «' + d.slug + '»'); }
     dibujarKanban(hayTareas(d) ? d : null);
     dibujarGraficos(hayTareas(d) ? d.tareas : null);
+    if (anclaPendiente && hayTareas(d)) { irAlAncla(); }
   }
 
   function parar() {

@@ -84,6 +84,14 @@ button:disabled { opacity: .6; cursor: default; }
 .card code, code { color: var(--tenue); overflow-wrap: anywhere; }
 .card code { display: block; margin-top: .5rem; }
 summary { cursor: pointer; }
+.atencion-lista { list-style: none; margin: .75rem 0 0; padding: 0; }
+.atencion-fila { border-top: 1px solid var(--borde); padding: .9rem 0; overflow-wrap: anywhere; }
+.atencion-fila h3 { margin: 0; font-size: 1.05rem; }
+.atencion-fila p { margin: .3rem 0 .5rem; color: var(--tenue); }
+.atencion-asunto { display: block; font-size: .85rem; color: var(--aviso); }
+.atencion-enlace { display: inline-block; min-height: 24px; color: var(--acento); }
+#atencion-frase { font-size: 1.1rem; margin: .25rem 0; }
+#atencion-titulo:focus { outline: none; }
 details { margin-top: .5rem; }
 .hook-handlers { list-style: none; padding: 0; margin: .75rem 0 0; }
 .hook-handlers li { border-top: 1px solid var(--borde); padding: .75rem 0; }

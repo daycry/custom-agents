@@ -76,7 +76,7 @@ el mismo panel de siete páginas con un menú común, en dos modos:
 
 | Página | Archivo | Qué muestra |
 |---|---|---|
-| Inicio | `index.html` | Resumen y, en modo servido, progreso del ledger |
+| Inicio | `index.html` | Lo que necesita tu atención y, en modo servido, progreso del ledger y actividad reciente |
 | Iniciativas | `iniciativas.html` | Cartera de `docs/roadmap/` (estado, presupuesto); es la página de aterrizaje de `/roadmap-status` |
 | Plan | `plan.html` (índice) y `plan-<id16>.html` | Kanban de tareas por iniciativa, gráficos y burndown; en modo servido, la revisión del plan desde el panel |
 | Agentes en vivo | `agentes.html` | Runs, línea de tiempo y señales recientes de actividad (solo servido; opt-in) |
@@ -114,10 +114,23 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
 
 | Página | Qué muestra | API servida |
 |---|---|---|
-| Inicio | Iniciativas por estado de spec (gráfico + tabla) y avance global | `api/cartera` |
+| Inicio | «Necesita tu atención»: una lista ordenada con el motivo y un enlace al sitio exacto (reglas más abajo) | `api/cartera` |
 | Iniciativas | Kanban de solo lectura con las iniciativas abiertas, por estado de spec, y sus alertas en texto; las cerradas y canceladas van en un desplegable que se abre con teclado. Buscar o filtrar por situación mira en las dos partes y despliega las cerradas si alguna coincide. Gráfico de horas con su tabla plegada. El coste estimado del trabajo y el de generar los documentos van en líneas separadas. La tarjeta con plan es un enlace a `plan-<id16>.html` | `api/cartera` |
 | Plan (`plan-<id16>.html`) | Kanban de las tareas del ledger con las cinco columnas del vocabulario (`borrador`, `en-progreso`, `en-revision`, `completado`, `cancelado`) y una franja «Estado no reconocido» con el literal; detalle de tarea; gráficos de avance y horas por fase y burndown | `api/plan-<id16>`, `api/plan-<id16>-<T-XX>` |
 
+- **Necesita tu atención**: las reglas están solo en `skills/plugin-panel/scripts/panel_attention.py`, que usan el
+  panel exportado, el servido y la consola; el JavaScript solo pinta. El orden es fijo:
+  1. Sesión de la consola que espera tu respuesta (antes la que más lleva esperando).
+  2. Tarea abierta con el campo `Bloqueada` (antes la fecha más antigua; las que no tienen fecha, al final).
+  3. Tarea abierta con tres rondas de revisión o más, contadas desde la última limpia, y un hallazgo Critical o
+     Important sin cerrar.
+  4. Iniciativa con más de un 50 % de horas reales sobre las estimadas; sin las dos medidas no hay fila.
+  5. Spec en borrador o evaluación en revisión, si aún no ha empezado ninguna tarea.
+
+  A igualdad va antes la iniciativa más nueva. Las cerradas y canceladas no generan filas y salen 20 como mucho,
+  con el total. «Nada pendiente de ti» solo aparece si se ha leído todo lo que aplica: si una iniciativa abierta no
+  se pudo leer, si quedan iniciativas sin mirar por el tope o si falló la última lectura, la página lo dice en su
+  lugar. Las sesiones solo existen en la consola, y las abiertas en otras aplicaciones no informan de si esperan.
 - **Lo ausente se dice una vez**: una tarjeta solo lleva las líneas que tienen dato. Un resumen encima del
   kanban cuenta, de todas las iniciativas, cuántas no tienen tareas, plan, fecha, horas o coste, y dice que
   no son ceros. «Sin estimación» solo avisa en las abiertas. Un ledger ilegible o fuera de tope sí se dice en su tarjeta.

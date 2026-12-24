@@ -884,15 +884,14 @@ def _seccion_revision(review_id):
 
 
 def _cuerpo_inicio():
-    """Esqueleto de Inicio: lo rellena `page-inicio.js` con la cartera (api/cartera o el JSON incrustado)."""
+    """Esqueleto de Inicio: lo rellena `page-inicio.js` con `cartera.atencion` (api/cartera o el JSON incrustado)."""
     return (
-        '<p id="cartera-estado" class="filter-note" role="status" aria-live="polite">Leyendo la cartera…</p>'
-        '<section id="cartera-estados"><div class="section-head"><div><h2>Iniciativas por estado de spec</h2>'
-        '<p>Cuántas iniciativas hay en cada estado de su spec. Una spec ilegible no cuenta en ningún estado.</p></div></div>'
-        '<div id="grafico-estados"></div>'
-        '<noscript><p>Sin JavaScript no se leen las cifras de la cartera ni se dibuja el gráfico.</p></noscript></section>'
-        '<section id="cartera-avance"><h2>Avance global</h2><p id="avance-global" role="status">Sin datos todavía.</p>'
-        '<div id="avance-fuera-de-tope"></div></section>')
+        '<section id="atencion" aria-labelledby="atencion-titulo"><h2 id="atencion-titulo" tabindex="-1">Necesita tu atención</h2>'
+        '<p id="atencion-frase" role="status" aria-live="polite">Leyendo el proyecto…</p>'
+        '<ol id="atencion-lista" class="atencion-lista" aria-labelledby="atencion-titulo"></ol>'
+        '<p id="atencion-fuentes" class="filter-note"></p><p id="cartera-estado" class="filter-note"></p>'
+        '<p><a href="iniciativas.html">Ver todas las iniciativas</a></p>'
+        '<noscript><p>Sin JavaScript no se puede mostrar qué necesita tu atención.</p></noscript></section>')
 
 
 def _cuerpo_iniciativas():

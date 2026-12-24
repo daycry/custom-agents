@@ -89,9 +89,10 @@ export function createPlans(app){
   const title=row?.titulo||detailData.slug||'Plan del proyecto'
   $('view-title').textContent=title
   const summary=el('div',undefined,'plan-summary'),copy=el('div')
-  copy.append(el('h2','Progreso de la entrega'),el('p',(detailData.tareas?.length??0)+' tareas en el registro · abre una tarjeta para consultar sus criterios, revisión y notas.'))
+  const readable=Array.isArray(detailData.tareas)
+  copy.append(el('h2','Progreso de la entrega'),el('p',readable?detailData.tareas.length+' tareas en el registro · abre una tarjeta para consultar sus criterios, revisión y notas.':'Sin registro de tareas que mostrar. Sus documentos se pueden leer.'))
   const controls=el('div',undefined,'plan-summary-right')
-  controls.append(el('span',detailData.resumen?.total?detailData.resumen.pct+'%':'—','metric-value'),
+  if(readable)controls.append(el('span',detailData.resumen?.total?detailData.resumen.pct+'%':'—','metric-value'),
    button('Continuar en una sesión',app.safe(()=>app.run(state.plan)),'primary','arrow'))
   summary.append(copy,controls)
   const tabs=el('nav',undefined,'detail-tabs');tabs.setAttribute('aria-label','Contenido del plan')
@@ -101,9 +102,10 @@ export function createPlans(app){
   }
   const body=el('div');body.id='plan-detail-body'
   root.replaceChildren(summary,tabs,body)
-  if(detailTab==='board')body.append(board())
+  if(detailTab==='board'&&!readable)empty(body,'Este registro no se puede mostrar.','Revisa el plan o solicita un diagnóstico desde una sesión.','board')
+  else if(detailTab==='board')body.append(board())
   else loading(body,'Leyendo el documento…')
-  if(!detailData.complete)root.prepend(el('p','Vista parcial del registro. Revisa las advertencias antes de aceptar una entrega.','notice warning'))
+  if(readable&&!detailData.complete)root.prepend(el('p','Vista parcial del registro. Revisa las advertencias antes de aceptar una entrega.','notice warning'))
  }
  async function documentView(kind){
   const selected=state.plan
@@ -121,13 +123,13 @@ export function createPlans(app){
     [button('Volver a tareas',()=>{detailTab='board';renderDetail()},'secondary')])
   }
  }
+ function show(tab){if(tab!==detailTab){detailTab=tab;detailSignature=''}}   // the next detail() paints this tab
  async function detail(){
   if(!state.plan)return
   const selected=state.plan,value=await app.api('plans/'+selected)
   if(state.view!=='plan'||selected!==state.plan)return
   const readable=Array.isArray(value.tareas)
   app.observed('plan',readable?value.observed_at:undefined)
-  if(!readable){empty($('plan-detail'),'Este registro no se puede mostrar.','Revisa el plan o solicita un diagnóstico desde una sesión.','board');return}
   const signature=JSON.stringify([value.tareas,value.status,value.complete,selected])
   detailData=value
   if(signature===detailSignature)return
@@ -207,6 +209,6 @@ export function createPlans(app){
  $('plan-search').addEventListener('input',render);$('plan-filter').addEventListener('change',render)
  $('plans-list-toggle').addEventListener('click',()=>{mode='list';$('plans-list-toggle').setAttribute('aria-pressed','true');$('plans-board-toggle').setAttribute('aria-pressed','false');render()})
  $('plans-board-toggle').addEventListener('click',()=>{mode='board';$('plans-list-toggle').setAttribute('aria-pressed','false');$('plans-board-toggle').setAttribute('aria-pressed','true');render()})
- return {clear,load,portfolio,render,detail,card,openTask}
+ return {clear,load,portfolio,render,detail,show,card,openTask}
 }
 

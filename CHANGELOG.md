@@ -11,6 +11,10 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Changed
+
+- The panel and the console open with a list of what needs your attention: sessions waiting for an answer, blocked tasks, reviews that do not close, hours far above the estimate and pending decisions. Each row gives its reason and leads to the exact place, and "Nada pendiente de ti" (nothing pending) only appears when everything could be read.
+
 ### Fixed
 
 - The roadmap index shows the estimated hours and cost as soon as they exist, each in its own column, instead of always saying there are none. What you wrote by hand in a row is left alone.

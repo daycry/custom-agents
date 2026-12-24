@@ -76,6 +76,9 @@ def _load_ledger_view():
     return _LEDGER_VIEW
 
 
+ATENCION = _load('panel_data_attention', Path(__file__).with_name('panel_attention.py'))   # reglas de la portada
+
+
 def _load_dashboard():
     return _load('panel_data_build_dashboard', REPO / 'skills/roadmap-dashboard/scripts/build_dashboard.py')
 
@@ -244,33 +247,34 @@ def _ledger_counts(project, rel, text, progress, view, dashboard):
 
 
 def _leer_ledger(fila, project, carpeta, reader, progress, view, dashboard, presupuesto):
-    """Rellena `ledger`, `tareas`, `situacion` y las alertas que salen del ledger. `presupuesto[0]` = bytes que quedan."""
+    """Rellena `ledger`, `tareas`, `situacion` y las alertas que salen del ledger; devuelve (alertas, problema, texto
+    leído o `None`). `presupuesto[0]` = bytes que quedan."""
     alertas = []
     rel = f'docs/roadmap/{carpeta}/tasks.md'
     limite = min(MAX_FILE_BYTES, presupuesto[0])
     if limite <= 0:
         fila['ledger'] = 'sin_lectura'
-        return alertas, 'scan_budget'
+        return alertas, 'scan_budget', None
     lectura = reader.read_text(project, rel, max_bytes=limite)
     presupuesto[0] -= lectura['bytes']
     estado = lectura['status']
     if estado == 'not_found':
-        return alertas, None
+        return alertas, None, None
     if estado == 'too_large':
         if limite < MAX_FILE_BYTES:                              # falta presupuesto, no es el tope del ledger
             fila['ledger'] = 'sin_lectura'
-            return alertas, 'scan_budget'
+            return alertas, 'scan_budget', None
         fila['ledger'] = 'fuera_de_tope'                         # se lista aparte y no suma en N ni en M
         alertas.append({'codigo': 'fuera_de_tope', 'n': 1})
-        return alertas, None
+        return alertas, None, None
     if estado != 'ok':
         fila['ledger'] = 'ilegible' if estado in ('invalid_encoding', 'not_regular') else 'sin_lectura'
-        return alertas, estado
+        return alertas, estado, None
     try:
         total, completadas, pct, abiertos, sucias = _ledger_counts(project, rel, lectura['text'], progress, view, dashboard)
     except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
         fila['ledger'] = 'ilegible'
-        return alertas, 'malformed'
+        return alertas, 'malformed', None
     fila['ledger'] = 'ok'
     fila['tareas'] = {'total': total, 'completadas': completadas, 'pct': pct}
     fila['situacion'] = _situacion(project, carpeta, lectura['text'], dashboard)
@@ -279,7 +283,7 @@ def _leer_ledger(fila, project, carpeta, reader, progress, view, dashboard, pres
     # Mutable alerts belong to this response only.
     if sucias:
         alertas.append({'codigo': 'completado_sin_marcar', 'n': sucias})
-    return alertas, None
+    return alertas, None, lectura['text']
 
 
 def _totales(filas, issues):
@@ -304,7 +308,8 @@ def _vacia(status, issue=None):
                  'status': status, 'complete': status == 'ok', 'issues': [], 'iniciativas': [], 'recorte': None,
                  'totales': {'iniciativas': 0, 'por_estado': dict.fromkeys(CATEGORIAS, 0), 'tareas': None,
                              'fuera_de_tope': [], 'coste': {'real_eur': None, 'real_n': 0, 'est_eur': None, 'est_n': 0},
-                             'procedencia': {'medidos': 0, 'estimados': 0, 'desconocidos': 0}}}
+                             'procedencia': {'medidos': 0, 'estimados': 0, 'desconocidos': 0}},
+                 'atencion': ATENCION.del_roadmap([], leido=status == 'ok', existe=status != 'not_found')}
     if issue:
         resultado['issues'].append({'status': issue})
     return resultado
@@ -380,6 +385,25 @@ def _portfolio_helpers(shared_loader, dashboard_loader):
             _load_ledger_view(), dashboard_loader())
 
 
+def _asuntos(view, fila, rec, texto):
+    """Asuntos que la iniciativa espera de la persona, o `None` si está abierta y no se pudo leer del todo."""
+    if fila['situacion'] in ('cerrada', 'cancelada'):
+        return []
+    try:
+        return ATENCION.de_iniciativa(fila, rec, view.proyectar(texto)['tareas'] or [] if texto else [],
+                                      view.rondas_graves(texto) if texto else {})
+    except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
+        return None
+
+
+def _atencion(resultado, asuntos, candidatas):
+    filas = resultado['iniciativas']
+    propios = [asuntos[f['id']] for f in filas]
+    return ATENCION.del_roadmap([a for grupo in propios for a in grupo or ()], leido=True,
+                                sin_leer=propios.count(None), omitidas=max(0, candidatas - len(filas)),
+                                completo=resultado['complete'])
+
+
 def cartera(project):
     """Cartera del roadmap de `project`: una fila por iniciativa y los totales de Inicio. Solo lectura."""
     try:
@@ -450,9 +474,10 @@ def cartera(project):
     if vistos:
         dashboard.vista_json(vistos)                            # cifras de cartera: las de `--json`, en sitio
     presupuesto = [MAX_LEDGER_BYTES]
+    asuntos = {}                                                # id de la iniciativa -> lo que espera de la persona
     for fila, rec in zip(filas, registros):
         carpeta = extra[fila['id']]
-        alertas, problema = _leer_ledger(fila, project, carpeta, reader, progress, view, dashboard, presupuesto)
+        alertas, problema, texto = _leer_ledger(fila, project, carpeta, reader, progress, view, dashboard, presupuesto)
         if problema:
             issue(problema if problema in ('malformed', 'scan_budget') else 'ledger_' + problema)
         if rec is None:
@@ -471,12 +496,15 @@ def cartera(project):
                 and not re.search(r'\d', fila['coste']['est_texto'] or ''):
             alertas.append({'codigo': 'sin_estimacion', 'n': 1})
         fila['alertas'] = alertas
+        asuntos[fila['id']] = _asuntos(view, fila, rec, texto)
     resultado['iniciativas'] = filas
     resultado['totales'] = _totales(filas, issues)
+    resultado['atencion'] = _atencion(resultado, asuntos, candidatas)
     # Se reserva el tamaño del aviso antes de medir la respuesta (nunca la empuja por encima del tope).
     resultado['recorte'] = {'mostradas': MAX_INITIATIVES, 'omitidas': MAX_SCAN, 'criterio': 'mas_nuevas_primero'}
     while filas and len(json.dumps(resultado, ensure_ascii=False).encode('utf8')) > MAX_RESPONSE_BYTES:
         filas.pop(); issue('output_budget'); resultado['totales'] = _totales(filas, issues)
+        resultado['atencion'] = _atencion(resultado, asuntos, candidatas)
     resultado['recorte'] = None
     if candidatas > len(filas):
         resultado['recorte'] = {'mostradas': len(filas), 'omitidas': candidatas - len(filas),
@@ -1222,7 +1250,8 @@ def _unavailable_cartera():
             'issues': [{'status': 'reader_unavailable'}], 'iniciativas': [],
             'totales': {'iniciativas': 0, 'por_estado': {}, 'tareas': None, 'fuera_de_tope': [],
                         'coste': {'real_eur': None, 'real_n': 0, 'est_eur': None, 'est_n': 0},
-                        'procedencia': {'medidos': 0, 'estimados': 0, 'desconocidos': 0}}}
+                        'procedencia': {'medidos': 0, 'estimados': 0, 'desconocidos': 0}},
+            'atencion': ATENCION.del_roadmap([], leido=False)}
 
 
 def _encoded(value):
@@ -1312,7 +1341,7 @@ _DISPLAY_KEYS = frozenset(('titular', 'texto', 'evidencia', 'estado_detalle', 'r
                            'descripcion', 'criterio', 'verificacion', 'ejecutada', 'salida', 'cabecera', 'gap',
                            'correccion', 'candidato', 'ui_url', 'resumen', 'objetivo', 'punto_actual',
                            'siguientes_pasos', 'bloqueos', 'descartados', 'decisiones', 'pendientes',
-                           'motivo_bloqueo', 'desbloquea', 'notas'))
+                           'motivo_bloqueo', 'desbloquea', 'notas', 'tarea_titulo', 'motivo_atencion'))
 _SECTION_KEYS = frozenset(('title', 'text'))
 # Ceilings the browser validators enforce on each displayed field, as (code points, UTF-8 bytes or None):
 # `panel-memory.js` (`string(...,160|1000|12000)`) and `panel-review.js` (`noteValid`: 1000/2048 for an
@@ -1329,7 +1358,8 @@ _CAPS = {'titular': (160, None), 'estado_detalle': (160, None), 'area': (160, No
          'gap': (400, None), 'correccion': (400, None), 'candidato': (160, None), 'ui_url': (200, None),
          'resumen': (240, None), 'objetivo': (240, None), 'punto_actual': (240, None), 'siguientes_pasos': (240, None),
          'bloqueos': (240, None), 'descartados': (240, None), 'decisiones': (240, None), 'pendientes': (240, None),
-         'motivo_bloqueo': (300, None), 'desbloquea': (120, None), 'notas': (1500, None)}
+         'motivo_bloqueo': (300, None), 'desbloquea': (120, None), 'notas': (1500, None),
+         'tarea_titulo': (160, None), 'motivo_atencion': (480, None)}
 # Marcas del anonimizador y del redactor (`redact.REDACTADO`) que un recorte no puede partir.
 _MARKS = re.compile(r'<(?:usuario|correo)>|\[secreto redactado\]')
 

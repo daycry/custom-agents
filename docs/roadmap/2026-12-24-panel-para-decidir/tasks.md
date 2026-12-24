@@ -100,13 +100,13 @@ RED: `tests/test_panel_iniciativas_calla_lo_ausente.py` falló con 32 failed, 11
 
 ## Fase 2 — portada y páginas
 
-**Estado**: borrador · **Estimado**: 6h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 6h IA · **Real**: — · **Lentes**: A + B
 
 ### T-03 — La portada dice qué necesita tu atención y por qué
 
 - **Descripción**: La portada tiene un título fijo («Todo listo para avanzar») y contadores de los que no depende ninguna decisión. Pasa a ser una lista única y ordenada: sesión que espera respuesta, tarea bloqueada, revisión con tres rondas y un hallazgo importante abierto, horas reales más de un 50 % por encima de lo estimado, y spec o evaluación pendiente de decisión. Cada fila lleva su motivo y un enlace o botón.
 - **Changelog**: La portada del panel y de la consola muestra una lista única de lo que necesita tu atención, con el motivo y el acceso directo.
-- **Estado**: borrador
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-01, T-02
@@ -116,12 +116,24 @@ RED: `tests/test_panel_iniciativas_calla_lo_ausente.py` falló con 32 failed, 11
 
 **Criterios de aceptación**
 
-- [ ] Con un proyecto de prueba que tenga los cinco casos salen cinco filas, en un orden fijo y documentado, sin ningún clic.
-- [ ] Las reglas de qué necesita atención están en una sola fuente, que usan el panel exportado y la consola.
-- [ ] Una iniciativa cerrada o cancelada no genera filas, y una cifra sin medir no genera desvío.
-- [ ] Si no hay nada, dice «Nada pendiente de ti»; si una fuente no se ha podido leer, lo dice y no afirma que no haya nada.
-- [ ] El título fijo y los contadores sin decisión asociada desaparecen de la portada.
-- [ ] Se puede recorrer solo con teclado, el foco se conserva al refrescar y nada depende solo del color.
+- [x] Con un proyecto de prueba que tenga los cinco casos salen cinco filas, en un orden fijo y documentado, sin ningún clic.
+- [x] Las reglas de qué necesita atención están en una sola fuente, que usan el panel exportado y la consola.
+- [x] Una iniciativa cerrada o cancelada no genera filas, y una cifra sin medir no genera desvío.
+- [x] Si no hay nada, dice «Nada pendiente de ti»; si una fuente no se ha podido leer, lo dice y no afirma que no haya nada.
+- [x] El título fijo y los contadores sin decisión asociada desaparecen de la portada.
+- [x] Se puede recorrer solo con teclado, el foco se conserva al refrescar y nada depende solo del color.
+
+**Verificación ejecutada (2026-12-24)**:
+
+- `python -m pytest -q tests -k "panel or console"` (con `-n 4`), primera pasada → `20 failed, 2408 passed, 7 skipped in 897.34s`: los 20 eran pruebas de lo retirado (gráfico, avance y contadores) o dobles sin el campo nuevo. Adaptadas, las suites afectadas → `393 passed, 2 skipped in 226.11s`. La pasada completa posterior está en T-04.
+- `node --test tests/console-live.test.mjs tests/console-inventory.test.mjs` → `pass 98 · fail 0`.
+- Edge sin interfaz, a 1280 y a 375 px, con un proyecto sintético: la copia exportada enseña 4 filas y la consola 5 (la quinta es la sesión que espera); cada enlace o botón llega a su iniciativa, tarea, plan, documento o sesión; un proyecto sin asuntos dice «Nada pendiente de ti.». Sin errores de consola ni desplazamiento horizontal.
+- En el mismo navegador, solo con teclado: el tabulador llega a la primera fila, Intro abre su destino y el foco sigue en la misma fila después de varios refrescos.
+
+**Notas**: las reglas están en `skills/plugin-panel/scripts/panel_attention.py` y su orden, en `docs/PLUGIN-PANEL.md` y su espejo. Las rondas salen de un solo punto, `ledger-view.rondas_graves`: cuenta los intentos con hallazgos desde la última revisión completa limpia que siguen en `tasks.md`; las archivadas en otro fichero no se cuentan. Sale una fila de desvío por iniciativa, no por tarea. La spec solo cuenta como pendiente mientras no haya empezado ninguna tarea. Con más de 64 iniciativas, las más antiguas no se miran y la portada no dice «Nada pendiente de ti».
+
+
+RED: `tests/test_panel_portada_dice_que_necesita_tu_atencion.py` falló con 24 failed: KeyError 'atencion' en la cartera, 0 filas donde se esperaban 5 y la consola no sabe abrir el documento pendiente · 2026-12-24.
 
 ### T-04 — El panel exportado lleva solo lo que se comparte
 

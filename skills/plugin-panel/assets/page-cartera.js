@@ -54,6 +54,25 @@
     });
   }
 
+  /* `atencion` (panel_attention.py): los destinos son ids de forma cerrada; con ellos se forman los enlaces. */
+  var CASOS_PANEL = ['bloqueo', 'revision', 'desvio', 'decision'];
+  var LECTURAS = ['leida', 'parcial', 'no_leida', 'no_aplica'];
+  function validaDestino(d) {
+    if (!objeto(d) || typeof d.plan !== 'string' || !/^[a-f0-9]{16}$/.test(d.plan)) { return false; }
+    if (d.lugar === 'tarea') { return typeof d.tarea === 'string' && /^T-[0-9]{1,4}$/.test(d.tarea); }
+    return d.lugar === 'plan' || (d.lugar === 'documento' && incluye(['spec', 'evaluation'], d.documento));
+  }
+  function validaAtencion(a) {
+    return objeto(a) && typeof a.completa === 'boolean' && entero(a.omitidas) && texto(a.frase, 240)
+      && Array.isArray(a.fuentes) && a.fuentes.length >= 1 && a.fuentes.length <= 4 && a.fuentes.every(function (f) {
+        return objeto(f) && incluye(LECTURAS, f.lectura) && texto(f.detalle, 240);
+      })
+      && Array.isArray(a.filas) && a.filas.length <= 20 && a.filas.every(function (f) {
+        return objeto(f) && incluye(CASOS_PANEL, f.caso) && texto(f.asunto, 80) && texto(f.titulo, 160)
+          && textoONulo(f.tarea_titulo, 160) && texto(f.motivo_atencion, 480) && texto(f.accion, 80) && validaDestino(f.destino);
+      });
+  }
+
   function validaTotales(t, completa) {
     if (!objeto(t) || !entero(t.iniciativas) || !objeto(t.por_estado)) { return false; }
     if (completa && !CATEGORIAS.every(function (c) { return entero(t.por_estado[c[0]]); })) { return false; }
@@ -77,7 +96,7 @@
     })) { return false; }
     if (!Array.isArray(d.iniciativas) || d.iniciativas.length > 64) { return false; }
     var ids = {};
-    return d.iniciativas.every(function (f) { return validaFila(f, ids); })
+    return validaAtencion(d.atencion) && d.iniciativas.every(function (f) { return validaFila(f, ids); })
       && validaTotales(d.totales, d.status === 'ok' || d.status === 'partial');
   }
 
@@ -159,7 +178,7 @@
     leer();
   }
 
-  var Cartera = { REINTENTO_S: REINTENTO_MS / 1000, CATEGORIAS: CATEGORIAS, SITUACIONES: SITUACIONES, MOTIVOS: MOTIVOS, validar: validar, iniciar: iniciar, num: num, eur: eur,
+  var Cartera = { REINTENTO_S: REINTENTO_MS / 1000, CATEGORIAS: CATEGORIAS, SITUACIONES: SITUACIONES, MOTIVOS: MOTIVOS, leerDatos: leerDatos, validar: validar, iniciar: iniciar, num: num, eur: eur,
                   horas: horas, alertaTexto: alertaTexto, categoriaTexto: categoriaTexto };
   raiz.PanelCartera = Cartera;
   if (typeof module === 'object' && module.exports) { module.exports = Cartera; }

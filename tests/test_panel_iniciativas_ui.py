@@ -12,7 +12,7 @@ import subprocess
 
 import pytest
 
-from test_panel_inicio_ui import (ASSETS, HARNESS, cartera, esperado, inventory, panel, proyecto)  # noqa: F401
+from test_panel_inicio_ui import (ASSETS, HARNESS, _panel_data, cartera, esperado, inventory, panel, proyecto)  # noqa: F401
 
 IDS = ('cartera-estado', 'iniciativas-controles', 'iniciativas-buscar', 'iniciativas-filtro', 'iniciativas-resultado',
        'iniciativas-ausentes', 'kanban-iniciativas', 'iniciativas-cerradas', 'iniciativas-cerradas-titulo', 'grafico-horas')
@@ -298,6 +298,7 @@ assert.equal(figura('grafico-horas'),primero);assert.equal(creados.length,1);
 
 CALCULANDO = {'version': 1, 'source': 'roadmap_cartera', 'status': 'unavailable', 'complete': False,
               'observed_at': '2026-10-16T10:00:00.000000Z', 'issues': [{'status': 'calculando'}], 'iniciativas': [],
+              'atencion': _panel_data().ATENCION.del_roadmap([], leido=False),
               'totales': {'iniciativas': 0, 'por_estado': {}, 'tareas': None, 'fuera_de_tope': [],
                           'coste': {'real_eur': None, 'real_n': 0, 'est_eur': None, 'est_n': 0},
                           'procedencia': {'medidos': 0, 'estimados': 0, 'desconocidos': 0}}}

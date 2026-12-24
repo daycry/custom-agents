@@ -327,7 +327,7 @@ test('shared console: optional source failures and preserved stale figures are v
   const page=await browser.newPage()
   try{
     await page.goto(process.env.CONSOLE_TEST_URL,{waitUntil:'networkidle0'})
-    await page.waitForFunction(()=>document.querySelector('#overview-content .metric-value')?.textContent==='2')
+    await page.waitForSelector('#overview-content .attention-row')
     await page.evaluate(()=>{
       const original=window.fetch.bind(window)
       window.fetch=async(input,options)=>{
@@ -335,6 +335,7 @@ test('shared console: optional source failures and preserved stale figures are v
         if(!response.ok)return response
         if(path.endsWith('/portal/plans')){
           const value=await response.json();value.status='partial';value.complete=false;value.freshness={state:'refresh_failed',age_seconds:30}
+          value.atencion={...value.atencion,completa:false,frase:'1 asunto espera algo de ti. Puede haber más: falta algo por leer.'}
           return new Response(JSON.stringify(value),{status:200})
         }
         if(path.endsWith('/portal/integrations')){
@@ -349,7 +350,7 @@ test('shared console: optional source failures and preserved stale figures are v
     })
     await page.click('#refresh-button')
     await page.waitForFunction(()=>document.querySelector('#view-banner')?.hidden===false&&document.querySelector('#view-banner')?.textContent.includes('anterior'),{timeout:7000})
-    assert.ok((await page.$eval('#overview-content .metric-value',node=>node.textContent)).includes('≥'))
+    assert.ok((await page.$eval('#overview-content .attention-phrase',node=>node.textContent)).includes('Puede haber más'))
     await page.click('[data-view="integrations"]')
     await page.waitForFunction(()=>document.querySelector('#view-banner')?.hidden===false&&document.querySelector('#view-banner')?.textContent.includes('configuración'),{timeout:7000})
     await page.click('[data-view="activity"]')

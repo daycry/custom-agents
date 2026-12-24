@@ -73,7 +73,7 @@ the same seven-page panel with a shared menu, in two modes:
 
 | Page | File | What it shows |
 |---|---|---|
-| Inicio (Home) | `index.html` | Summary and, in served mode, ledger progress |
+| Inicio (Home) | `index.html` | What needs your attention and, in served mode, ledger progress and recent activity |
 | Iniciativas (Initiatives) | `iniciativas.html` | Portfolio from `docs/roadmap/` (state, budget); the landing page of `/roadmap-status` |
 | Plan | `plan.html` (index) and `plan-<id16>.html` | Task kanban per initiative, charts and burndown; in served mode, plan review from the panel |
 | Agentes en vivo (Live agents) | `agentes.html` | Runs, timeline and recent activity signals (served only; opt-in) |
@@ -112,10 +112,23 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
 
 | Page | What it shows | Served API |
 |---|---|---|
-| Inicio (Home) | Initiatives by spec state (chart + table) and overall progress | `api/cartera` |
+| Inicio (Home) | "Necesita tu atención" (needs your attention): one ordered list with the reason and a link to the exact place (rules below) | `api/cartera` |
 | Iniciativas (Initiatives) | Read-only kanban with the open initiatives, by spec state, and their alerts as text; closed and cancelled ones go in a disclosure that opens with the keyboard. Searching or filtering by situation looks in both parts and opens the closed ones if any matches. Hours chart with its table folded. The estimated cost of the work and the cost of generating the documents are on separate lines. A card with a plan links to `plan-<id16>.html` | `api/cartera` |
 | Plan (`plan-<id16>.html`) | Kanban of the ledger tasks with the five vocabulary columns (`borrador`, `en-progreso`, `en-revision`, `completado`, `cancelado`) and an "unrecognised state" strip showing the literal; task detail; progress and hours per phase charts and a burndown | `api/plan-<id16>`, `api/plan-<id16>-<T-XX>` |
 
+- **Needs your attention**: the rules live only in `skills/plugin-panel/scripts/panel_attention.py`, used by the
+  exported panel, the served one and the console; the JavaScript only paints. The order is fixed:
+  1. A console session waiting for your answer (the longest wait first).
+  2. An open task with the `Bloqueada` field (oldest date first; undated ones last).
+  3. An open task with three or more review rounds, counted since the last clean one, and a Critical or Important
+     finding still open.
+  4. An initiative whose actual hours exceed the estimate by more than 50 %; without both measures there is no row.
+  5. A draft spec or an evaluation in review, when no task has started yet.
+
+  Ties go to the newest initiative. Closed and cancelled ones never produce rows, and at most 20 are shown, with the
+  total. "Nada pendiente de ti" (nothing pending) only appears when everything that applies has been read: if an open
+  initiative could not be read, if the cap leaves initiatives unread or if the last read failed, the page says so
+  instead. Sessions only exist in the console, and those opened in other applications do not report whether they wait.
 - **What is missing is said once**: a card only has the lines that have data. A summary above the kanban
   counts, over all the initiatives, how many lack tasks, plan, date, hours or cost, and says they are not
   zeros. "Sin estimación" only warns on open ones. An unreadable or over-limit ledger is still stated on its card.

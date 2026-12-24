@@ -37,7 +37,7 @@ los permisos del usuario y las políticas de su entorno nativo.
 | Zona | Para qué sirve | Un ejemplo útil |
 |---|---|---|
 | Selector de proyecto | Cambiar el contexto de toda la consola | Pasar del portal a Facturación |
-| Vista general | Ver trabajo pendiente y conversaciones del proyecto | Retomar la revisión de ayer |
+| Vista general | Ver primero lo que espera algo de ti, con su motivo y un botón que lleva al sitio; después, conversaciones y planes | Responder a una sesión parada o desbloquear una tarea |
 | Sesiones | Conversar con un entorno nativo y atender sus solicitudes | Pedir que se compruebe el rechazo sin motivo |
 | Planes y tareas | Abrir la cartera, un kanban y el detalle de cada tarea | Leer los criterios de T-02 y añadir una nota |
 | Agentes en vivo | Consultar las operaciones recibidas y su procedencia | Ver una lectura de archivo o una herramienta terminada |

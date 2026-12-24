@@ -212,6 +212,20 @@ class _Indice:
         return (None if ronda is None else self.secciones[ronda],
                 [dict(fila, intento=self.secciones[i]["intento"]) for i, fila in filas])
 
+    def rondas_graves(self, ident):
+        """(rondas con hallazgos de la tarea desde la última limpia, hallazgos Critical o Important abiertos). Un
+        hallazgo sin tarea en su fila es de las que nombra la cabecera de su ronda. ÚNICO punto que cuenta rondas para
+        mostrarlas: si `ledger-lint` pasa a contar los ciclos por tarea, se cambia aquí."""
+        graves = sum(_ll.fila_bloqueante(fila) and self._abierta(i, ident)
+                     and ident in (tareas or self.secciones[i]["ids_cabecera"]) for i, fila, tareas in self.pendientes)
+        rondas = set()
+        for s, citadas in zip(self.secciones, self.efectivas):
+            if ident in citadas and s.get("veredicto") == "limpio" and _completa(s):
+                rondas = set()
+            elif ident in citadas and (s["filas"] or (s.get("registro") or {}).get("hallazgos")):
+                rondas.add(s["intento"])
+        return len(rondas), graves
+
     def total_abiertos(self):
         """Hallazgos abiertos del ledger, cada uno una vez aunque afecte a varias tareas o la suya no exista."""
         return sum(not tareas or any(self._abierta(i, t) for t in tareas) for i, _, tareas in self.pendientes)
@@ -236,6 +250,13 @@ def hallazgos_abiertos(text):
     completa (lo que esa ronda no repite está cerrado) y lo que se anotó después a mano. No decide cierres: la puerta
     sigue siendo `ledger-lint.decision_revision`, que exige un veredicto limpio."""
     return _Indice(secciones_revision(text)).total_abiertos()
+
+
+def rondas_graves(text):
+    """{tarea: (rondas con hallazgos, hallazgos graves abiertos)} de las tareas con alguno grave sin cerrar."""
+    indice = _Indice(_secciones_expandidas(secciones_revision(text), _Presupuesto()))
+    cuentas = {ident: indice.rondas_graves(ident) for ident in indice.ultimos}
+    return {ident: cuenta for ident, cuenta in cuentas.items() if cuenta[1]}
 
 
 def _tarea(t, fase, indice, archivadas):

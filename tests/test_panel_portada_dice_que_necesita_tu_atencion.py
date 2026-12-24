@@ -93,7 +93,7 @@ def atencion(raiz):
 
 
 def fuentes(datos):
-    return {f['id']: f['estado'] for f in datos['fuentes']}
+    return {f['id']: f['lectura'] for f in datos['fuentes']}
 
 
 SESION = {'id': 'a' * 32, 'runtime': 'codex', 'title': 'Portal: entrar', 'status': 'waiting', 'updated_at': '2026-06-20T10:00:00Z'}
@@ -131,11 +131,11 @@ def cinco(tmp_path_factory):
 def test_los_cinco_casos_salen_en_su_orden_con_motivo_y_destino(cinco):
     filas = de_la_consola(cinco, SESION, {**SESION, 'id': 'b' * 32, 'status': 'idle'})['atencion']['filas']
     assert [(f['caso'], f['destino']) for f in filas] == [
-        ('sesion', {'tipo': 'sesion', 'sesion': 'a' * 32}),
-        ('bloqueo', {'tipo': 'tarea', 'plan': id16('2026-06-01-bloqueo'), 'tarea': 'T-01'}),
-        ('revision', {'tipo': 'tarea', 'plan': id16('2026-06-02-atascada'), 'tarea': 'T-01'}),
-        ('desvio', {'tipo': 'plan', 'plan': id16('2026-06-03-desviada')}),
-        ('decision', {'tipo': 'documento', 'plan': id16('2026-06-04-por-decidir'), 'documento': 'evaluation'})]
+        ('sesion', {'lugar': 'sesion', 'sesion': 'a' * 32}),
+        ('bloqueo', {'lugar': 'tarea', 'plan': id16('2026-06-01-bloqueo'), 'tarea': 'T-01'}),
+        ('revision', {'lugar': 'tarea', 'plan': id16('2026-06-02-atascada'), 'tarea': 'T-01'}),
+        ('desvio', {'lugar': 'plan', 'plan': id16('2026-06-03-desviada')}),
+        ('decision', {'lugar': 'documento', 'plan': id16('2026-06-04-por-decidir'), 'documento': 'evaluation'})]
     motivos = {f['caso']: f['motivo_atencion'] for f in filas}
     for parte in ('2026-06-09', 'falta la clave de pruebas', 'el equipo de sistemas'):
         assert parte in motivos['bloqueo']
@@ -189,7 +189,7 @@ def test_una_iniciativa_abierta_que_no_se_pudo_leer_impide_decir_que_no_hay_nada
     datos = atencion(abierta)
     assert datos['filas'] == [] and not datos['completa'] and 'Nada pendiente' not in datos['frase']
     fuente = next(f for f in datos['fuentes'] if f['id'] == 'iniciativas')
-    assert fuente['estado'] == 'parcial' and '1' in fuente['detalle']
+    assert fuente['lectura'] == 'parcial' and '1' in fuente['detalle']
     cerrada = proyecto(tmp_path / 'c', {'2026-06-01-a': {'tasks.md': ledger('completado', ('completado', '')) + GRANDE}})
     assert atencion(cerrada)['completa'], 'lo que no se leyó está cerrado: no puede esperar nada'
 
@@ -267,8 +267,8 @@ assert.equal(/Nada pendiente de ti/.test(ids['atencion-frase'].textContent),{jso
 
 def test_un_destino_mal_formado_no_crea_un_enlace(tmp_path, cinco):
     buena = DATOS.cartera(cinco)
-    for destino in ({'tipo': 'tarea', 'plan': '../x', 'tarea': 'T-01'}, {'tipo': 'tarea', 'plan': 'a' * 16, 'tarea': '"><b>'},
-                    {'tipo': 'url', 'plan': 'javascript:alert(1)'}, {'tipo': 'documento', 'plan': 'a' * 16, 'documento': '../../etc'}):
+    for destino in ({'lugar': 'tarea', 'plan': '../x', 'tarea': 'T-01'}, {'lugar': 'tarea', 'plan': 'a' * 16, 'tarea': '"><b>'},
+                    {'lugar': 'url', 'plan': 'javascript:alert(1)'}, {'lugar': 'documento', 'plan': 'a' * 16, 'documento': '../../etc'}):
         mala = json.loads(json.dumps(buena))
         mala['atencion']['filas'][0]['destino'] = destino
         en_inicio(tmp_path, "assert.equal(walk(ids['atencion-lista'],n=>n.tagName==='a').length,0);", _exportado(mala))

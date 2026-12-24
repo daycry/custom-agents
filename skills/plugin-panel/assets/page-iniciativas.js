@@ -144,6 +144,8 @@
     if (previa && previa.clave === clave) { return previa; }
     var art = el('article', 'card');
     art.dataset.id = f.id;
+    art.setAttribute('id', 'ini-' + f.id);
+    art.setAttribute('tabindex', '-1');   // destino de los enlaces de Inicio
     var titulo = el('h3'), enlace = null;
     if (f.tiene_plan) {
       enlace = el('a', 'enlace-tarjeta', f.slug);
@@ -302,9 +304,22 @@
       leer: function (f) { return [f.horas.real, f.horas.est]; } });
   }
 
+  /* `iniciativas.html#ini-<id>`: las tarjetas se pintan después de cargar, así que el salto se hace aquí, una vez. */
+  var anclaPendiente = true;
+  function irAlAncla() {
+    var m = /^#ini-([a-f0-9]{16})$/.exec((raiz.location && raiz.location.hash) || '');
+    var f = m && fichas[m[1]];
+    anclaPendiente = false;
+    if (!f) { return; }
+    var plegadas = raiz.document.getElementById('iniciativas-cerradas');
+    if (plegadas && plegadas.contains && plegadas.contains(f.nodo)) { plegadas.open = true; }
+    f.nodo.focus();
+    if (f.nodo.scrollIntoView) { f.nodo.scrollIntoView(); }
+  }
   function dibujar(d, motivo) {
     pongo('cartera-estado', estadoGeneral(d, motivo));
     dibujarKanban(d);
+    if (anclaPendiente && hayDatos(d)) { irAlAncla(); }
     dibujarGraficos(d);
     pedirResumen();
   }

@@ -30,7 +30,7 @@ def memory_service(tmp_path):
     module = load('console_service.py')
     registry = load('console_workspaces.py')
     workspace = registry.Workspace('fixture', 'Memoria de prueba', tmp_path, ('codex',))
-    service = module.Service({'fixture': workspace}, sessions=SimpleNamespace(close=lambda: None))
+    service = module.Service({'fixture': workspace}, sessions=SimpleNamespace(close=lambda: None, errors={}, list=lambda _: []))
     yield service, module
     service.close()
 
@@ -235,7 +235,7 @@ def test_a_slow_catalog_cannot_reserve_all_readers_while_other_projects_wait(tmp
     registry=load('console_workspaces.py');module=load('console_service.py');workspaces={}
     for name in ['slow','fast-one','fast-two','fast-three','plan']:
         root=tmp_path/name;root.mkdir();workspaces[name]=registry.Workspace(name,name,root,())
-    service=module.Service(workspaces,sessions=SimpleNamespace(close=lambda:None))
+    service=module.Service(workspaces,sessions=SimpleNamespace(close=lambda:None,errors={},list=lambda _:[]))
     release=threading.Event();started=threading.Event();original=module.C.sibling
     def inventory(_root,**kwargs):
         if Path(kwargs['project']).name=='slow':started.set();release.wait(timeout=5)
@@ -262,7 +262,7 @@ def test_parallel_real_catalogs_keep_project_roots_and_metadata_separate(tmp_pat
         workspaces[name]=workspace
         agents=root/'.claude/agents';agents.mkdir(parents=True)
         (agents/('private-'+name+'.md')).write_text('---\nname: private-'+name+'\ndescription: '+str(workspace.root)+'\n---\n\nBODY MUST NOT BE EXPORTED\n',encoding='utf-8')
-    service=module.Service(workspaces,sessions=SimpleNamespace(close=lambda:None))
+    service=module.Service(workspaces,sessions=SimpleNamespace(close=lambda:None,errors={},list=lambda _:[]))
     try:
         for name in workspaces:service.catalog(name)
         deadline=time.monotonic()+15;values={}
