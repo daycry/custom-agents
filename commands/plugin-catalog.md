@@ -4,7 +4,7 @@ description: >
   sesiones/chat nativos, planes/kanban, notas, actividad, memoria e integraciones.
   Usa plugin-panel. Explora el catálogo del plugin e incluye extensiones de proyecto y usuario
   en el inventario HTML/JSON, sin iniciar servicios.
-argument-hint: "[--serve] [--workspaces registro.json | --project raíz] [--port PUERTO] [--export carpeta | --json] [--diagnostics-report informe.json]"
+argument-hint: "[--serve] [--workspaces registro.json | --project raíz] [--port PUERTO] [--export carpeta | --json] [--with-catalog] [--diagnostics-report informe.json]"
 ---
 
 # /plugin-catalog — consola común y catálogo
@@ -51,7 +51,8 @@ fuente y frescura; una tarea en marcha no demuestra un agente vivo.
 Localiza `skills/plugin-panel/scripts/build_panel.py`. Pasa `--project <raíz>` y
 el runtime real (`claude-code`, `codex` u `opencode`) cuando corresponda. Usa
 `--export <carpeta>` o `--json`; lee la referencia `static-panel.md` de la skill.
-La exportación tiene siete páginas y un manifiesto de propiedad; no reemplaza
+La exportación lleva Inicio y, si tienen datos, Iniciativas, Plan y Memoria; si piden el
+catálogo, añade `--with-catalog`. Su manifiesto dice qué generó: al repetirla retira solo eso y no reemplaza
 archivos ajenos y no incluye chat ni control de sesiones. Entrega su carpeta y
 avisos. Para un diagnóstico existente y elegido explícitamente, admite
 `--diagnostics-report <informe.json>` del mismo proyecto; no ejecuta doctor.

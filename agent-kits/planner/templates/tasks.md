@@ -50,7 +50,7 @@ verificacion: obligatoria   # cada T-XX lleva `- **Verificación**:`; lo exige l
 | **Plan** | [`improvement-plan.md`](./improvement-plan.md) |
 | **Diseño** | {{[`design.md`](./design.md) — opción O<n> — o «n/a»}} |
 
-> **⚠️ Ledger canónico de progreso.** Este fichero es la **fuente única de verdad** del avance del plan. **Cualquier** implementador —el agente `implementer`, el chat principal, o un orquestador SDD externo— **debe** marcar aquí cada tarea (checkbox + estado) al completarla y actualizar el resumen. Los ledgers propios de otras herramientas son **espejo**, no fuente.
+> **⚠️ Ledger canónico de progreso.** Este fichero es la **fuente única de verdad** del avance del plan. **Cualquier** implementador —el agente `implementer`, el chat principal, o un orquestador SDD externo— **debe** marcar aquí cada tarea (checkbox + estado) al completarla y actualizar el resumen; con brief lo hace el orquestador. Los ledgers propios de otras herramientas son **espejo**, no fuente.
 
 ---
 
@@ -83,6 +83,9 @@ fichero. Sin el campo —o con el `{{…}}` sin sustituir— el bullet degrada a
 <!-- Cerrada: OPCIONAL, la escribe quien marca la tarea `completado` (implementer / /dev-cycle):
 `- **Cerrada**: AAAA-MM-DD` con la fecha del día. Lo lee el burndown del panel; `ledger-lint`
 valida solo el formato y que no sea anterior a la creación del ledger. Déjalo fuera al planificar. -->
+<!-- Bloqueada: OPCIONAL y NO es un estado: solo mientras una tarea abierta espera a alguien.
+`- **Bloqueada**: AAAA-MM-DD · <motivo> · <quién la desbloquea>`; bórrala al desbloquear. La muestran
+el panel, la consola y la línea de progreso; mal escrita solo da un aviso. -->
 - **Estado**: borrador
 - **Tiempo humano**: est. {{0.5}}h · real —
 - **Tiempo IA (ejec.)**: est. {{X}}h · real —

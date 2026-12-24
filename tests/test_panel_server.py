@@ -896,11 +896,11 @@ def test_el_progreso_marca_que_iniciativas_tienen_pagina_de_plan(service, tmp_pa
     server, carpeta, ident = _server_con_plan(service, tmp_path)
     try:
         fila = json.loads(server.snapshot())['initiatives'][0]
-        assert fila['id'] == ident and fila['tiene_plan'] is True and ident in server.plan_ids
+        assert fila['id'] == ident and fila['tiene_pagina'] is True and ident in server.plan_ids
         (carpeta / 'improvement-plan.md').unlink()
         server._snapshot_at -= 30                                              # caduca la caché del progreso
         server.plan_ids = set()                                                # el inventario de planes se lee al arrancar
-        assert json.loads(server.snapshot())['initiatives'][0]['tiene_plan'] is False
+        assert json.loads(server.snapshot())['initiatives'][0]['tiene_pagina'] is False
     finally:
         server.server_close()
 

@@ -36,7 +36,7 @@ and their own policies; selecting a project is not an operating-system sandbox.
 | Area | Purpose | Useful example |
 |---|---|---|
 | Project selector | Change the context of the console | Switch from Portal to Billing |
-| Overview | Consult pending work and conversations | Resume yesterday’s review |
+| Overview | See first what is waiting for you, with its reason and a button to the exact place; then conversations and plans | Answer a stopped session or unblock a task |
 | Sessions | Chat with a native runtime and answer its requests | Investigate why an empty rejection reason is accepted |
 | Plans and tasks | Open portfolio, phase kanban and task details | Read T-02 criteria and add a note |
 | Live agents | Inspect received operations and their source | See a file read or a completed tool call |

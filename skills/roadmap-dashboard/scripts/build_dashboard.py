@@ -268,22 +268,55 @@ def _real_est(cell, tokens=False):
 
 
 _IMPORTE = r"(?:\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)"
-_UNIDAD_ESTIMADA = {"h": r"h(?:oras)?(?:\s+humanas)?", "eur": r"(?:€|EUR\b|euros\b)"}
+_UNIDAD_ESTIMADA = {"h": r"h(?:oras)?\b(?:\s+humanas\b)?", "eur": r"(?:€|EUR\b|euros\b)"}
+MARGEN_POR_DEFECTO = 20               # «X base» sin porcentaje: el margen de la plantilla del evaluator
 
 
 def estimacion_unica(texto, unidad):
     """(«~»/«≈» o «», número tal como está escrito) de una estimación de `evaluation.md` que es UNA cifra; None si no.
 
-    Lista cerrada: la cifra con su unidad («h» o «eur») y, si acaso, un paréntesis que la desglosa con cantidades de la
-    misma unidad («(120 h base +20 %)», «(2.640 € + tokens 89 €)») o su valor anterior («— antes 48h»). Un cálculo, un
-    rango, dos alternativas o un texto no dan cifra, tampoco si están en el paréntesis."""
+    Lista cerrada: la cifra con su unidad («h» o «eur») y, si acaso, un paréntesis con un desglose que CUADRA con ella
+    (`_es_desglose`) y su valor anterior («— antes 48h»). Un cálculo, un rango, dos alternativas o un texto no dan
+    cifra, tampoco si están en el paréntesis."""
     if len(texto or "") > 400:
         return None                   # una cifra con su desglose cabe de sobra; acota también el coste del patrón
-    cantidad = rf"[~≈]?\s*{_IMPORTE}\s*{_UNIDAD_ESTIMADA[unidad]}"
-    m = re.fullmatch(rf"([~≈]?)\s*({_IMPORTE})\s*{_UNIDAD_ESTIMADA[unidad]}"
-                     rf"(?:\s*\((?!\s*[+±]|[^()]*(?:·|±|\bo\b|\d\s*[-–]\s*[~≈]?\d))(?=[^()]*{cantidad})[^()]*\))?"
+    cantidad = rf"[~≈]?\s*({_IMPORTE})\s*{_UNIDAD_ESTIMADA[unidad]}"
+    m = re.fullmatch(rf"([~≈]?)\s*({_IMPORTE})\s*{_UNIDAD_ESTIMADA[unidad]}(?:\s*\(([^()]*)\))?"
                      rf"(?:\s*—\s*antes\s+{cantidad})?", (texto or "").strip(), re.I)
-    return (m.group(1), m.group(2)) if m else None
+    if not m or (m.group(3) is not None and not _es_desglose(m.group(3), m.group(2), re.compile(cantidad, re.I))):
+        return None
+    return m.group(1), m.group(2)
+
+
+def importe(numero):
+    """El número de un importe escrito: «1.116,60» → 1116.6 y «2,800» → 2800.0 (un grupo de tres cifras son miles)."""
+    entero, decimales = re.fullmatch(r"(.*?)(?:[.,](\d{1,2}))?", numero).groups()
+    return float(re.sub(r"[.,]", "", entero) + "." + (decimales or "0"))
+
+
+def _es_desglose(dentro, total, cantidad):
+    """¿Desglosa el paréntesis la cifra `total`? Lo decide la ARITMÉTICA y no la redacción: cuadra entero, o cuadra cada
+    tramo separado por «;». El valor anterior («antes 48h») no participa. Lo que no cuadra no da cifra."""
+    tramos = [t.strip() for t in dentro.split(";")]
+    actuales = [t for t in tramos if not re.fullmatch(rf"antes\s+{cantidad.pattern}", t, re.I)]
+    return _cuadra(" ".join(actuales), total, cantidad) or all(_cuadra(t, total, cantidad) for t in actuales)
+
+
+def _cuadra(tramo, total, cantidad):
+    """¿Suman `total` las cantidades del tramo, con su margen si lo lleva? Cualquier otro número o signo que no sea «+»
+    es un cálculo, un rango u otra unidad, y no cuadra."""
+    cantidades = [importe(m.group(1)) for m in cantidad.finditer(tramo)]
+    resto = cantidad.sub(" ", tramo)
+    margen = re.search(r"\+\s*(\d{1,3})\s*%$", tramo)
+    if margen:
+        resto = margen.re.sub("", resto)
+    if not cantidades or re.search(r"[^\s+,.:a-záéíóúüñç]", resto, re.I):
+        return False
+    margenes = [int(margen.group(1))] if margen else [0] + [MARGEN_POR_DEFECTO] * bool(re.search(r"\bbase\b", resto, re.I))
+    # Redondeo: a la unidad si el total es entero, a su último decimal si no, y a un 1 por mil en los importes grandes.
+    valor, decimales = importe(total), re.search(r"[.,](\d{1,2})$", total)
+    tolerancia = max(10.0 ** -len(decimales.group(1)) if decimales else 0.5, valor / 1000) + 1e-6
+    return any(abs(sum(cantidades) * (100 + m) / 100 - valor) <= tolerancia for m in margenes)
 
 
 def parse_progress_totals(text):

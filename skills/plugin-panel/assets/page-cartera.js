@@ -1,6 +1,6 @@
 /* Cartera del roadmap: carga, validación y formato compartidos por Inicio e Iniciativas.
    Servido: consulta `api/cartera` (ruta relativa, sin credenciales). Exportado: lee el JSON incrustado en
-   `panel-data` (clave `cartera`). Los topes de texto son los de `panel_data.TOPES` y `panel_data._CAPS`.
+   `panel-data` (clave `cartera`). Los topes de texto son los de `panel_data._CAPS`.
    Un dato ausente es `null` y se dice; nunca se pinta como 0. Sin red salvo `api/cartera`, sin HTML insertado. */
 (function (raiz) {
   'use strict';
@@ -42,7 +42,7 @@
     if (!CATEGORIAS.some(function (c) { return c[0] === f.categoria; })) { return false; }
     if (f.literal !== undefined && !texto(f.literal, 48)) { return false; }
     if (f.motivo !== undefined && !Object.prototype.hasOwnProperty.call(MOTIVOS, f.motivo)) { return false; }
-    if (typeof f.tiene_plan !== 'boolean' || !incluye(ESTADOS_LEDGER, f.ledger) || !validaTareas(f.tareas)
+    if (typeof f.tiene_plan !== 'boolean' || typeof f.tiene_pagina !== 'boolean' || !incluye(ESTADOS_LEDGER, f.ledger) || !validaTareas(f.tareas)
         || !Object.prototype.hasOwnProperty.call(SITUACIONES, f.situacion)) { return false; }
     var h = f.horas, c = f.coste, p = f.procedencia;
     if (!par(h) || !par(h.humanas)) { return false; }
@@ -52,6 +52,25 @@
     return Array.isArray(f.alertas) && f.alertas.length <= 8 && f.alertas.every(function (a) {
       return objeto(a) && incluye(CODIGOS, a.codigo) && entero(a.n) && a.n >= 1;
     });
+  }
+
+  /* `atencion` (panel_attention.py): los destinos son ids de forma cerrada; con ellos se forman los enlaces. */
+  var CASOS_PANEL = ['bloqueo', 'revision', 'desvio', 'decision'];
+  var LECTURAS = ['leida', 'parcial', 'no_leida', 'no_aplica'];
+  function validaDestino(d) {
+    if (!objeto(d) || typeof d.plan !== 'string' || !/^[a-f0-9]{16}$/.test(d.plan)) { return false; }
+    if (d.lugar === 'tarea') { return typeof d.tarea === 'string' && /^T-[0-9]{1,4}$/.test(d.tarea); }
+    return d.lugar === 'plan' || (d.lugar === 'documento' && incluye(['spec', 'evaluation'], d.documento));
+  }
+  function validaAtencion(a) {
+    return objeto(a) && typeof a.completa === 'boolean' && entero(a.omitidas) && texto(a.frase, 240)
+      && Array.isArray(a.fuentes) && a.fuentes.length >= 1 && a.fuentes.length <= 4 && a.fuentes.every(function (f) {
+        return objeto(f) && incluye(LECTURAS, f.lectura) && texto(f.detalle, 240);
+      })
+      && Array.isArray(a.filas) && a.filas.length <= 20 && a.filas.every(function (f) {
+        return objeto(f) && incluye(CASOS_PANEL, f.caso) && texto(f.asunto, 80) && texto(f.titulo, 160)
+          && textoONulo(f.tarea_titulo, 160) && texto(f.motivo_atencion, 480) && texto(f.accion, 80) && validaDestino(f.destino);
+      });
   }
 
   function validaTotales(t, completa) {
@@ -66,6 +85,13 @@
       && objeto(p) && entero(p.medidos) && entero(p.estimados) && entero(p.desconocidos);
   }
 
+  /* `recorte`: qué iniciativas no caben en la lista, con la frase que se enseña (`panel_data._recorte`). */
+  function validaRecorte(r) { return r === null || r === undefined || (objeto(r) && entero(r.mostradas) && entero(r.omitidas) && texto(r.frase, 240)); }
+  /* ¿Es «parcial» solo porque la lista tiene un tope? Entonces no falta nada por leer y basta con decir lo que no sale. */
+  function soloRecortada(d) {
+    return !!d.recorte && d.issues.length > 0 && d.issues.every(function (i) { return i.status === 'row_budget' || i.status === 'output_budget'; });
+  }
+
   /* Forma y topes de `api/cartera`. Un campo fuera de contrato invalida la respuesta entera. */
   function validar(d) {
     if (!objeto(d) || d.version !== 1 || d.source !== 'roadmap_cartera' || !incluye(ESTADOS_RESPUESTA, d.status)
@@ -77,7 +103,7 @@
     })) { return false; }
     if (!Array.isArray(d.iniciativas) || d.iniciativas.length > 64) { return false; }
     var ids = {};
-    return d.iniciativas.every(function (f) { return validaFila(f, ids); })
+    return validaAtencion(d.atencion) && validaRecorte(d.recorte) && d.iniciativas.every(function (f) { return validaFila(f, ids); })
       && validaTotales(d.totales, d.status === 'ok' || d.status === 'partial');
   }
 
@@ -159,7 +185,7 @@
     leer();
   }
 
-  var Cartera = { REINTENTO_S: REINTENTO_MS / 1000, CATEGORIAS: CATEGORIAS, SITUACIONES: SITUACIONES, MOTIVOS: MOTIVOS, validar: validar, iniciar: iniciar, num: num, eur: eur,
+  var Cartera = { REINTENTO_S: REINTENTO_MS / 1000, CATEGORIAS: CATEGORIAS, SITUACIONES: SITUACIONES, MOTIVOS: MOTIVOS, leerDatos: leerDatos, validar: validar, soloRecortada: soloRecortada, iniciar: iniciar, num: num, eur: eur,
                   horas: horas, alertaTexto: alertaTexto, categoriaTexto: categoriaTexto };
   raiz.PanelCartera = Cartera;
   if (typeof module === 'object' && module.exports) { module.exports = Cartera; }

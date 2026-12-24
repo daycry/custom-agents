@@ -375,6 +375,7 @@ SIN_SIMBOLOS_EN_LA_SALIDA = {
     "skills/knowledge-services/backends/__init__.py": "sin `__main__`: al arrancar no ejecuta nada ni imprime nada",
     # panel-redesign T-17/T-23: proyecciones puras del panel (`cartera`, `plan`, `tarea`), sin `__main__`
     # (las carga `serve_panel.py` / `build_panel.py` por `importlib`); arrancado no imprime nada.
+    "skills/plugin-panel/scripts/panel_attention.py": "sin `__main__`: reglas puras que importa panel_data, no imprime nada",
     "skills/plugin-panel/scripts/panel_data.py": "sin `__main__`: al arrancar no ejecuta nada ni imprime nada",
 }
 SCRIPTS_CON_SIMBOLOS = [rel for rel in SCRIPTS if rel not in SIN_SIMBOLOS_EN_LA_SALIDA]
@@ -605,6 +606,8 @@ def _modos():
             [("--help", lambda w: ["--help"], (0,), None)],
         "agent-kits/shared/redact.py":
             [("importar sin CLI", lambda w: [], (0,), None)],
+        "skills/plugin-panel/scripts/panel_attention.py":
+            [("importar sin CLI", lambda w: [], (0,), None)],
         "skills/plugin-panel/scripts/panel_data.py":
             [("importar sin CLI", lambda w: [], (0,), None)],
         "agent-kits/shared/model-tier.py":
@@ -618,7 +621,8 @@ def _modos():
         "agent-kits/shared/roadmap-sync.py":
             [("--check", lambda w: [EN_PROYECTO(w), "--check"], (0, 1), None)],
         "agent-kits/shared/scope-check.py":
-            [("alcance", lambda w: [INI, "--base", "HEAD"], (0, 1), None)],
+            [("alcance", lambda w: [INI, "--base", "HEAD"], (0, 1), None),
+             ("sin marca", lambda w: [INI, "--desde-qa"], (3,), None)],
         "agent-kits/shared/skill-index.py":
             [("indice", lambda w: ["--no-cache"], (0,), None)],
         "agent-kits/shared/task-brief.py":

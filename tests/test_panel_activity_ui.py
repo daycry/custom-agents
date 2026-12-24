@@ -17,9 +17,10 @@ def panel():
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     return module
 
-def test_static_panel_explains_no_service_without_telemetry(panel):
-    html=pagina(panel,DATA,'agentes')
-    assert 'id="activity"' in html and 'sin servicio' in html.lower()
+def test_the_exported_copy_has_no_live_agents_page_nor_its_scripts(panel,tmp_path):
+    assert panel.main(['--root',str(ROOT),'--export',str(tmp_path/'copy')])==0
+    assert not (tmp_path/'copy/agentes.html').exists()
+    html=(tmp_path/'copy/index.html').read_text(encoding='utf8')
     assert 'api/activity' not in html and 'id="activity-refresh"' not in html and 'panel-activity.js' not in html
 
 def test_served_activity_is_separate_accessible_and_embedded(panel):
@@ -117,7 +118,6 @@ def test_missing_activity_asset_preserves_static_and_existing_served_views(panel
     monkeypatch.setattr(pages,'ASSETS_DIR',copy)
     files,_,_=pages.cargar_assets('servido')
     assert 'assets/panel-activity.js' not in files and 'assets/panel-live.js' in files
-    assert 'sin servicio' in pagina(panel,DATA,'agentes').lower()
     html=panel.cuerpos_paginas(DATA,live=True,actividad=False)['agentes']
     assert 'id="activity"' in html and 'no disponibles' in html.lower()
     assert 'api/activity' not in html and 'id="activity-refresh"' not in html

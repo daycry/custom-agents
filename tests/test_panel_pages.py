@@ -129,11 +129,11 @@ def test_cuerpo_se_inserta_tal_cual_y_el_titulo_se_escapa(pp):
 
 
 def test_scripts_son_ficheros_en_orden_y_chart_solo_si_esta_disponible(pp):
-    con = pp.render_page('agentes', modo='exportado', generado='x', datos={}, chart_ok=True)
+    con = pp.render_page('catalogo', modo='exportado', generado='x', datos={}, chart_ok=True)
     srcs = re.findall(r'<script src="([^"]+)"', con)
-    assert srcs == ['vendor/chart.js/chart.umd.min.js', 'assets/panel-core.js', 'assets/panel-charts.js']
-    sin = pp.render_page('agentes', modo='exportado', generado='x', datos={}, chart_ok=False)
-    assert re.findall(r'<script src="([^"]+)"', sin) == ['assets/panel-core.js', 'assets/panel-charts.js']
+    assert srcs == ['vendor/chart.js/chart.umd.min.js', 'assets/panel-core.js', 'assets/panel-charts.js', 'assets/page-catalogo.js']
+    sin = pp.render_page('catalogo', modo='exportado', generado='x', datos={}, chart_ok=False)
+    assert re.findall(r'<script src="([^"]+)"', sin) == ['assets/panel-core.js', 'assets/panel-charts.js', 'assets/page-catalogo.js']
     def dato(h):
         return json.loads(re.search(r'id="panel-data">(.*?)</script>', h, re.S).group(1))['chartjs_disponible']
     assert dato(con) is True and dato(sin) is False

@@ -40,11 +40,16 @@ ERROR_DETAILS = {
     "summary_task_outside_tasks": "--summary solo admite IDs de tarea declarados en --tasks.",
     "review_indeterminate": "La traza de revisión de la tarea está incompleta (indeterminada): hace falta una revisión posterior completa.",
     "record_after_verdict": "El registro de una revisión con veredicto no se reescribe; abre el intento siguiente.",
+    "summary_claims_cycle_ok": "El OK de un ciclo nuevo se cita con --new-cycle-ok, no en --summary.",
+    "new_cycle_ok_unexpected": ("Ninguna tarea del grupo lleva tres rondas con hallazgos: abre el intento "
+                                "sin --new-cycle-ok."),
     "review_record_missing": ("verdict limpio exige el registro estructurado de la revisión: ejecuta antes "
                               "`ledger-write.py record` con las lentes A y B, la selección de "
                               "review-lens-select y el resultado de las lentes C/D que marcó."),
 }
 RECORD_INPUT_MAX = 64 * 1024
+# The next attempt starts at the end of the recorded range: both ends must be commits that do not move.
+FIXED_RANGE = re.compile(r"[0-9a-f]{7,64}(?:[~^]\d*)*\.{2,3}[0-9a-f]{7,64}(?:[~^]\d*)*|sin-git\.\.sin-git")
 # T-02 fix1: `state completado` is the explicit manual correction; the clean close of a review is
 # `record` + `verdict limpio` (single rule: adversarial-review §6).
 REVIEW_RULE = "`record` + `verdict` (`adversarial-review` §6)"
@@ -89,11 +94,15 @@ def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
-def single_line(value, maximum):
+def single_line(value, maximum, where):
+    """`where` names the argument or field in the rejection, which never repeats the rejected text."""
     need(isinstance(value, str) and 0 < len(value) <= maximum
          and value.splitlines() == [value]
-         and all(ord(char) >= 32 and ord(char) != 127 for char in value), "invalid_text")
-    need(REDACT.redactar(value) == value, "unsafe_evidence")
+         and all(ord(char) >= 32 and ord(char) != 127 for char in value), "invalid_text", 2,
+         f"{where}: hace falta una sola línea de 1 a {maximum} caracteres, sin caracteres de control.")
+    need(REDACT.redactar(value) == value, "unsafe_evidence", 2,
+         f"{where}: contiene algo con forma de secreto o de dato privado. Descríbelo sin copiar el valor "
+         "(ni un ejemplo con esa forma) y repite.")
     return value
 
 
@@ -397,6 +406,9 @@ def record(text, known, tasks, args):
     findings = []
     for n, finding in enumerate(data["hallazgos"], 1):
         need(isinstance(finding, dict), "invalid_record", 1, f"hallazgo {n}: no es un objeto")
+        for key, admitted in (("grado", LINT.GRADOS), ("estado", LINT.ESTADOS_HALLAZGO)):
+            need(finding.get(key) in admitted, "invalid_record", 1,
+                 f"hallazgo {n}: `{key}` admite {', '.join(admitted)}")
         findings.append({"id": f"H{n}", "reclasificado_desde": None, "correccion": "",
                          "evidencia": "", **finding})
     entry = {"registro": "revision", "version": LINT.REGISTRO_VERSION,
@@ -409,12 +421,14 @@ def record(text, known, tasks, args):
         pass  # malformed lenses or findings: the validator names the problem
     reason = LINT.validar_registro(entry, args.attempt, set(known))
     need(reason is None, "invalid_record", 1, reason)
+    need(FIXED_RANGE.fullmatch(entry["seleccion"]["rango"]), "invalid_record", 1,
+         "seleccion: los dos extremos de rango son SHA (`git rev-parse HEAD`), no HEAD ni una rama; sin git, sin-git..sin-git")
     need(data.get("resultado", entry["resultado"]) == entry["resultado"], "invalid_record", 1,
          "resultado distinto del derivado de lentes y hallazgos")
     for finding in findings:
         for key in ("gap", "correccion", "evidencia"):
             if finding[key]:
-                single_line(finding[key], LINT._REGISTRO_TEXTO_MAX)
+                single_line(finding[key], LINT._REGISTRO_TEXTO_MAX, f"hallazgo {finding['id'][1:]}, campo `{key}`")
     for cells in LINT.registro_filas(entry):
         need(LINT.split_fila_md("| " + " | ".join(cells) + " |") == cells, "invalid_text", 2,
              "una celda contiene `|` fuera de código o comillas invertidas desparejadas")
@@ -431,6 +445,18 @@ def record(text, known, tasks, args):
     if section["fin"] < len(text) and not body.endswith("\n\n"):
         body += "\n"
     return text[:section["inicio"]] + body + text[section["fin"]:]
+
+
+def header_line(text, line):
+    """Put a one-line `- **Field**: value` in the ledger header, replacing the same field there."""
+    field = single_line(line, 64 * 1024, "cabecera").split(":", 1)[0] + ":"
+    lines, clean = text.split("\n"), LINT.sin_vallas(text).split("\n")
+    end = next((i for i, row in enumerate(clean) if re.match(r"#{2,3} ", row)), len(lines))
+    head = [row for row in lines[:end] if not row.startswith(field)]
+    while head and not head[-1].strip():
+        head.pop()
+    gap = [] if head and head[-1].startswith("- **") else [""]
+    return "\n".join(head + gap + [line, ""] + lines[end:])
 
 
 def handoff_current(text, args):
@@ -457,6 +483,8 @@ def handoff_current(text, args):
 
 def transform(text, parsed, args):
     known = {task["id"]: task for task in parsed["tareas"]}
+    if args.operation == "header":   # only from scope-check.py --marca-qa
+        return header_line(text, args.line)
     if args.operation in ("state", "red"):
         need(args.task in known, "unknown_task", 2)
         if args.operation == "state":
@@ -471,8 +499,8 @@ def transform(text, parsed, args):
             return set_states(text, parsed, {args.task: args.state}, close=args.state == "cancelado")
         start, stop, clean = task_range(text, args.task)
         lines = _source_lines(text)
-        single_line(args.test, 512)
-        single_line(args.error, 2048)
+        single_line(args.test, 512, "`--test`")
+        single_line(args.error, 2048, "`--error`")
         need("`" not in args.test, "invalid_test")
         need(bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.date)), "invalid_date")
         try:
@@ -493,37 +521,53 @@ def transform(text, parsed, args):
         return reconcile(text, parsed, known, tasks, args.path, args.notes)
     if args.operation == "record":
         return record(text, known, tasks, args)
-    summary = single_line(args.summary, 512)
-    need(LINT.ids_de_tarea(summary) <= set(tasks), "summary_task_outside_tasks")
-    # H-24: each review CYCLE has three attempts. «Seguir» after the third opens the next cycle
-    # (attempts 4-6, then 7-9) only with the user's OK quoted in the header; inside a cycle the
-    # sequence goes on without repeating it, and an OK anywhere else is rejected.
-    opens_cycle = args.attempt > 3 and args.attempt % 3 == 1
+    summary = single_line(args.summary, 512, "`--summary`")
+    quote = None
     if args.new_cycle_ok is not None:
-        need(opens_cycle, "new_cycle_ok_unexpected")
-        quote = single_line(args.new_cycle_ok, 200)
+        quote = single_line(args.new_cycle_ok, 200, "`--new-cycle-ok`")
         need(bool(quote.strip()) and not any(c in quote for c in "«»()"), "invalid_new_cycle_ok")
         # B3: un `T-NN` citado no es una tarea de este intento; el guion se cambia por U+2011
         # (se lee igual y `ids_de_tarea` no lo cuenta).
         quote = re.sub(r"\bT-(\d+)", "T\u2011\\1", quote.strip())
-        summary += f" — ciclo {(args.attempt - 1) // 3 + 1}, abierto con OK del usuario: «{quote}»"
-    else:
-        need(not opens_cycle, "new_cycle_ok_required", 1)
-    header = f"## Revisión de dos lentes — intento {args.attempt}: {summary} ({', '.join(tasks)})"
-    sections = LINT.secciones_revision(text)
-    if any(section["cabecera"] == header for section in sections):
+
+    def header(cycle):
+        full = summary if quote is None else LINT.resumen_con_ok(summary, cycle, quote)
+        return f"## Revisión de dos lentes — intento {args.attempt}: {full} ({', '.join(tasks)})"
+    # What counts is what the reader of the ledger gets from the header, whatever the summary says.
+    *sections, opened = LINT.secciones_revision(text + "\n\n" + header(2) + "\n") or [None]
+    need(opened is not None and opened["cabecera"] == header(2), "invalid_ledger", 1,
+         "La cabecera quedaría dentro de una valla de código sin cerrar.")
+    need(opened["ids_cabecera"] == set(tasks), "summary_task_outside_tasks")
+    need(bool(LINT.OK_CICLO_RE.search(opened["cabecera"])) == (quote is not None), "summary_claims_cycle_ok")
+    repeated = {header(cycle) for cycle in range(2, LINT.CICLOS_MAX + 1)}
+    if any(section["cabecera"] in repeated for section in sections):
         return text
-    prior = LINT.ultimo_intento_para(sections, set(tasks))
-    # T-44: a task whose reviews were archived with its closed phase keeps its numbering; only a
-    # pointer whose SHA-256 is in this folder's execution-history.md counts (T-44-fix1).
-    history = LINT.leer_historial(args.path)
-    archived = [v["intento"] for task, v in LINT.veredictos_archivados(text, history).items()
-                if task in tasks]
-    prior = max([prior or 0, *archived]) or None
-    need(args.attempt == (prior or 0) + 1, "review_sequence", 1)
+    counted = LINT.secciones_de_ciclo(text, LINT.leer_historial(args.path))
+    # T-44: a task whose reviews were archived keeps its numbering, even if the history is lost.
+    following = 1 + max([LINT.ultimo_intento_para(sections, tasks) or 0,
+                         *(n for section in counted for task, n in section["citas"].items() if task in tasks)])
+    need(args.attempt == following, "review_sequence", 1,
+         f"El intento siguiente de {', '.join(tasks)} es el {following}.")
+    # H-24 + gastar-menos T-01: three rounds with findings per task and cycle. «Seguir» opens the next
+    # cycle only with the user's OK quoted in the header; an OK that no task needs is rejected.
+    state = {task: LINT.ciclo_de_tarea(counted, task) for task in tasks}
+    over = {task: row for task, row in state.items() if row["rondas"] >= LINT.RONDAS_POR_CICLO}
+    cycles = max((row["ciclos"] for row in over.values()), default=0)
+    named = ", ".join(f"{task} ({row['rondas']} rondas)" for task, row in over.items())
+    if any(row["ilegibles"] for row in over.values()):
+        named = "Hay revisiones archivadas que no se pueden leer (restaura execution-history.md). " + named
+    need(not over or cycles + 1 < LINT.CICLOS_MAX, "review_cycle_limit", 1,
+         f"{named}: {LINT.CICLOS_MAX} ciclos sin un veredicto limpio. Re-planifica o acepta la deuda.")
+    need(not over or quote is not None, "new_cycle_ok_required", 1,
+         f"{named} sin un veredicto limpio ni un OK citado posterior: pregunta al usuario y repite con "
+         "--new-cycle-ok \"<su OK>\".")
+    need(over or quote is None, "new_cycle_ok_unexpected")
+    # The header identifies the milestones sent outside: attempts 4 and 7 keep the cycle number they
+    # had when the cap came from the attempt.
+    opening = header({4: 2, 7: 3}.get(args.attempt, cycles + 2))
     text = set_states(text, parsed, {task: "en-revision" for task in tasks
                                      if known[task]["estado"] != "cancelado"})
-    return text + ("\n" if text.endswith("\n") else "\n\n") + header + "\n\n" + LINT._OPEN_REVIEW + "\n"
+    return text + ("\n" if text.endswith("\n") else "\n\n") + opening + "\n\n" + LINT._OPEN_REVIEW + "\n"
 
 
 def decode(raw):
@@ -676,6 +720,7 @@ def _emit(path, before, after, args, directory, deadline, warnings):
 def write(args):
     path = Path(args.path).absolute()
     need(path.name == "tasks.md" and ".." not in Path(args.path).parts, "invalid_path")
+    need(not path.is_file() or path.stat().st_size <= MAX_BYTES, "ledger_budget")
     try:
         raw, _ = IO.read(path, MAX_BYTES, changed_status="conflict")
     except WriteError as error:
@@ -810,9 +855,9 @@ def main(argv=None):
         else:
             sub.add_argument("--task", required=name != "handoff")
         if name in ("review", "record", "verdict"):
-            sub.add_argument("--attempt", type=int, choices=range(1, 10), metavar="1-9", required=True)
+            sub.add_argument("--attempt", type=int, choices=range(1, 100), metavar="1-99", required=True)
         if name == "review":
-            sub.add_argument("--new-cycle-ok", help="user's OK quoted when attempt 4 or 7 opens a new cycle")
+            sub.add_argument("--new-cycle-ok", help="user's OK, quoted when a task already has three rounds with findings")
             sub.add_argument("--summary", required=True)
         if name == "state":
             sub.add_argument("--state", choices=sorted(LINT.ESTADOS), required=True)
@@ -842,6 +887,9 @@ def main(argv=None):
         row, code = {"schema_version": 1, "status": error.status}, error.code
         if error.detail:
             row["message"] = error.detail
+        elif error.status == "ledger_budget" and args.operation != "handoff":
+            row["message"] = (f"El ledger, o el resultado de esta escritura, pasa del tope de {MAX_BYTES} bytes: "
+                              + LINT.consejo_de_archivado(args.path) + ".")
         elif error.status in ERROR_DETAILS:
             row["message"] = ERROR_DETAILS[error.status]
     except (OSError, UnicodeError, ValueError):

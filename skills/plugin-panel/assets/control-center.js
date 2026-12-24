@@ -4,7 +4,7 @@ import {createPlans} from './console-plans.js'
 import {createContext} from './console-context.js'
 
 const titles={
- overview:['TU CENTRO DE TRABAJO','Todo listo para avanzar.','Conversaciones, planes y contexto. Cada cosa en su proyecto.','Vista general'],
+ overview:['TU CENTRO DE TRABAJO','Vista general','Primero lo que espera algo de ti; después, tus conversaciones y planes.','Vista general'],
  sessions:['CONVERSACIONES CON TU EQUIPO','Del objetivo a la acción.','Trabaja con tu entorno nativo y conserva el hilo de cada iniciativa.','Sesiones'],
  plans:['CARTERA DEL PROYECTO','Una visión clara del trabajo.','Planes, fases y tareas con estados contrastados en el proyecto.','Planes y tareas'],
  plan:['PLAN DE TRABAJO','Cada paso, con contexto.','Criterios, revisión, pruebas y notas para saber qué falta.','Detalle de plan'],
@@ -119,10 +119,10 @@ function route(){
  if(state.view==='plan'&&state.plan)query.set('plan',state.plan)
  history.replaceState(null,'',location.pathname+'#'+query)
 }
-app.navigate=async(view,{plan=null,session=null,focus=true}={})=>{
+app.navigate=async(view,{plan=null,session=null,document:tab='board',focus=true}={})=>{
  if(!titles[view])view='overview'
  state.navigation++;state.view=view
- if(plan)state.plan=plan
+ if(plan){state.plan=plan;app.plans.show(tab)}
  for(const [name] of Object.entries(titles))$('view-'+name).hidden=name!==view
  document.querySelectorAll('[data-view]').forEach(node=>{
   const active=node.dataset.view===(view==='plan'?'plans':view)

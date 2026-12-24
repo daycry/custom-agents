@@ -1,10 +1,12 @@
-import {$,el,icon,button,badge,relative,empty,loading,panel,progress,markdown,key,situation} from './console-dom.js'
+import {$,el,icon,button,badge,relative,empty,loading,panel,progress,markdown,key,situation,portfolioNotice} from './console-dom.js'
 
 export function createPlans(app){
  const state=app.state
  let mode='list',detailData=null,detailSignature='',detailTab='board',phase='all',taskSequence=0,taskContext=null,commentRequest=null
  const drafts=new Map()
  const group=row=>situation(row).group
+ // A malformed field carries no date: its own text is shown, never dropped.
+ const blocked=b=>b.desde?'Bloqueada desde '+b.desde+': '+b.motivo_bloqueo+' · La desbloquea: '+b.desbloquea:'Bloqueada (campo sin fecha, motivo y responsable): '+b.motivo_bloqueo
  function clear(){detailData=null;detailSignature='';detailTab='board';phase='all';taskSequence++;taskContext=null;commentRequest=null;$('plan-detail').replaceChildren();$('plans-content').replaceChildren();$('task-content').replaceChildren();$('task-comments').replaceChildren();$('comment-input').value='';$('comment-submit').disabled=true}
  async function portfolio(){
   const data=await app.api('plans');state.portfolio=data
@@ -25,14 +27,20 @@ export function createPlans(app){
  function render(){
   const root=$('plans-content'),query=$('plan-search').value.trim().toLowerCase(),filter=$('plan-filter').value
   const all=state.portfolio?.iniciativas||[]
+  const cut=state.portfolio?.recorte?.frase
+  if(state.portfolio?.status==='unavailable'){
+   empty(root,'No se pudieron leer los planes.','No se interpreta una lectura fallida como una lista vacía. Se vuelve a intentar sola.','board',
+    [button('Volver a leer',()=>app.refresh(),'secondary','refresh')]);return
+  }
   const rows=all.filter(row=>(row.titulo||row.slug||'').toLowerCase().includes(query)&&(filter==='all'||group(row)===filter))
   if(!rows.length){
    empty(root,all.length?'No hay planes con ese filtro.':'Tu próxima entrega empieza aquí.',
-    all.length?'Cambia el texto o el estado para ver otros planes.':'Describe una necesidad y prepara un plan con pasos y criterios que puedas revisar.','board',
+    all.length?'Cambia el texto o el estado para ver otros planes.'+(cut?' '+cut:''):'Describe una necesidad y prepara un plan con pasos y criterios que puedas revisar.','board',
     all.length?[button('Limpiar filtros',()=>{$('plan-search').value='';$('plan-filter').value='all';render()},'secondary')]:
      [button('Crear un plan',()=>app.openDialog('idea-dialog'),'primary','plus')]);return
   }
   root.replaceChildren()
+  if(cut)root.append(el('p',cut,'small-muted'))
   if(mode==='board'){
    const board=el('div',undefined,'kanban');board.setAttribute('aria-label','Cartera por situación de trabajo')
    for(const [id,title,optional] of [['draft','Por preparar'],['active','Trabajo pendiente'],['done','Completados'],['cancelled','Cancelados',true],['unknown','Sin lectura',true]]){
@@ -49,9 +57,7 @@ export function createPlans(app){
   const data=await portfolio()
   if(state.view!=='plans')return
   if(data.status==='calculating'){loading($('plans-content'));return}
-  if(data.freshness?.state==='refresh_failed')app.notice('La actualización de la cartera falló. Se conserva la lectura anterior con su fecha original.','warning')
-  else if(!data.complete&&data.status!=='not_found')app.notice('La cartera es parcial. Algunas fuentes no se han podido leer; sus datos no cuentan como cero.','warning')
-  else app.notice('')
+  app.notice(portfolioNotice(data),'warning')
   render()
  }
  function board(){
@@ -73,8 +79,9 @@ export function createPlans(app){
    for(const task of items){
     const node=el('button',undefined,'task-card');node.type='button';node.dataset.task=task.id
     node.append(el('small',task.id+' · '+(task.fase_nombre||'Sin fase')),el('strong',task.titulo))
+    if(task.bloqueo)node.append(el('span',blocked(task.bloqueo),'gap-item'))
     const footer=el('span',undefined,'task-card-footer')
-    footer.append(el('span',task.gaps?task.gaps+' hallazgos pendientes':'Ver detalle'),icon('arrow'));node.append(footer)
+    footer.append(el('span',task.gaps?task.gaps+(task.gaps===1?' hallazgo pendiente':' hallazgos pendientes')+' (intento '+task.ronda+')':'Ver detalle'),icon('arrow'));node.append(footer)
     node.addEventListener('click',app.safe(()=>openTask(task.id)));column.append(node)
    }
    if(!items.length)column.append(el('p','Sin tareas en este estado.','column-empty'));kanban.append(column)
@@ -86,9 +93,10 @@ export function createPlans(app){
   const title=row?.titulo||detailData.slug||'Plan del proyecto'
   $('view-title').textContent=title
   const summary=el('div',undefined,'plan-summary'),copy=el('div')
-  copy.append(el('h2','Progreso de la entrega'),el('p',(detailData.tareas?.length??0)+' tareas en el registro · abre una tarjeta para consultar sus criterios, revisión y notas.'))
+  const readable=Array.isArray(detailData.tareas)
+  copy.append(el('h2','Progreso de la entrega'),el('p',readable?detailData.tareas.length+' tareas en el registro · abre una tarjeta para consultar sus criterios, revisión y notas.':'Sin registro de tareas que mostrar. Sus documentos se pueden leer.'))
   const controls=el('div',undefined,'plan-summary-right')
-  controls.append(el('span',detailData.resumen?.total?detailData.resumen.pct+'%':'—','metric-value'),
+  if(readable)controls.append(el('span',detailData.resumen?.total?detailData.resumen.pct+'%':'—','metric-value'),
    button('Continuar en una sesión',app.safe(()=>app.run(state.plan)),'primary','arrow'))
   summary.append(copy,controls)
   const tabs=el('nav',undefined,'detail-tabs');tabs.setAttribute('aria-label','Contenido del plan')
@@ -98,9 +106,10 @@ export function createPlans(app){
   }
   const body=el('div');body.id='plan-detail-body'
   root.replaceChildren(summary,tabs,body)
-  if(detailTab==='board')body.append(board())
+  if(detailTab==='board'&&!readable)empty(body,'Este registro no se puede mostrar.','Revisa el plan o solicita un diagnóstico desde una sesión.','board')
+  else if(detailTab==='board')body.append(board())
   else loading(body,'Leyendo el documento…')
-  if(!detailData.complete)root.prepend(el('p','Vista parcial del registro. Revisa las advertencias antes de aceptar una entrega.','notice warning'))
+  if(readable&&!detailData.complete)root.prepend(el('p','Vista parcial del registro. Revisa las advertencias antes de aceptar una entrega.','notice warning'))
  }
  async function documentView(kind){
   const selected=state.plan
@@ -118,13 +127,13 @@ export function createPlans(app){
     [button('Volver a tareas',()=>{detailTab='board';renderDetail()},'secondary')])
   }
  }
+ function show(tab){if(tab!==detailTab){detailTab=tab;detailSignature=''}}   // the next detail() paints this tab
  async function detail(){
   if(!state.plan)return
   const selected=state.plan,value=await app.api('plans/'+selected)
   if(state.view!=='plan'||selected!==state.plan)return
   const readable=Array.isArray(value.tareas)
   app.observed('plan',readable?value.observed_at:undefined)
-  if(!readable){empty($('plan-detail'),'Este registro no se puede mostrar.','Revisa el plan o solicita un diagnóstico desde una sesión.','board');return}
   const signature=JSON.stringify([value.tareas,value.status,value.complete,selected])
   detailData=value
   if(signature===detailSignature)return
@@ -159,6 +168,9 @@ export function createPlans(app){
   if(serial!==taskSequence||state.plan!==plan||workspace!==state.workspace)return
   const task=value.tarea;$('task-title').textContent=task.titulo
   const root=$('task-content');root.replaceChildren(badge(task.estado_tarea),el('p',task.descripcion||'Sin descripción registrada.','task-description'))
+  if(task.bloqueo)root.append(el('p',blocked(task.bloqueo),'notice warning'))
+  if(task.dependencias?.length)root.append(el('p','Depende de '+task.dependencias.join(', '),'small-muted'))
+  if(task.notas)root.append(el('h3','Notas del registro'),el('p',task.notas,'task-description'))
   if(!value.complete)root.append(el('p','El detalle es parcial. Algunos criterios o hallazgos pueden quedar fuera de esta vista.','notice warning'))
   if(task.criterios?.length){
    root.append(el('h3','Cómo se acepta esta tarea'))
@@ -170,7 +182,7 @@ export function createPlans(app){
   if(task.ejecutada)root.append(el('p','Ejecutada: '+task.ejecutada,'small-muted'))
   if(task.salida)root.append(markdown(task.salida))
   if(task.revision)root.append(el('p','Revisión · intento '+task.revision.intento+' · '+task.revision.abiertos+' hallazgos abiertos.','small-muted'))
-  for(const gap of task.gaps||[])root.append(el('p',gap.grado+': '+gap.gap,'gap-item'))
+  for(const gap of task.gaps||[])root.append(el('p',gap.grado+' (intento '+gap.intento+'): '+gap.gap,'gap-item'))
   const actions=el('div',undefined,'integration-actions')
   actions.append(button('Trabajar en esta tarea',app.safe(async()=>{app.closeDialog('task-dialog');await app.run(plan,'continue',id)}),'secondary','arrow'),
    button('Solicitar revisión',app.safe(async()=>{app.closeDialog('task-dialog');await app.run(plan,'review',id)}),'secondary','check'))
@@ -201,6 +213,6 @@ export function createPlans(app){
  $('plan-search').addEventListener('input',render);$('plan-filter').addEventListener('change',render)
  $('plans-list-toggle').addEventListener('click',()=>{mode='list';$('plans-list-toggle').setAttribute('aria-pressed','true');$('plans-board-toggle').setAttribute('aria-pressed','false');render()})
  $('plans-board-toggle').addEventListener('click',()=>{mode='board';$('plans-list-toggle').setAttribute('aria-pressed','false');$('plans-board-toggle').setAttribute('aria-pressed','true');render()})
- return {clear,load,portfolio,render,detail,card,openTask}
+ return {clear,load,portfolio,render,detail,show,card,openTask}
 }
 

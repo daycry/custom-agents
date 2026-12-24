@@ -404,7 +404,7 @@ def test_disparador_verdict_limpio_al_100_sincroniza_ledger_e_indice(tmp_path):
     entrada = tmp_path / "registro.json"
     entrada.write_text(json.dumps({
         "lentes": {"A": "sin-hallazgos", "B": "sin-hallazgos", "C": "no-aplica", "D": "no-aplica"},
-        "hallazgos": [], "seleccion": {"rango": "b22dcba..HEAD", "C": {"marcada": False, "motivo": "sin motivos"},
+        "hallazgos": [], "seleccion": {"rango": "b22dcba..c897f3d", "C": {"marcada": False, "motivo": "sin motivos"},
                                        "D": {"marcada": False, "motivo": "sin motivos"}}}), encoding="utf-8")
     r = _escritor(c / "tasks.md", "record", *tareas, "--input", str(entrada))
     assert r.returncode == 0, r.stdout + r.stderr

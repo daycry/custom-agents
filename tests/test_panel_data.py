@@ -188,7 +188,8 @@ def _roadmap_grande(tmp_path, titulo):
 
 def test_tope_de_64_iniciativas_y_de_64_kib_con_textos_al_limite(tmp_path):
     _roadmap_grande(tmp_path, 'T' * 160)
-    resultado = _cargar().cartera(tmp_path)
+    datos = _cargar()
+    resultado = datos.publicar_cartera(datos.cartera(tmp_path), None)[0]
     cuerpo = json.dumps(resultado, ensure_ascii=False).encode('utf8')
     assert len(resultado['iniciativas']) == 64 and len(cuerpo) <= 65536
     assert resultado['complete'] is False and {'status': 'row_budget'} in resultado['issues']
@@ -199,7 +200,8 @@ def test_tope_de_64_iniciativas_y_de_64_kib_con_textos_al_limite(tmp_path):
 
 def test_con_textos_de_cuatro_bytes_la_respuesta_sigue_bajo_64_kib_y_lo_dice(tmp_path):
     _roadmap_grande(tmp_path, '🙂' * 160)
-    resultado = _cargar().cartera(tmp_path)
+    datos = _cargar()
+    resultado = datos.publicar_cartera(datos.cartera(tmp_path), None)[0]
     cuerpo = json.dumps(resultado, ensure_ascii=False).encode('utf8')
     assert len(cuerpo) <= 65536 and resultado['status'] == 'partial'
     assert {'status': 'output_budget'} in resultado['issues'] or len(resultado['iniciativas']) == 64

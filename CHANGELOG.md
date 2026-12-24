@@ -11,6 +11,16 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Changed
+
+- The panel and the console open with a list of what needs your attention: sessions waiting for an answer, blocked tasks, reviews that do not close, hours far above the estimate and pending decisions. Each row gives its reason and leads to the exact place, and "Nada pendiente de ti" (nothing pending) only appears when everything could be read.
+- The exported panel keeps Home, Initiatives, the plans and the memory, when they have data, and an initiative with tasks opens even without a plan. The catalogue is included with `--with-catalog`, and exporting again removes only what the panel generated.
+- The three-attempt review cap is now counted per task, so you are no longer asked to open another cycle just because a new task is reviewed together with one that is already approved. The limit of nine attempts per review is gone: what stops a task now is three cycles without a clean verdict. Archiving a task ledger, or losing its history, never gives rounds back.
+- Task ledger notices now say which finding and which field to fix, recommend the archiving option that really shrinks the file, and no longer ask the fast track for a summary table. When archiving, the receipt lists the minor findings still open.
+- Review rounds are fewer and shorter: when a fix breaks something, the next one starts from a guarantee, and an approved task is not reopened over minor details. From the second round on, only what has not been reviewed yet is read.
+- Before an initiative is closed, a command checks whether the code has changed since what qa tested, and only then asks you to repeat the review and the tests. Documentation, unrelated files and a pending commit do not block the close.
+- Agents load fewer instructions in each task, without losing any rule or gate. With a brief, only the orchestrator writes the ledger, and qa reads it by phase when it is large.
+
 ### Fixed
 
 - The roadmap index shows the estimated hours and cost as soon as they exist, each in its own column, instead of always saying there are none. What you wrote by hand in a row is left alone.
@@ -21,6 +31,8 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 - The scope check, the review lens selector and the coverage gate for changed files no longer count files that are already merged when your local main branch is behind the remote copy you have downloaded. They only look at the remote main branch that yours follows, or at `origin`; if that copy is behind too, as with an outdated fork, use `--base`.
 - Starting a session uses less CPU, because the hooks no longer compile the same files several times: between 24 % and 44 % less in our Windows measurements, depending on the project.
 - Scripts and hooks look up external programs, such as git or node, only in the absolute folders of the PATH.
+- A task can be declared blocked with its date, its reason and who unblocks it, and the panel, the console and the progress line show it. The task detail also shows its notes and dependencies.
+- The initiatives page only shows what there is: what is missing is summarised once, closed initiatives come folded, and you can search and filter. The progress line no longer counts cancelled tasks, and a task card says which review round left its finding open.
 
 ## [5.0.2] - 2026-12-23
 

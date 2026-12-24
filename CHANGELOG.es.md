@@ -11,6 +11,16 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Changed
+
+- El panel y la consola abren con una lista de lo que necesita tu atención: sesiones que esperan respuesta, tareas bloqueadas, revisiones que no se cierran, horas muy por encima de lo previsto y decisiones pendientes. Cada fila dice el motivo y lleva al sitio exacto, y «Nada pendiente de ti» solo aparece cuando se ha podido leer todo.
+- El panel exportado se queda con Inicio, Iniciativas, los planes y la memoria, si tienen datos, y una iniciativa con tareas se abre aunque no tenga plan. El catálogo se incluye con `--with-catalog`, y al exportar otra vez se retira solo lo que generó el panel.
+- El tope de tres intentos de revisión se cuenta por tarea, así que ya no se te pide permiso para abrir otro ciclo solo por revisar juntas una tarea nueva y otra ya aprobada. Desaparece el máximo de nueve intentos por revisión: lo que detiene a una tarea son tres ciclos sin un veredicto limpio. Archivar el registro de tareas, o perder su histórico, no devuelve rondas.
+- Los avisos del registro de tareas dicen qué hallazgo y qué campo corregir, recomiendan el archivado que de verdad reduce el fichero y dejan de pedir una tabla a la vía rápida. Al archivar, el recibo lista los hallazgos menores que siguen abiertos.
+- Las rondas de revisión son menos y más cortas: si un arreglo rompe algo, el siguiente parte de una garantía, y una tarea aprobada no se reabre por detalles menores. Desde la segunda ronda se revisa solo lo que aún no se ha visto.
+- Antes de cerrar una iniciativa, un comando comprueba si el código ha cambiado desde lo que probó qa, y solo entonces te pide repetir la revisión y las pruebas. La documentación, los ficheros ajenos y un commit pendiente no bloquean el cierre.
+- Los agentes cargan menos instrucciones en cada tarea, sin perder ninguna regla ni puerta. Con encargo, solo el orquestador escribe el ledger, y qa lo lee por fases cuando es grande.
+
 ### Fixed
 
 - El índice del roadmap muestra las horas y el coste estimados en cuanto existen, cada uno en su columna, en lugar de decir siempre que no los hay. Lo que hayas escrito a mano en una fila no se toca.
@@ -21,6 +31,8 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 - La comprobación de alcance, el selector de lentes y la puerta de cobertura de los ficheros cambiados ya no cuentan ficheros que ya están integrados cuando tu rama principal local va por detrás de la copia remota descargada. Solo miran la rama principal remota que sigue la tuya, o la de `origin`; si esa copia también está atrasada, como en un fork sin actualizar, usa `--base`.
 - Arrancar una sesión gasta menos CPU, porque los hooks dejan de compilar los mismos ficheros varias veces: entre un 24 % y un 44 % menos en nuestras medidas en Windows, según el proyecto.
 - Los scripts y los hooks buscan los programas externos, como git o node, solo en las carpetas absolutas del PATH.
+- Una tarea puede declararse bloqueada con su fecha, su motivo y quién la desbloquea, y el panel, la consola y la línea de progreso lo muestran. La ficha de la tarea enseña también sus notas y dependencias.
+- La página de iniciativas enseña solo lo que hay: lo que falta se resume una vez, las cerradas salen plegadas y se puede buscar y filtrar. La línea de progreso ya no cuenta las tareas canceladas, y la tarjeta de una tarea dice qué ronda de revisión dejó el hallazgo abierto.
 
 ## [5.0.2] - 2026-12-23
 

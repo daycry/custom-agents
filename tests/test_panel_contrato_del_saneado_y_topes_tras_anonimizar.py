@@ -212,8 +212,9 @@ def test_recorte_no_parte_la_marca_del_redactor():
 # Contrato de `api/cartera` (T-17): el test construye la respuesta REAL con `panel_data.cartera()` sobre un
 # proyecto de prueba (no una fixture a mano), la pasa por el saneador unico del servidor y comprueba que cada
 # cadena esta clasificada: texto del repo que se muestra (se anonimiza) o vocabulario/forma (queda intacto).
-CARTERA_MOSTRADO = {'slug', 'titulo', 'literal', 'est_texto'}
-CARTERA_INTACTO = {'source', 'observed_at', 'status', 'id', 'fecha', 'categoria', 'situacion', 'ledger', 'motivo', 'codigo'}
+CARTERA_MOSTRADO = {'slug', 'titulo', 'literal', 'est_texto', 'tarea_titulo', 'motivo_atencion'}
+CARTERA_INTACTO = {'source', 'observed_at', 'status', 'id', 'fecha', 'categoria', 'situacion', 'ledger', 'motivo', 'codigo',
+                   'caso', 'asunto', 'accion', 'lugar', 'plan', 'tarea', 'frase', 'lectura', 'detalle'}
 
 
 def _proyecto_cartera(tmp_path):
@@ -228,6 +229,8 @@ def _proyecto_cartera(tmp_path):
     b = raiz / '2026-10-02-dos'
     b.mkdir()
     (b / 'spec.md').write_text('---\ncreado: 2026-10-02\n---\n# Dos\n', encoding='utf8')
+    (b / 'tasks.md').write_text(f'# Dos\n\n### T-01 — {PLANTADO}\n- **Estado**: en-progreso\n'
+                                f'- **Bloqueada**: 2026-10-02 · {PLANTADO} · {PLANTADO}\n', encoding='utf8')
     c = raiz / '2026-10-03-tres'
     c.mkdir()
     (c / 'tasks.md').write_text('# Tres\n\n### T-01 — Uno\n- **Estado**: completado\n' + '\n' * 300000, encoding='utf8')

@@ -9,7 +9,7 @@ La vista de un plan sondea cada dos segundos. La consola guarda la respuesta ya 
 
 El comando `/plugin-catalog` usa plugin-panel para mostrar agentes, skills,
 comandos, tools declaradas y hooks globales. La búsqueda y los filtros funcionan
-en un panel HTML autónomo de siete páginas. El modo servido añade progreso, consulta local de memoria y señales recientes de actividad opt-in. La
+en el panel servido y, con `--with-catalog`, también en la copia exportada. El modo servido añade progreso, consulta local de memoria y señales recientes de actividad opt-in. La
 cartera (evaluaciones y presupuestos) se presenta en la página Iniciativas; sus datos los calcula roadmap-dashboard.
 
 Los hooks se agrupan por **runtime y evento**, con una tarjeta por grupo.
@@ -47,15 +47,25 @@ acción restauran filtros y foco; Fuentes permanece accesible en móvil.
 En un checkout:
 
 ```powershell
-python skills/plugin-panel/scripts/build_panel.py --export panel
+python skills/plugin-panel/scripts/build_panel.py --project . --export panel
+python skills/plugin-panel/scripts/build_panel.py --project . --export panel --with-catalog
 python skills/plugin-panel/scripts/build_panel.py --json
-python skills/plugin-panel/scripts/build_panel.py --project . --runtime codex --export panel
 ```
 
-`--export <carpeta>` sustituye al antiguo `--html`: escribe siete páginas (`index.html`,
-`iniciativas.html`, `plan.html`, `agentes.html`, `memoria.html`, `catalogo.html`,
-`diagnostico.html`) con un menú común, `assets/`, `vendor/chart.js/` (con su licencia
-y su procedencia) y un `export-manifest.json` con cada fichero propio y su SHA-256.
+`--export <carpeta>` escribe solo lo que se puede compartir, con un menú de cuatro entradas como mucho: Inicio
+siempre; Iniciativas si las hay; Plan si alguna tiene tareas o plan, y Memoria si hay algo en ella. Una página sin
+datos no se escribe ni se enlaza. «Agentes en vivo» no sale nunca, porque una copia no puede tenerlos. El catálogo
+sale con `--with-catalog` y el diagnóstico con `--diagnostics-report <informe.json>`; los dos se abren desde Inicio,
+sin ocupar el menú. La copia lleva los `assets/` que sus páginas usan, `vendor/chart.js/` (con su licencia
+y su procedencia) si alguna tiene gráficos y un `export-manifest.json` con cada fichero propio y su SHA-256.
+
+**Exportar otra vez sobre la misma carpeta.** Es del panel lo que lista el `export-manifest.json` anterior con el
+SHA-256 que se escribió. Eso, y nada más, se borra cuando ya no forma parte de la copia: así se retiran las páginas de
+una versión anterior o el catálogo si dejas de pedirlo. Si un fichero de esa lista ha cambiado desde entonces, o no se
+puede borrar (por ejemplo, porque está abierto en otro programa), se conserva sin enlazar y sale un aviso con su nombre
+y el motivo. Sigue en el manifiesto como retirado y la próxima exportación lo intenta de nuevo. Lo que no está en la
+lista no se toca.
+
 La carpeta se abre con `file://` y no hace peticiones de red. Solo se sobrescribe un
 HTML con la marca del panel o un fichero del manifiesto con el hash que se escribió; un
 fichero ajeno con el mismo nombre aborta la exportación con código 2 sin escribir nada.
@@ -69,26 +79,26 @@ otro catálogo; no importa código del catálogo inspeccionado. Python nativo fu
 en Windows; no necesita WSL, Tkinter o paquetes Python adicionales. La
 exportación autónoma no necesita servidor.
 
-## Panel multi-página: siete páginas, dos modos
+## Panel multi-página: dos modos
 
 Un solo comando (`/plugin-catalog`; `/roadmap-status` lo invoca para la cartera) produce
-el mismo panel de siete páginas con un menú común, en dos modos:
+el panel en dos modos. El servido tiene las siete páginas; la copia exportada, solo las que se indican:
 
 | Página | Archivo | Qué muestra |
 |---|---|---|
-| Inicio | `index.html` | Resumen y, en modo servido, progreso del ledger |
+| Inicio | `index.html` | Lo que necesita tu atención y, en modo servido, progreso del ledger y actividad reciente |
 | Iniciativas | `iniciativas.html` | Cartera de `docs/roadmap/` (estado, presupuesto); es la página de aterrizaje de `/roadmap-status` |
 | Plan | `plan.html` (índice) y `plan-<id16>.html` | Kanban de tareas por iniciativa, gráficos y burndown; en modo servido, la revisión del plan desde el panel |
-| Agentes en vivo | `agentes.html` | Runs, línea de tiempo y señales recientes de actividad (solo servido; opt-in) |
-| Memoria | `memoria.html` | Entradas, bandeja del curador, línea de tiempo, relaciones, backends y journal; consulta local (servido; bajo demanda) |
-| Catálogo | `catalogo.html` | Agentes, skills, comandos, tools y hooks |
-| Diagnóstico | `diagnostico.html` | Informe de doctor importado, con fecha y alcance |
+| Agentes en vivo | `agentes.html` | Runs, línea de tiempo y señales recientes de actividad. Solo servido; opt-in |
+| Memoria | `memoria.html` | En la copia, solo si hay memoria. Entradas, bandeja del curador, línea de tiempo, relaciones, backends y journal; consulta local (servido; bajo demanda) |
+| Catálogo | `catalogo.html` | En la copia, solo con `--with-catalog`. Agentes, skills, comandos, tools y hooks |
+| Diagnóstico | `diagnostico.html` | En la copia, solo con `--diagnostics-report`. Informe de doctor importado, con fecha y alcance |
 
 - **Exportado** (`--export <carpeta>`): ficheros estáticos que se abren con `file://`; sin
-  servidor ni peticiones de red; las páginas con datos vivos lo dicen en lugar de inventarlos.
+  servidor ni peticiones de red.
   CSP por `<meta>`: `default-src 'none'`, `script-src 'self' file:`, `style-src 'self'
   'unsafe-inline'`, `img-src data:`. La revisión de planes nunca se abre desde aquí.
-- **Servido** (`--serve`, solo 127.0.0.1): las mismas páginas más los scripts vivos
+- **Servido** (`--serve`, solo 127.0.0.1): las siete páginas y los scripts vivos
   (`panel-live.js`, `panel-memory.js`, `panel-activity.js`, `panel-review.js`). CSP por cabecera
   con nonce y `connect-src 'self'`; sin CDN. Las rutas `api/*` mantienen su forma.
 
@@ -96,6 +106,7 @@ Las gráficas usan **Chart.js 4.5.1 (MIT) vendorizado** en `assets/vendor/chart.
 modificar: extraído una sola vez del tarball oficial de npm con su integridad verificada;
 `PROVENANCE.json` guarda versión, SHA-256 y licencia, y nada lo descarga al generar ni al
 abrir. Si el fichero no coincide con su huella, las páginas muestran solo las tablas.
+Solo lo cargan las páginas con gráficos: Iniciativas, la de cada plan, Memoria y Catálogo.
 `roadmap-dashboard` ya no genera HTML: calcula los datos de cartera (`dashboard.md`, `--json`,
 `--metrics-md`) y el panel los presenta (relación en `agents/ROLES.md`). La instalación copia
 `skills/plugin-panel/assets/` entero, `vendor/` incluido.
@@ -114,16 +125,38 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
 
 | Página | Qué muestra | API servida |
 |---|---|---|
-| Inicio | Iniciativas por estado de spec (gráfico + tabla) y avance global | `api/cartera` |
-| Iniciativas | Kanban de solo lectura, una columna por estado de spec (`borrador`, `aprobada`, `implementada`, `obsoleta`) y una tarjeta por iniciativa con sus alertas en texto; gráfico de horas con su tabla. El coste estimado del trabajo y el de generar los documentos van en líneas separadas. La tarjeta con plan es un enlace a `plan-<id16>.html` | `api/cartera` |
+| Inicio | «Necesita tu atención»: una lista ordenada con el motivo y un enlace al sitio exacto (reglas más abajo) | `api/cartera` |
+| Iniciativas | Kanban de solo lectura con las iniciativas abiertas, por estado de spec, y sus alertas en texto; las cerradas y canceladas van en un desplegable que se abre con teclado. Buscar o filtrar por situación mira en las dos partes y despliega las cerradas si alguna coincide. Gráfico de horas con su tabla plegada. El coste estimado del trabajo y el de generar los documentos van en líneas separadas. La tarjeta con registro de tareas o plan es un enlace a `plan-<id16>.html` | `api/cartera` |
 | Plan (`plan-<id16>.html`) | Kanban de las tareas del ledger con las cinco columnas del vocabulario (`borrador`, `en-progreso`, `en-revision`, `completado`, `cancelado`) y una franja «Estado no reconocido» con el literal; detalle de tarea; gráficos de avance y horas por fase y burndown | `api/plan-<id16>`, `api/plan-<id16>-<T-XX>` |
 
+- **Necesita tu atención**: las reglas están solo en `skills/plugin-panel/scripts/panel_attention.py`, que usan el
+  panel exportado, el servido y la consola; el JavaScript solo pinta. El orden es fijo:
+  1. Sesión de la consola que espera tu respuesta (antes la que más lleva esperando).
+  2. Tarea abierta con el campo `Bloqueada` (antes la fecha más antigua; las que no tienen fecha, al final).
+  3. Tarea abierta con tres rondas de revisión o más, contadas desde la última limpia o el último OK
+     citado, y un hallazgo Critical o Important sin cerrar. La revisión en marcha no cuenta hasta su veredicto.
+  4. Iniciativa con más de un 50 % de horas reales sobre las estimadas; sin las dos medidas no hay fila.
+  5. Spec en borrador o evaluación en revisión, si aún no ha empezado ninguna tarea.
+
+  A igualdad va antes la iniciativa más nueva. Las cerradas y canceladas no generan filas y salen 20 como mucho,
+  con el total. «Nada pendiente de ti» solo aparece si se ha leído todo lo que aplica y la lectura es la última: si una
+  iniciativa abierta no se pudo leer o tiene un estado que no se reconoce, si hay más de 128 carpetas (las demás
+  cuentan como sin mirar, se llamen como se llamen) o si falló la última lectura, la página lo dice en su lugar. Las cerradas que no caben en la lista no
+  cuentan como pendientes de leer. Si la consola no puede actualizar, conserva las filas y solo cambia la frase. Las sesiones solo existen en la consola, y las abiertas en otras aplicaciones no informan de si esperan.
+- **Lo ausente se dice una vez**: una tarjeta solo lleva las líneas que tienen dato. Un resumen encima del
+  kanban cuenta, de todas las iniciativas, cuántas no tienen tareas, plan, fecha, horas o coste, y dice que
+  no son ceros. «Sin estimación» solo avisa en las abiertas. Un ledger ilegible o fuera de tope sí se dice en su tarjeta.
 - **`api/cartera`**: iniciativas de `docs/roadmap/` (lee hasta 4.096 nombres, los ordena de la más nueva a la más antigua y recorre como mucho 128 carpetas;
-  las demás se cuentan en `recorte.omitidas` por nombre de carpeta de iniciativa (fecha delante, sin extensión), sin tocar el disco; el progreso recorre hasta 1.024 carpetas con nombre de iniciativa y para a las 64 filas; 64 filas, respuesta
-  ≤ 64 KiB). Cada iniciativa cae en UNA categoría de spec: los cuatro estados, `ilegible`,
+  todas las demás se cuentan en `recorte.sin_mirar` sin abrirlas: el tipo lo da el listado, los ficheros sueltos no cuentan y el nombre no decide nada; el progreso recorre hasta 1.024 carpetas y para a las 64 filas; 64 filas, respuesta
+  ≤ 64 KiB). La situación se conoce de todas las carpetas recorridas. En las 64 filas entran primero las abiertas, y toda
+  abierta con tareas o plan tiene su página aunque no quepa. `recorte` cuenta lo que queda fuera (`cerradas`, `abiertas`,
+  `sin_mirar`) y trae la frase que enseñan las pantallas que listan iniciativas. Los datos sensibles se ocultan antes de
+  recortar los textos, y el tamaño se mide al final: si no cabe, salen filas de la lista y se dice cuántas. Una
+  iniciativa con un contenido que no se puede leer sale como «sin datos» y no afecta a las demás. Cada iniciativa cae en UNA categoría de spec: los cuatro estados, `ilegible`,
   `sin_spec` (vía rápida) o `no_reconocido` (con su literal). El coste estimado se muestra
-  como lo escribe `evaluation.md`; solo se suma si es una cifra única, con su
-  desglose entre paréntesis o sin él; un rango, un cálculo o varias alternativas no se suman.
+  como lo escribe `evaluation.md`; solo se suma si es una cifra única. Un paréntesis
+  no se lo impide si sus cantidades suman esa cifra, con su margen y salvo el redondeo («X h base» sin porcentaje
+  lleva el 20 %), o si es el valor anterior («antes 48 h»); con cualquier otro texto, rango, cálculo o alternativa no se suma.
 - **Sin medir no es cero, y dos costes no se comparan**: un «0 / 40h» sin más es la plantilla del ledger
   y sale como «sin datos»; un cero real se anota con su procedencia («0 (medido) / 40h»). El coste estimado
   es el del trabajo humano y el medido es el de generar los documentos: no hay bloque ni gráfico que los
@@ -158,6 +191,17 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
 - **Exportado**: lo mismo desde el JSON incrustado en `panel-data` (claves `plan` y `detalles`),
   sin peticiones; los datos vivos se declaran ausentes.
 
+### Campo `Bloqueada` del ledger
+
+`- **Bloqueada**: AAAA-MM-DD · <motivo> · <quién la desbloquea>` es un campo opcional de una tarea abierta;
+no es un estado. Sale en la tarjeta y en la ficha del Plan (exportado, servido y consola) y en la línea de
+progreso. En una tarea `completado` o `cancelado` se ignora. Lo analiza solo `ledger-lint.py`: un campo mal
+escrito da un aviso, no cierra ninguna puerta y se enseña tal como está, para que el bloqueo no se pierda.
+La ficha enseña también las `Notas` y las dependencias de la tarea. En el panel y en la consola, el motivo, el
+responsable y las notas pasan por el saneador único (secretos, rutas, usuario y correos) y se pintan como texto,
+nunca como HTML. La línea de progreso solo oculta los secretos: rutas y correos salen como estén en el ledger.
+En todos los sitios se oculta antes de recortar.
+
 ### Campo `Cerrada` del ledger
 
 `- **Cerrada**: AAAA-MM-DD` es un campo opcional con la fecha real de cierre. `ledger-write.py`
@@ -175,7 +219,8 @@ python agent-kits/shared/ledger-view.py docs/roadmap/<fecha>-<slug> --json
 
 Proyección pura de un `tasks.md` (carpeta o fichero): fases, tareas, estado (del vocabulario o
 `literal` si no casa), horas, criterios, descripción, verificación, dependencias, `archivado`,
-`cerrada`, `revision` y `gaps`. No valida (es de `ledger-lint.py`), no resume (es de
+`cerrada`, `bloqueo`, `notas`, `revision` y `gaps`. `revision` nombra la ronda que dejó el último hallazgo
+abierto y, sin ninguno, la última del ledger que cita la tarea: manda su posición, no el número de intento. No valida (es de `ledger-lint.py`), no resume (es de
 `progress-report.py`) y reutiliza sus parsers. `status`: `ok`, `fuera_de_tope` (> 256 KiB, sin
 cifras), `ilegible`, `sin_ledger`, `sin_tareas` o `sin_lectura`. Exit 0 con ruta utilizable, 2 por uso incorrecto.
 

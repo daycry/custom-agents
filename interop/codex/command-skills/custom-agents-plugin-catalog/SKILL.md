@@ -8,7 +8,7 @@ description: "Abre la consola local común de custom-agents: proyectos independi
 # Comando /plugin-catalog
 
 Invocación explícita: `$custom-agents:custom-agents-plugin-catalog <argumentos>`.
-Argumentos esperados: `[--serve] [--workspaces registro.json | --project raíz] [--port PUERTO] [--export carpeta | --json] [--diagnostics-report informe.json]`.
+Argumentos esperados: `[--serve] [--workspaces registro.json | --project raíz] [--port PUERTO] [--export carpeta | --json] [--with-catalog] [--diagnostics-report informe.json]`.
 
 1. Lee íntegramente `references/command.md`, relativa a esta skill, antes de actuar.
    Si no puedes leerla completa, comunica la limitación y no improvises el workflow.

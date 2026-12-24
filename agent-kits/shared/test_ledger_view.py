@@ -433,8 +433,8 @@ def test_mil_tareas_y_330_filas_por_seccion_se_proyectan_en_menos_de_2_s():
 
 
 def test_el_indice_da_la_misma_revision_y_gaps_que_las_funciones_de_ledger_lint():
-    """I3-5: el índice no cambia el resultado: cada tarea sale igual que con `ultimo_intento_para`,
-    `seleccionar_seccion` y `filas_pendientes_de_tarea` de `ledger-lint` sobre las mismas secciones."""
+    """I3-5: el índice no cambia el resultado: cada tarea sale con los hallazgos de `filas_pendientes_de_tarea` de
+    `ledger-lint` y con la ronda que dejó el último; sin ninguno, con la última del ledger que la cita."""
     texto = _ledger_grande(30, 60, secciones=3) + (
         "\n## Revisión de dos lentes — intento 4: sin gaps\n\n## Fase 2 — Otra\n"
         "\n## Revisión de dos lentes — intento 4 (Fase 2: T-07): x\n\n"
@@ -447,7 +447,8 @@ def test_el_indice_da_la_misma_revision_y_gaps_que_las_funciones_de_ledger_lint(
         if ultimo is None:
             assert t["revision"] is None and t["gaps"] == []
             continue
-        seccion, _ = ll.seleccionar_seccion(secciones, ultimo, [t["id"]])
-        assert t["revision"]["intento"] == ultimo and t["revision"]["abiertos"] == len(abiertas)
-        assert t["revision"]["cabecera"] == (seccion["_original"][:160] if seccion else None)
+        citan = [s for s, menciones in zip(secciones, ll._menciones_efectivas(secciones)) if t["id"] in menciones]
+        ronda = [s for s in citan if s["intento"] == abiertas[-1]["intento"]][-1] if abiertas else citan[-1]
+        assert t["revision"]["intento"] == ronda["intento"] and t["revision"]["abiertos"] == len(abiertas)
+        assert t["revision"]["cabecera"] == ronda["_original"][:160]
         assert [(g["intento"], g["num"]) for g in t["gaps"]] == [(f["intento"], f["num"]) for f in abiertas]

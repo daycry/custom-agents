@@ -24,7 +24,7 @@ ya existe uno: reutiliza el enlace privado de ese proceso o informa del conflict
   del registro. Para incorporar otros proyectos, pasa al registro común.
 - **Inventario o artefacto estático:** conserva `scripts/build_panel.py --export
   <carpeta>` o `--json`; lee [Inventario y exportación](references/static-panel.md).
-  Una exportación no contiene chat ni ejecuta trabajo.
+  Una exportación no contiene chat ni ejecuta trabajo, y el catálogo solo si se pide con `--with-catalog`.
 
 Localiza los scripts en esta skill del bundle activo. No cambies configuraciones
 del usuario para descubrir rutas. El servidor es explícito, nunca un efecto de

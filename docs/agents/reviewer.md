@@ -17,7 +17,7 @@ tier propio (`opus` · `effort: high`, override en `dev.json` `modelos.reviewer`
 - **Entrada (la da la skill):** la lente (`A` conformidad con spec/plan/constitución — y `docs-style.md`
   en iniciativas de prosa —, `B` corrección/robustez con persona de dominio, `C` seguridad introducida por
   el diff, `D` rendimiento del diff), el diff/rango, los artefactos (`improvement-plan.md`, `design.md` si existe y la vista `task-brief.py <carpeta> --fase N` para la Lente A con ledger) y, si
-  N > 1, la tabla del intento anterior. El prompt literal viene de
+  N > 1, la tabla del intento anterior y el diff desde lo ya revisado (`correction-loop.md` de la skill, sección 4). En cualquier intento lee además los ficheros sin seguimiento. El prompt literal viene de
   `skills/adversarial-review/references/lens-prompts.md`.
 - **Salida (estructura fija que la skill fusiona):** tabla por criterio ✓/✗/no verificable con evidencia
   (`fichero:línea` o comando → salida), gaps graduados `Critical/Important/Minor` con escenario concreto
@@ -33,7 +33,7 @@ tier propio (`opus` · `effort: high`, override en `dev.json` `modelos.reviewer`
   `scope-check`, fusión y traza), no al agente directamente; el agente solo es la lente.
 
 ## Qué NO hace
-- No corrige, no propone refactors, no comenta estilo, no decide qué pasa al 3.º intento (skill/orquestador).
+- No corrige, no propone refactors, no comenta estilo, no decide qué pasa a la 3.ª ronda con hallazgos (skill/orquestador).
 - No duplica la tabla de racionalización del revisor: la aplica desde `skills/adversarial-review/references/lentes.md`, lo único de la skill que lee (no el `SKILL.md` entero).
 - No audita seguridad completa (`nemesis`) ni da el verde de pruebas (`qa`).
 
