@@ -34,7 +34,7 @@ test-plan: n/a (sin UI)   # scripts y hooks, con pruebas de comportamiento
 
 - **Descripción**: Cada script que lanza procesos fija al arrancar, en una sola instrucción, dónde se buscan los programas. Donde se usa `shutil.which`, se descarta un resultado de la carpeta actual. Una prueba de lista cerrada recorre todos los `.py` y falla con un lanzamiento sin proteger o un fichero sin clasificar.
 - **Changelog**: Los scripts y los hooks buscan los programas externos, como git o node, solo en las carpetas absolutas del PATH.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Dependencias**: —
@@ -45,18 +45,42 @@ test-plan: n/a (sin UI)   # scripts y hooks, con pruebas de comportamiento
 
 **Criterios de aceptación**
 
-- [ ] Todo `.py` del plugin que lanza procesos lleva la misma instrucción antes de cualquier lanzamiento, y ninguno depende de otro fichero para tenerla.
-- [ ] Un lanzamiento nuevo sin proteger, o un fichero nuevo que lanza procesos y no está en la lista, hace fallar una prueba.
-- [ ] `shutil.which` solo se usa a través de un envoltorio que descarta la carpeta actual, también en las versiones de Python que la miran siempre.
-- [ ] En Windows, `scope-check.py`, `review-lens-select.py`, `doctor.py`, `code-health.py` y `journal.py` usan el programa del PATH aunque el proyecto tenga un fichero con ese nombre.
-- [ ] Lo mismo con un PATH que tiene entradas relativas o vacías, en Windows y en POSIX.
+- [x] Todo `.py` del plugin que lanza procesos lleva la misma instrucción antes de cualquier lanzamiento, y ninguno depende de otro fichero para tenerla.
+- [x] Un lanzamiento nuevo sin proteger, o un fichero nuevo que lanza procesos y no está en la lista, hace fallar una prueba.
+- [x] `shutil.which` solo se usa a través de un envoltorio que descarta la carpeta actual, también en las versiones de Python que la miran siempre.
+- [x] En Windows, `scope-check.py`, `review-lens-select.py`, `doctor.py`, `code-health.py` y `journal.py` usan el programa del PATH aunque el proyecto tenga un fichero con ese nombre.
+- [x] Lo mismo con un PATH que tiene entradas relativas o vacías, en Windows y en POSIX.
 
 RED: `tests/test_external_programs_come_from_the_path.py` falló con 59 failed, 35 passed: falta la instrucción en los 29 scripts, `shutil.which` sin envoltorio y los programas del proyecto ejecutados en los ocho scripts probados · 2026-12-24.
+
+**Evidencia** · 2026-12-24
+
+- RED `b3e75ae`: `59 failed, 35 passed` en Windows (Python 3.13).
+- GREEN: `101 passed in 275.36s` en Windows; `89 passed, 11 skipped` en Linux (antes de añadir el último caso del adaptador, que allí se comprobó aparte: `5 passed, 2 skipped`; Python 3.11.2, Node 24, contenedor sin red; lo omitido es solo de Windows).
+- `python scripts/lint_plugin.py` → `11 agentes · 0 errores · 0 avisos`. La instrucción va detrás del bloque que reconfigura los streams, que tiene que ser lo primero.
+- Suites de los scripts tocados, en Windows: `2405 passed, 13 skipped, 10 failed`. Los 10 son pruebas con plazo o de coste (la máquina estaba al 100 % de CPU; `ledger-write.py --help`, con límite de 2 s, tardaba 6,7 s) y pasan al repetirlas.
+- El envoltorio de `shutil.which`, contra el código real de `shutil` de Python 3.11 en Windows: sin él devuelve `.\\git.EXE`; con él, la ruta absoluta del git del PATH, y `None` si no está en el PATH.
+- La instrucción cuesta 0,23 ms por arranque (máquina al 100 % de CPU).
+
+**Decisiones**
+
+- Una instrucción escrita en cada script, y no un ayudante compartido: las skills viajan sin el kit, y en Windows basta con que la lleve el propio proceso. Comprobado: pasar la variable solo en `env=` no cambia dónde busca `subprocess`; fijarla en `os.environ`, sí. La misma instrucción quita del PATH del proceso las entradas relativas y vacías.
+- Todo fichero que importa `subprocess` la lleva, aunque solo lance `sys.executable`: así la lista no tiene excepciones que revisar.
+- `tests/`, `docs/roadmap/**/testing/` y `conftest.py` quedan fuera: no se distribuyen o solo corren en este repositorio.
+- Cuatro dobles de `test_doctor.py` devolvían `node` sin carpeta; ahora devuelven una ruta, como el `which` real.
+
+**Límites declarados**
+
+- Una carpeta absoluta del PATH se respeta, también si está dentro del proyecto (por ejemplo, su `.venv`).
+- `coverage-gate.py` ejecuta a propósito las herramientas de `node_modules/.bin` y `vendor/bin`, y los módulos de Python del proyecto que mide.
+- Los `.sh` que no lanza un hook (nemesis, statusline) siguen las reglas de bash: no miran la carpeta actual, salvo que el PATH la incluya.
+- El `node` de `hooks/hooks.json` y los comandos que escriben los agentes los busca el programa anfitrión.
 
 ### T-02 — Los hooks y el instalador de Node lanzan los programas por su ruta
 
 - **Descripción**: El adaptador de OpenCode resuelve `node` a una ruta absoluta del PATH que no esté en el proyecto. El lanzador de hooks y el instalador aplican la misma regla a lo que todavía lanzaban por su nombre. La lista cerrada cubre los `.js` y `.mjs`.
-- **Estado**: en-progreso
+- **Changelog**: En OpenCode, los hooks usan siempre el `node` del PATH.
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: T-01
@@ -68,9 +92,23 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 59 failed, 
 
 **Criterios de aceptación**
 
-- [ ] El adaptador de OpenCode usa el `node` del PATH aunque el proyecto tenga un fichero con ese nombre, y no usa uno que esté dentro del proyecto.
-- [ ] Resolver `node` no añade un retraso apreciable a cada hook.
-- [ ] Los lanzamientos de los `.js` y `.mjs` distribuidos son una lista cerrada: uno nuevo o cambiado hace fallar una prueba.
-- [ ] El guardián de red de los hooks sigue en verde y las cargas de módulos del lanzador no cambian.
+- [x] El adaptador de OpenCode usa el `node` del PATH aunque el proyecto tenga un fichero con ese nombre, y no usa uno que esté dentro del proyecto.
+- [x] Resolver `node` no añade un retraso apreciable a cada hook.
+- [x] Los lanzamientos de los `.js` y `.mjs` distribuidos son una lista cerrada: uno nuevo o cambiado hace fallar una prueba.
+- [x] El guardián de red de los hooks sigue en verde y las cargas de módulos del lanzador no cambian.
 
 RED: `tests/test_external_programs_come_from_the_path.py` falló con 6 de los 59 failed: el adaptador de OpenCode (3) y el lanzador de hooks (2) ejecutan el programa del proyecto y la lista cerrada de JavaScript no casa (1) · 2026-12-24.
+
+**Evidencia** · 2026-12-24
+
+- GREEN: las mismas pruebas que T-01. La huella de `run-hook.mjs` en `tests/test_hook_network_egress.py` se renueva: las líneas `import` son idénticas, no hay procesos nuevos ni red.
+- `python scripts/export-interop.py --check` → `86 ficheros al día`.
+- Resolver `node` con 58 entradas en el PATH: 11,4 ms la primera vez y 0,9 ms después (máquina al 100 % de CPU), frente al arranque de un proceso por hook.
+- `node --test`: 394 pruebas en verde de hooks e instalador y 182 del adaptador, el guard y los procesos. Las 12 que fallaron por plazo pasan al repetirlas.
+- La prueba «ocho eventos de la misma sesión no vuelven a resolver la ruta real» falló con la primera versión del adaptador: comparaba las carpetas con `realpath`. Ahora las compara por identidad y pasa.
+
+**Decisiones**
+
+- En Node 23 y en Bun 1.4, pasar la variable en la opción `env` no cambia dónde se busca el programa; fijarla en `process.env`, sí. El adaptador corre dentro de OpenCode y no debe cambiar su entorno, así que resuelve `node` por su ruta. `run-hook.mjs` es un proceso propio y la fija en sí mismo.
+- El adaptador salta las carpetas del PATH que están dentro del proyecto. Si el proyecto contiene la carpeta personal del usuario, no hay límite: su propio `node` puede estar ahí.
+- El instalador ya resolvía sus programas por ruta. Solo cambia el intérprete de comandos cuando falta `COMSPEC`: pasa a ser el de la carpeta del sistema.
