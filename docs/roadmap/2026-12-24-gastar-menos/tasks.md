@@ -33,7 +33,7 @@ test-plan: n/a (sin UI nueva)   # scripts e instrucciones; sin interfaz
 
 - **Descripción**: `ledger-write.py review` usa el intento máximo del grupo: la primera revisión de una tarea nueva junto a otra ya limpia exige abrir un ciclo con el OK del usuario. El tope pasa a contar las rondas con hallazgos de cada tarea desde su último veredicto limpio. La numeración visible de los intentos no cambia, porque la usa la identidad de los hitos que se envían a la memoria.
 - **Changelog**: El tope de tres intentos de revisión se cuenta por tarea, así que ya no se te pide permiso para abrir otro ciclo solo por revisar juntas una tarea nueva y otra ya aprobada.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: —
@@ -48,6 +48,9 @@ test-plan: n/a (sin UI nueva)   # scripts e instrucciones; sin interfaz
 - [ ] Una tarea con tres rondas con hallazgos desde su último veredicto limpio sigue exigiendo el OK citado, también si se agrupa con otras o si sus revisiones están archivadas; una prueba intenta reiniciar el contador agrupando y no lo consigue.
 - [ ] La numeración y las cabeceras de los intentos no cambian: la identidad de los hitos es la misma antes y después.
 - [ ] Los ledgers existentes del repositorio siguen validando igual.
+
+
+RED: `agent-kits/shared/test_ledger_write_ciclo.py` falló con 35 failed, 8 passed: 'new_cycle_ok_required' == 'ok' en la primera revisión de T-02 junto a T-01 ya limpia (intento 4), y ningún intento por encima del 9 · 2026-12-24.
 
 ### T-02 — Los avisos del ledger dicen qué hacer y no piden lo que no aplica
 
