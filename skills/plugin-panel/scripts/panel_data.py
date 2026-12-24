@@ -1790,7 +1790,7 @@ class RutasDatos:
 
     def snapshot(self):
         """`api/progress` (H-32, T-15). Every 2 s of polling the ledgers' signature is checked (one `lstat`
-        per folder); unchanged, the same version is served (for up to `CACHE_MAX_AGE`, which keeps
+        of `tasks.md`, `spec.md` and `evaluation.md` per folder); unchanged, the same version is served (for up to `CACHE_MAX_AGE`, which keeps
         `observed_at` honest). A change is recomputed on ONE background thread while the previous version
         keeps being served, like the portfolio: a slow projection never holds this or another request. Only
         the very first version is computed in the request. `tiene_plan` is applied when serving: the plan

@@ -121,7 +121,8 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
   progress walks up to 1,024 initiative-named folders and stops at 64 rows; 64 rows, response
   <= 64 KiB). Each initiative falls in ONE spec category: the four states, `ilegible`,
   `sin_spec` (fast path) or `no_reconocido` (with its literal). The estimated cost is shown as
-  `evaluation.md` writes it; only the first euro amount is extracted for the sum.
+  `evaluation.md` writes it; it is added up only when it is a single figure, with or
+  without its breakdown in parentheses; a range, a calculation or several alternatives are not added.
 - **Not measured is not zero, and two costs are not compared**: a bare "0 / 40h" is the ledger template
   and shows as "sin datos"; a real zero is written with its source ("0 (medido) / 40h"). The estimated
   cost is that of the human work and the measured one is that of generating the documents: no block or
@@ -243,7 +244,8 @@ Requires a project and excludes HTML/JSON export and personal roots. Project
 declarations are read for the initial snapshot. Catalog and diagnostics stay
 fixed at startup; Progress polls ledgers every five seconds, with manual refresh,
 search and state filters. Responses share a two-second read cache; after that only
-the ledgers' signature is checked (one `lstat` per folder) and, when it changed, the
+the ledgers' signature is checked (one `lstat` of
+`tasks.md`, `spec.md` and `evaluation.md` per folder) and, when it changed, the
 recomputation runs in the background while the previous version is served: a slow
 projection never holds that or any other request. Hidden tabs
 pause polling; requests expire after four seconds. Failure preserves the last

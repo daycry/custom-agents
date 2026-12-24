@@ -26,13 +26,13 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 ## Fase 1 — cifras ciertas en el panel, la consola y el índice
 
-**Estado**: en-progreso · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — Las tareas canceladas y las revisiones resueltas dejan de contar como trabajo pendiente
 
 - **Descripción**: El panel exportado, el servido y la consola toman los recuentos y la fase de una sola fuente. Una tarea cancelada no cuenta como pendiente ni en el avance, un hallazgo cuenta como abierto solo si sigue abierto tras la última revisión de su tarea, y una iniciativa cerrada sale como cerrada aunque su ledger sea grande.
 - **Changelog**: El panel y la consola dejan de contar como pendientes las tareas canceladas y los hallazgos de revisión ya resueltos, y muestran como cerradas las iniciativas cerradas.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -84,6 +84,13 @@ RED: `tests/test_panel_misma_cifra_o_sin_cifra.py::test_un_hallazgo_solo_se_ocul
 
 
 RED: `agent-kits/shared/test_ledger_write_transitions.py::test_un_hallazgo_escrito_despues_se_muestra_aunque_su_intento_sea_menor` falló con fix2: AssertionError: 0 == 1 con la puerta en con-hallazgos · 2026-12-24.
+
+**fix2 ejecutado (2026-12-24)**, hallazgos 1, 2, 3 y 4 del intento 2:
+
+- Un hallazgo pendiente solo se oculta si una ronda registrada, con veredicto y sin lentes fallidas, viene después en el ledger y cubre su tarea. El número de intento ya no ordena.
+- Propiedad con 400 ledgers al azar de semilla fija y lo esperado calculado sin el lector, más el caso hecho con `ledger-write.py`.
+- Guía del panel en los dos idiomas, README de `shared` y docstring al día; retirado el alias sin uso de `ledger-view.py`.
+- `pytest` de panel, consola, dashboard, roadmap, ledger, progreso, brief y documentación → `1 failed, 3512 passed, 19 skipped`. El rojo es un plazo de 120 s de `test_console_encoding.py` agotado con la máquina cargada; repetido solo, pasa.
 
 ### T-02 — Sin medir deja de valer cero y se retira la comparación de coste
 
@@ -137,7 +144,7 @@ RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_el_total_es_la_fila_tot
 
 - **Descripción**: El generador del índice escribe siempre «No estimado» y «No medido» en las filas nuevas. Pasa a tomar los datos de la evaluación y del ledger, y deja un guion si no existen. Se corrige el texto dañado de una fila y los enlaces a una carpeta no publicada.
 - **Changelog**: El índice del roadmap muestra las horas y el coste estimados cuando existen, en lugar de decir siempre que no los hay.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: —
@@ -180,6 +187,11 @@ RED: `agent-kits/shared/test_roadmap_sync.py::test_un_calculo_un_rango_o_un_text
 
 
 RED: `agent-kits/shared/test_roadmap_sync.py::test_una_cifra_unica_con_su_desglose_entre_parentesis_llega_al_indice` falló con fix2: AssertionError: ('—', '—') == ('90 h (estimado)', '~ 4.540 € (estimado)') · 2026-12-24.
+
+**fix2 ejecutado (2026-12-24)**, hallazgo 2 del intento 2:
+
+- Una cifra única con su desglose entre paréntesis vale como cifra, también en el índice. Un rango, un cálculo o una alternativa siguen dando guion, dentro o fuera del paréntesis.
+- `pytest` de las mismas suites → `1 failed, 3512 passed, 19 skipped`. `roadmap-sync.py docs/roadmap --check` → `0 desfase(s)`.
 
 ## Revisión de dos lentes — intento 1: T-01, T-02 y T-03 (T-01, T-02, T-03)
 

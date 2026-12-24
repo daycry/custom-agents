@@ -67,7 +67,6 @@ parse_ledger = _ll.parse_ledger
 secciones_revision = _ll.secciones_revision
 ultimo_intento_para = _ll.ultimo_intento_para
 seleccionar_seccion = _ll.seleccionar_seccion
-filas_pendientes_de_tarea = _ll.filas_pendientes_de_tarea
 VERIFICACION_MAX = _ll.VERIFICACION_MAX
 TOPE_LECTURA_BYTES = _lr.MAX_BYTES
 
@@ -179,7 +178,7 @@ class _Indice:
         self.efectivas = _ll._menciones_efectivas(secciones)
         self.propias, self.ajenas = {}, {}
         self.por_intento = {}
-        self.cierres = {}      # tarea -> (intento, posición) de su última ronda registrada y completa
+        self.cierres = {}      # tarea -> posición en el ledger de su última ronda registrada y completa
         self.ultimos = {}      # tarea -> último intento que la cita
         self.pendientes = []   # (posición de la sección, fila, tareas), en orden del ledger
         self.por_tarea = {}    # tarea -> índices de `pendientes`
@@ -191,9 +190,8 @@ class _Indice:
                 for ident in tareas:
                     self.por_tarea.setdefault(ident, []).append(len(self.pendientes))
                 self.pendientes.append((i, fila, tareas))
-            for ident in (s.get("registro") or {}).get("alcance", ()):
-                if _ll._problema_de_seccion(s, ident) is None:
-                    self.cierres[ident] = max(self.cierres.get(ident, (0, -1)), (s["intento"], i))
+            if _completa(s):
+                self.cierres.update(dict.fromkeys(s["registro"]["alcance"], i))
             for ident in _ll.ids_de_tarea(s["cabecera"]):
                 self.propias.setdefault(ident, set()).add(i)
             for f in s["filas"]:
@@ -212,8 +210,9 @@ class _Indice:
         return self.secciones[candidatas[-1]]
 
     def _abierta(self, i, ident):
-        """¿Lo que la sección `i` dejó pendiente de `ident` sigue abierto? No, si una ronda registrada posterior la cubre."""
-        return (self.secciones[i]["intento"], i) >= self.cierres.get(ident, (0, -1))
+        """¿Lo que la sección `i` dejó pendiente de `ident` sigue abierto? Solo lo cierra una ronda completa que venga
+        DESPUÉS en el ledger: el número de intento no ordena (cada tarea y cada ciclo llevan el suyo)."""
+        return i >= self.cierres.get(ident, -1)
 
     def abiertas(self, ident):
         """(último intento que cita la tarea, sus hallazgos abiertos en orden del ledger)."""
@@ -223,8 +222,13 @@ class _Indice:
 
     def total_abiertos(self):
         """Hallazgos abiertos del ledger, cada uno una vez aunque afecte a varias tareas o la suya no exista."""
-        return len({(self.secciones[i]["cabecera"], self.secciones[i]["intento"], fila["num"], fila["gap"])
-                    for i, fila, tareas in self.pendientes if not tareas or any(self._abierta(i, t) for t in tareas)})
+        return sum(not tareas or any(self._abierta(i, t) for t in tareas) for i, _, tareas in self.pendientes)
+
+
+def _completa(seccion):
+    """¿Es una ronda registrada con veredicto y sin lentes fallidas o sin ejecutar? Solo esa cierra lo anterior."""
+    registro = seccion.get("registro")
+    return bool(registro and seccion.get("veredicto") and not {"fallida", "no-ejecutada"} & set(registro["lentes"].values()))
 
 
 def _pendientes(seccion):

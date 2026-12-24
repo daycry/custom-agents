@@ -122,7 +122,8 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
   las demás se cuentan en `recorte.omitidas` por nombre de carpeta de iniciativa (fecha delante, sin extensión), sin tocar el disco; el progreso recorre hasta 1.024 carpetas con nombre de iniciativa y para a las 64 filas; 64 filas, respuesta
   ≤ 64 KiB). Cada iniciativa cae en UNA categoría de spec: los cuatro estados, `ilegible`,
   `sin_spec` (vía rápida) o `no_reconocido` (con su literal). El coste estimado se muestra
-  como lo escribe `evaluation.md`; solo el primer importe en euros se extrae para sumar.
+  como lo escribe `evaluation.md`; solo se suma si es una cifra única, con su
+  desglose entre paréntesis o sin él; un rango, un cálculo o varias alternativas no se suman.
 - **Sin medir no es cero, y dos costes no se comparan**: un «0 / 40h» sin más es la plantilla del ledger
   y sale como «sin datos»; un cero real se anota con su procedencia («0 (medido) / 40h»). El coste estimado
   es el del trabajo humano y el medido es el de generar los documentos: no hay bloque ni gráfico que los
@@ -242,8 +243,8 @@ Requiere proyecto y excluye HTML/JSON y raíces personales. Las declaraciones
 de proyecto se leen para la instantánea inicial. Catálogo y diagnóstico quedan
 fijados al arranque; Progreso relee ledgers cada cinco segundos, con botón de
 actualización, búsqueda y filtro de estado. Las respuestas comparten una lectura
-durante dos segundos; pasado ese tiempo solo se comprueba la firma de los ledgers (un `lstat` por
-carpeta) y, si cambió, el recálculo va en segundo plano mientras se sirve la versión anterior: un
+durante dos segundos; pasado ese tiempo solo se comprueba la firma de los ledgers (un `lstat` de
+`tasks.md`, `spec.md` y `evaluation.md` por carpeta) y, si cambió, el recálculo va en segundo plano mientras se sirve la versión anterior: un
 progreso lento no retiene esa ni ninguna otra petición. La pestaña oculta suspende peticiones; cada consulta vence
 a los cuatro segundos. Un fallo conserva la vista y su fecha anterior con aviso.
 

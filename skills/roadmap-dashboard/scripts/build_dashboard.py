@@ -274,11 +274,14 @@ _UNIDAD_ESTIMADA = {"h": r"h(?:oras)?(?:\s+humanas)?", "eur": r"(?:€|EUR\b|eur
 def estimacion_unica(texto, unidad):
     """(«~»/«≈» o «», número tal como está escrito) de una estimación de `evaluation.md` que es UNA cifra; None si no.
 
-    Lista cerrada: la cifra con su unidad («h» o «eur») y, si acaso, su base («(120 h base +20 %)») o su valor anterior
-    («(antes 104,4 h)», «— antes 48h»). Un cálculo, un rango, dos alternativas o un texto no dan cifra."""
+    Lista cerrada: la cifra con su unidad («h» o «eur») y, si acaso, un paréntesis que la desglosa con cantidades de la
+    misma unidad («(120 h base +20 %)», «(2.640 € + tokens 89 €)») o su valor anterior («— antes 48h»). Un cálculo, un
+    rango, dos alternativas o un texto no dan cifra, tampoco si están en el paréntesis."""
+    if len(texto or "") > 400:
+        return None                   # una cifra con su desglose cabe de sobra; acota también el coste del patrón
     cantidad = rf"[~≈]?\s*{_IMPORTE}\s*{_UNIDAD_ESTIMADA[unidad]}"
     m = re.fullmatch(rf"([~≈]?)\s*({_IMPORTE})\s*{_UNIDAD_ESTIMADA[unidad]}"
-                     rf"(?:\s*\((?:{cantidad}\s+base(?:\s*\+\s*\d+\s*%)?(?:;\s*antes\s+{cantidad})?|antes\s+{cantidad})\))?"
+                     rf"(?:\s*\((?!\s*[+±]|[^()]*(?:·|±|\bo\b|\d\s*[-–]\s*[~≈]?\d))(?=[^()]*{cantidad})[^()]*\))?"
                      rf"(?:\s*—\s*antes\s+{cantidad})?", (texto or "").strip(), re.I)
     return (m.group(1), m.group(2)) if m else None
 
