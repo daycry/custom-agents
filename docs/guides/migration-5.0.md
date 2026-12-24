@@ -76,9 +76,14 @@ Para conectar además el servidor MCP de Kairos a tu cliente, sigue
 
 ### En CI, o sin poder iniciar sesión
 
-Usa un **token de CI**. Lo crea en el portal de Kairos quien administra el proyecto, con permiso de lectura, de
-escritura o de ambas. Empieza por `mpo_`, se guarda en `read_key_file` y `write_key_file` como una clave `mp_` y
-**caduca siempre** a los 90, 180 o 365 días: después Kairos lo rechaza. Crea otro y sustituye el fichero antes de esa
+Usa un **token de CI**. Lo crea en el portal de Kairos quien administra el proyecto. Empieza por `mpo_` y se guarda en un
+fichero, como una clave `mp_`:
+
+- `read_key_file` tiene bastante con un token de lectura.
+- `write_key_file` necesita un token de **Lectura y escritura**, también si solo capturas: antes de enviar nada, el plugin
+  consulta la política de captura, y con un token de solo escritura no puede leerla.
+
+El token **caduca siempre** a los 90, 180 o 365 días: después Kairos lo rechaza. Crea otro y sustituye el fichero antes de esa
 fecha; `/custom-agents:doctor` avisa 14 días antes. Kairos 0.7.0 ya no crea claves `mp_`.
 
 ## Pasar de claves `mp_` a kairos-mem

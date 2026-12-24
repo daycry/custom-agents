@@ -196,7 +196,8 @@ def test_una_credencial_rechazada_con_www_authenticate_no_se_pregunta_y_conserva
 @pytest.mark.parametrize("escritura", [ESCRITURA, LECTURA], ids=["dos-tokens", "un-token"])
 def test_una_consulta_de_caducidad_colgada_no_quita_tiempo_a_la_cola_ni_pasa_de_su_tope(con_ficheros, monkeypatch, escritura):
     adaptador = con_ficheros.adaptador
-    reloj = [1000.0]
+    inicio = adaptador.monotonic()
+    reloj = [inicio]
     monkeypatch.setattr(adaptador, "monotonic", lambda: reloj[0])
 
     def colgada(deadline_at):
@@ -206,9 +207,9 @@ def test_una_consulta_de_caducidad_colgada_no_quita_tiempo_a_la_cola_ni_pasa_de_
     real = adaptador._fila_entrega
     monkeypatch.setattr(adaptador, "_fila_entrega", lambda cfg, fin: cola.append(fin - reloj[0]) or real(cfg, fin))
     salud, consultas = con_ficheros({LECTURA: colgada, ESCRITURA: colgada}, escritura=escritura)
-    assert consultas and cola == [5.0], "la cola se mira antes, con el plazo entero"
+    assert consultas and cola == [pytest.approx(5.0)], "la cola se mira antes, con el plazo entero"
     assert not any("sin comprobar" in f["detalle"] for f in salud["capacidades"])
-    assert reloj[0] - 1000.0 <= adaptador._TOPE_CADUCIDAD_S <= 1.0
+    assert reloj[0] - inicio <= adaptador._TOPE_CADUCIDAD_S + 1e-6 and adaptador._TOPE_CADUCIDAD_S <= 1.0
 
 
 def test_las_guias_y_la_ayuda_piden_lectura_y_escritura_en_write_key_file():

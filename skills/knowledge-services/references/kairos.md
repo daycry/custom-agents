@@ -8,7 +8,7 @@ memoria Markdown y los hooks siguen leyendo y escribiendo sus fuentes locales.
 
 1. Consigue la URL del servicio MCP, el `project_id` y una credencial con permiso de lectura en ese proyecto.
    Desde Kairos 0.7.0 es un **token de CI** (`mpo_…`): lo crea en el portal quien administra el proyecto, con
-   permiso de lectura, de escritura o de ambas, y caduca a los 90, 180 o 365 días. Las claves `mp_` anteriores
+   permiso de lectura o de lectura y escritura, y caduca a los 90, 180 o 365 días. Las claves `mp_` anteriores
    siguen valiendo, pero ya no se crean. Para no guardar ninguna credencial, usa
    [`kairos-mem`](#detectar-kairos-mem). Configura la URL de una de estas dos formas.
 
@@ -24,8 +24,9 @@ memoria Markdown y los hooks siguen leyendo y escribiendo sus fuentes locales.
 2. Guarda cada clave en su propio fichero privado **fuera del proyecto**, accesible
    por la cuenta que ejecuta el plugin. Configura únicamente las rutas
    `read_key_file` y, si necesitas publicar o capturar, `write_key_file`. Para
-   publicación documental, la clave necesita `read`, `publish` y `validate`: en un token de CI, lectura y escritura.
-   Para captura, la clave de escritura y su propietario necesitan `write` en el proyecto.
+   publicación documental, la clave necesita `read`, `publish` y `validate`; para captura, `read` y `write`, y su
+   propietario también en el proyecto. Con tokens de CI, `write_key_file` necesita un token de **Lectura y escritura**, también si
+   solo capturas: antes de enviar nada se consulta la política de captura, y con solo escritura Kairos no deja leerla.
 3. En el paso de capacidades opcionales de `/setup`, elige un ID de backend para
    este proyecto y el tipo `kairos`. Indica la URL base, el ID de proyecto, las rutas
    privadas y los opt-ins que correspondan. La validación comprueba sintaxis y
@@ -101,7 +102,7 @@ Con ficheros de clave, `/doctor` pregunta la caducidad de cada credencial a `GET
 | Fila o síntoma | Qué revisar |
 |---|---|
 | Lectura o reconciliación sin acceso al proyecto | Verifica que el proyecto existe, que figura en los `project_ids` autorizados para la clave y que su propietario conserva `read`. Si la clave fue caducada, revocada o rotada, sustitúyela en el fichero. |
-| Publicación, revocación, reconciliación o captura sin clave de escritura | Configura `write_key_file` si necesitas esa operación. Las sondas de publicación y revocación confirman acceso al proyecto y dejan el permiso de escritura sin verificar. |
+| Publicación, revocación, reconciliación o captura sin clave de escritura | Configura `write_key_file` si necesitas esa operación, con un token de lectura y escritura. Las sondas de publicación y revocación confirman acceso al proyecto y dejan el permiso de escritura sin verificar. |
 | Captura apagada o denegada | Pide al administrador habilitar la captura del proyecto y comprueba el permiso `write` en la clave y en su propietario. |
 | Rechazo de origen o aviso de URL heredada | Comprueba el origen permitido por el servicio MCP y la ruta que resulta de `base_url` y `base_url_is_endpoint`. Si hay proxy, conserva el `Host` original. |
 | Herramienta ausente o esquema incompatible | Revisa la versión y las herramientas que anuncia el servidor MCP para esa capacidad. |

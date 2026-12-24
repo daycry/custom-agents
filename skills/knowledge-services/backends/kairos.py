@@ -998,7 +998,8 @@ def campos_config():
         {"nombre": "read_key_file", "tipo": "string", "secreto": True, "requerido": False,
          "ayuda": "Solo para el modo con claves propias (sin kairos-mem). Ruta al fichero privado de la clave de lectura, fuera del proyecto."},
         {"nombre": "write_key_file", "tipo": "string", "secreto": True, "requerido": False,
-         "ayuda": "Ruta al fichero privado de la clave de escritura, fuera del proyecto. Opcional para solo lectura."},
+         "ayuda": "Ruta al fichero privado de la clave de escritura, fuera del proyecto. Opcional para solo lectura. "
+                  "Un token de CI necesita lectura y escritura, tambi\u00e9n si solo capturas."},
         {"nombre": "journal", "tipo": "boolean", "secreto": False, "predeterminado": False,
          "ayuda": "Activa el env\u00edo de res\u00famenes de sesi\u00f3n cuando el proyecto permite la captura."},
         {"nombre": "hitos", "tipo": "boolean", "secreto": False, "predeterminado": False,
@@ -1411,6 +1412,9 @@ def _fila_caducidad(datos, nombre="credencial", sujeto="La sesi\u00f3n de Kairos
     return None
 
 
+_TOPE_CADUCIDAD_S = 1.0
+
+
 def _filas_caducidad_claves(cfg, clientes, vencimiento):
     """Caducidad de los ficheros de clave según `GET /v1/auth/me`: un token de CI caduca siempre y no se renueva solo.
 
@@ -1486,7 +1490,7 @@ def health(cfg):
     aceptadas = {} if "error" in inicio_lectura else {"read_key_file": lectura}
     if escritura is None:
         filas.extend(_fila_no_aplica(nombre) if nombre == "captura" and not captura_activa
-                     else _fila(nombre, "Sin clave de escritura", "Configura write_key_file")
+                     else _fila(nombre, "Sin clave de escritura", "Configura write_key_file con un token de lectura y escritura")
                      for nombre, _ in _CAPACIDADES[1:])
     else:
         inicio = escritura.initialize()
@@ -1506,10 +1510,11 @@ def health(cfg):
             fila = _fila_sondeada(nombre, requisitos, herramientas, sonda)
             filas.append(_fila_con_aviso_mcp(fila, inicio, listado, politica, sonda))
 
-    filas.extend(_filas_caducidad_claves(cfg, aceptadas, vencimiento))
     entrega = _fila_entrega(cfg, vencimiento)
     if entrega is not None:
         filas.append(entrega)
+    # Lo opcional va al final y con su propio tope: colgado, no quita tiempo ni a la cola ni a los demás backends.
+    filas.extend(_filas_caducidad_claves(cfg, aceptadas, min(vencimiento, monotonic() + _TOPE_CADUCIDAD_S)))
     aplicables = [fila for fila in filas if fila["estado"] not in ("no_aplica", "aviso")]
     sanas = sum(fila["estado"] == "sano" for fila in aplicables)
     no_aplican = sum(fila["estado"] == "no_aplica" for fila in filas)
