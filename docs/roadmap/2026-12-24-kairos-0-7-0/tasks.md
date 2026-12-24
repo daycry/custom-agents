@@ -33,7 +33,7 @@ test-plan: n/a (sin UI)   # bibliotecas y documentación, con pruebas de comport
 
 - **Descripción**: Se vendorizan el comprobador, su equivalente del cliente y el contrato de casos de v0.7.0. `redactar_para`, `redactar_estructura_para` y `redactar` ocultan `mpo_` con 43 o más caracteres. Una clave privada sin su línea END se busca antes que los tokens: el envío la rechaza y la redacción local la oculta hasta el final. La regla vive solo en `redact.py`.
 - **Changelog**: Los tokens que emite Kairos 0.7.0 se ocultan en el journal, en el panel y en todo lo que se envía a un servidor de memoria. Una clave privada incompleta se oculta también, aunque lleve otra clave pegada delante.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -253,4 +253,27 @@ Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `a09b2c2..498ab0d`): C marcada · D marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no ejecutada. Resultado: 0 Critical, 2 Important, 5 Minor. Por tarea: T-01 indeterminada, T-02 indeterminada, T-03 indeterminada.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: T-01 (T-01)
+
+**Veredicto del plugin**: gaps (T-01)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01"],"hallazgos":[{"correccion":"en una URL lo oculto acaba antes de la arroba; si incluye servidor o ruta, cuenta como recorte","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:230 y 265: la vista acaba en la credencial; también al guardar una nota y al enviar un mensaje","gap":"CWE-451: con credenciales en una URL se oculta también el servidor y la ruta, y la solicitud se puede aprobar","grado":"Important","id":"H1","origen":["C","B","A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"para aprobar, el valor va pegado a su nombre o dentro de las comillas de su cabecera; con un espacio en medio, solo denegar","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:233 y 246-262: varias formas de shell y PowerShell aceptadas y ejecutadas con scripts inocuos","gap":"CWE-451: la palabra oculta puede ser la orden si un espacio la separa del supuesto nombre","grado":"Important","id":"H2","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"un valor sin comillas no contiene inicios de comentario ni literales que ejecuten","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:230: un WHERE visible queda comentado","gap":"CWE-451: el valor oculto puede llevar un comentario que cambia lo que hace el texto visible","grado":"Important","id":"H3","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"lo que se somete a aprobación no pierde ningún servidor","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/console_common.py:73-78 y 97-98: scp y git clone por SSH","gap":"CWE-451: la vista previa cambia usuario@servidor por <correo> y oculta el destino; es previo","grado":"Important","id":"H4","origen":["C","A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"para aprobar, un token suelto sin nombre, cabecera ni URL solo se puede denegar","estado":"pendiente","evidencia":"agent-kits/shared/redact.py:66 y 244: nombre de paquete con prefijo sk-","gap":"CWE-451: un token con formato propio puede ser el nombre de lo que se ejecuta","grado":"Important","id":"H5","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"para aprobar, un valor que empieza por arroba, barra, punto o virgulilla cuenta como recorte","estado":"pendiente","evidencia":"curl -F con un fichero, docker -v con una ruta, variable que se ejecuta después","gap":"CWE-451: se aceptan valores delimitados que son rutas, ficheros o variables","grado":"Minor","id":"H6","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"una sola llamada da el texto y el motivo","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/console_state.py:84: 1,69 a 3,09 s de CPU cerca del tope","gap":"Las notas de una tarea se redactan dos veces en cada lectura","grado":"Minor","id":"H7","origen":["D"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R3:T-01","intento":3,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"hallazgos"},"registro":"revision","resultado":{"T-01":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"redacción de secretos y aprobaciones"},"D":{"marcada":true,"motivo":"ruta: export-cases.py (export); se revisa también a09b2c2..498ab0d"},"rango":"da083bd..6bf0b64"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | CWE-451: con credenciales en una URL se oculta también el servidor y la ruta, y la solicitud se puede aprobar (C, B, A) | T-01 | pendiente: en una URL lo oculto acaba antes de la arroba; si incluye servidor o ruta, cuenta como recorte | agent-kits/shared/redact.py:230 y 265: la vista acaba en la credencial; también al guardar una nota y al enviar un mensaje |
+| 2 | Important | CWE-451: la palabra oculta puede ser la orden si un espacio la separa del supuesto nombre (C) | T-01 | pendiente: para aprobar, el valor va pegado a su nombre o dentro de las comillas de su cabecera; con un espacio en medio, solo denegar | agent-kits/shared/redact.py:233 y 246-262: varias formas de shell y PowerShell aceptadas y ejecutadas con scripts inocuos |
+| 3 | Important | CWE-451: el valor oculto puede llevar un comentario que cambia lo que hace el texto visible (C) | T-01 | pendiente: un valor sin comillas no contiene inicios de comentario ni literales que ejecuten | agent-kits/shared/redact.py:230: un WHERE visible queda comentado |
+| 4 | Important | CWE-451: la vista previa cambia usuario@servidor por <correo> y oculta el destino; es previo (C, A) | T-01 | pendiente: lo que se somete a aprobación no pierde ningún servidor | skills/plugin-panel/scripts/console_common.py:73-78 y 97-98: scp y git clone por SSH |
+| 5 | Important | CWE-451: un token con formato propio puede ser el nombre de lo que se ejecuta (C) | T-01 | pendiente: para aprobar, un token suelto sin nombre, cabecera ni URL solo se puede denegar | agent-kits/shared/redact.py:66 y 244: nombre de paquete con prefijo sk- |
+| 6 | Minor | CWE-451: se aceptan valores delimitados que son rutas, ficheros o variables (C) | T-01 | pendiente: para aprobar, un valor que empieza por arroba, barra, punto o virgulilla cuenta como recorte | curl -F con un fichero, docker -v con una ruta, variable que se ejecuta después |
+| 7 | Minor | Las notas de una tarea se redactan dos veces en cada lectura (D) | T-01 | pendiente: una sola llamada da el texto y el motivo | skills/plugin-panel/scripts/console_state.py:84: 1,69 a 3,09 s de CPU cerca del tope |
+
+Selección (`review-lens-select`, `da083bd..6bf0b64`): C marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D con hallazgos. Resultado: 0 Critical, 5 Important, 2 Minor. Por tarea: T-01 con hallazgos.
 <!-- fin del registro de revisión -->
