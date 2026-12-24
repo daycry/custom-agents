@@ -78,6 +78,18 @@ RED: `agent-kits/shared/test_ledger_write_ciclo.py` falló con 23 failed, 23 pas
 
 RED: `agent-kits/shared/test_ledger_write_ciclo.py::test_un_ok_ajeno_no_perdona_a_quien_parece_en_el_tope_por_lo_ilegible` falló con 3 failed sobre el primer borrador del arreglo: 'ok' == 'new_cycle_ok_required'. Lo encontró la prueba de propiedad con más semillas: con el histórico perdido, una tarea parecía en el tope y el OK pedido por otra le perdonaba rondas · 2026-12-24.
 
+**Garantía del arreglo del intento 2** (sustituye los puntos 2, 3 y 4 de la anterior y cambia el método del archivado):
+
+1. Archivar conserva el orden en vez de deducirlo. Bajo cada puntero queda una línea `cuenta` con el sitio que ocupaba la sección entre todas, vivas y archivadas, las tareas a las que suma ronda o deja limpias y un sello. El lector devuelve cada archivada a su sitio y cuenta como si nada se hubiera movido, también con los cierres que lleguen después.
+2. Por eso ninguna sección se queda por la cuenta. Una fase cerrada, sin hallazgos pendientes y con sus revisiones limpias sale entera.
+3. La cuenta sale del ledger. Con la línea `cuenta`, perder, vaciar o rehacer el histórico no cambia nada: ni regala rondas ni pide OK de más.
+4. El sello ata la línea a su puntero y a las cabeceras de todas las secciones que van delante. Si algo de eso cambia, esa línea no demuestra ningún orden y no perdona: solo puede sumar rondas.
+5. Los punteros sin esa línea cuentan como hasta ahora: el histórico aporta el cuerpo que casa con su SHA-256 y, sin él, son una ronda para su cabecera.
+6. Un OK gasta ciclo y perdona solo si se demuestra que la tarea estaba en el tope. Lo ilegible puede hacer que se pida un OK, nunca que se cierre el último ciclo.
+
+
+RED: `agent-kits/shared/test_ledger_write_ciclo.py` falló con 37 failed, 41 passed (arreglo del intento 2): las fases cerradas se quedan con 4 secciones vivas por un hallazgo cruzado ya corregido, el histórico perdido cambia la cuenta, 'review_cycle_limit' == 'new_cycle_ok_required' por lo ilegible y [False, False, True] == [True, True, True] con el corte sin línea en blanco · 2026-12-24.
+
 ### T-02 — Los avisos del ledger dicen qué hacer y no piden lo que no aplica
 
 - **Descripción**: Al crecer un ledger, el aviso y las instrucciones recomiendan archivar sin la opción que de verdad reduce el fichero. Un ledger de vía rápida recién creado recibe un aviso de tabla ausente que su plantilla no pide. El rechazo por evidencia no segura no dice qué hallazgo ni qué campo. La tabla de revisión escribe estados que la orden de registro no admite.
@@ -115,6 +127,11 @@ RED: `agent-kits/shared/test_ledger_write_avisos.py y skills/jira-sync/scripts/t
 
 
 RED: `tests/test_hook_network_egress.py` falló con 2 failed: [('agent-kits/shared/ledger-lint.py', '$SHAREDKIT/ledger-archive.py')] == [] en test_toda_cita_de_script_desde_un_hook_resuelve_a_un_fichero_real y en test_activity_hook_closure_includes_real_local_modules; y 2 failed en test_ledger_write_avisos.py -k la_orden_del, porque la orden lleva la variable · 2026-12-24.
+
+**Garantía del arreglo del intento 2**: el aviso de tamaño solo da la orden de archivar si el plan completo, ya verificado, deja el ledger más pequeño, y dice en cuántos bytes. Si no, dice qué lo impide y qué revisión lo resuelve. Ese plan lo calcula la línea de órdenes de `ledger-lint.py`; los hooks y el escritor remiten a ella para no pagarlo en cada edición. Por encima del tope, el escritor responde `ledger_budget` con el mismo consejo.
+
+
+RED: `agent-kits/shared/test_ledger_write_avisos.py` falló con 5 failed, 19 passed (arreglo del intento 2): 'invalid_state' == 'ledger_budget' en review por encima del tope, y el aviso da la orden con --apply en un ledger que no reduce nada · 2026-12-24.
 
 ## Fase 2 — reglas del bucle e instrucciones más cortas
 
