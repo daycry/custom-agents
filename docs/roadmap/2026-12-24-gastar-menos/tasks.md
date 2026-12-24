@@ -118,13 +118,14 @@ RED: `tests/test_hook_network_egress.py` falló con 2 failed: [('agent-kits/shar
 
 ## Fase 2 — reglas del bucle e instrucciones más cortas
 
-**Estado**: en-progreso · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+**Estado**: completado · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
 
 ### T-03 — El bucle de corrección cambia de método cuando un arreglo rompe algo
 
 - **Descripción**: Tres reglas en el método de revisión. Si un hallazgo Critical o Important lo introdujo el arreglo anterior o sigue la misma clase, el arreglo siguiente declara antes una garantía (lista blanca, propiedad contra la versión anterior o retirar la función). Una tarea limpia no se reabre por hallazgos menores: van a deuda agrupada. A partir del segundo intento, las lentes leen el diff desde lo ya revisado, con libertad para abrir cualquier fichero, y las lentes condicionales se deciden sobre el rango completo. Se resuelve además la contradicción entre dos instrucciones sobre quién ejecuta la verificación.
 - **Changelog**: Las rondas de revisión son menos y más cortas: si un arreglo rompe algo, el siguiente parte de una garantía, y una tarea aprobada no se reabre por detalles menores.
-- **Estado**: en-progreso
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01
@@ -174,7 +175,8 @@ GREEN fix2: `python -m pytest -q agent-kits/shared/test_scope_check_codigo_proba
 
 - **Descripción**: El implementer con encargo recibe órdenes contradictorias sobre el ledger y lee pasos que no le aplican. `ledger-write.md` obliga a leer gramática y migración que casi nunca hacen falta. qa y el flujo clásico leen el ledger entero aunque sea grande. El `CLAUDE.md` de este repositorio repite en tablas lo que el runtime ya lista.
 - **Changelog**: Los agentes cargan menos instrucciones en cada tarea, sin perder ninguna regla ni puerta.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-03
@@ -285,4 +287,26 @@ Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Re
 
 Selección (`review-lens-select`, `60dceda..6d80ae6`): C no marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 1 Important, 4 Minor. Por tarea: T-03 con hallazgos, T-04 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: T-03 y T-04 (T-03, T-04)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-03","T-04"],"hallazgos":[{"correccion":"lo que un rol del ciclo escribe por contrato después de qa no bloquea","estado":"deuda","evidencia":"agent-kits/shared/scope-check.py:997,1133; agents/nemesis.md:103,191","gap":"La línea que nemesis añade al .gitignore tras qa bloquea el cierre una vez por proyecto","grado":"Minor","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"una huella conjunta para lo ajeno y un error que nombre la causa","estado":"deuda","evidencia":"agent-kits/shared/scope-check.py:1087; agent-kits/shared/ledger-write.py:448","gap":"La marca crece con cada fichero ajeno sin seguimiento y con miles no cabe, sin decir la causa","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"la orden de marcar figura en el paso que se ejecuta cuando qa se omite","estado":"deuda","evidencia":"skills/adversarial-review/references/correction-loop.md:79,92; commands/dev-cycle.md:103,163; skills/quick-implement/SKILL.md:77-78","gap":"Con qa omitida, ningún paso manda poner la marca a tiempo, y sin revisión no hay salida escrita","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"lector y escritor delimitan la cabecera con la misma función","estado":"deuda","evidencia":"agent-kits/shared/scope-check.py:1108","gap":"Un bloque de código con una línea de título en la cabecera del ledger deja la marca ilegible","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"decir qué se repite tras integrar la base y sobre qué tarea","estado":"deuda","evidencia":"agent-kits/shared/scope-check.py:1133; agent-kits/dev-cycle/references/phase6-close.md:10","gap":"Tras integrar la rama base se manda reabrir una tarea que no existe para ese código","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"un estado propio, o que la tabla remita al mensaje","estado":"deuda","evidencia":"agent-kits/shared/scope-check.py:1067; skills/adversarial-review/references/correction-loop.md:92","gap":"En un repositorio sin commits, el mensaje y la tabla se contradicen","grado":"Minor","id":"H6","origen":["A"],"reclasificado_desde":null,"tareas":["T-03"]}],"id":"R3:T-03,T-04","intento":3,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-03":"limpia","T-04":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"review-lens-select no la marca: script local sin red ni entrada externa"},"D":{"marcada":false,"motivo":"review-lens-select no la marca; se ejecuta dos veces por ciclo"},"rango":"dc0d2be..57ccfb6"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | La línea que nemesis añade al .gitignore tras qa bloquea el cierre una vez por proyecto (B) | T-03 | deuda: lo que un rol del ciclo escribe por contrato después de qa no bloquea | agent-kits/shared/scope-check.py:997,1133; agents/nemesis.md:103,191 |
+| 2 | Minor | La marca crece con cada fichero ajeno sin seguimiento y con miles no cabe, sin decir la causa (B) | T-03 | deuda: una huella conjunta para lo ajeno y un error que nombre la causa | agent-kits/shared/scope-check.py:1087; agent-kits/shared/ledger-write.py:448 |
+| 3 | Minor | Con qa omitida, ningún paso manda poner la marca a tiempo, y sin revisión no hay salida escrita (A) | T-03 | deuda: la orden de marcar figura en el paso que se ejecuta cuando qa se omite | skills/adversarial-review/references/correction-loop.md:79,92; commands/dev-cycle.md:103,163; skills/quick-implement/SKILL.md:77-78 |
+| 4 | Minor | Un bloque de código con una línea de título en la cabecera del ledger deja la marca ilegible (B) | T-03 | deuda: lector y escritor delimitan la cabecera con la misma función | agent-kits/shared/scope-check.py:1108 |
+| 5 | Minor | Tras integrar la rama base se manda reabrir una tarea que no existe para ese código (A) | T-03 | deuda: decir qué se repite tras integrar la base y sobre qué tarea | agent-kits/shared/scope-check.py:1133; agent-kits/dev-cycle/references/phase6-close.md:10 |
+| 6 | Minor | En un repositorio sin commits, el mensaje y la tabla se contradicen (A) | T-03 | deuda: un estado propio, o que la tabla remita al mensaje | agent-kits/shared/scope-check.py:1067; skills/adversarial-review/references/correction-loop.md:92 |
+
+Selección (`review-lens-select`, `dc0d2be..57ccfb6`): C no marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 0 Important, 6 Minor. Por tarea: T-03 limpia, T-04 limpia.
 <!-- fin del registro de revisión -->
