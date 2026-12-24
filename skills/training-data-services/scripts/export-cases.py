@@ -83,6 +83,10 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass  # noqa: BLE001 — sin reconfigure, ya leido o None (capsys, pythonw)
 
+# Los programas externos se buscan solo en las carpetas absolutas del PATH, nunca en la carpeta actual.
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(
+    d for d in os.environ.get("PATH", os.defpath).split(os.pathsep) if os.path.isabs(d.strip('"'))) or os.sep)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_COMMITS = 50
 MAX_GAP = 300
@@ -97,6 +101,14 @@ _TAREA_RE = re.compile(r"\bT-([0-9]+)(?:\.\.T-([0-9]+))?\b")
 _STAT_RE = re.compile(r"(\d+) (file|insertion|deletion)")
 _VENTANA_RE = re.compile(r"^(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)/(?P<tarea>T-[0-9]+)(?P<fix>-fix[0-9]+)?$")
 _FUERA_DEL_HASH = ("content_hash", "validation", "trayectoria", "trayectoria_motivo", "trayectoria_hash")
+
+
+def _which(nombre):
+    """`shutil.which` sin la carpeta actual, que en Windows gana al PATH antes de Python 3.12."""
+    ruta = shutil.which(nombre)
+    if ruta and os.path.dirname(ruta) in ("", os.curdir):
+        ruta = shutil.which(nombre, path=os.environ["PATH"] + os.pathsep + os.curdir)
+    return None if ruta and os.path.dirname(ruta) in ("", os.curdir) else ruta
 
 
 class SinRedaccion(Exception):
@@ -404,7 +416,7 @@ def _log_en_vista(root, seguro=()):
 def _commits_git(root):
     """{(slug, T-XX): [commit, …]} en orden cronológico, o (None, motivo): sin git, git anterior a 2.40,
     repositorio de otro propietario sin `safe.directory`, clon superficial o parcial."""
-    if shutil.which("git") is None:
+    if _which("git") is None:
         return None, "sin git en esta máquina"
     try:
         version = _version_git()

@@ -7,6 +7,10 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+# Los programas externos se buscan solo en las carpetas absolutas del PATH, nunca en la carpeta actual.
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(
+    d for d in os.environ.get("PATH", os.defpath).split(os.pathsep) if os.path.isabs(d.strip('"'))) or os.sep)
+
 
 DEMO = Path(__file__).resolve().parent
 ROOT = DEMO.parent.parent

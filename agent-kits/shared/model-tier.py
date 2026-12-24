@@ -39,6 +39,10 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass  # noqa: BLE001 — sin reconfigure, ya leído o None (capsys, pythonw)
 
+# Los programas externos se buscan solo en las carpetas absolutas del PATH, nunca en la carpeta actual.
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(
+    d for d in os.environ.get("PATH", os.defpath).split(os.pathsep) if os.path.isabs(d.strip('"'))) or os.sep)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODELOS_ALIAS = {"haiku", "sonnet", "opus", "inherit", "fable"}
 MODEL_ID_RE = re.compile(r"^claude-[a-z0-9][a-z0-9.-]*$")

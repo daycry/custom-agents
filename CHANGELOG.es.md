@@ -20,6 +20,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 - Las notas de cambios generadas ya no incluyen tareas canceladas, y una iniciativa con todas sus tareas canceladas no genera sección.
 - La comprobación de alcance, el selector de lentes y la puerta de cobertura de los ficheros cambiados ya no cuentan ficheros que ya están integrados cuando tu rama principal local va por detrás de la copia remota descargada. Solo miran la rama principal remota que sigue la tuya, o la de `origin`; si esa copia también está atrasada, como en un fork sin actualizar, usa `--base`.
 - Arrancar una sesión gasta menos CPU, porque los hooks dejan de compilar los mismos ficheros varias veces: entre un 24 % y un 44 % menos en nuestras medidas en Windows, según el proyecto.
+- Los scripts y los hooks buscan los programas externos, como git o node, solo en las carpetas absolutas del PATH.
 
 ## [5.0.2] - 2026-12-23
 

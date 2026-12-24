@@ -47,6 +47,10 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass  # noqa: BLE001 — sin reconfigure, ya leído o None (capsys, pythonw)
 
+# Los programas externos se buscan solo en las carpetas absolutas del PATH, nunca en la carpeta actual.
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(
+    d for d in os.environ.get("PATH", os.defpath).split(os.pathsep) if os.path.isabs(d.strip('"'))) or os.sep)
+
 MAIN_BRANCHES = ("main", "master")
 
 # Ficheros de cobertura que cada stack debe DEJAR (propios o vía --runner), relativos a <ruta>.
@@ -72,6 +76,14 @@ TEST_RE = re.compile(
     r"(^|/)(tests?|__tests__|spec|fixtures?)/|(^|/)test_[^/]*$|_test\.[^/]+$|\.(test|spec)\.[^/]+$"
     r"|[A-Za-z0-9]Test\.php$",
     re.IGNORECASE)
+
+
+def _which(nombre):
+    """`shutil.which` sin la carpeta actual, que en Windows gana al PATH antes de Python 3.12."""
+    ruta = shutil.which(nombre)
+    if ruta and os.path.dirname(ruta) in ("", os.curdir):
+        ruta = shutil.which(nombre, path=os.environ["PATH"] + os.pathsep + os.curdir)
+    return None if ruta and os.path.dirname(ruta) in ("", os.curdir) else ruta
 
 
 def avisar(msg):
@@ -185,12 +197,12 @@ def sondear_herramienta(stack, ruta):
             return "disponible" if r.returncode == 0 else "ausente"
         return "no_verificado"
     if stack in ("jest", "vitest"):
-        ok = bool(_local_bin(ruta, stack) or shutil.which(stack))
+        ok = bool(_local_bin(ruta, stack) or _which(stack))
     elif stack == "phpunit":
         local = os.path.join(ruta, "vendor", "bin", "phpunit")
-        ok = os.path.isfile(local) or shutil.which("phpunit") is not None
+        ok = os.path.isfile(local) or _which("phpunit") is not None
     elif stack == "go":
-        ok = shutil.which("go") is not None
+        ok = _which("go") is not None
     else:
         ok = False
     return "disponible" if ok else "ausente"

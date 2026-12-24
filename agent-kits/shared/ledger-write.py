@@ -22,6 +22,10 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass  # noqa: BLE001 — streams may not support reconfigure
 
+# Los programas externos se buscan solo en las carpetas absolutas del PATH, nunca en la carpeta actual.
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(
+    d for d in os.environ.get("PATH", os.defpath).split(os.pathsep) if os.path.isabs(d.strip('"'))) or os.sep)
+
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 MAX_BYTES = 256 * 1024

@@ -7,10 +7,15 @@ This script never dispatches roles, changes config or grants a quality verdict.
 import argparse
 import importlib.util
 import json
+import os
 from pathlib import Path
 import stat
 import subprocess
 import sys
+
+# Los programas externos se buscan solo en las carpetas absolutas del PATH, nunca en la carpeta actual.
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(
+    d for d in os.environ.get("PATH", os.defpath).split(os.pathsep) if os.path.isabs(d.strip('"'))) or os.sep)
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent

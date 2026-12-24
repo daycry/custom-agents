@@ -10,6 +10,7 @@ from http.client import HTTPConnection, HTTPException
 import importlib.util
 import json
 import math
+import os
 from pathlib import Path
 import platform
 import socket
@@ -19,6 +20,10 @@ import sys
 from tempfile import TemporaryDirectory, gettempdir
 import threading
 import time
+
+# Los programas externos se buscan solo en las carpetas absolutas del PATH, nunca en la carpeta actual.
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(
+    d for d in os.environ.get("PATH", os.defpath).split(os.pathsep) if os.path.isabs(d.strip('"'))) or os.sep)
 
 HOST = "127.0.0.1"
 WORKSPACE = "fixture"

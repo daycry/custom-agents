@@ -42,6 +42,10 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass  # noqa: BLE001 — sin reconfigure, ya leído o None (capsys, pythonw)
 
+# Los programas externos se buscan solo en las carpetas absolutas del PATH, nunca en la carpeta actual.
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(
+    d for d in os.environ.get("PATH", os.defpath).split(os.pathsep) if os.path.isabs(d.strip('"'))) or os.sep)
+
 EXCLUDE_DIRS = {"vendor", "node_modules", "dist", "build", ".git", "__pycache__", ".venv", "venv",
                 "target", ".next", "coverage", "bin", "obj"}
 LOCKS = {
@@ -64,6 +68,14 @@ _VER = re.compile(r"(\d+)(?:\.(\d+))?(?:\.(\d+))?")
 
 
 # ------------------------------------------------------------------ detección
+
+def _which(nombre):
+    """`shutil.which` sin la carpeta actual, que en Windows gana al PATH antes de Python 3.12."""
+    ruta = shutil.which(nombre)
+    if ruta and os.path.dirname(ruta) in ("", os.curdir):
+        ruta = shutil.which(nombre, path=os.environ["PATH"] + os.pathsep + os.curdir)
+    return None if ruta and os.path.dirname(ruta) in ("", os.curdir) else ruta
+
 
 def manifiestos(root):
     out = []
@@ -305,7 +317,7 @@ def outdated(m, timeout, ejecutor, avisos):
         avisos.append(f"{m['manifiesto']}: sin comando «outdated» integrado para {eco} → `latest` no disponible")
         return {}
     binario, args = TOOLS[eco]
-    exe = shutil.which(binario) or (shutil.which("pip3") if binario == "pip" else None)
+    exe = _which(binario) or (_which("pip3") if binario == "pip" else None)
     if not exe:
         avisos.append(f"{m['manifiesto']}: `{binario}` no está en PATH → `latest` no disponible (no se inventa)")
         return {}

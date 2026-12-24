@@ -122,6 +122,11 @@ def _lanza(arbol):
     return False
 
 
+def _solo_streams(bucle):
+    """El bloque que reconfigura stdin, stdout y stderr: no llama a nada más."""
+    return {ast.unparse(n.func) for n in ast.walk(bucle) if isinstance(n, ast.Call)} == {"_s.reconfigure"}
+
+
 def _problemas(texto):
     """Por qué un módulo que lanza procesos no está protegido (lista vacía si lo está)."""
     arbol = ast.parse(texto)
@@ -130,8 +135,8 @@ def _problemas(texto):
     if sitio is None:
         return ["falta la instrucción"]
     if any(not isinstance(nodo, (ast.Import, ast.ImportFrom)) and not (i == 0 and isinstance(nodo, ast.Expr))
-           for i, nodo in enumerate(arbol.body[:sitio])):
-        return ["la instrucción no va justo después de los import"]
+           and not (isinstance(nodo, ast.For) and _solo_streams(nodo)) for i, nodo in enumerate(arbol.body[:sitio])):
+        return ["la instrucción no va justo después de los import y del bloque de streams"]
     return []
 
 

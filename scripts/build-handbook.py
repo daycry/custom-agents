@@ -26,6 +26,10 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass
 
+# Los programas externos se buscan solo en las carpetas absolutas del PATH, nunca en la carpeta actual.
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(
+    d for d in os.environ.get("PATH", os.defpath).split(os.pathsep) if os.path.isabs(d.strip('"'))) or os.sep)
+
 SCRIPTS=Path(__file__).resolve().parent
 _spec=importlib.util.spec_from_file_location('handbook_integrity',SCRIPTS/'check-handbook.py')
 CHECK=importlib.util.module_from_spec(_spec)

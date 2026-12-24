@@ -82,6 +82,10 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass  # noqa: BLE001 — sin reconfigure, ya leído o None (capsys, pythonw)
 
+# Los programas externos se buscan solo en las carpetas absolutas del PATH, nunca en la carpeta actual.
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(
+    d for d in os.environ.get("PATH", os.defpath).split(os.pathsep) if os.path.isabs(d.strip('"'))) or os.sep)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAIN_BRANCHES = ("main", "master")
 SIEMPRE_EN_ALCANCE = ("docs/knowledge/",)
@@ -95,6 +99,14 @@ EXCLUIR_DEFAULT = ("CONTINUE-HERE*.md", ".claude/**", "docs/knowledge/journal/**
 # Cuándo la exclusión de usuario deja de ser un ajuste y empieza a ser un apagado de la puerta.
 UMBRAL_FRACCION = 0.5     # fracción del diff que un solo glob de usuario puede comerse sin aviso
 UMBRAL_MINIMO = 3         # …a partir de este nº de ficheros (por debajo, un diff pequeño no dice nada)
+
+
+def _which(nombre):
+    """`shutil.which` sin la carpeta actual, que en Windows gana al PATH antes de Python 3.12."""
+    ruta = shutil.which(nombre)
+    if ruta and os.path.dirname(ruta) in ("", os.curdir):
+        ruta = shutil.which(nombre, path=os.environ["PATH"] + os.pathsep + os.curdir)
+    return None if ruta and os.path.dirname(ruta) in ("", os.curdir) else ruta
 
 
 def _load_glob_to_regex():
@@ -220,7 +232,7 @@ def git_disponible():
     la causa al segundo, con lo que el remedio que sugería («esto no es un repositorio git»: haz
     `git init`) no arreglaba el primero (gap R4a-34). Con esta función, el mensaje puede decir cuál
     de los dos es."""
-    return shutil.which("git") is not None
+    return _which("git") is not None
 
 
 def hay_git_dir(path):

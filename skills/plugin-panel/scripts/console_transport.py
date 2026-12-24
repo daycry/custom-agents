@@ -10,6 +10,10 @@ import subprocess
 import threading
 import time
 
+# Los programas externos se buscan solo en las carpetas absolutas del PATH, nunca en la carpeta actual.
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(
+    d for d in os.environ.get("PATH", os.defpath).split(os.pathsep) if os.path.isabs(d.strip('"'))) or os.sep)
+
 _spec=importlib.util.spec_from_file_location('console_transport_common',Path(__file__).with_name('console_common.py'))
 C=importlib.util.module_from_spec(_spec);_spec.loader.exec_module(C)
 MAX_LINE=512*1024
