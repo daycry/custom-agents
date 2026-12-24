@@ -85,13 +85,13 @@ GREEN: `python -m pytest -q agent-kits/shared -k "ledger_lint or ledger_write or
 
 ## Fase 2 — reglas del bucle e instrucciones más cortas
 
-**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-progreso · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
 
 ### T-03 — El bucle de corrección cambia de método cuando un arreglo rompe algo
 
 - **Descripción**: Tres reglas en el método de revisión. Si un hallazgo Critical o Important lo introdujo el arreglo anterior o sigue la misma clase, el arreglo siguiente declara antes una garantía (lista blanca, propiedad contra la versión anterior o retirar la función). Una tarea limpia no se reabre por hallazgos menores: van a deuda agrupada. A partir del segundo intento, las lentes leen el diff desde lo ya revisado, con libertad para abrir cualquier fichero, y las lentes condicionales se deciden sobre el rango completo. Se resuelve además la contradicción entre dos instrucciones sobre quién ejecuta la verificación.
 - **Changelog**: Las rondas de revisión son menos y más cortas: si un arreglo rompe algo, el siguiente parte de una garantía, y una tarea aprobada no se reabre por detalles menores.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01
@@ -117,7 +117,7 @@ GREEN: `python -m pytest -q tests/test_skill_size.py` → `36 passed`. `python s
 
 - **Descripción**: El implementer con encargo recibe órdenes contradictorias sobre el ledger y lee pasos que no le aplican. `ledger-write.md` obliga a leer gramática y migración que casi nunca hacen falta. qa y el flujo clásico leen el ledger entero aunque sea grande. El `CLAUDE.md` de este repositorio repite en tablas lo que el runtime ya lista.
 - **Changelog**: Los agentes cargan menos instrucciones en cada tarea, sin perder ninguna regla ni puerta.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-03
@@ -140,3 +140,26 @@ GREEN: `python -m pytest -q tests/test_lite_profile.py` → `36 passed`. `python
 
 **Notas**: tamaños en caracteres LF con `context-footprint.py` sobre `55160a2` y sobre esta tarea. Implementer con encargo: 16.654 → 16.174 (28.370 si además abría `ledger-write.md`). Quien escribe el ledger: 11.716 → 7.149. `CLAUDE.md`: 29.621 → 16.747. Suben una lente (+356) y qa sin interfaz (+556), que ganan instrucciones. Comprobación de reglas: las líneas del implementer, contra `tests/fixtures/implementer-core-lines.json`; los 139 fragmentos de `ledger-write.md`, todos en el núcleo o en `references/ledger-write-detail.md` salvo cuatro reescritos por el corte; los 314 literales de `CLAUDE.md`, todos presentes en `docs/` o en las piezas salvo tres que solo cambian de formato. El índice y las vistas por fase cubren todas las tareas y criterios de los 20 ledgers de más de 60.000 bytes. Con todas las fases a prueba, qa lee casi lo mismo que el ledger entero; el ahorro aparece cuando prueba parte. El consumo observado queda sin medir. Quedan en rojo dos pruebas de `tests/test_hook_network_egress.py`: `ledger-lint.py`, que esta tarea no toca, cita `$SHAREDKIT/ledger-archive.py` en un aviso y el recorrido de hooks no resuelve esa ruta; viene de la Fase 1.
 
+
+## Revisión de dos lentes — intento 1: T-03 y T-04 (T-03, T-04)
+
+**Veredicto del plugin**: gaps (T-03, T-04)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-03","T-04"],"hallazgos":[{"correccion":"lo que lee el revisor es siempre el diff más los ficheros sin seguimiento, dicho una vez y citado desde los demás sitios","estado":"pendiente","evidencia":"skills/adversarial-review/references/correction-loop.md:75; references/lens-prompts.md:17; agents/reviewer.md:85","gap":"Desde el segundo intento el revisor lee un diff que no enseña los ficheros nuevos sin seguimiento, y un defecto grave puede cerrarse sin que nadie lo vea","grado":"Important","id":"H1","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"un fallo debido solo a ficheros que lista en su informe no impide terminar; el orquestador los añade y repite el control","estado":"pendiente","evidencia":"agents/implementer.md:107,119,123","gap":"Con encargo, el implementer no puede cerrar si necesita un fichero no declarado: se le exige el control de alcance en verde y se le prohíbe tocar el ledger","grado":"Important","id":"H2","origen":["A"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"ninguna línea de código posterior a la última qa verde: la pasada va antes de qa","estado":"pendiente","evidencia":"skills/adversarial-review/references/correction-loop.md:63; agent-kits/dev-cycle/references/phase6-close.md:9","gap":"La pasada de menores de seguridad va después de qa y puede cambiar código que qa ya no ve","grado":"Important","id":"H3","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"apuntar a los índices de documentación","estado":"pendiente","evidencia":"skills/project-extensions/references/custom-agents-repo.md:102-104","gap":"La guía para crear piezas sigue mandando añadir filas a unas tablas que ya no existen","grado":"Minor","id":"H4","origen":["A"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"si la vista falla, leer el ledger entero; corregir la nota","estado":"pendiente","evidencia":"agents/qa.md:73; agent-kits/implementer/references/classic-flow.md:30","gap":"qa y el flujo clásico no dicen qué hacer si la vista por fase no se puede sacar, y la nota del ledger exagera la cobertura","grado":"Minor","id":"H5","origen":["A"],"reclasificado_desde":null,"tareas":["T-04"]},{"correccion":"decirlo donde se escribe el registro; que el escritor lo rechace es mejor garantía","estado":"pendiente","evidencia":"skills/adversarial-review/references/correction-loop.md:72-73; agent-kits/shared/ledger-write.md:41-42","gap":"El rango revisado puede registrarse con HEAD y el intento siguiente no vería el arreglo","grado":"Minor","id":"H6","origen":["B"],"reclasificado_desde":null,"tareas":["T-03"]},{"correccion":"distinguir el caso con encargo","estado":"pendiente","evidencia":"docs/agents/implementer.md:21-22 y espejo; docs/guides/quality-playbook.md:120","gap":"Dos documentos siguen diciendo que el implementer escribe siempre el ledger","grado":"Minor","id":"H7","origen":["A"],"reclasificado_desde":null,"tareas":["T-04"]}],"id":"R1:T-03,T-04","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"sin-hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-03":"con-hallazgos","T-04":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"texto del consumidor hacia un prompt en el implementer"},"D":{"marcada":false,"motivo":"sin patrones de rendimiento"},"rango":"55160a2..9c87adb"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | Desde el segundo intento el revisor lee un diff que no enseña los ficheros nuevos sin seguimiento, y un defecto grave puede cerrarse sin que nadie lo vea (B) | T-03 | pendiente: lo que lee el revisor es siempre el diff más los ficheros sin seguimiento, dicho una vez y citado desde los demás sitios | skills/adversarial-review/references/correction-loop.md:75; references/lens-prompts.md:17; agents/reviewer.md:85 |
+| 2 | Important | Con encargo, el implementer no puede cerrar si necesita un fichero no declarado: se le exige el control de alcance en verde y se le prohíbe tocar el ledger (A) | T-04 | pendiente: un fallo debido solo a ficheros que lista en su informe no impide terminar; el orquestador los añade y repite el control | agents/implementer.md:107,119,123 |
+| 3 | Important | La pasada de menores de seguridad va después de qa y puede cambiar código que qa ya no ve (B) | T-03 | pendiente: ninguna línea de código posterior a la última qa verde: la pasada va antes de qa | skills/adversarial-review/references/correction-loop.md:63; agent-kits/dev-cycle/references/phase6-close.md:9 |
+| 4 | Minor | La guía para crear piezas sigue mandando añadir filas a unas tablas que ya no existen (A) | T-04 | pendiente: apuntar a los índices de documentación | skills/project-extensions/references/custom-agents-repo.md:102-104 |
+| 5 | Minor | qa y el flujo clásico no dicen qué hacer si la vista por fase no se puede sacar, y la nota del ledger exagera la cobertura (A) | T-04 | pendiente: si la vista falla, leer el ledger entero; corregir la nota | agents/qa.md:73; agent-kits/implementer/references/classic-flow.md:30 |
+| 6 | Minor | El rango revisado puede registrarse con HEAD y el intento siguiente no vería el arreglo (B) | T-03 | pendiente: decirlo donde se escribe el registro; que el escritor lo rechace es mejor garantía | skills/adversarial-review/references/correction-loop.md:72-73; agent-kits/shared/ledger-write.md:41-42 |
+| 7 | Minor | Dos documentos siguen diciendo que el implementer escribe siempre el ledger (A) | T-04 | pendiente: distinguir el caso con encargo | docs/agents/implementer.md:21-22 y espejo; docs/guides/quality-playbook.md:120 |
+
+Selección (`review-lens-select`, `55160a2..9c87adb`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C sin hallazgos · D no aplica. Resultado: 0 Critical, 3 Important, 4 Minor. Por tarea: T-03 con hallazgos, T-04 con hallazgos.
+<!-- fin del registro de revisión -->
