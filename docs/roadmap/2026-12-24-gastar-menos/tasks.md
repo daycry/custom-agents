@@ -85,7 +85,7 @@ GREEN: `python -m pytest -q agent-kits/shared -k "ledger_lint or ledger_write or
 
 ## Fase 2 — reglas del bucle e instrucciones más cortas
 
-**Estado**: en-progreso · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
 
 ### T-03 — El bucle de corrección cambia de método cuando un arreglo rompe algo
 
@@ -117,22 +117,26 @@ GREEN: `python -m pytest -q tests/test_skill_size.py` → `36 passed`. `python s
 
 - **Descripción**: El implementer con encargo recibe órdenes contradictorias sobre el ledger y lee pasos que no le aplican. `ledger-write.md` obliga a leer gramática y migración que casi nunca hacen falta. qa y el flujo clásico leen el ledger entero aunque sea grande. El `CLAUDE.md` de este repositorio repite en tablas lo que el runtime ya lista.
 - **Changelog**: Los agentes cargan menos instrucciones en cada tarea, sin perder ninguna regla ni puerta.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-03
-- **Archivos**: `agents/implementer.md`, `agents/qa.md`, `agent-kits/implementer/`, `agent-kits/shared/ledger-write.md`, `agent-kits/shared/task-brief.py`, `agent-kits/shared/`, `CLAUDE.md`, `docs/`, `skills/`, `commands/`, `interop/`, `tests/`
+- **Archivos**: `agents/implementer.md`, `agents/qa.md`, `agent-kits/implementer/`, `agent-kits/shared/ledger-write.md`, `agent-kits/shared/task-brief.py`, `agent-kits/shared/`, `CLAUDE.md`, `docs/`, `skills/`, `commands/`, `interop/`, `tests/`, `agent-kits/dev-cycle/references/phase3-subagents.md`, `CHANGELOG.md`, `CHANGELOG.es.md` (nota: el orquestador registra lo que devuelve el informe)
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_context_footprint.py agent-kits/shared/test_source_snapshot.py` → verde.
   - `python scripts/lint_plugin.py` → sin errores.
 
 **Criterios de aceptación**
 
-- [ ] El tamaño que lee siempre cada rol queda medido antes y después con el mismo método, y baja en implementer con encargo, en quien escribe el ledger y en `CLAUDE.md`.
-- [ ] Una comprobación de párrafos demuestra que ninguna regla se ha perdido: cada una sigue en el núcleo o en una referencia que dice cuándo abrirla.
-- [ ] Con encargo no queda ninguna orden contradictoria sobre quién escribe el ledger.
-- [ ] qa sigue cubriendo todos los criterios con un ledger grande; los scripts de cobertura y validación leen el fichero completo.
-- [ ] `docs/TOKEN-EFFICIENCY.md` y su espejo inglés recogen el cambio y separan tamaño medido de consumo observado.
+- [x] El tamaño que lee siempre cada rol queda medido antes y después con el mismo método, y baja en implementer con encargo, en quien escribe el ledger y en `CLAUDE.md`.
+- [x] Una comprobación de párrafos demuestra que ninguna regla se ha perdido: cada una sigue en el núcleo o en una referencia que dice cuándo abrirla.
+- [x] Con encargo no queda ninguna orden contradictoria sobre quién escribe el ledger.
+- [x] qa sigue cubriendo todos los criterios con un ledger grande; los scripts de cobertura y validación leen el fichero completo.
+- [x] `docs/TOKEN-EFFICIENCY.md` y su espejo inglés recogen el cambio y separan tamaño medido de consumo observado.
 
 RED: `tests/test_lite_profile.py` falló con 3 failed, 33 passed: con perfil lite el brief prohíbe tocar el ledger en la cabecera y ordena usar ledger-write.py al final · 2026-12-24.
+
+GREEN: `python -m pytest -q tests/test_lite_profile.py` → `36 passed`. `python -m pytest -q agent-kits/shared/test_context_footprint.py agent-kits/shared/test_source_snapshot.py` → `48 passed, 1 skipped`. `python scripts/lint_plugin.py` → `11 agentes · 0 errores · 0 avisos`. El resto de la tarea es texto: TDD n/a, sin comportamiento de script.
+
+**Notas**: tamaños en caracteres LF con `context-footprint.py` sobre `55160a2` y sobre esta tarea. Implementer con encargo: 16.654 → 16.174 (28.370 si además abría `ledger-write.md`). Quien escribe el ledger: 11.716 → 7.149. `CLAUDE.md`: 29.621 → 16.747. Suben una lente (+356) y qa sin interfaz (+556), que ganan instrucciones. Comprobación de reglas: las líneas del implementer, contra `tests/fixtures/implementer-core-lines.json`; los 139 fragmentos de `ledger-write.md`, todos en el núcleo o en `references/ledger-write-detail.md` salvo cuatro reescritos por el corte; los 314 literales de `CLAUDE.md`, todos presentes en `docs/` o en las piezas salvo tres que solo cambian de formato. El índice y las vistas por fase cubren todas las tareas y criterios de los 20 ledgers de más de 60.000 bytes. Con todas las fases a prueba, qa lee casi lo mismo que el ledger entero; el ahorro aparece cuando prueba parte. El consumo observado queda sin medir. Quedan en rojo dos pruebas de `tests/test_hook_network_egress.py`: `ledger-lint.py`, que esta tarea no toca, cita `$SHAREDKIT/ledger-archive.py` en un aviso y el recorrido de hooks no resuelve esa ruta; viene de la Fase 1.
 

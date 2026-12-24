@@ -21,14 +21,16 @@ flowchart LR
 - Implements each `T-XX` task and meets its acceptance criteria. With `tdd: true`, it follows **RED-GREEN-REFACTOR** with the **evidence of the red** recorded in the ledger (`RED: <test> falló con <error> · <fecha>`, "failed with"); tasks without testable code are declared `TDD n/a`.
 - **Regenerates generated files before it closes the task** (edge E2 of [`CONTRACTS.md`](CONTRACTS.md)): if it touched `commands/`, `agents/` or `hooks/`, it runs `python3 scripts/export-interop.py` and pastes the evidence of `python3 scripts/export-interop.py --check` (exit 0) in the ledger. Lens A runs that same `--check` on its own, so reaching the review with `interop/` out of sync is a certain gap. In the SAME task it also updates the pieces that **describe** what it touched (edge E3), which `planner` already left in `Archivos` (files).
 - **Measures each task** with `usage-meter.py` (actual tokens → AI hours `(medido)`, "measured", in the ledger, which are the ones logged to Jira).
-- Records in **tasks.md** the checked criteria and the evidence. The dispatch or **usage-meter start** moves the task to `en-progreso` (in progress) and **usage-meter close** leaves it in `en-revision` (in review). A clean `ledger-write.py verdict`, which first requires the lens record from `ledger-write.py record`, sets `completado` (completed) with the criteria verified and writes `Cerrada` (closed: date of the current close; reopening removes it) for the burndown. A verdict with gaps reopens the affected tasks. The writer recalculates the phase and the summary.
+- Provides the evidence and the checked criteria. **With a brief** it returns them in its report and the orchestrator records them in **tasks.md**; **without a brief** it records them itself. The dispatch or **usage-meter start** moves the task to `en-progreso` (in progress) and **usage-meter close** leaves it in `en-revision` (in review). A clean `ledger-write.py verdict`, which first requires the lens record from `ledger-write.py record`, sets `completado` (completed) with the criteria verified and writes `Cerrada` (closed: date of the current close; reopening removes it) for the burndown. A verdict with gaps reopens the affected tasks. The writer recalculates the phase and the summary.
 - Is the **single owner of the task commits** (`T-XX: …`) and of their exact selection procedure with `commit-selection.py` (P4 of the prompt; [commit selection](../COMMIT-SELECTION.md)). Phase 6 of `/dev-cycle` only verifies it and reuses it for the orchestrator's artifacts.
 - **Hands off to `qa`** when it finishes. Documentation (`documenter`) comes later, only if `qa` is green.
 
 ## Ledger and execution profile
 
+The ledger has a single writer: the orchestrator when there is a brief, the implementer when there is none.
 For states, RED evidence and review headings, use `ledger-write.py` from
-shared as described in `ledger-write.md`: it is preferred in normal and mandatory in `lite`.
+shared as described in `ledger-write.md`: it is preferred in normal and mandatory in `lite`. The rare cases
+(aliases, migration, lock, milestones) are in `references/ledger-write-detail.md`.
 The writer validates the ledger, keeps fields it does not own and publishes after a lock and a
 version check. A conflict requires a new read; do not overwrite its evidence.
 The manual fallback of a partial normal installation keeps `ledger-lint.py`.
@@ -292,9 +294,9 @@ guardrails, ledger, per-task rules, commits, rationalization table and DoD. The 
 dispatched with a brief also loads it and needs nothing more. Without a brief (direct invocation or
 fallback of a dispatch), the agent also reads
 [`classic-flow.md`](../../../agent-kits/implementer/references/classic-flow.md): context,
-constitution and memory, branch or worktree, measurement, integrations, phase verification and
+constitution and memory, branch or worktree, ledger writing, phase view, measurement, integrations, phase verification and
 handoff to qa. The reference travels in the common payload (`agent-kits/`) to Codex and OpenCode.
 
 ### Closing authority
 
-The implementer records criteria and evidence in `tasks.md`. The plugin moves tasks and recalculates the phase at each handover. `/dev-cycle` coordinates the states of the plan and the spec; when the implementation is invoked separately, a handoff is also delivered. QA provides evidence, and the spec only moves to `implementada` (implemented) with the retro gate green.
+Whoever writes the ledger (the orchestrator with a brief, the implementer without one) records criteria and evidence in `tasks.md`. The plugin moves tasks and recalculates the phase at each handover. `/dev-cycle` coordinates the states of the plan and the spec; when the implementation is invoked separately, a handoff is also delivered. QA provides evidence, and the spec only moves to `implementada` (implemented) with the retro gate green.

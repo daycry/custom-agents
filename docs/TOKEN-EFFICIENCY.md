@@ -192,6 +192,30 @@ La medición actual de `agents/implementer.md` con `context-footprint.py` da 15.
 
 El aviso de envío episódico deja `commands/dev-cycle.md` en 22.963 caracteres. El ahorro estimado de la vía rápida pasa a 7.697 tokens.
 
+## Lo que lee siempre cada rol (24 de diciembre de 2026)
+
+Mismo método de tamaño: caracteres UTF-8 con LF medidos con `context-footprint.py`, antes y después de la
+fase 2 de [gastar menos](roadmap/2026-12-24-gastar-menos/tasks.md). No es consumo observado ni facturado:
+esa medida no se ha hecho en esta iniciativa y se declara sin medir.
+
+| Quién y qué abre | Antes | Después |
+|---|---|---|
+| Cada sesión y subagente en este repositorio: `CLAUDE.md` | 29.621 | 16.747 (−12.874). El catálogo de piezas pasa a punteros; el runtime ya las lista. |
+| Quien escribe el ledger: `ledger-write.md` | 11.716 | 7.149 (−4.567). Los casos raros, 6.025, están en `references/ledger-write-detail.md` y se abren por sección. |
+| Implementer con brief: `agents/implementer.md` y `read-discipline.md` | 16.654, o 28.370 si además abría `ledger-write.md` | 16.174. Con brief ya no abre `ledger-write.md`. |
+| Implementer sin brief: lo anterior más `classic-flow.md`, `ledger-write.md` y `output-discipline.md` | 36.876 | 33.583 (−3.293). `classic-flow.md` sube a 9.334 porque recoge las reglas del ledger. |
+| Una lente: `agents/reviewer.md`, `lentes.md` y las dos disciplinas | 13.815 | 14.171 (+356: revisión incremental y regla de la verificación). |
+| QA sin interfaz: `agents/qa.md`, `sin-ui.md` y las dos disciplinas | 21.979 | 22.535 (+556: cómo leer el ledger por partes). |
+| Orquestador: `commands/dev-cycle.md` y `skills/adversarial-review/SKILL.md` | 40.637 | 40.722 (+85). `correction-loop.md`, 5.209, se abre solo si hay hallazgos y al cierre. |
+
+`agents/implementer.md` mide hoy 15.066 caracteres, `commands/dev-cycle.md`, 22.966, y
+`skills/adversarial-review/SKILL.md`, 17.756. El ahorro estimado de la vía rápida es de 7.696 tokens.
+
+QA y el implementer sin brief ya no leen el ledger entero cuando supera 60.000 bytes. QA lee el índice de todos los
+criterios y la vista de las fases que prueba. En los 20 ledgers de este repositorio que pasan de ese tamaño, el índice
+ocupa el 9 % del total. El ahorro depende de cuántas fases se prueben: con todas, índice y vistas suman casi lo mismo que el ledger.
+`ledger-lint.py` y `coverage-check.py` siguen leyendo el fichero completo.
+
 ## Evitar contexto de poco valor durante la ejecución
 
 Conserve logs completos y códigos de salida, pero envíe al modelo primero el

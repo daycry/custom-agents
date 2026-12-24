@@ -1,8 +1,10 @@
 # Escritura del ledger
 
 Lee este fragmento al registrar un RED, una revisión o una corrección de estado.
-Resuelve `SHAREDKIT` en el bundle del rol. El orquestador registra las evidencias
-de los revisores. Los scripts de traspaso aplican los estados en todos los perfiles.
+Lo escribe un solo rol: el orquestador, que registra también las evidencias de los
+revisores y las que devuelve un implementer con brief, o el implementer cuando
+trabaja sin brief. Los scripts de traspaso aplican los estados en todos los perfiles.
+Resuelve `SHAREDKIT` en el bundle del rol.
 
 ```bash
 python3 "$SHAREDKIT/ledger-write.py" state docs/roadmap/<iniciativa>/tasks.md --task T-01 --state en-progreso --json
@@ -10,7 +12,6 @@ python3 "$SHAREDKIT/ledger-write.py" red docs/roadmap/<iniciativa>/tasks.md --ta
 python3 "$SHAREDKIT/ledger-write.py" review docs/roadmap/<iniciativa>/tasks.md --tasks T-01,T-02 --attempt 1 --summary "Fase actual" --runtime codex --json
 python3 "$SHAREDKIT/ledger-write.py" record docs/roadmap/<iniciativa>/tasks.md --tasks T-01,T-02 --attempt 1 --input registro.json --json
 python3 "$SHAREDKIT/ledger-write.py" verdict docs/roadmap/<iniciativa>/tasks.md --tasks T-01,T-02 --attempt 1 --result gaps --gap-tasks T-02 --runtime codex --json
-python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.md --tasks T-01,T-02 --dry-run --json
 ```
 
 - `state` permite correcciones explícitas (por ejemplo, un rojo de QA) y recalcula
@@ -31,11 +32,8 @@ python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.m
   cuenta sus rondas con hallazgos desde su último `limpio` u OK citado. Con tres, el
   writer da `new_cycle_ok_required` y nombra la tarea; «seguir» abre un ciclo nuevo solo
   con el OK del usuario citado: `review --attempt N --new-cycle-ok "<cita>"`. El tercer
-  ciclo sin un `limpio` es el último (`review_cycle_limit`). También cuentan la revisión
-  sin veredicto, la lente que no corrió, la sección escrita a mano con gaps y el
-  Critical/Important llegado desde la revisión de otra tarea. Una tarea que sale limpia de
-  un veredicto `gaps` ni suma ni reinicia. Agrupar, separar, reordenar, cancelar o
-  archivar no reduce la cuenta.
+  ciclo sin un `limpio` es el último (`review_cycle_limit`). Agrupar, separar, reordenar,
+  cancelar o archivar no reduce la cuenta.
 - `record` escribe el registro estructurado de la revisión abierta. La entrada JSON
   (`--input <fichero>` o `-`) trae `lentes` (`A`-`D`: `sin-hallazgos`, `hallazgos`,
   `no-aplica` solo en C/D, `no-ejecutada` o `fallida`) y `hallazgos` (`grado`,
@@ -61,53 +59,10 @@ python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.m
   un cierre la reescribe con la fecha del día y reabrir la tarea la retira.
   Repetir el veredicto que ya cerró sus tareas no cambia nada, también en una
   sección anterior al registro; sobre una tarea abierta aplica la regla anterior.
-  La columna `Tarea` admite IDs sueltos, con comillas invertidas o sufijo
-  `-fixN`, y listas separadas por `,`, `;`, `+`, `&`, `y`, `/`, `→` o
-  `–`. Los rangos con `..`, ` a `, `–` o `-` incluyen hasta 500 tareas,
-  incluidos los extremos. Un rango en la cabecera también menciona todas esas
-  tareas. Cada ID se ajusta a la grafía del ledger si hay una sola tarea con ese
-  número. Un alias ambiguo bloquea a todas las candidatas. El linter indica la línea de cada alias ambiguo o desconocido.
-  Una nota de contexto admite un único ID precedido por `origen`,
-  `mensaje de`, `ver` o `cf.` (p. ej., `T-21 (origen T-03)` afecta a T-21).
-  `todas` y `Fase N` aplican el gap a toda la sección. Si la nota es ambigua,
-  también cuentan sus IDs. Una celda no reconocida, incluidos los rangos
-  encadenados o demasiado largos, afecta a la unión de sus IDs con los de
-  la cabecera y las filas reconocidas. Los tramos inversos y encadenados incluyen sus tareas
-  intermedias. Por encima del tope se consultan los IDs existentes en el catálogo.
-  Las decisiones usan las filas legibles y conservan los requisitos explícitos
-  de cada operación. Si el total de Critical e Important de la cabecera (en cifras
-  o en palabras) supera las filas legibles de esos grados, `ledger-lint.py` emite un
-  aviso con la línea. El aviso se omite si revisiones posteriores cubren todas
-  las tareas afectadas con un veredicto legible o el marcador `**Veredicto del plugin**`.
+  La columna `Tarea` lleva IDs separados por comas (`T-01, T-02`).
   Un rechazo conserva el ledger byte a byte. Valida después con `ledger-lint.py`.
-- Writer, `ledger-lint`, `task-brief.py` y `jira-flow.py` comparten un lector único
-  (`decision_revision`, `ledger-lint.py --decisiones`). Una traza en prosa incompleta
-  deja la tarea `indeterminada`. Son trazas incompletas un recuento mayor que las
-  filas, una fila partida, un grado no reconocido, una sección sin veredicto legible
-  y un `gaps` o un fix sin revisión posterior. Esa tarea conserva su estado y no
-  admite aprobaciones nuevas. La despeja una revisión posterior completa o un
-  puntero archivado verificable con un intento mayor. Un grado reclasificado
-  (`X → Y`, `~~X~~ Y` o `Y (reclasificado desde X)`) cuenta como Y.
-  `ledger-lint.py --migracion-revisiones <tasks.md…>` compara en seco la aprobación
-  antigua con la nueva y sale con exit 1 si alguna tarea pasa a aprobada.
 - `usage-meter.py start/close` y `task-brief.py --dispatch` usan el mismo writer.
-  `handoff` acepta el ledger y `--task`, o `--artifact` del medidor en el proyecto actual.
-  Los inicios y cierres conservan tareas terminales. El inicio desde `en-revision`
-  requiere un veredicto `gaps` aplicable a esa tarea. Una revisión abierta devuelve
-  `review_open` y deja el estado intacto. Los cambios efectivos generan
-  eventos de actividad. Indica `--runtime claude|codex|opencode`. La variable
-  `CUSTOM_AGENTS_RUNTIME` se usa cuando omites el flag y el marcador no indica
-  el runtime. Un runtime sin identificar se registra como `unknown`.
-  Un traspaso sin cambio consulta la tarea sin tomar el lock de escritura ni
-  ejecutar el linter. Un cambio valida una vez la entrada bajo el lock.
-  Si `usage-meter.py start` agota la espera del lock del medidor o falla al
-  guardar, devuelve `marker_saved: false` con un aviso y el traspaso continúa.
-- `reconcile` aplica revisiones ya registradas sin fabricar un intento.
-  Solo cierra una tarea con la decisión `limpia` y la evidencia de las lentes: el
-  registro de su última revisión o un puntero archivado verificable. Con traza solo
-  en prosa no la cierra y avisa con `review_record_missing`; una tarea ya
-  `completado` no cambia. Una tarea indeterminada o con un gap anterior conserva su
-  estado. Si hay un cierre, el writer registra `Cerrada` del día.
+  Indica `--runtime claude|codex|opencode`.
 - `--dry-run` calcula la salida y sus hashes sin crear estado ni escribir.
   `--expected-sha256 <hash>` rechaza una lectura obsoleta con exit3; tras ese
   conflicto, relee y revisa el cambio antes de preparar otra escritura.
@@ -122,35 +77,20 @@ ajeno, BOM UTF-8, LF/CRLF uniformes y permisos POSIX; rechaza enlaces, hardlinks
 rutas con traversal y UTF-8 inválido. Para ledgers mayores, archiva primero con
 `ledger-archive.py <carpeta> --fases-cerradas --apply`; no aumentes el límite para saltar la validación.
 
-Cada carpeta de iniciativa conserva `.ledger-write/.lock`, ignorado por el
-`.gitignore` propio de ese directorio. Es un lock cooperativo del sistema: no se
-borra ni se fuerza por antigüedad. Un `.gitignore` existente se respeta. La
-publicación usa temporal hermano y reemplazo atómico, sin fallback de truncado.
-No constituye un sandbox contra sustituciones concurrentes de directorios;
-otros editores deben cooperar y los cambios observados antes de publicar se
-rechazan. Un fallo de durabilidad posterior al reemplazo puede haber publicado:
-reconcilia el hash del archivo antes de repetir, sin asumir rollback.
-
 Si Python, el escritor o el ledger no están disponibles, avisa y sigue con el
 traspaso autorizado. Conserva la evidencia y reintenta la transición cuando se
 restaure el writer. La validación del perfil lite y las puertas de TDD, revisión
 y QA permanecen activas.
 
-## Registro local de hitos
+## Casos poco frecuentes: `agent-kits/shared/references/ledger-write-detail.md`
 
-Cada transición efectiva de una tarea en un ledger del roadmap, incluidas las
-de `usage-meter.py start/close`, añade una línea UTF-8 a
-`.ledger-write/hitos.jsonl` después de publicar `tasks.md`, bajo el mismo
-cerrojo. Cada línea contiene `tarea`, `estado`, `ocurrencia` (desde 1 por
-par tarea–estado), `fecha` (ISO 8601 en UTC) y `runtime`. Se añade con
-`O_APPEND` y una llamada a `write` por línea. Las simulaciones, las
-ediciones manuales y las operaciones sin cambio de estado no generan hitos.
+Abre solo la sección que corresponda, y solo si se da su caso:
 
-`.ledger-write/hitos-index.json` guarda un recuento por par y la firma del
-JSONL para que el coste habitual dependa de los pares registrados, aunque una
-misma tarea se reabra muchas veces. Si el índice falta, es ilegible o su firma
-difiere, el writer vuelve a contar las líneas del JSONL. Puede retirar un
-fragmento final sin salto de línea tras una escritura interrumpida y conserva
-todas las líneas completas. Ambos archivos quedan bajo el `.gitignore` del
-cerrojo. Si falla el registro, la transición se mantiene y el writer avisa con
-`ledger:` en el recibo JSON o por stderr.
+| Caso | Sección |
+|---|---|
+| Un aviso nombra un alias ambiguo o desconocido, o la celda `Tarea` no es una lista simple de IDs | Alias de la columna `Tarea` |
+| Una tarea sale `indeterminada`, el ledger tiene revisiones en prosa o anteriores al registro, o vas a usar `reconcile` | Revisiones sin registro, migración y `reconcile` |
+| No entiendes por qué una tarea llega a `new_cycle_ok_required` | Qué cuenta como ronda |
+| Un traspaso devuelve `review_open` o `marker_saved: false`, usas `handoff` o el runtime sale `unknown` | Traspasos |
+| Exit4, un fallo tras publicar u otro editor escribe a la vez | Cerrojo y publicación |
+| Consultas o reparas `.ledger-write/hitos.jsonl` | Registro local de hitos |
