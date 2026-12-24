@@ -15,6 +15,11 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 - El panel y la consola abren con una lista de lo que necesita tu atención: sesiones que esperan respuesta, tareas bloqueadas, revisiones que no se cierran, horas muy por encima de lo previsto y decisiones pendientes. Cada fila dice el motivo y lleva al sitio exacto, y «Nada pendiente de ti» solo aparece cuando se ha podido leer todo.
 - El panel exportado se queda con Inicio, Iniciativas, los planes y la memoria, si tienen datos, y una iniciativa con tareas se abre aunque no tenga plan. El catálogo se incluye con `--with-catalog`, y al exportar otra vez se retira solo lo que generó el panel.
+- El tope de tres intentos de revisión se cuenta por tarea, así que ya no se te pide permiso para abrir otro ciclo solo por revisar juntas una tarea nueva y otra ya aprobada. Desaparece el máximo de nueve intentos por revisión: lo que detiene a una tarea son tres ciclos sin un veredicto limpio. Archivar el registro de tareas, o perder su histórico, no devuelve rondas.
+- Los avisos del registro de tareas dicen qué hallazgo y qué campo corregir, recomiendan el archivado que de verdad reduce el fichero y dejan de pedir una tabla a la vía rápida. Al archivar, el recibo lista los hallazgos menores que siguen abiertos.
+- Las rondas de revisión son menos y más cortas: si un arreglo rompe algo, el siguiente parte de una garantía, y una tarea aprobada no se reabre por detalles menores. Desde la segunda ronda se revisa solo lo que aún no se ha visto.
+- Antes de cerrar una iniciativa, un comando comprueba si el código ha cambiado desde lo que probó qa, y solo entonces te pide repetir la revisión y las pruebas. La documentación, los ficheros ajenos y un commit pendiente no bloquean el cierre.
+- Los agentes cargan menos instrucciones en cada tarea, sin perder ninguna regla ni puerta. Con encargo, solo el orquestador escribe el ledger, y qa lo lee por fases cuando es grande.
 
 ### Fixed
 

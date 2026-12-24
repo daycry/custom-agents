@@ -165,43 +165,43 @@
       "before_sha256": "53d36b47b6d4d4b2ed09268a6a73a3149ae5ffa60577c2b45fc26ce0a47d7ff6",
       "before_line": 20,
       "after_file": "agents/implementer.md",
-      "after_sha256": "ffdca8c4419ed9f01bfdfc16cf999edff09c2ec6befc13dbda39d4bac1f6860f",
-      "reason": "Guardarraíl resumido por clases con la lista blanca completa y «no es un sandbox»; la enumeración literal vive en docs/agents/implementer.md y el hook imprime la razón de cada DENY (T-19)."
+      "after_sha256": "6e80e7c9943cd8ae8dc7daee89a19fb02a5ab53b957464df266d8a288f46c5ec",
+      "reason": "Guardarraíl resumido por clases con la lista blanca completa y «no es un sandbox»; la enumeración literal vive en docs/agents/implementer.md y el hook imprime la razón de cada DENY (T-19). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "b8dea020b959ab516bc94335e85b6a883e3082906145d21376f737bf28598823",
       "before_line": 21,
       "after_file": "agents/implementer.md",
-      "after_sha256": "4e6b663953ba014593fb9c21970a13fe2c61518fd31ef8249bc2cd70a1b550dd",
-      "reason": "Regla del ledger en un párrafo: fuente única, espejo, ledger-write.md, start/close y autoridad del orquestador; dicha una sola vez (T-19, deduplicación)."
+      "after_sha256": "e8b6d34ecf767d7b85a26a2110e3b3fde4b817c48566ada7044a1b94b89aed3c",
+      "reason": "Regla del ledger en un párrafo: fuente única, espejo, ledger-write.md, start/close y autoridad del orquestador; dicha una sola vez (T-19, deduplicación). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "330d7c2791bbf71c6422ebc883228bd883f59f4a42fc3728afed2a842d4feeeb",
       "before_line": 22,
-      "after_file": "agents/implementer.md",
-      "after_sha256": "85dcb179a58005d1c06061007d0b8f1a69ba2c39e350beb6625df7ca8d49dbac",
-      "reason": "Regla del ledger en un párrafo: fuente única, espejo, ledger-write.md, start/close y autoridad del orquestador; dicha una sola vez (T-19, deduplicación)."
+      "after_file": "agent-kits/implementer/references/classic-flow.md",
+      "after_sha256": "4f5903b901644d7847d50ca5699d7a5a4e34a4c5b239d3c12e34bc2058135494",
+      "reason": "Regla del ledger en un párrafo: fuente única, espejo, ledger-write.md, start/close y autoridad del orquestador; dicha una sola vez (T-19, deduplicación). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "208f4385286a4efd3e805d1ea444eecfbd4fa02e214b42d046590076375f4c90",
       "before_line": 23,
-      "after_file": "agents/implementer.md",
-      "after_sha256": "85dcb179a58005d1c06061007d0b8f1a69ba2c39e350beb6625df7ca8d49dbac",
-      "reason": "Regla del ledger en un párrafo: fuente única, espejo, ledger-write.md, start/close y autoridad del orquestador; dicha una sola vez (T-19, deduplicación)."
+      "after_file": "agent-kits/implementer/references/classic-flow.md",
+      "after_sha256": "4f5903b901644d7847d50ca5699d7a5a4e34a4c5b239d3c12e34bc2058135494",
+      "reason": "Regla del ledger en un párrafo: fuente única, espejo, ledger-write.md, start/close y autoridad del orquestador; dicha una sola vez (T-19, deduplicación). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "776956f061b05a91b337d12cbbe5348eb60da3d088e5d7da4aff799d56b7eb5d",
       "before_line": 24,
-      "after_file": "agents/implementer.md",
-      "after_sha256": "85dcb179a58005d1c06061007d0b8f1a69ba2c39e350beb6625df7ca8d49dbac",
-      "reason": "Regla del ledger en un párrafo: fuente única, espejo, ledger-write.md, start/close y autoridad del orquestador; dicha una sola vez (T-19, deduplicación)."
+      "after_file": "agent-kits/implementer/references/classic-flow.md",
+      "after_sha256": "4f5903b901644d7847d50ca5699d7a5a4e34a4c5b239d3c12e34bc2058135494",
+      "reason": "Regla del ledger en un párrafo: fuente única, espejo, ledger-write.md, start/close y autoridad del orquestador; dicha una sola vez (T-19, deduplicación). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "4b751e5d3f75cf71d803c0f25ca527718c10534aec395893135d9276ce86a298",
       "before_line": 25,
-      "after_file": "agents/implementer.md",
-      "after_sha256": "85dcb179a58005d1c06061007d0b8f1a69ba2c39e350beb6625df7ca8d49dbac",
-      "reason": "Regla del ledger en un párrafo: fuente única, espejo, ledger-write.md, start/close y autoridad del orquestador; dicha una sola vez (T-19, deduplicación)."
+      "after_file": "agent-kits/implementer/references/classic-flow.md",
+      "after_sha256": "4f5903b901644d7847d50ca5699d7a5a4e34a4c5b239d3c12e34bc2058135494",
+      "reason": "Regla del ledger en un párrafo: fuente única, espejo, ledger-write.md, start/close y autoridad del orquestador; dicha una sola vez (T-19, deduplicación). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "5c9ee3d3c2005444f59c4d94ce6a8248051592a77aed9bea5314d3aa749890ed",
@@ -213,16 +213,16 @@
     {
       "before_sha256": "b05967fc5e5e684bd600b8db2e76e0890413911dfb0b08c1bb1d3ec4a58de33e",
       "before_line": 27,
-      "after_file": "agents/implementer.md",
-      "after_sha256": "85dcb179a58005d1c06061007d0b8f1a69ba2c39e350beb6625df7ca8d49dbac",
-      "reason": "Regla del ledger en un párrafo: fuente única, espejo, ledger-write.md, start/close y autoridad del orquestador; dicha una sola vez (T-19, deduplicación)."
+      "after_file": "agent-kits/implementer/references/classic-flow.md",
+      "after_sha256": "4f5903b901644d7847d50ca5699d7a5a4e34a4c5b239d3c12e34bc2058135494",
+      "reason": "Regla del ledger en un párrafo: fuente única, espejo, ledger-write.md, start/close y autoridad del orquestador; dicha una sola vez (T-19, deduplicación). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "6c239d8fc92de9787d75cdcbf0b969d8a8ada24fdea4580f2794166ce81069d9",
       "before_line": 28,
-      "after_file": "agents/implementer.md",
-      "after_sha256": "85dcb179a58005d1c06061007d0b8f1a69ba2c39e350beb6625df7ca8d49dbac",
-      "reason": "Regla del ledger en un párrafo: fuente única, espejo, ledger-write.md, start/close y autoridad del orquestador; dicha una sola vez (T-19, deduplicación)."
+      "after_file": "agent-kits/implementer/references/classic-flow.md",
+      "after_sha256": "4f5903b901644d7847d50ca5699d7a5a4e34a4c5b239d3c12e34bc2058135494",
+      "reason": "Regla del ledger en un párrafo: fuente única, espejo, ledger-write.md, start/close y autoridad del orquestador; dicha una sola vez (T-19, deduplicación). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "c81e4a1682cad77d39076d55aa76f41f14912f8e408c21676ec0802843a06c00",
@@ -256,29 +256,29 @@
       "before_sha256": "892f2db223c694817631969f61aa436fe994c1dd27fedc6fe2cd9d992035b153",
       "before_line": 37,
       "after_file": "agents/implementer.md",
-      "after_sha256": "e1564d82e728cfe986643afc093bb98055f81d85526f967a008dd6a10be03294",
-      "reason": "La regla TDD queda en el núcleo; «con tdd: false, flujo clásico» pasa a P1-bis de la referencia (T-19)."
+      "after_sha256": "11e4aec2c15a0922ff2048de2d8dab758cbd4a602f90a370c6a44e5ad8fa295d",
+      "reason": "La regla TDD queda en el núcleo; «con tdd: false, flujo clásico» pasa a P1-bis de la referencia (T-19). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "fe4df457cf363ccae0296f2944e665aad35660cec4a6eea19ccb9ba986262e6a",
       "before_line": 38,
       "after_file": "agents/implementer.md",
-      "after_sha256": "f45b1d7c09a6ce29e2c0a0d1ba6e417b06f94e528fbf60f446433e92f0f22b84",
-      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB)."
+      "after_sha256": "5525ab9012378d91128a5c7b5b8c48c163c980dd5c69f0b5c5703b6b18958a6c",
+      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "2a3af92811cf230f92a50f90df4b4f818f1fd28c62c4f5694590039c3f5cd328",
       "before_line": 40,
       "after_file": "agents/implementer.md",
-      "after_sha256": "325205eaa5455e4421b17b1c6e9b1a745c360994929b0f1f1d568661f854d803",
-      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB)."
+      "after_sha256": "e0c9bf523c4a394ba40860484e84587712e16e4798d4065f929eb9ae79cd207b",
+      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "b42a3483b5769c19576b77c1bf9e0ab7c56065e385df089019cde992e968529a",
       "before_line": 41,
       "after_file": "agents/implementer.md",
-      "after_sha256": "fab6d4b78cbf19adc74de878a3925c9b1b8130a021738e23d0ed5d45eacc67a2",
-      "reason": "Se conserva ejecutar la Verificación, pegar la salida y el OK del usuario ante red/credenciales; «verifica localmente» ya lo exige el DoD (Salida real) (T-19, deduplicación)."
+      "after_sha256": "85b68c4e3f6c36ad1f7b98bab95c16e3e4ea8f7efa418d433caf750e182cb11d",
+      "reason": "Se conserva ejecutar la Verificación, pegar la salida y el OK del usuario ante red/credenciales; «verifica localmente» ya lo exige el DoD (Salida real) (T-19, deduplicación). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "6d9d4939dd28b64a3ca7140d7b290a93949ddedd250e3b65d471273ba1721063",
@@ -297,16 +297,16 @@
     {
       "before_sha256": "25dd2d62593f07334ae397734a7e36e5ed5134cd2ef261c4f3ffd8c9a0d8eea1",
       "before_line": 44,
-      "after_file": "agents/implementer.md",
+      "after_file": "agent-kits/implementer/references/classic-flow.md",
       "after_sha256": "80553727ea70bcffa001d95228cf7a0592dc235ee1a090d70e438a6a3d3a9f71",
-      "reason": "Marcar criterios y horas reales queda en el DoD; la entrega a revisión por close, en §1 (T-19, deduplicación)."
+      "reason": "Marcar criterios y horas reales queda en el DoD; la entrega a revisión por close, en §1 (T-19, deduplicación). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "4bbbf10ba9961432b1b83e2a5684faed92bc7e0c5777d99d5b5f68ec2bfc8e10",
       "before_line": 45,
       "after_file": "agents/implementer.md",
-      "after_sha256": "0744fb0079009d6a90649aeda20f338d3e387489596453ac84d24d59ee5b7254",
-      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB)."
+      "after_sha256": "4f27d66b9d7d3b7bcf5f6a47ebab35eba4f74e70b6317c2f7ab2963c42c16be3",
+      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "6b11256f8edf69166c09d5259dd58e9884deed2d337d711d67a57be9e4c60a9b",
@@ -319,8 +319,8 @@
       "before_sha256": "00688e05714ac0049a9fd9cde93f53b367e3198284182e0427a967675db6ce05",
       "before_line": 49,
       "after_file": "agents/implementer.md",
-      "after_sha256": "360bc1ac3dd56a50fa86962a7e9eab0900f17f58eea69111a14710db1a9d3689",
-      "reason": "«No marques completado lo que no lo está» ya es la fila «Está casi hecho» de la tabla; la nota de bloqueo queda en el núcleo (T-19, deduplicación)."
+      "after_sha256": "e957fa734c73a09be43f2b07edc58e359743986148ab7a87439c1e90461cb00f",
+      "reason": "«No marques completado lo que no lo está» ya es la fila «Está casi hecho» de la tabla; la nota de bloqueo queda en el núcleo (T-19, deduplicación). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "8ce1093a5956f170d8b1620e3118c800ae8f82b4960efa874a1f7ba35980ef9f",
@@ -368,57 +368,57 @@
       "before_sha256": "35ce2b723e763b00d892d1898b1bab0e1ca9d522bce1f088f52d2a13fc879bcd",
       "before_line": 62,
       "after_file": "agents/implementer.md",
-      "after_sha256": "5fa6d99b37308c7f5bc144f6133317a13408bf97065a1998e31e08efa97f3905",
-      "reason": "«Ejecutas, no planificas» es la fila «El plan es ambiguo» de la tabla de racionalización (regla 5 del fragmento: una sola fuente) (T-19)."
+      "after_sha256": "65a9e92f8d5a9d8c362713dcb24f07816e5b1200fd04118ffa70fa906e8121cc",
+      "reason": "«Ejecutas, no planificas» es la fila «El plan es ambiguo» de la tabla de racionalización (regla 5 del fragmento: una sola fuente) (T-19). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "79e0011ee2ce38a777d8a4684c503fff40419d381ea3ccd3a6b970af1f39e453",
       "before_line": 63,
       "after_file": "agents/implementer.md",
-      "after_sha256": "dd13c3d9d143ffda29441a4ee712465c139818a754934443907fa93e90ab931c",
-      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB)."
+      "after_sha256": "8e3fa255871933485102e6d23a1ef37abc9b437579a46408928a13ff57da5970",
+      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "b2a280b1d516f295d855d4582f0689cacd4ba0147d818850a940f5c007837e6e",
       "before_line": 65,
-      "after_file": "agents/implementer.md",
+      "after_file": "agent-kits/implementer/references/classic-flow.md",
       "after_sha256": "c3ea04de02915e461d71d1c711254227de60be2d6ec00a15472a7ac7dd5f118c",
-      "reason": "«tasks.md siempre al día» es la fila «El ledger lo actualizo luego» de la tabla y la regla de §1 (T-19, deduplicación)."
+      "reason": "«tasks.md siempre al día» es la fila «El ledger lo actualizo luego» de la tabla y la regla de §1 (T-19, deduplicación). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "9d3a680651c3dd4df5503f625533b3758423eee6e5a243d9c8fee8158ce84408",
       "before_line": 66,
       "after_file": "agents/implementer.md",
-      "after_sha256": "ffdca8c4419ed9f01bfdfc16cf999edff09c2ec6befc13dbda39d4bac1f6860f",
-      "reason": "Repetía §0 (guardarraíles y DENY): queda una sola vez, en §0 (T-19, deduplicación)."
+      "after_sha256": "6e80e7c9943cd8ae8dc7daee89a19fb02a5ab53b957464df266d8a288f46c5ec",
+      "reason": "Repetía §0 (guardarraíles y DENY): queda una sola vez, en §0 (T-19, deduplicación). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "9b5ad4a37f8cb969e8f07dcc4fd3e39a8c6649e9f1224e9887eb78eb0cb49508",
       "before_line": 82,
       "after_file": "agents/implementer.md",
-      "after_sha256": "dce7b7039dd2901fad001939f3436d3ca64b53514d71b2037abbcb22b27c316d",
-      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB)."
+      "after_sha256": "6bad1a8908ade575f4a58c50a7521ba0870b196f759c59b5b112c542fe7114c0",
+      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "71a0ddea3bf81e6053aee8761fb630bae4e58ccfe8b70e262ea62288e0e903ee",
       "before_line": 83,
-      "after_file": "agents/implementer.md",
+      "after_file": "agent-kits/implementer/references/classic-flow.md",
       "after_sha256": "80553727ea70bcffa001d95228cf7a0592dc235ee1a090d70e438a6a3d3a9f71",
-      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB)."
+      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "435c3c1e191d7dce865b8cb612dc9355a5e577611e5926902aac845f92d46946",
       "before_line": 84,
-      "after_file": "agents/implementer.md",
+      "after_file": "agent-kits/implementer/references/classic-flow.md",
       "after_sha256": "db7177cb9d7b6432698cfebcef36b9161f303fb3529d8e74d66c9fd9bea19a00",
-      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB)."
+      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     },
     {
       "before_sha256": "7f9cacf4bfbd2ee49eec49c23f877ce743a99cf5b0ee41db3b0a9ec8a58c1130",
       "before_line": 85,
       "after_file": "agents/implementer.md",
-      "after_sha256": "797d2081ac38a1ac89c61e8b09df6e3f7b42eabfb3d178f5d09e3314bc424a40",
-      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB)."
+      "after_sha256": "9729fe1f053069a7393f0607545c92efda492b125e49a7f02c7d46b58f13a3fb",
+      "reason": "Misma regla con menos palabras; se conservan los hechos, los comandos y las prohibiciones (T-19, núcleo < 15 KB). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged. gastar-menos fix1: con brief decide el orquestador sobre los ficheros no declarados y repite scope-check.py; la vista por fase tiene salida si no existe."
     },
     {
       "before_sha256": "fe3a84dba8de65a63078fd953d712c93ec99cd39b971988183644a8da8e27350",
@@ -443,8 +443,57 @@
       "before_sha256": "3f4d14b21b744f09c26a9c6af1d2e7ed7161e61e6d1996fe879e83137e1ee6b5",
       "before_line": 72,
       "after_file": "agents/implementer.md",
-      "after_sha256": "957184ee97582420b9d9061dc793f8868203d85488e6dda46bd3100ce2d8e844",
-      "reason": "La fila de racionalización remitía a «(P3)», que ya no está en el núcleo; ahora remite a §2 «Por tarea», la misma regla (fix1 de la tanda B2, gap 6)."
+      "after_sha256": "3733486380fcc0cef83a14e78222692d65b2b936e98be9b0a1e214eca8651468",
+      "reason": "La fila de racionalización remitía a «(P3)», que ya no está en el núcleo; ahora remite a §2 «Por tarea», la misma regla (fix1 de la tanda B2, gap 6). | gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
+    },
+    {
+      "before_sha256": "a9ed89ffb559ab04e1f403daca84dac62536cd63c9a25c22a4ee7e4c80a0b118",
+      "before_line": 18,
+      "after_file": "agents/implementer.md",
+      "after_sha256": "8f0bdfd36d468a755d45e1104555e39455f491086a809c8b4f07d34202eb745c",
+      "reason": "gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
+    },
+    {
+      "before_sha256": "3e4f56ebb5983b68e61f547dd511064ac5830236f89934f970b9160803792573",
+      "before_line": 30,
+      "after_file": "agent-kits/implementer/references/classic-flow.md",
+      "after_sha256": "f98a884c66049ad347530ddcfe3090316dc970618d758e6683d66936d42c444b",
+      "reason": "gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged. gastar-menos fix1: con brief decide el orquestador sobre los ficheros no declarados y repite scope-check.py; la vista por fase tiene salida si no existe."
+    },
+    {
+      "before_sha256": "0f348db457923fb584a997b431671e638b62356ed9963221f23f2c5cfc4d8bb0",
+      "before_line": 73,
+      "after_file": "agents/implementer.md",
+      "after_sha256": "67debd5b155c6ae0244b3a609a72d9731bf70c7fc58ec02238cd0501be16ea72",
+      "reason": "gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged. gastar-menos fix1: con brief decide el orquestador sobre los ficheros no declarados y repite scope-check.py; la vista por fase tiene salida si no existe."
+    },
+    {
+      "before_sha256": "360bc1ac3dd56a50fa86962a7e9eab0900f17f58eea69111a14710db1a9d3689",
+      "before_line": 77,
+      "after_file": "agents/implementer.md",
+      "after_sha256": "e957fa734c73a09be43f2b07edc58e359743986148ab7a87439c1e90461cb00f",
+      "reason": "gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
+    },
+    {
+      "before_sha256": "d8404f9848d1722b364b4c23ef5edf1fea1078b6be8272a34fd360c8281f4ddb",
+      "before_line": 78,
+      "after_file": "agents/implementer.md",
+      "after_sha256": "655d2d15813ee774cf2bd3025aa9b1941acca8ee937f17ca50c8a0f89dae883b",
+      "reason": "gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
+    },
+    {
+      "before_sha256": "5fa6d99b37308c7f5bc144f6133317a13408bf97065a1998e31e08efa97f3905",
+      "before_line": 79,
+      "after_file": "agents/implementer.md",
+      "after_sha256": "65a9e92f8d5a9d8c362713dcb24f07816e5b1200fd04118ffa70fa906e8121cc",
+      "reason": "gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
+    },
+    {
+      "before_sha256": "37295a082b43667e19d69b3be97fbecda2cffa867a78d0a85848d8739c01e1f9",
+      "before_line": 91,
+      "after_file": "agents/implementer.md",
+      "after_sha256": "8cea58beb9466606a3de4394c8b3e2157cf3e034e3875eda6b765d6b29068562",
+      "reason": "gastar-menos T-04: the ledger has a single writer. With a brief the implementer returns the evidence and the orchestrator records it; without a brief it writes it as classic-flow.md says. The rule itself is unchanged."
     }
   ]
 }

@@ -55,8 +55,21 @@ Qué hace:
      deja de ser silenciosa. Una exclusión legítima que se limita a quitar ruido no avisa nunca: si
      avisara en cada pasada verde sería un gap Important perpetuo e imposible de cerrar (R4a-29).
 
+Código probado por qa (gastar-menos T-03): `--marca-qa`, al despachar qa, escribe en la cabecera del
+ledger el commit de HEAD y una huella —sin rutas— de lo que estaba sin comitear; con `--sin-qa` (qa omitida
+por el usuario) marca lo que aprobó la revisión. `--desde-qa` compara CONTENIDOS con esa marca y bloquea si y
+solo si cambió un fichero que esta puerta considera relevante (mismas exclusiones) y que no es documentación
+ni artefacto de la iniciativa (`es_documentacion`, lista cerrada). Un fichero que ninguna tarea declara
+bloquea solo si entró en un commit de la rama; sin comitear, se nombra y no bloquea. Un commit pendiente con
+el mismo contenido tampoco. No ve lo que git ignora ni los cambios sin comitear dentro de un submódulo.
+
 Uso:
   scope-check.py <docs/roadmap/<fecha>-<slug>> [--base <ref>] [--warn-only] [--json]
+  scope-check.py <docs/roadmap/<fecha>-<slug>> --marca-qa [--sin-qa] [--json]
+  scope-check.py <docs/roadmap/<fecha>-<slug>> --desde-qa [--json]
+Exit de --marca-qa / --desde-qa: 0 marcado, o nada cambió · 1 cambió código · 2 error de uso, de git o del
+      ledger · 3 no comprobable, con su `estado`: `sin-git` (también sin commits), `sin-marca` o
+      `marca-inalcanzable`; el mensaje dice qué hacer una sola vez.
 Exit: 0 nada fuera de alcance · 1 hay ficheros fuera o criterios aprobados alterados (con --warn-only siempre 0) ·
       2 error de uso (carpeta/ledger inválidos, sin git en el PATH, fuera de un repo, un `.git`
       presente con `git rev-parse` fallando —config rota, `safe.directory`, repo corrupto: se cita
@@ -75,6 +88,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 # Consola Windows (cp1252) o tuberías: reconfigurar ANTES de leer o imprimir nada (GOT-005).
@@ -963,6 +977,214 @@ def validar_seleccion_commit(root, snapshot):
     return {"valido": not reasons, "motivos": reasons}
 
 
+# ------------------------------------------------- código probado por qa ----
+CAMPO_QA = "- **Código probado por qa**:"
+_MARCA_QA_RE = re.compile(re.escape(CAMPO_QA) + r" (qa omitida por el usuario; revisado )?`([0-9a-f]{40,64})`"
+                          r"(?: · sin comitear: ((?:`[0-9a-f]{12}\.[0-9a-f]{12}~?` ?)+))?\s*")
+_DOC_EXT = (".md", ".mdx", ".markdown", ".rst", ".adoc", ".txt", ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".svg",
+            ".webp", ".drawio", ".mmd", ".puml", ".html")
+_DOC_NOMBRE_RE = re.compile(r"(?:README|CHANGELOG)(?:[.\-][\w\-]+)*\.(?:md|rst|txt|adoc)", re.I)
+
+
+class SinComprobar(Exception):
+    """No hay con qué comparar (exit 3): `estado` dice por qué y el mensaje, qué hacer."""
+
+    def __init__(self, estado, mensaje):
+        self.estado = estado
+        super().__init__(mensaje)
+
+
+def es_documentacion(path, tasks_rel):
+    """¿Documentación o artefacto de la iniciativa? Lista CERRADA; lo que no está aquí cuenta como código: el
+    roadmap y la memoria enteros; en el resto de `docs/`, texto e imágenes (un `docs/openapi.yaml` es un
+    contrato, no documentación); y los README y CHANGELOG de cualquier carpeta. Un `.md` fuera de ahí —las
+    instrucciones de un agente— es código."""
+    corte = tasks_rel.rfind("docs/roadmap/")
+    raices = {"docs/", tasks_rel[:corte] + "docs/"} if corte >= 0 else {"docs/"}
+    if path.startswith(tasks_rel.rsplit("/", 1)[0] + "/") or _DOC_NOMBRE_RE.fullmatch(path.rsplit("/", 1)[-1]):
+        return True
+    return any(path.startswith((r + "roadmap/", r + "knowledge/"))
+               or path.startswith(r) and path.lower().endswith(_DOC_EXT) for r in raices)
+
+
+def _arbol(root, salida):
+    """{ruta: «modo objeto»} de `ls-tree -r -z` o `ls-files -s -z`. Con `core.fileMode` a falso (Windows) el disco
+    no tiene bit de ejecución: ponerlo al comitear no cambia el fichero."""
+    sin_bit = git(root, "config", "--bool", "--get", "core.fileMode", check=False).strip() == "false"
+    out = {}
+    for info, ruta in (fila.split("\t", 1) for fila in salida.split("\0") if fila):
+        modo, segundo, tercero = info.split()[:3]
+        out[ruta] = f"{'100644' if sin_bit and modo == '100755' else modo} {segundo if len(segundo) >= 40 else tercero}"
+    return out
+
+
+def _huella(*partes):
+    return hashlib.sha256("\0".join(partes).encode("utf-8", "replace")).hexdigest()[:12]
+
+
+def _contenido_actual(root, propios, ajenos, head):
+    """El árbol HEAD con los ficheros sin comitear tal como están en disco. Lo calcula git con un índice y un
+    almacén de objetos TEMPORALES: aplica la conversión de finales de línea que aplicaría el commit y no toca
+    ni el índice ni los objetos del repo. Un ajeno ilegible se omite; uno de la iniciativa es un error."""
+    if not propios and not ajenos:
+        return dict(head)
+    objetos = os.path.abspath(os.path.join(root, git(root, "rev-parse", "--git-path", "objects").strip()))
+    with tempfile.TemporaryDirectory(prefix="scope-check-") as tmp:
+        almacen = os.path.join(tmp, "objects")
+        os.mkdir(almacen)
+        citada = objetos.replace("\\", "/" if os.name == "nt" else "\\\\").replace('"', '\\"')
+        env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, "index"), GIT_OBJECT_DIRECTORY=almacen,
+                   GIT_ALTERNATE_OBJECT_DIRECTORIES=os.pathsep.join(
+                       x for x in (f'"{citada}"', os.environ.get("GIT_ALTERNATE_OBJECT_DIRECTORIES")) if x))
+
+        def lee(*args, rutas=None):
+            r = subprocess.run(["git", *args], cwd=root, env=env, capture_output=True,
+                               input=None if rutas is None else os.fsencode("\0".join(rutas) + "\0"))
+            if r.returncode:
+                raise RuntimeError(f"git {args[0]}: {r.stderr.decode('utf-8', 'replace').strip()}")
+            return r.stdout.decode("utf-8", "replace")   # como `git()`: las rutas deben coincidir
+
+        def anade(rutas):
+            if rutas:
+                lee("update-index", "--add", "--remove", "--replace", "-z", "--stdin", rutas=rutas)
+
+        lee("read-tree", "HEAD")
+        anade(propios)
+        try:
+            anade(ajenos)
+        except RuntimeError:
+            for ruta in ajenos:
+                try:
+                    anade([ruta])
+                except RuntimeError:
+                    continue
+        return _arbol(root, lee("ls-files", "-s", "-z"))
+
+
+def _estado_del_codigo(root, tasks_rel, text):
+    """(sha de HEAD, árbol HEAD, contenido actual, rutas sin comitear, función que clasifica rutas)."""
+    if subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD"], cwd=root, capture_output=True).returncode:
+        raise SinComprobar("sin-git", "el repositorio aún no tiene commits: comitea el código y vuelve a marcarlo.")
+    patrones = patrones_del_ledger(text, _load_parse_ledger())
+    excluir, _, de_usuario = leer_excluir(root)
+
+    def clase(rutas):
+        en, fuera, _, _, quien = clasificar([r for r in rutas if not es_documentacion(r, tasks_rel)], patrones,
+                                            tasks_rel, root, excluir, de_usuario)
+        return en, fuera, excluidos_por_usuario(quien, de_usuario)
+
+    sha = git(root, "rev-parse", "HEAD").strip()
+    head = _arbol(root, git(root, "ls-tree", "-r", "-z", "HEAD"))
+    # `foo/` es un repositorio anidado sin seguimiento: no tiene contenido que comparar hasta que se comitea
+    sucios = [r for r in ficheros_cambiados(root, "HEAD") if not r.endswith("/")]
+    propios, ajenos, _ = clase(sucios)
+    return sha, head, _contenido_actual(root, propios, ajenos, head), (propios, ajenos), clase
+
+
+def marcar_qa(root, tasks, tasks_rel, text, sin_qa=False):
+    """Escribe en la cabecera del ledger qué código se va a probar (o, con `sin_qa`, cuál se revisó)."""
+    sha, _, ahora, (propios, ajenos), _ = _estado_del_codigo(root, tasks_rel, text)
+    huellas = [f"`{_huella(sha, r)}.{_huella(ahora.get(r, '-'))}{'~' if r in ajenos else ''}`"
+               for r in propios + ajenos]
+    linea = (f"{CAMPO_QA} {'qa omitida por el usuario; revisado ' if sin_qa else ''}`{sha}`"
+             + (" · sin comitear: " + " ".join(huellas) if huellas else ""))
+    escritor = os.path.join(HERE, "ledger-write.py")
+    if not os.path.isfile(escritor):
+        raise RuntimeError("falta el escritor del ledger en esta instalación: añade esta línea a la cabecera "
+                           f"del ledger, antes de la primera sección: {linea}")
+    spec = importlib.util.spec_from_file_location("scope_check_ledger_write", escritor)
+    lw = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lw)
+    try:
+        lw.write(argparse.Namespace(operation="header", path=tasks, line=linea, dry_run=False, expected_sha256=None,
+                                    runtime=None, source="scope-check"))
+    except lw.WriteError as e:
+        raise RuntimeError(f"el ledger no admite la marca ({e.status}): {e.detail or 'valídalo con ledger-lint.py'}")
+    return {"estado": "marcado", "qa": "omitida" if sin_qa else "marcada", "commit": sha, "pendientes": propios}
+
+
+def desde_qa(root, tasks_rel, text):
+    """Qué código cambió desde la marca. Compara contenidos: da igual cuántos commits, squash o rebase haya."""
+    cabecera = re.split(r"^#{2,3} ", text, maxsplit=1, flags=re.M)[0]
+    marcas = [m for m in map(_MARCA_QA_RE.fullmatch, cabecera.splitlines()) if m]
+    remarca = ("Si qa ya pasó, vuelve a despacharla una vez con `--marca-qa` antes; si el usuario la omitió, marca con "
+               "`--marca-qa --sin-qa` tras una revisión limpia del código actual.")
+    if len(marcas) != 1:
+        raise SinComprobar("sin-marca", f"el ledger no dice qué código probó qa. {remarca}")
+    omitida, sha, huellas = marcas[0].groups()
+    if subprocess.run(["git", "cat-file", "-e", sha + "^{commit}"], cwd=root, capture_output=True).returncode:
+        raise SinComprobar("marca-inalcanzable", f"este repositorio no tiene el commit marcado ({sha[:12]}). {remarca}")
+    _, head, ahora, sucios, clase = _estado_del_codigo(root, tasks_rel, text)
+    base = _arbol(root, git(root, "ls-tree", "-r", "-z", sha))
+    vistas = {h[:12]: (h[13:25], h.endswith("~")) for h in re.findall(r"`([^`]+)`", huellas or "")}
+    rutas = set(base) | set(head) | set(ahora)
+    por_huella = {clave: r for r in rutas if (clave := _huella(sha, r)) in vistas} if vistas else {}
+    dudosas = sorted({r for r in rutas if not base.get(r) == ahora.get(r) == head.get(r)} | set(por_huella.values()))
+
+    def probado(r):
+        clave = _huella(sha, r) if vistas else None
+        return vistas[clave][0] if clave in vistas else _huella(base.get(r, "-"))
+
+    en, fuera, escondidos = clase(dudosas)
+    cambiados = [r for r in en if _huella(ahora.get(r, "-")) != probado(r)]
+    ajenos = []
+    for r in fuera:
+        if head.get(r) != base.get(r) and _huella(head.get(r, "-")) != probado(r):
+            cambiados.append(r)          # nadie lo declara, pero entró en la rama después de qa
+        elif _huella(ahora.get(r, "-")) != probado(r):
+            ajenos.append(r)
+    borrados = sum(1 for clave, (_, ajeno) in vistas.items() if clave not in por_huella and not ajeno)
+    if borrados:
+        cambiados.append(f"({borrados} fichero(s) nuevo(s) que se probaron sin comitear y ya no están)")
+    escondidos = sorted(r for r in escondidos if _huella(ahora.get(r, "-")) != probado(r))
+    return {"estado": "codigo-cambiado" if cambiados else "sin-cambios", "qa": "omitida" if omitida else "marcada",
+            "commit": sha, "cambiados": sorted(cambiados), "pendientes": sucios[0], "ajenos": ajenos,
+            "escondidos": escondidos}
+
+
+def _main_qa(args, carpeta, tasks):
+    """`--marca-qa` y `--desde-qa`: una línea por hecho en stderr, veredicto en stdout y su exit code."""
+    def di(icono, texto):
+        print(f"scope-check: {icono} {texto}", file=sys.stderr)
+
+    try:
+        if not git_disponible() or not repo_root(carpeta) and not hay_git_dir(carpeta):
+            raise SinComprobar("sin-git", "sin git no se puede comparar. No repitas nada por esto: confirma con el "
+                                          "usuario que el código no cambió tras la última revisión y dilo en el resumen.")
+        root = repo_root(carpeta)
+        if not root:
+            raise RuntimeError(motivo_sin_repo(carpeta))
+        root = os.path.realpath(root)
+        tasks_rel = os.path.relpath(os.path.realpath(tasks), root).replace("\\", "/")
+        with open(tasks, encoding="utf-8-sig", errors="replace") as f:
+            text = f.read()
+        r = marcar_qa(root, tasks, tasks_rel, text, args.sin_qa) if args.marca_qa else desde_qa(root, tasks_rel, text)
+        code = 1 if r["estado"] == "codigo-cambiado" else 0
+    except SinComprobar as e:
+        di("⚠️ ", str(e))
+        r, code = {"estado": e.estado}, 3
+    except (RuntimeError, OSError, ValueError) as e:
+        di("❌", str(e))
+        return 2
+    if r.get("pendientes"):
+        di("ℹ️ ", f"sin comitear, con el contenido marcado: {', '.join(r['pendientes'])}. Comitéalo antes de cerrar."
+           if not code else f"sin comitear: {', '.join(r['pendientes'])}.")
+    if r.get("ajenos"):
+        di("ℹ️ ", f"cambiaron sin comitear y ninguna tarea los declara, no bloquean: {', '.join(r['ajenos'])}. Si son "
+                  f"de la iniciativa, decláralos en `Archivos` y repite.")
+    if r.get("escondidos"):
+        di("ℹ️ ", f"cambiaron y los esconde `alcance.excluir` de .claude/dev.json: {', '.join(r['escondidos'])}.")
+    if code == 1:
+        di("❌", f"código cambiado desde lo {'revisado' if r['qa'] == 'omitida' else 'que probó qa'}: "
+                 f"{', '.join(r['cambiados'])}. Reabre su tarea: revisión, pasada de menores de seguridad y "
+                 + ("`--marca-qa --sin-qa`." if r["qa"] == "omitida" else "`--marca-qa` con qa otra vez."))
+    if args.json:
+        print(json.dumps({"slug": os.path.basename(carpeta), **r}, ensure_ascii=False, indent=2))
+    else:
+        print(f"scope-check: {r['estado']}" + (f" · {r['commit'][:12]}" if r.get("commit") else ""))
+    return code
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("iniciativa", help="carpeta docs/roadmap/<fecha>-<slug>")
@@ -970,13 +1192,23 @@ def main():
                          "remota que sigue, o la de origin, ya descargadas; con otros remotos, pásala)")
     ap.add_argument("--warn-only", action="store_true", help="siempre exit 0 (solo informa)")
     ap.add_argument("--json", action="store_true")
+    qa = ap.add_mutually_exclusive_group()
+    qa.add_argument("--marca-qa", action="store_true", help="anota en el ledger el código que va a probar qa")
+    qa.add_argument("--desde-qa", action="store_true", help="exit 1 si cambió código desde esa marca")
+    ap.add_argument("--sin-qa", action="store_true", help="con --marca-qa: el usuario omitió qa; marca lo revisado")
     args = ap.parse_args()
+    if args.sin_qa and not args.marca_qa:
+        ap.error("--sin-qa va con --marca-qa")
+    if (args.marca_qa or args.desde_qa) and (args.base or args.warn_only):
+        ap.error("--marca-qa y --desde-qa no admiten --base ni --warn-only")
 
     carpeta = os.path.abspath(args.iniciativa)
     tasks = os.path.join(carpeta, "tasks.md")
     if not os.path.isfile(tasks):
         print(f"scope-check: no existe {tasks}", file=sys.stderr)
         return 2
+    if args.marca_qa or args.desde_qa:
+        return _main_qa(args, carpeta, tasks)
     root = repo_root(carpeta)
     if not root:
         # TRES causas, tres remedios distintos (gaps R4a-34 y B4-2): sin `git` en el PATH no hay

@@ -621,7 +621,8 @@ def _modos():
         "agent-kits/shared/roadmap-sync.py":
             [("--check", lambda w: [EN_PROYECTO(w), "--check"], (0, 1), None)],
         "agent-kits/shared/scope-check.py":
-            [("alcance", lambda w: [INI, "--base", "HEAD"], (0, 1), None)],
+            [("alcance", lambda w: [INI, "--base", "HEAD"], (0, 1), None),
+             ("sin marca", lambda w: [INI, "--desde-qa"], (3,), None)],
         "agent-kits/shared/skill-index.py":
             [("indice", lambda w: ["--no-cache"], (0,), None)],
         "agent-kits/shared/task-brief.py":

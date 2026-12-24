@@ -402,7 +402,8 @@ def main():
     assert len(grande.encode("utf-8")) > 183_500
     code, out = run(grande)
     assert code == 0, out
-    assert "tope de lectura 262144 bytes" in out and "ledger-archive.py" in out and "--apply" in out, out
+    assert "tope de lectura 262144 bytes" in out and "ledger-archive.py" in out, out
+    assert "archivar no lo reduce ahora" in out and "--apply" not in out, out     # one open phase: nothing to archive
     code, out = run(doc() + "\n## Notas\n\n" + ("x\n" * 1000))
     assert "tope de lectura" not in out, out
 
@@ -589,7 +590,8 @@ def test_umbral_tokens_un_ledger_de_70_kb_avisa_y_nombra_ledger_archive():
     assert 65_000 < len(texto.encode("utf-8")) < 75_000
     code, out = _run_args(texto)
     assert code == 0, out
-    assert "ledger-archive.py" in out and "--apply" in out, out
+    assert "ledger-archive.py" in out, out
+    assert "archivar no lo reduce ahora" in out and "--apply" not in out, out     # one open phase: nothing to archive
 
 
 def test_umbral_tokens_por_defecto_a_60_kb_como_mucho_y_configurable():

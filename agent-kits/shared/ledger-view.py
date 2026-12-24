@@ -205,19 +205,11 @@ class _Indice:
         return (None if ronda is None else self.secciones[ronda],
                 [dict(fila, intento=self.secciones[i]["intento"]) for i, fila in filas])
 
-    def rondas_graves(self, ident):
-        """(rondas con hallazgos de la tarea desde la última limpia, hallazgos Critical o Important abiertos). Un
-        hallazgo sin tarea en su fila es de las que nombra la cabecera de su ronda. ÚNICO punto que cuenta rondas para
-        mostrarlas: si `ledger-lint` pasa a contar los ciclos por tarea, se cambia aquí."""
-        graves = sum(_ll.fila_bloqueante(fila) and self._abierta(i, ident)
-                     and ident in (tareas or self.secciones[i]["ids_cabecera"]) for i, fila, tareas in self.pendientes)
-        rondas = set()
-        for s, citadas in zip(self.secciones, self.efectivas):
-            if ident in citadas and s.get("veredicto") == "limpio" and _completa(s):
-                rondas = set()
-            elif ident in citadas and (s["filas"] or (s.get("registro") or {}).get("hallazgos")):
-                rondas.add(s["intento"])
-        return len(rondas), graves
+    def graves(self, ident):
+        """Hallazgos Critical o Important abiertos de la tarea. Uno sin tarea en su fila es de las que nombra la
+        cabecera de su ronda."""
+        return sum(_ll.fila_bloqueante(fila) and self._abierta(i, ident)
+                   and ident in (tareas or self.secciones[i]["ids_cabecera"]) for i, fila, tareas in self.pendientes)
 
     def total_abiertos(self):
         """Hallazgos abiertos del ledger, cada uno una vez aunque afecte a varias tareas o la suya no exista."""
@@ -246,10 +238,12 @@ def hallazgos_abiertos(text):
 
 
 def rondas_graves(text):
-    """{tarea: (rondas con hallazgos, hallazgos graves abiertos)} de las tareas con alguno grave sin cerrar."""
+    """{tarea: (rondas, hallazgos graves abiertos)} de las tareas con alguno grave sin cerrar. Las rondas son las del
+    tope que aplica `ledger-write.py`: las de la tarea que no ha perdonado un veredicto limpio ni un OK citado."""
     indice = _Indice(_secciones_expandidas(secciones_revision(text), _Presupuesto()))
-    cuentas = {ident: indice.rondas_graves(ident) for ident in indice.ultimos}
-    return {ident: cuenta for ident, cuenta in cuentas.items() if cuenta[1]}
+    graves = {ident: n for ident in indice.ultimos if (n := indice.graves(ident))}
+    ciclo = _ll.secciones_de_ciclo(text) if graves else []
+    return {ident: (_ll.ciclo_de_tarea(ciclo, ident)["rondas"], n) for ident, n in graves.items()}
 
 
 def _tarea(t, fase, indice, archivadas):

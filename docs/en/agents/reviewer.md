@@ -17,7 +17,7 @@ its own tier (`opus` · `effort: high`, override in `dev.json` `modelos.reviewer
 - **Input (the skill provides it):** the lens (`A` conformity with spec/plan/constitution — and `docs-style.md`
   in prose initiatives —, `B` correctness/robustness with a domain persona, `C` security introduced by
   the diff, `D` performance of the diff), the diff/range, the artifacts (`improvement-plan.md`, `design.md` if it exists and the `task-brief.py <carpeta> --fase N` view for Lens A with a ledger) and, if
-  N > 1, the table of the previous attempt. The literal prompt comes from
+  N > 1, the table of the previous attempt and the diff since what was already reviewed (the skill's `correction-loop.md`, section 4). In every attempt it also reads the untracked files. The literal prompt comes from
   `skills/adversarial-review/references/lens-prompts.md`.
 - **Output (fixed structure that the skill merges):** table per criterion ✓/✗/not verifiable with evidence
   (`fichero:línea` (file:line) or command → output), gaps graded `Critical/Important/Minor` with a concrete scenario
@@ -33,7 +33,7 @@ its own tier (`opus` · `effort: high`, override in `dev.json` `modelos.reviewer
   `scope-check` gate, merge and trace), not to the agent directly; the agent is only the lens.
 
 ## What it does NOT do
-- It does not fix, does not propose refactors, does not comment on style, does not decide what happens at the 3rd attempt (skill/orchestrator).
+- It does not fix, does not propose refactors, does not comment on style, does not decide what happens at the third round with findings (skill/orchestrator).
 - It does not duplicate the reviewer's rationalization table: it applies it from `skills/adversarial-review/references/lentes.md`, the only part of the skill it reads (not the whole `SKILL.md`).
 - It does not run a full security audit (`nemesis`) or give the green for tests (`qa`).
 

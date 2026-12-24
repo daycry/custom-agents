@@ -1143,7 +1143,7 @@ PLAZO_COMPROBACION = 2.0   # T-42 fix1 (gap 6): plazo de la comprobación de des
 # T-43 fix2 (gap 2): por qué `roadmap-sync.py --cerrar` rechazaría el cierre (`cierre_bloqueado` de la comprobación,
 # vocabulario cerrado) y el remedio; el bloque de sesión nunca propone un comando que va a fallar.
 CIERRE_BLOQUEADO = {
-    "too_large": "tasks.md > 256 KiB, no se puede verificar: archívalo con ledger-archive.py y vuelve a cerrar",
+    "too_large": "tasks.md > 256 KiB, no se puede verificar: archívalo con ledger-archive.py --fases-cerradas --apply y vuelve a cerrar",
     "casillas_abiertas": "casillas `C-NN` abiertas en la checklist heredada: ciérralas y vuelve a cerrar",
     "no_derivable": "ledger sin tareas `### T-XX`: estado no derivable; ciérralo a mano",
     "open_tasks": "tareas abiertas en el ledger: ciérralas y vuelve a cerrar",
