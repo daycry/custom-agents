@@ -56,13 +56,13 @@ def test_exportar_sitio_copia_page_iniciativas(panel, inventory, cartera, tmp_pa
     assert 'assets/page-iniciativas.js' in escritos
 
 
-def _correr(tmp_path, cuerpo, *, datos):
+def _correr(tmp_path, cuerpo, *, datos, extra=''):
     node = shutil.which('node')
     if not node:
         pytest.skip('Node no disponible para el arnés de page-iniciativas.js')
     fuentes = ''.join((ASSETS / n).read_text(encoding='utf8')
                       for n in ('panel-core.js', 'panel-charts.js', 'page-cartera.js', 'page-iniciativas.js'))
-    programa = (HARNESS.replace('IDS', json.dumps(list(IDS))) + '\nponerDatos(' + json.dumps(datos) + ');\n' + fuentes
+    programa = (HARNESS.replace('IDS', json.dumps(list(IDS))) + extra + '\nponerDatos(' + json.dumps(datos) + ');\n' + fuentes
                 + '\n(async()=>{' + cuerpo + '})().catch(e=>{console.error(e);process.exitCode=1;});')
     fuente = tmp_path / 'iniciativas.cjs'
     fuente.write_text(programa, encoding='utf8')
