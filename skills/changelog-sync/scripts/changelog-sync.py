@@ -10,6 +10,7 @@ Qué hace
   1. Recorre `docs/roadmap/<fecha>-<slug>/tasks.md` y toma los ledgers con `estado: completado`
      en el frontmatter (los legacy sin frontmatter se ignoran con aviso).
   2. Descarta los que YA aparecen en el CHANGELOG (busca `` `<slug>` `` en el texto) → idempotente.
+     Las tareas con `- **Estado**: cancelado` no se publican; si lo están todas, no hay sección.
   3. Por cada ledger pendiente escribe, justo bajo la cabecera Unreleased y en orden de fecha,
      una subsección `### <Categoría> — \\`<slug>\\` initiative (<fecha>)` (EN) /
      `### <Categoría> — iniciativa \\`<slug>\\` (<fecha>)` (ES) con UN bullet por tarea `T-XX`:
@@ -82,6 +83,14 @@ CHANGELOG_FIELD_PATTERN = \
     r"^[^\S\n]*-[^\S\n]*\*\*Changelog\*\*[^\S\n]*:[^\S\n]*(?P<txt>.*)$"
 RE_CAMPO_CHANGELOG = re.compile(CHANGELOG_FIELD_PATTERN, re.M | re.I)
 RE_CAMPO_DESC = re.compile(r"^[^\S\n]*-[^\S\n]*\*\*Descripci[oó]n\*\*[^\S\n]*:[^\S\n]*(.*)$", re.M)
+RE_CAMPO_ESTADO = re.compile(r"^[^\S\n]*-[^\S\n]*\*\*Estado\*\*[^\S\n]*:[^\S\n]*(.+)$", re.M)
+# --8<-- norm_estado — REPLICADO LITERAL en agent-kits/shared/ledger-lint.py y
+# skills/changelog-sync/scripts/changelog-sync.py (su paquete viaja sin este kit); declarado en copias.json.
+# Quita emojis y decoración al comparar estados: "completado ✅" → "completado"
+def norm_estado(s):
+    s = re.sub(r"[\s_]+", "-", s.strip().lower())   # "En Progreso" → "en-progreso"
+    return re.sub(r"[^a-z\-]", "", s).strip("-")    # "en-progreso 🚧" → "en-progreso"
+# --8<-- fin norm_estado
 RE_CAMPO_ARCH = re.compile(r"^[^\S\n]*-[^\S\n]*\*\*Archivos\*\*[^\S\n]*:[^\S\n]*(.*)$", re.M)
 # Cualquier `## ` cierra el bloque de la tarea — MISMO criterio que `ledger-lint.py` (`close_task()`
 # en `^##\s`). Sin esto, todo lo que va tras la última `### T-XX` (`## Notas de cierre`, `## Resumen
@@ -473,7 +482,7 @@ def campo_con_continuacion(b, rx, grupo=1):
 
 
 def tareas(text):
-    """[{id, titulo, desc, changelog, archivos}] en orden de aparición. `desc` va CRUDA (la
+    """[{id, titulo, cancelada, desc, changelog, archivos}] en orden de aparición. `desc` va CRUDA (la
     escalera de `resumen()` decide qué trozo se usa), `archivos` completo (sin recortar) y
     `changelog` es `None` si el campo NO está y `""` si está y está VACÍO — igual que
     `ledger-lint.parse_ledger()`, para que los dos parsers se puedan comparar sin traducir.
@@ -492,7 +501,9 @@ def tareas(text):
         fin = RE_FIN_BLOQUE.search(b)
         if fin:
             b = b[:fin.start()]
+        estado = RE_CAMPO_ESTADO.search(b)
         out.append({"id": m.group(1), "titulo": m.group(2).strip(),
+                    "cancelada": bool(estado) and norm_estado(estado.group(1)) == "cancelado",
                     "desc": campo_con_continuacion(b, RE_CAMPO_DESC) or "",
                     "changelog": campo_con_continuacion(b, RE_CAMPO_CHANGELOG, "txt"),
                     "archivos": archivos_clave(campo_con_continuacion(b, RE_CAMPO_ARCH) or "")})
@@ -512,7 +523,9 @@ def categoria(fm, tits):
 
 
 def ledgers(root):
-    """[(fecha, slug, ruta_relativa, frontmatter, tareas)] de los COMPLETADOS, por fecha+slug."""
+    """[(fecha, slug, ruta_relativa, frontmatter, tareas)] de los COMPLETADOS, por fecha+slug.
+    Las tareas canceladas no cuentan: no son una novedad. Un ledger con todas canceladas sigue en la
+    lista, sin tareas."""
     base = os.path.join(root, "docs", "roadmap")
     out, avisos = [], []
     if not os.path.isdir(base):
@@ -538,7 +551,7 @@ def ledgers(root):
             avisos.append(f"{d}: completado pero sin tareas T-XX reconocibles — se ignora")
             continue
         out.append((m.group(1), m.group(2), os.path.relpath(p, root).replace(os.sep, "/"),
-                    fm, ts))
+                    fm, [t for t in ts if not t["cancelada"]]))
     return out, avisos
 
 
@@ -819,7 +832,7 @@ def pendientes(root, only=None):
         textos[fn] = open(p, encoding="utf-8").read()
     out = []
     for fecha, slug, ledger, fm, ts in regs:
-        if only and slug != only:
+        if (only and slug != only) or not ts:      # sin tareas = todas canceladas: no hay sección
             continue
         falta = [fn for fn, t in textos.items() if f"`{slug}`" not in t]
         if falta:

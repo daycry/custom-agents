@@ -68,6 +68,8 @@ def main(argv=None):
     parser.add_argument('--root', default=os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd())
     try:
         args = parser.parse_args(argv)
+        with contextlib.suppress(Exception):     # partial installation: only slower
+            _load('code_memo', SHARED / 'code-memo.py').install()
         sys.stdin.buffer.read(MAX_BYTES + 1)   # the payload is not used: the state comes from the ledgers
         sys.stdout.write(compose(args.root))
     except Exception:
