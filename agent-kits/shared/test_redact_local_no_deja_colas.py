@@ -52,7 +52,7 @@ FORMATOS = [
     ("gh" + "p_", ALNUM, 36, 36), ("gh" + "o_", ALNUM, 20, 40), ("github" + "_pat_", ALNUM + "_", 22, 60),
     ("xox" + "b-", ALNUM + "-", 16, 40), ("AK" + "IA", MAYUS, 16, 16), ("AS" + "IA", MAYUS, 16, 16), ("AI" + "za", URLSAFE, 35, 35),
     ("gl" + "pat-", URLSAFE, 20, 26), ("sk" + "-", ALNUM, 32, 48), ("sk" + "-ant-", URLSAFE, 32, 60), ("sk" + "-proj-", URLSAFE, 32, 60),
-    ("mp" + "_", URLSAFE, 43, 64), ("kin" + "v_", URLSAFE, 43, 43), ("GOC" + "SPX-", URLSAFE, 28, 28),
+    ("mp" + "_", URLSAFE, 43, 64), ("mp" + "o_", URLSAFE, 43, 43), ("kin" + "v_", URLSAFE, 43, 43), ("GOC" + "SPX-", URLSAFE, 28, 28),
     ("hf" + "_", ALNUM, 34, 34), ("np" + "m_", ALNUM, 36, 36),
     ("sk" + "_live_", ALNUM, 16, 40), ("sk" + "_test_", ALNUM, 16, 40), ("rk" + "_live_", ALNUM, 16, 40), ("rk" + "_test_", ALNUM, 16, 40),
     ("Bearer ", URLSAFE, 16, 40),

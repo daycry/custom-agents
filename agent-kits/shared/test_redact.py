@@ -35,7 +35,7 @@ def test_redacta_jwt():
 
 
 # (prefijo, longitud mínima): construidos en ejecución para no dejar un literal con forma de secreto.
-PREFIJOS_CON_MINIMO = [pytest.param("kin" + "v_", 43, id="invitacion"), pytest.param("GOC" + "SPX-", 20, id="google")]
+PREFIJOS_CON_MINIMO = [pytest.param("mp" + "o_", 43, id="token-de-kairos"), pytest.param("kin" + "v_", 43, id="invitacion"), pytest.param("GOC" + "SPX-", 20, id="google")]
 
 
 @pytest.mark.parametrize("prefijo,minimo", PREFIJOS_CON_MINIMO)
@@ -43,7 +43,7 @@ PREFIJOS_CON_MINIMO = [pytest.param("kin" + "v_", 43, id="invitacion"), pytest.p
     ("antes ", " despues"), ("https://kairos.example.com/app/invite#", "\nsiguiente"), ("(", ")."), ('{"url":"', '"}'),
     ("next=https%3A%2F%2Fkairos.example.com%2Finvite%23", ""), (r"linea\n", r"\nfin"), ("\x1b[31m", "\x1b[0m"),
 ])
-def test_redacta_invitaciones_y_secretos_de_cliente_de_google(prefijo, minimo, antes, despues):
+def test_redacta_tokens_e_invitaciones_de_kairos_y_secretos_de_cliente_de_google(prefijo, minimo, antes, despues):
     # el cuerpo puede contener otro prefijo conocido: se tapa entero, no solo desde ese prefijo
     for cuerpo in ("F" * minimo, "-_" + "a" * minimo, "FF-sk-" + "F" * minimo):
         assert redact.redactar(antes + prefijo + cuerpo + despues) == antes + redact.REDACTADO + despues
@@ -118,10 +118,11 @@ started=time.process_time()   # CPU, no pared: la carga ajena no cambia el vered
 if case=='show':
     result=module.query(root,operation='show',id='ADR-001')
     assert result['selected']['id']=='ADR-001' and len(result['selected']['texto'])<=12000
-    assert result['status']=='partial' and 'text_budget' in result['issues']
+    assert result['selected']['texto'].rstrip().endswith('[secreto redactado]')
 else:
     text=pathlib.Path(fixture).read_text(encoding='utf8')
-    assert module.redactar(text)==text
+    # una clave privada sin cierre se oculta hasta el final; lo demás no lleva secretos
+    assert module.redactar(text)==(module.REDACTADO if case=='pem' else text)
 d=time.process_time()-started
 print(round(d,4),round(min(r0,ref()),4))   # CPU del caso y de una referencia lineal medida en el MISMO hijo
 '''
@@ -145,7 +146,6 @@ print(round(d,4),round(min(r0,ref()),4))   # CPU del caso y de una referencia li
     '-----BEGIN  PRIVATE KEY-----x-----END EC PRIVATE KEY-----',
     '-----BEGIN PRIVATE KEY-----a-----BEGIN EC PRIVATE KEY-----b-----END PRIVATE KEY-----c-----END EC PRIVATE KEY-----',
     '-----BEGIN PRIVATE KEY-----x-----END PRIVATE KEY----- -----BEGIN DSA PRIVATE KEY-----y-----END DSA PRIVATE KEY-----',
-    '-----END PRIVATE KEY----- -----BEGIN PRIVATE KEY-----unterminated',
     '-----BEGIN private key-----unchanged-----END private key-----',
     '-----BEGIN RSA2 PRIVATE KEY-----unchanged-----END RSA2 PRIVATE KEY-----',
     '-----BEGIN PRIVATE KEY-----unfinished -----BEGIN EC PRIVATE KEY-----x-----END EC PRIVATE KEY-----',
@@ -173,13 +173,20 @@ def test_linear_assignment_preserves_previous_precision_and_greedy_values():
         assert redact._redactar_tramos(text, redact._tramos_asignaciones(text), redact.REDACTADO) == expected, repr(text)
 
 
-def test_unterminated_pem_preserves_content_but_later_secret_is_redacted_before_clip():
-    secret = 'sk-' + 'A' * 30
-    text = '-----BEGIN PRIVATE KEY-----\n' + 'x' * 11965 + ' ' + secret + ' suffix'
-    result = redact.redactar(text)
-    assert result.startswith('-----BEGIN PRIVATE KEY-----\n')
-    assert secret not in result and redact.REDACTADO in result
-    assert 'sk-' not in result[:12000]
+@pytest.mark.parametrize('cabecera', ['PRIVATE KEY', 'RSA PRIVATE KEY', 'OPENSSH PRIVATE KEY', 'PGP PRIVATE KEY BLOCK'])
+@pytest.mark.parametrize('delante', ['', 'antes ', '-----END PRIVATE KEY----- ', 'antes mp' + 'o_' + 'F' * 43, 'antes sk' + '-' + 'F' * 32])
+def test_una_clave_privada_sin_cierre_se_oculta_hasta_el_final_aunque_lleve_un_token_delante(cabecera, delante):
+    # 5.0.2 la dejaba a la vista y un token pegado delante se llevaba su línea BEGIN (Kairos 0.7.0 la busca antes)
+    visible = delante.partition('mp' + 'o_')[0].partition('sk-')[0]
+    for salto in ('\n', r'\n', ' '):
+        salida = redact.redactar(f'{delante}-----BEGIN {cabecera}-----{salto}cuerpo-sintetico{salto}mas-cuerpo')
+        assert salida == visible + redact.REDACTADO
+        assert redact.redactar(salida) == salida
+
+
+def test_un_bloque_pgp_completo_se_oculta_y_lo_que_sigue_se_conserva():
+    bloque = '-----BEGIN PGP PRIVATE KEY BLOCK-----\ncuerpo-sintetico\n-----END PGP PRIVATE KEY BLOCK-----'
+    assert redact.redactar(f'antes {bloque} despues') == f'antes {redact.REDACTADO} despues'
 
 
 def test_journal_usa_redact_del_mismo_kit():

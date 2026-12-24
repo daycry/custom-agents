@@ -52,10 +52,10 @@ def _sha256_lf(ruta):
 
 def test_oraculo_vendorizado_entero_con_commit_y_sha256():
     assert SERVIDOR["origen"] == "repo knowledge-graphs, `server/memory_platform/privacy.py`"
-    assert SERVIDOR["commit"] == "f55b4f36d7b658f3e87ec1260d977815ef0266f1"
-    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "4a36ab5"
-    assert SERVIDOR["sha256_bytes_origen"] == "94dd81a335acb55bd3edac2e7d831d4bd7fe121be83ed93251eac84a8310443c"
-    assert SERVIDOR["sha256"] == "c79e3c6e69ba16678507ab93e98a05f7ef2bac6f9e0642a5f8128f498fd3ca7d"
+    assert SERVIDOR["commit"] == "6227b5a150453dc231a36267e2966b49ab5e69a8"
+    assert SERVIDOR["ultimo_cambio_de_redaccion"] == "2210705"
+    assert SERVIDOR["sha256_bytes_origen"] == "606b80d853361e7a4d0657b49671001b3834ec44fa765ba5d6a6cb8a5840b513"
+    assert SERVIDOR["sha256"] == "ad07fab733b9ce6e63f18355a11916a6a417b45325253fa57d967f701918b4b9"
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", SERVIDOR["fecha"])
     assert _sha256_lf(_COPIA_ORACULO) == SERVIDOR["sha256"]
     assert {"has_sensitive", "_assignments", "_assignment_names", "_jwt_spans", "_sanitize_text"} <= set(vars(ORACULO))
@@ -72,16 +72,16 @@ def test_copias_del_cliente_y_del_contrato_con_sha256():
     copias = SERVIDOR["copias_adicionales"]
     assert set(copias) == {"privacy-client-copy.mjs", _CONTRATO.name}
     for nombre, sha256 in {
-        "privacy-client-copy.mjs": "02aaf9f8e3220c0a913108153803fbbadcb2264e56393d0c2ef16d4eeae4292a",
-        _CONTRATO.name: "207735411ef9f24e6df337b7854c7e9ba0a4eced2dd9c49561fc8fba8f8f934b",
+        "privacy-client-copy.mjs": "15ee6c3286699340e89ecb41cd90bebc41586d35cbc35cb2f60dd1085dd7c924",
+        _CONTRATO.name: "5fcc733e08acd7b03b23f685e8225dabc9e5ca23de06b4a28f1846b275f9b008",
     }.items():
         assert _sha256_lf(FIXTURES / nombre) == copias[nombre]["sha256"] == sha256
         assert copias[nombre]["sha256_bytes_origen"] == sha256
     assert _CONTRATO_PRIVACIDAD["schema"] == "kairos/redaction-cases/v2"
-    assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"]) == 1251
-    assert copias[_CONTRATO.name]["commit"] == "f55b4f36d7b658f3e87ec1260d977815ef0266f1"
-    assert copias[_CONTRATO.name]["ultimo_cambio_del_fichero"] == "4a36ab5"
-    assert "1251 casos" in copias[_CONTRATO.name]["nota"] and "21 `payload_cases`" in copias[_CONTRATO.name]["nota"]
+    assert len(_CASOS_CONTRATO) == len(_CONTRATO_PRIVACIDAD["cases"]) == 1275
+    assert copias[_CONTRATO.name]["commit"] == "6227b5a150453dc231a36267e2966b49ab5e69a8"
+    assert copias[_CONTRATO.name]["ultimo_cambio_del_fichero"] == "2210705"
+    assert "1275 casos" in copias[_CONTRATO.name]["nota"] and "21 `payload_cases`" in copias[_CONTRATO.name]["nota"]
 
 
 # ---- `client_pending`: el corpus marca 415 casos que Kairos aún no cumplía en su propio cliente ----------------------
@@ -1289,7 +1289,7 @@ def test_mp_claves_por_forma_y_longitud_sin_depender_de_un_digito():
     for prefijo, alfabeto, largo in (("mp_", sin_digito, 64), ("mp_", string.ascii_letters + string.digits + "_-", 64),
                                      ("hf_", string.ascii_letters, 34), ("npm_", string.ascii_letters, 36),
                                      ("npm_", string.ascii_letters + string.digits, 36),
-                                     ("kinv_", sin_digito, 43), ("GOCSPX-", sin_digito, 28)):
+                                     ("kinv_", sin_digito, 43), ("mpo_", sin_digito, 43), ("GOCSPX-", sin_digito, 28)):
         for _ in range(300):
             clave = _token(prefijo, alfabeto, largo, azar)
             salida = redact.redactar_para(f"usa {clave} aqui", MARCA)
@@ -1300,20 +1300,50 @@ def test_mp_claves_por_forma_y_longitud_sin_depender_de_un_digito():
 _IDS_KAIROS_0_6 = ["kinv", "kinv-invitation-link", "kinv-invitation-link-markdown", "kinv-invitation-link-json",
                    "kinv-json-key", "kinv-invitation-link-percent-encoded", "kinv-short", "kinv-word-boundary",
                    "google-client-secret", "google-client-secret-short"]
+_IDS_KAIROS_0_7 = ["mpo", "mpo-token-answer", "mpo-json-key", "mpo-short", "mpo-word-boundary"]
 
 
-@pytest.mark.parametrize("caso_id", _IDS_KAIROS_0_6)
+@pytest.mark.parametrize("caso_id", _IDS_KAIROS_0_6 + _IDS_KAIROS_0_7)
 def test_invitaciones_y_secretos_de_google_salen_como_pide_el_contrato_en_las_dos_redacciones(caso_id):
     caso = _CASOS_CONTRATO[caso_id]
     assert redact.redactar_para(caso["input"], MARCA) == caso["expect"].replace("[REDACTED]", MARCA)
     assert redact.redactar(caso["input"]) == caso["expect"].replace("[REDACTED]", redact.REDACTADO)
 
 
-@pytest.mark.parametrize("prefijo,minimo", [("kin" + "v_", 43), ("GOC" + "SPX-", 20)])
+@pytest.mark.parametrize("prefijo,minimo", [("kin" + "v_", 43), ("mp" + "o_", 43), ("GOC" + "SPX-", 20)])
 def test_estructura_sin_invitaciones_ni_secretos_de_google_en_valores_ni_claves(prefijo, minimo):
     secreto, corto = prefijo + "F" * minimo, prefijo + "F" * (minimo - 1)
     limpio = redact.redactar_estructura_para({"nota": f"usa {secreto} aqui", secreto: [secreto], "corto": corto}, MARCA)
     assert limpio == {"nota": f"usa {MARCA} aqui", MARCA: [MARCA], "corto": corto}
+
+
+# ---- una clave privada sin cierre pegada a un token (contrato 0.7.0): se busca ANTES que los tokens -----------------
+_IDS_PEM_SIN_CIERRE = [caso_id for caso_id in _CASOS_CONTRATO if "-glued-unclosed-private-key-block" in caso_id]
+_IDS_PEM_CERRADO = [caso_id for caso_id in _CASOS_CONTRATO if caso_id.endswith("-glued-private-key-block")]
+
+
+def test_el_contrato_trae_los_casos_de_clave_privada_pegada_a_un_token():
+    assert (len(_IDS_PEM_SIN_CIERRE), len(_IDS_PEM_CERRADO)) == (10, 9)
+
+
+@pytest.mark.parametrize("caso_id", _IDS_PEM_SIN_CIERRE)
+def test_una_clave_privada_sin_cierre_pegada_a_un_token_no_se_envia_y_en_local_no_se_ve(caso_id):
+    texto = _CASOS_CONTRATO[caso_id]["input"]
+    for enviar in (lambda: redact.redactar_para(texto, MARCA), lambda: redact.redactar_estructura_para({"nota": [texto]}, MARCA)):
+        with pytest.raises(redact.RedaccionInvalida) as error:
+            enviar()
+        assert error.value.codigo == "pem_incompleto"
+    salida = redact.redactar(texto)
+    assert "synthetic-body" not in salida and "FFFF" not in salida and "PRIVATE KEY" not in salida, salida
+    assert redact.redactar(salida) == salida
+
+
+@pytest.mark.parametrize("caso_id", _IDS_PEM_CERRADO)
+def test_una_clave_privada_completa_pegada_a_un_token_sale_como_pide_el_contrato(caso_id):
+    caso = _CASOS_CONTRATO[caso_id]
+    assert redact.redactar_para(caso["input"], MARCA) == caso["expect"].replace("[REDACTED]", MARCA)
+    salida = redact.redactar(caso["input"])
+    assert "synthetic-body" not in salida and "FFFF" not in salida and salida.endswith("\nend"), salida
 
 
 # ---- la redacción local oculta los mismos secretos sueltos que el envío ------------------------------------------
@@ -1374,7 +1404,7 @@ def _sin_ocultar(secretos):
 
 def test_todo_prefijo_del_comprobador_vendorizado_sale_oculto_en_las_dos_redacciones():
     secretos = _secretos_de(_PATRONES_DEL_SERVIDOR)
-    for conocido in ("mp_", "sk_live_", "sk_test_", "rk_live_", "glpat-", "hf_", "npm_", "AIza", "ghp_", "ghr_", "github_pat_",
+    for conocido in ("mp_", "mpo_", "sk_live_", "sk_test_", "rk_live_", "glpat-", "hf_", "npm_", "AIza", "ghp_", "ghr_", "github_pat_",
                      "xoxb-", "xoxs-", "sk-proj-", "AKIA", "kinv_", "GOCSPX-", "Bearer "):
         assert any(secreto.startswith(conocido) for secreto in secretos), conocido
     assert all(oraculo_detecta(secreto) for secreto in secretos)
@@ -1535,6 +1565,7 @@ _CLAVES_CON_SECRETO = {
     "proveedor": "ghp_" + "Ab3dE6gH9j" * 4,
     "jwt": CASOS_19["JWT"],
     "mp": CASOS_19["mp_"].split()[1],
+    "mpo": CASOS_19["mpo_"].split()[1],
 }
 
 

@@ -240,7 +240,7 @@ def fuzz():
 
 def test_el_corpus_v2_trae_los_casos_y_los_payloads_pactados():
     assert _CORPUS["schema"] == "kairos/redaction-cases/v2"
-    assert (len(_CORPUS["cases"]), len(_CORPUS["payload_cases"])) == (1251, 21)
+    assert (len(_CORPUS["cases"]), len(_CORPUS["payload_cases"])) == (1275, 21)
     assert "token_boundaries" in _CORPUS
 
 
