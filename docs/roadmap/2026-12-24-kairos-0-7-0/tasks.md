@@ -57,7 +57,7 @@ RED: `agent-kits/shared/test_redact.py,test_redact_para.py,test_redact_propiedad
 
 - **Descripción**: La guía de la 5.0.0 y su espejo retiran el aviso de que `kairos-mem login` no funciona, fijan Kairos 0.7.0 y kairos-mem 1.4.3 y explican los tokens de CI. `/doctor` avisa de la caducidad de un token usado como fichero de clave.
 - **Changelog**: La guía de migración explica cómo iniciar sesión en Kairos 0.7.0 y cómo crear un token para CI, y `/doctor` avisa cuando el token de un fichero de clave está a punto de caducar.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -72,6 +72,9 @@ RED: `agent-kits/shared/test_redact.py,test_redact_para.py,test_redact_propiedad
 - [ ] Cada orden de la guía existe en `lib/cli.mjs` de kairos-mem 1.4.3.
 - [ ] La documentación que explica cómo conseguir una clave habla de tokens de CI que caducan.
 - [ ] Un fichero de clave con un token `mpo_` se acepta, y `/doctor` avisa de su caducidad a 14 días o menos.
+
+
+RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` falló con 4 failed, 20 passed: /doctor no pregunta la caducidad del token de un fichero de clave · 2026-12-24.
 
 ### T-03 — Los contratos copiados de Kairos y kairos-mem corresponden a las versiones publicadas
 

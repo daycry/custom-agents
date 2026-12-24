@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from fixtures.kairos_mem_doble import error_cli, llamadas
+from test_kairos_config import escribir_clave_privada
 from test_kairos_mem_delegacion import STATUS, _cfg, doble, kairos  # noqa: F401
 
 RAIZ = Path(__file__).resolve().parents[3]
@@ -87,3 +88,103 @@ def test_el_doctor_nunca_hace_salir_con_error_a_un_backend_externo():
         {"nombre": "credencial", "estado": "degradado", "detalle": "caducó", "remedio": "Ejecuta `kairos-mem login`"},
         {"nombre": "credencial2", "estado": "aviso", "detalle": "caduca en 3 días", "remedio": "Ejecuta `kairos-mem login`"}])
     assert [f["estado"] for f in filas] == [doctor.AVISO, doctor.AVISO]
+
+
+# ---- fichero de clave: un token de CI de Kairos 0.7.0 (`mpo_…`) caduca siempre -----------------------------------------
+LECTURA, ESCRITURA = "mp" + "o_" + "L" * 43, "mp" + "o_" + "E" * 43      # inventados
+
+
+@pytest.fixture
+def con_ficheros(tmp_path, monkeypatch):
+    """`salud(caducan)`: `health` con dos ficheros de clave y un servidor simulado que responde a `/v1/auth/me` lo que diga `caducan`."""
+    spec = importlib.util.spec_from_file_location("kairos_caducidad_ficheros", RAIZ / "skills/knowledge-services/backends/kairos.py")
+    adaptador = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(adaptador)
+    mcp, _ = adaptador._recursos_mcp()
+    monkeypatch.setattr(adaptador, "_ahora", lambda: AHORA)
+    proyecto = tmp_path / "proyecto"
+    proyecto.mkdir()
+
+    def salud(caducan, *, escritura=ESCRITURA, estado_mcp=200, **cfg):
+        consultas = []
+        claves = {"read_key_file": LECTURA, "write_key_file": escritura}
+        rutas = {campo: str(escribir_clave_privada(tmp_path / f"{campo}.key", clave + "\n")) for campo, clave in claves.items()}
+
+        def responder(url, *, method, headers, body=None, **_):
+            clave = headers["Authorization"].removeprefix("Bearer ")
+            if method == "GET":
+                consultas.append((url, clave))
+                respuesta = caducan[clave]
+                return respuesta if isinstance(respuesta, dict) and "status" in respuesta else {
+                    "status": 200, "headers": {}, "body": json.dumps(respuesta).encode()}
+            peticion = json.loads(body)
+            if estado_mcp != 200:
+                return {"status": estado_mcp, "headers": {"WWW-Authenticate": 'Bearer error="invalid_token"'}, "body": b""}
+            if peticion["method"] == "notifications/initialized":
+                return {"status": 202, "headers": {}, "body": b""}
+            resultado = {"initialize": {"protocolVersion": "2025-03-26"}, "tools/list": {"tools": []}}.get(
+                peticion["method"], {"structuredContent": {}})
+            return {"status": 200, "headers": {}, "body": json.dumps({"jsonrpc": "2.0", "id": peticion["id"], "result": resultado}).encode()}
+
+        monkeypatch.setattr(mcp, "http_request", responder)
+        informe = adaptador.health({"_root": str(proyecto), "project_id": "p", "base_url": "http://127.0.0.1:1", **rutas, **cfg})
+        return informe, consultas
+
+    return salud
+
+
+def _identidad(caduca_en=None, **clave):
+    caduca = None if caduca_en is None else (AHORA + caduca_en).isoformat()
+    return {"actor": {"id": "a", "scopes": [], "project_ids": []}, "csrf_token": "",
+            "key": {"id": "k", "name": "n", "prefix": "mpo_LLLLLL", "expires_at": caduca, "kind": "ci", "client_name": None, **clave}}
+
+
+def _credenciales(salud):
+    return {f["nombre"]: f for f in salud["capacidades"] if f["nombre"].startswith("credencial")}
+
+
+def test_un_fichero_con_un_token_mpo_se_acepta_y_su_caducidad_se_avisa_como_la_de_una_sesion(con_ficheros):
+    salud, consultas = con_ficheros({LECTURA: _identidad(timedelta(days=14)), ESCRITURA: _identidad(timedelta(days=15))})
+    filas = _credenciales(salud)
+    assert list(filas) == ["credencial de lectura"]
+    fila = filas["credencial de lectura"]
+    assert fila["estado"] == "aviso" and "14" in fila["detalle"]
+    assert "read_key_file" in fila["remedio"] and "token" in fila["remedio"] and "kairos-mem login" not in fila["remedio"]
+    assert consultas == [("http://127.0.0.1:1/v1/auth/me", LECTURA), ("http://127.0.0.1:1/v1/auth/me", ESCRITURA)]
+    assert LECTURA not in json.dumps(salud) and ESCRITURA not in json.dumps(salud)
+
+
+def test_un_token_ya_caducado_degrada_y_nombra_su_fichero(con_ficheros):
+    salud, _ = con_ficheros({LECTURA: _identidad(), ESCRITURA: _identidad(timedelta(hours=-1))})
+    filas = _credenciales(salud)
+    assert list(filas) == ["credencial de escritura"] and filas["credencial de escritura"]["estado"] == "degradado"
+    assert "write_key_file" in filas["credencial de escritura"]["remedio"]
+
+
+def test_el_mismo_token_en_los_dos_ficheros_se_pregunta_y_se_avisa_una_vez(con_ficheros):
+    salud, consultas = con_ficheros({LECTURA: _identidad(timedelta(days=3))}, escritura=LECTURA)
+    assert len(consultas) == 1 and len(_credenciales(salud)) == 1
+
+
+@pytest.mark.parametrize("respuesta", [
+    {"actor": {}, "csrf_token": ""}, _identidad(), _identidad(expires_at="mañana"), {"key": "x"}, [], {"key": {"expires_at": 7}},
+    {"status": 404, "headers": {}, "body": b"no"}, {"status": 200, "headers": {}, "body": b"<html>"},
+    {"error": "timeout", "status": "transitorio"},
+], ids=["sin-clave", "sin-caducidad", "ilegible", "clave-rara", "lista", "numero", "404", "no-json", "sin-respuesta"])
+def test_sin_una_fecha_valida_no_hay_aviso_ni_error(con_ficheros, respuesta):
+    salud, _ = con_ficheros({LECTURA: respuesta, ESCRITURA: respuesta})
+    assert not _credenciales(salud) and salud["estado"] != "error"
+
+
+@pytest.mark.parametrize("url,esperada", [("http://127.0.0.1:1/kairos/mcp/", "http://127.0.0.1:1/kairos/v1/auth/me"),
+                                          ("http://127.0.0.1:1/otra-ruta", None)])
+def test_con_un_endpoint_exacto_solo_se_pregunta_si_acaba_en_mcp(con_ficheros, url, esperada):
+    identidad = _identidad(timedelta(days=3))
+    _, consultas = con_ficheros({LECTURA: identidad, ESCRITURA: identidad}, base_url=url, base_url_is_endpoint=True)
+    assert [c[0] for c in consultas] == ([esperada] * 2 if esperada else [])
+
+
+def test_una_credencial_rechazada_con_www_authenticate_no_se_pregunta_y_conserva_su_remedio(con_ficheros):
+    salud, consultas = con_ficheros({}, estado_mcp=401)
+    lectura = next(f for f in salud["capacidades"] if f["nombre"] == "lectura")
+    assert not consultas and lectura["estado"] == "degradado" and "actualiza el fichero" in lectura["remedio"]
