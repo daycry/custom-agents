@@ -102,8 +102,8 @@ generating or opening. If the file does not match its fingerprint, pages show ta
 
 The three pages read the roadmap through **read-only** projections and never recompute figures
 that already have an owner: `roadmap-dashboard` (`scan` + `vista_json`) provides the portfolio,
-`progress-report.py` the "N of M tasks", and `agent-kits/shared/ledger-view.py` what the ledger
-says about each task. `skills/plugin-panel/scripts/panel_data.py` only projects them and also
+with the task counts and the situation of each initiative; `progress-report.py` provides the current
+phase, and `agent-kits/shared/ledger-view.py` what the ledger says about each task. `skills/plugin-panel/scripts/panel_data.py` only projects them and also
 owns the public projection: the single scrubber (`_scrubbed`, `_scrub_memoria`, `_scrub_history`),
 the bodies bounded to 64 KiB, the progress and the served panel's data routes, used alike by the
 server, the exported copy and the console. `serve_panel.py` stays as the HTTP transport and the
@@ -112,8 +112,8 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
 
 | Page | What it shows | Served API |
 |---|---|---|
-| Inicio (Home) | Initiatives by spec state (chart + table), overall progress and actual vs estimated cost | `api/cartera` |
-| Iniciativas (Initiatives) | Read-only kanban, one column per spec state (`borrador`, `aprobada`, `implementada`, `obsoleta`) and one card per initiative with its alerts as text; hours and cost charts with their table. A card with a plan links to `plan-<id16>.html` | `api/cartera` |
+| Inicio (Home) | Initiatives by spec state (chart + table) and overall progress | `api/cartera` |
+| Iniciativas (Initiatives) | Read-only kanban, one column per spec state (`borrador`, `aprobada`, `implementada`, `obsoleta`) and one card per initiative with its alerts as text; hours chart with its table. The estimated cost of the work and the cost of generating the documents are on separate lines. A card with a plan links to `plan-<id16>.html` | `api/cartera` |
 | Plan (`plan-<id16>.html`) | Kanban of the ledger tasks with the five vocabulary columns (`borrador`, `en-progreso`, `en-revision`, `completado`, `cancelado`) and an "unrecognised state" strip showing the literal; task detail; progress and hours per phase charts and a burndown | `api/plan-<id16>`, `api/plan-<id16>-<T-XX>` |
 
 - **`api/cartera`**: initiatives of `docs/roadmap/` (reads up to 4,096 names, sorts them newest first and walks at most 128 folders; the others are
@@ -121,7 +121,25 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
   progress walks up to 1,024 initiative-named folders and stops at 64 rows; 64 rows, response
   <= 64 KiB). Each initiative falls in ONE spec category: the four states, `ilegible`,
   `sin_spec` (fast path) or `no_reconocido` (with its literal). The estimated cost is shown as
-  `evaluation.md` writes it; only the first euro amount is extracted for the sum.
+  `evaluation.md` writes it; it is added up only when it is a single figure, with or
+  without its breakdown in parentheses; a range, a calculation or several alternatives are not added.
+- **Not measured is not zero, and two costs are not compared**: a bare "0 / 40h" is the ledger template
+  and shows as "sin datos"; a real zero is written with its source ("0 (medido) / 40h"). The estimated
+  cost is that of the human work and the measured one is that of generating the documents: no block or
+  chart sets them against each other.
+- **Same figures in the exported panel, the served panel and the console**: cancelled tasks count
+  neither as pending nor towards progress. Each initiative carries its `situacion` (`cerrada` closed,
+  `activa` with pending work, `por_preparar` to be prepared, `cancelada` cancelled or `sin_datos`
+  unreadable), derived from its artifacts and its task states: a closed initiative shows as closed even
+  when its ledger exceeds 256 KiB and its tasks are not counted. If the progress view
+  cannot read a whole ledger, its row carries no figures (`fuente: sin_lectura`): the summary table in
+  the header does not stand in for them.
+- **Open findings**: each task counts its latest recorded and complete review round (with a verdict and
+  its lenses run): whatever that round does not repeat is closed. Findings still pending in that round
+  and those noted afterwards remain open; a table written by hand adds findings but does not close earlier
+  ones. A finding whose task is not in the ledger counts, and one that affects several tasks counts once
+  while it is still open in any of them. This is only what is displayed: closing a task still requires a
+  clean verdict.
 - **Plan by id16**: `<id16>` is 16 hex characters from the plan inventory the server publishes;
   the browser never sends a path. A task carries actual and estimated AI hours with their source
   (`medido`/`estimado`), supervision and human hours, criteria with their checkbox, the
@@ -129,7 +147,7 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
   "archived" mark (only the link to `execution-history.md`; its content is never read). The detail
   opens with a click or Enter, is announced in an `aria-live` region and Escape closes it,
   returning focus.
-- **Charts**: progress per phase = completed/total as the ledger counts them; hours per phase =
+- **Charts**: progress per phase = completed/total without the cancelled tasks; hours per phase =
   sum of what is present, "sin datos" if no task has the figure, labelled "(medido)",
   "(estimado)" or "(medido y estimado)". The **burndown** starts from the non-cancelled tasks
   minus those closed up to each date, using only real closing dates; with no completed task it
@@ -226,7 +244,8 @@ Requires a project and excludes HTML/JSON export and personal roots. Project
 declarations are read for the initial snapshot. Catalog and diagnostics stay
 fixed at startup; Progress polls ledgers every five seconds, with manual refresh,
 search and state filters. Responses share a two-second read cache; after that only
-the ledgers' signature is checked (one `lstat` per folder) and, when it changed, the
+the ledgers' signature is checked (one `lstat` of
+`tasks.md`, `spec.md` and `evaluation.md` per folder) and, when it changed, the
 recomputation runs in the background while the previous version is served: a slow
 projection never holds that or any other request. Hidden tabs
 pause polling; requests expire after four seconds. Failure preserves the last
@@ -240,8 +259,8 @@ Memory is read only after an explicit action.
 
 Reads reject redirected or changed paths. Limits: up to 4,096 names sorted newest first
 (beyond that, the prefix the file system returns is sorted and the read is incomplete),
-128 folders walked, those that do not fit in 1 MiB by their 16 KiB header, 256 KiB per ledger,
-1 MiB cumulative, 64 initiatives, eight visible active tasks per initiative and
+128 folders walked, 256 KiB per ledger and 8 MiB cumulative (for anything beyond that only the state is
+read, from a 16 KiB header, and the row carries no figures), 64 initiatives, eight visible active tasks per initiative and
 64 KiB JSON. Incomplete reads, unreadable ledgers, unknown states and truncation
 remain partial. Text is redacted and bounded; bodies, free-form verification
 and absolute paths are excluded.

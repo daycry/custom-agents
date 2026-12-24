@@ -2,7 +2,9 @@
 
 `roadmap-dashboard` es el dueño de los datos de cartera (`scan` + `vista_json`, el contrato de `--json`) y
 `progress-report.py` el de «N de M tareas»; este módulo solo los proyecta para Inicio e Iniciativas y NO
-recalcula ninguna cifra que ellos ya den. Un dato ausente es `None` (JSON `null`), nunca 0.
+recalcula ninguna cifra que ellos ya den. Los recuentos de tareas (`_recuento`, sin las canceladas) y la
+`situacion` de cada iniciativa salen de `build_dashboard.py` en `cartera`, `plan` y `progress_snapshot`. Un dato
+ausente es `None` (JSON `null`), nunca 0.
 
 `plan` y `tarea` proyectan el ledger de UNA iniciativa con `agent-kits/shared/ledger-view.py` (dueño único de
 «qué dice el ledger»): `plan` solo trae lo del kanban (id, título, fase, estado, horas IA y nº de gaps abiertos) y
@@ -48,7 +50,6 @@ CATEGORIAS = ESTADOS_SPEC + ('ilegible', 'sin_spec', 'no_reconocido')
 ARTEFACTOS = ('spec.md', 'evaluation.md', 'design.md', 'improvement-plan.md', 'tasks.md')
 _FECHA = re.compile(r'\d{4}-\d{2}-\d{2}', re.ASCII)   # `\d` de str casa dígitos Unicode; el validador de JS, no
 _CONTROLES = re.compile('[' + chr(0) + '-' + chr(0x1f) + chr(0x7f) + '-' + chr(0x9f) + chr(0x202a) + '-' + chr(0x202e) + chr(0x2066) + '-' + chr(0x2069) + chr(0x2028) + '-' + chr(0x2029) + ']')
-_EUR = re.compile(r'(?<![\w.,])(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,](\d{1,2}))?\s*(?:€|EUR\b)')
 
 
 def _load(name, path):
@@ -102,14 +103,14 @@ def _limpio(valor, tope=None):
     return texto[:TOPES[tope]] if tope else texto
 
 
-def _eur(texto):
-    """Primer importe en euros de un texto de coste del `evaluation.md` («1.300 EUR», «~605 €», «1,25 EUR»).
-    Sin importe reconocible → `None`: el texto no se interpreta más allá de eso."""
-    m = _EUR.search(texto or '')
-    if not m:
+def _eur(dashboard, texto):
+    """El coste de `evaluation.md` como número si es una cifra única («1.300 EUR», «~605 €»), con la lista cerrada de
+    `estimacion_unica`. Un cálculo, un rango o un texto → `None`: se enseña tal cual y no se suma."""
+    cifra = dashboard.estimacion_unica(texto, 'eur')
+    if cifra is None:
         return None
-    entero = re.sub(r'[.,]', '', m.group(1)) if re.search(r'[.,]\d{3}$', m.group(1)) else m.group(1)
-    return float(entero + ('.' + m.group(2) if m.group(2) else ''))
+    entero, decimales = re.fullmatch(r'(.*?)(?:[.,](\d{1,2}))?', cifra[1]).groups()
+    return float(re.sub(r'[.,]', '', entero) + '.' + (decimales or '0'))
 
 
 def _suma(valores):
@@ -117,20 +118,22 @@ def _suma(valores):
     return round(sum(presentes), 6) if presentes else None
 
 
-def _horas(progreso):
-    """{real, est, humanas:{real,est}}: producción = IA + supervisión (lo que se imputa); `—` → None."""
+def _horas(dashboard, progreso):
+    """{real, est, humanas:{real,est}}: producción = IA + supervisión (lo que se imputa); `—` → None.
+    Si falta una de las dos medidas, solo se compara la otra: la misma regla que el informe real vs estimado."""
     progreso = progreso or {}
     ia, su, hu = (progreso.get(k) or (None, None) for k in ('ia', 'supervision', 'humanas'))
-    return {'real': _suma([ia[0], su[0]]), 'est': _suma([ia[1], su[1]]),
+    real, est = dashboard.agregar([ia, su])
+    return {'real': _suma([real]), 'est': _suma([est]),
             'humanas': {'real': hu[0], 'est': hu[1]}}
 
 
-def _coste(rec):
+def _coste(dashboard, rec):
     cos = (rec.get('procedencia') or {}).get('coste') or {}
     texto = _limpio(rec.get('coste'), 'est_texto')
     return {'real_eur': _suma([v.get('eur') for v in cos.values()]),
             'real_parcial': bool((cos.get('estimado_incompleto') or {}).get('artefactos')),
-            'est_eur': _eur(texto), 'est_texto': texto}
+            'est_eur': _eur(dashboard, texto), 'est_texto': texto}
 
 
 def _categoria(rec):
@@ -175,7 +178,7 @@ def _fila_base(carpeta, rec):
     categoria, literal, motivo = _categoria(rec) if rec else ('ilegible', None, 'sin_lectura')
     fila = {'id': _id16(carpeta), 'slug': _limpio(carpeta, 'slug'), 'titulo': _limpio((rec or {}).get('titulo') or carpeta, 'titulo'),
             'fecha': _fecha(carpeta, rec or {}), 'categoria': categoria, 'tiene_plan': bool((rec or {}).get('has_plan')),
-            'ledger': 'sin_ledger', 'tareas': None}
+            'ledger': 'sin_ledger', 'tareas': None, 'situacion': 'sin_datos'}
     if literal is not None:
         fila['literal'] = literal
     if motivo is not None:
@@ -188,8 +191,39 @@ _LEDGER_COUNTS = {}
 _COUNTS_LOCK = threading.Lock()
 
 
-def _ledger_counts(project, rel, text, progress, lint):
-    key = (str(project), rel, progress.parse_ledger, lint.secciones_revision, lint.gap_pendiente,
+def _dashboard():
+    """El dueño de los recuentos y de la fase, cargado una vez por proceso."""
+    return _portfolio_helpers(_load_shared, _load_dashboard)[3]
+
+
+def _recuento(dashboard, estados):
+    """`{total, completadas, pct}` de las tareas vivas: las canceladas no cuentan. Es el único recuento de las tres
+    superficies (panel exportado, panel servido y consola)."""
+    c = dashboard._count_states([e or 'borrador' for e in estados])
+    return {'total': c['total'], 'completadas': c['completadas'],
+            'pct': round(100 * c['completadas'] / c['total']) if c['total'] else 0}
+
+
+def _situacion(project, carpeta, texto, dashboard):
+    """La situación de una iniciativa cuyo ledger se ha leído (`texto`), para la cartera y el progreso: la decide el
+    ledger. De la spec y la evaluación solo se toma su estado; la que no se puede leer no cambia el resultado."""
+    ruta = os.path.join(str(project), 'docs', 'roadmap', carpeta)
+    rutas = dashboard._scan_rutas(ruta)
+    rec = dashboard._scan_rec_base(carpeta, ruta, rutas)
+    for clave, leer in (('spec', dashboard._scan_leer_spec), ('eval', dashboard._scan_leer_eval)):
+        try:
+            info = os.lstat(rutas[clave])
+            if stat.S_ISREG(info.st_mode) and info.st_size <= MAX_ARTIFACT_BYTES:
+                with open(rutas[clave], encoding='utf-8', errors='replace') as origen:
+                    leer(rec, origen.read())
+        except (OSError, ValueError, RecursionError):
+            continue
+    dashboard._scan_leer_tasks(rec, texto)
+    return dashboard.situacion(dict(rec, fase=dashboard._scan_fase(rec)))
+
+
+def _ledger_counts(project, rel, text, progress, view, dashboard):
+    key = (str(project), rel, progress.parse_ledger, view.hallazgos_abiertos,
            hashlib.sha256(text.encode('utf-8')).digest())
     with _COUNTS_LOCK:
         cached = _LEDGER_COUNTS.get(key)
@@ -198,12 +232,10 @@ def _ledger_counts(project, rel, text, progress, lint):
     analizado = progress.parse_ledger(text)      # un solo parseo: N/M, completado_sin_marcar y gaps
     if not analizado['tareas']:
         raise ValueError('sin tareas `### T-XX` reconocibles')  # el mismo rechazo que `progress.resumir`
-    secciones = lint.secciones_revision(text)
-    total = len(analizado['tareas'])
-    completadas = sum(1 for t in analizado['tareas'] if t['estado'] == 'completado')
-    abiertos = sum(1 for s in secciones for f in s['filas'] if lint.gap_pendiente(f))
+    tareas = _recuento(dashboard, [t['estado'] for t in analizado['tareas']])
+    abiertos = view.hallazgos_abiertos(text)
     sucias = sum(1 for t in analizado['tareas'] if t.get('estado') == 'completado' and t.get('unchecked', 0) > 0)
-    counts = total, completadas, abiertos, sucias
+    counts = tareas['total'], tareas['completadas'], tareas['pct'], abiertos, sucias
     with _COUNTS_LOCK:
         if len(_LEDGER_COUNTS) >= 256 and key not in _LEDGER_COUNTS:
             del _LEDGER_COUNTS[next(iter(_LEDGER_COUNTS))]
@@ -211,8 +243,8 @@ def _ledger_counts(project, rel, text, progress, lint):
     return counts
 
 
-def _leer_ledger(fila, project, carpeta, reader, progress, lint, presupuesto):
-    """Rellena `ledger`, `tareas` y las alertas que salen del ledger. `presupuesto[0]` = bytes que quedan."""
+def _leer_ledger(fila, project, carpeta, reader, progress, view, dashboard, presupuesto):
+    """Rellena `ledger`, `tareas`, `situacion` y las alertas que salen del ledger. `presupuesto[0]` = bytes que quedan."""
     alertas = []
     rel = f'docs/roadmap/{carpeta}/tasks.md'
     limite = min(MAX_FILE_BYTES, presupuesto[0])
@@ -235,12 +267,13 @@ def _leer_ledger(fila, project, carpeta, reader, progress, lint, presupuesto):
         fila['ledger'] = 'ilegible' if estado in ('invalid_encoding', 'not_regular') else 'sin_lectura'
         return alertas, estado
     try:
-        total, completadas, abiertos, sucias = _ledger_counts(project, rel, lectura['text'], progress, lint)
+        total, completadas, pct, abiertos, sucias = _ledger_counts(project, rel, lectura['text'], progress, view, dashboard)
     except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
         fila['ledger'] = 'ilegible'
         return alertas, 'malformed'
     fila['ledger'] = 'ok'
-    fila['tareas'] = {'total': total, 'completadas': completadas, 'pct': round(100 * completadas / total)}
+    fila['tareas'] = {'total': total, 'completadas': completadas, 'pct': pct}
+    fila['situacion'] = _situacion(project, carpeta, lectura['text'], dashboard)
     if abiertos:
         alertas.append({'codigo': 'gaps_abiertos', 'n': abiertos})
     # Mutable alerts belong to this response only.
@@ -344,13 +377,13 @@ def cartera_firma(project):
 def _portfolio_helpers(shared_loader, dashboard_loader):
     """Reuse the bundled modules while their loaders are unchanged, never project data."""
     return (shared_loader('local-read.py'), shared_loader('progress-report.py'),
-            shared_loader('ledger-lint.py'), dashboard_loader())
+            _load_ledger_view(), dashboard_loader())
 
 
 def cartera(project):
     """Cartera del roadmap de `project`: una fila por iniciativa y los totales de Inicio. Solo lectura."""
     try:
-        reader, progress, lint, dashboard = _portfolio_helpers(_load_shared, _load_dashboard)
+        reader, progress, view, dashboard = _portfolio_helpers(_load_shared, _load_dashboard)
     except Exception:  # noqa: BLE001 - un ayudante ausente o roto no revela su ruta ni su error
         return _vacia('unavailable', 'reader_unavailable')
     resultado = _vacia('ok')
@@ -410,6 +443,7 @@ def cartera(project):
         fila = _fila_base(carpeta, rec)
         if tamano is None and rec is None:
             fila['motivo'] = 'fuera_de_tope'
+        fila['situacion'] = dashboard.situacion(rec)
         filas.append(fila); registros.append(rec)
         extra[fila['id']] = carpeta
     vistos = [r for r in registros if r is not None]
@@ -418,22 +452,23 @@ def cartera(project):
     presupuesto = [MAX_LEDGER_BYTES]
     for fila, rec in zip(filas, registros):
         carpeta = extra[fila['id']]
-        alertas, problema = _leer_ledger(fila, project, carpeta, reader, progress, lint, presupuesto)
+        alertas, problema = _leer_ledger(fila, project, carpeta, reader, progress, view, dashboard, presupuesto)
         if problema:
             issue(problema if problema in ('malformed', 'scan_budget') else 'ledger_' + problema)
         if rec is None:
-            fila['horas'] = _horas(None)
+            fila['horas'] = _horas(dashboard, None)
             fila['coste'] = {'real_eur': None, 'real_parcial': False, 'est_eur': None, 'est_texto': None}
             fila['procedencia'] = {'medidos': 0, 'estimados': 0, 'desconocidos': 0}
             if fila['ledger'] == 'sin_ledger' and fila.get('motivo') == 'fuera_de_tope':
                 fila['ledger'] = 'fuera_de_tope'
                 alertas.append({'codigo': 'fuera_de_tope', 'n': 1})
         else:
-            fila['horas'] = _horas(rec.get('progreso'))
-            fila['coste'] = _coste(rec)
+            fila['horas'] = _horas(dashboard, rec.get('progreso'))
+            fila['coste'] = _coste(dashboard, rec)
             fila['procedencia'] = {'medidos': rec['medidos'], 'estimados': rec['estimados'],
                                    'desconocidos': rec['generacion_otros']}
-        if fila['horas']['est'] is None and fila['horas']['humanas']['est'] is None and fila['coste']['est_eur'] is None:
+        if fila['horas']['est'] is None and fila['horas']['humanas']['est'] is None \
+                and not re.search(r'\d', fila['coste']['est_texto'] or ''):
             alertas.append({'codigo': 'sin_estimacion', 'n': 1})
         fila['alertas'] = alertas
     resultado['iniciativas'] = filas
@@ -526,11 +561,9 @@ def plan(project, ident):
     estado fuera del vocabulario llevan `estado_tarea: null` y el literal; la página las pone en su franja."""
     try:
         resuelto = _vista(project, ident)
+        return None if resuelto is None else _plan_de(ident, *resuelto)
     except Exception:  # noqa: BLE001 - un ayudante ausente o roto no revela su ruta ni su error
         return _plan_vacio(ident, None, 'unavailable', 'reader_unavailable')
-    if resuelto is None:
-        return None
-    return _plan_de(ident, *resuelto)
 
 
 def _plan_de(ident, carpeta, vista):
@@ -539,6 +572,7 @@ def _plan_de(ident, carpeta, vista):
     if estado != 'ok':
         return respuesta
     _con_avisos(respuesta, vista)
+    respuesta['resumen'] = _recuento(_dashboard(), [t['estado'] for t in vista['tareas']])   # antes de recortar
     filas = [_fila_plan(t) for t in vista['tareas']]
     if len(filas) > MAX_TAREAS:
         respuesta['omitidas'] = len(filas) - MAX_TAREAS
@@ -583,11 +617,11 @@ def plan_y_detalles(project, ident):
     `tarea()`. `None` si el id no se resuelve; con un ledger no mostrable, sin detalles."""
     try:
         resuelto = _vista(project, ident)
+        respuesta = None if resuelto is None else _plan_de(ident, *resuelto)
     except Exception:  # noqa: BLE001 - un ayudante ausente o roto no revela su ruta ni su error
         return _plan_vacio(ident, None, 'unavailable', 'reader_unavailable'), {}
     if resuelto is None:
         return None
-    respuesta = _plan_de(ident, *resuelto)
     if resuelto[1]['status'] != 'ok':
         return respuesta, {}
     return respuesta, {t['id']: _con_avisos(_detalle(ident, t['id'], t), resuelto[1]) for t in resuelto[1]['tareas']}
@@ -625,7 +659,7 @@ def _plan_vacio(ident, carpeta, status, issue):
     return {'version': 1, 'source': 'ledger_plan', 'status': status, 'complete': status == 'ok',
             'observed_at': _ahora(), 'id': ident, 'slug': _limpio(carpeta, 'slug'),
             'issues': [{'status': issue}] if issue else [], 'vocabulario': list(ESTADOS_LEDGER),
-            'omitidas': 0, 'tareas': None}
+            'omitidas': 0, 'resumen': None, 'tareas': None}
 
 
 # --- Memoria (T-30..T-35) -------------------------------------------------------------------------------------------
@@ -1154,8 +1188,8 @@ def actividad_run(historia, key16, *, now):
 # progreso del ledger y la actividad: los usan el servidor del panel (`build_panel --serve`), la copia exportada y
 # la consola (`console_service.py`). `RutasDatos` son las rutas de datos del panel servido (caché por firma y
 # recálculo en segundo plano); el transporte HTTP y la revisión de plan quedan en `serve_panel.py`.
-MAX_READ_BYTES = 1024 * 1024       # presupuesto de lectura de ledgers de `progress_snapshot`
-HEAD_BYTES = 16 * 1024             # H-18: cabecera + "Resumen de progreso" de un ledger que no cabe en el presupuesto
+MAX_READ_BYTES = MAX_LEDGER_BYTES  # presupuesto de lectura de `progress_snapshot`: el mismo que la cartera
+HEAD_BYTES = 16 * 1024             # H-18: cabecera (solo su `estado`) de un ledger que no cabe en el presupuesto
 MAX_WALK = 1024                    # carpetas de iniciativa que recorre una petición de progreso (fix3)
 CACHE_MAX_AGE = 60                 # una firma sin cambios se da por buena este tiempo (mantiene honesto `observed_at`)
 MEMORIA_MAX_AGE = 10               # `api/memoria` lee corpus, candidatos, manifiestos y journal: caché corta
@@ -1194,7 +1228,7 @@ def _unavailable_plan(ident):
             'observed_at': _ahora(), 'id': ident, 'slug': None,
             'issues': [{'status': 'reader_unavailable'}],
             'vocabulario': ['borrador', 'en-progreso', 'en-revision', 'completado', 'cancelado'],
-            'omitidas': 0, 'tareas': None}
+            'omitidas': 0, 'resumen': None, 'tareas': None}
 
 
 def _unavailable_tarea(ident, tarea_id):
@@ -1415,8 +1449,9 @@ def _scrub_memoria(datos, scrub):
 
 def _progress_firma(project):
     """Cheap signature of what `progress_snapshot` reads (H-32, T-15): the roadmap listing and, per initiative
-    folder (newest first, up to `MAX_WALK`), the `lstat` of its `tasks.md`. Links are not followed. `None` when
-    the roadmap cannot be listed: then nothing is trusted from the cache."""
+    folder (newest first, up to `MAX_WALK`), the `lstat` of its `tasks.md` and of the spec and evaluation that
+    also decide its situation. Links are not followed. `None` when the roadmap cannot be listed: then nothing is
+    trusted from the cache."""
     roadmap = os.path.join(str(project), 'docs', 'roadmap')
     try:
         names = sorted((entry.name for entry in os.scandir(roadmap) if _INITIATIVE_FOLDER.fullmatch(entry.name)),
@@ -1435,10 +1470,15 @@ def _progress_firma(project):
             if redirected(info) or not stat.S_ISDIR(info.st_mode):
                 firma.append((name, 'redirected'))   # a linked folder is not looked into (CWE-59)
                 continue
-            info = os.lstat(os.path.join(folder, 'tasks.md'))
-            firma.append((name, info.st_mtime_ns, info.st_size, info.st_ino))
         except OSError:
             firma.append((name, None))
+            continue
+        for artifact in ('tasks.md', 'spec.md', 'evaluation.md'):
+            try:
+                info = os.lstat(os.path.join(folder, artifact))
+                firma.append((name, artifact, info.st_mtime_ns, info.st_size, info.st_ino))
+            except OSError:
+                firma.append((name, artifact, None))
     return tuple(firma)
 
 
@@ -1460,6 +1500,7 @@ def progress_snapshot(project, scrub=None):
         reader = _load_shared('local-read.py')
         progress = _load_shared('progress-report.py')
         redactor = _load_shared('redact.py')
+        dashboard = _dashboard()
     except (OSError, ValueError, ImportError, AttributeError, SyntaxError):
         issue('reader_unavailable'); result['status'] = 'unavailable'
         return result
@@ -1481,8 +1522,8 @@ def progress_snapshot(project, scrub=None):
     head_remaining = MAX_SCAN * HEAD_BYTES
     # H-17/H-18: from the newest to the oldest folder (they start with their date), so every
     # budget cuts the OLDEST ledgers. A ledger that does not fit in the remaining budget (or
-    # exceeds MAX_FILE_BYTES) is summarised from its header and "Resumen de progreso" table,
-    # read as a bounded prefix: never a false `too_large` because the budget ran out.
+    # exceeds MAX_FILE_BYTES) keeps its row and declared state but carries NO figures
+    # (`fuente: sin_lectura`): its summary table counts cancelled tasks and may be stale.
     # fix3: initiative-shaped names only, newest first; walk at most MAX_WALK of them (stopping at
     # MAX_INITIATIVES rows), so newer folders without a ledger cannot hide the older ledgers.
     names = [name for name in sorted(listing['names'], reverse=True) if _INITIATIVE_FOLDER.fullmatch(name)]
@@ -1509,17 +1550,17 @@ def progress_snapshot(project, scrub=None):
         if read['status'] != 'ok':
             issue(read['status']); continue
         truncated = read.get('truncated', False)
-        source = 'resumen' if truncated else 'ledger'
         try:
             if truncated:
-                summary, parsed = _header_summary(relative, read['text'], progress), {'tareas': []}
+                summary, parsed = _sin_lectura(relative, read['text'], progress, dashboard), {'tareas': []}
             else:
-                summary = progress.resumir(relative, text=read['text'])
                 parsed = progress.parse_ledger(read['text'])
+                summary = _resumen_vivo(relative, read['text'], parsed, progress, dashboard)
+                summary['situacion'] = _situacion(project, folder, read['text'], dashboard)
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             issue('malformed'); continue
-        if summary is None:
-            issue('too_large'); continue   # truly unreadable as a whole AND without a summary table
+        if truncated and limit < MAX_FILE_BYTES:
+            issue('scan_budget')           # the budget ran out: not the per-ledger cap
         if len(result['initiatives']) == MAX_INITIATIVES:
             issue('row_budget'); break
         state = summary['estado'] if summary['estado'] in STATES else 'unknown'
@@ -1537,7 +1578,7 @@ def progress_snapshot(project, scrub=None):
                'fase': {'indice': phase['indice'], 'total': phase['total'], 'nombre': clean(phase['nombre'])} if phase else None,
                'en_progreso': [{'id': clean(task['id'], 20), 'titulo': clean(task['titulo'])} for task in active[:8]],
                'source_sha256': hashlib.sha256(read['text'].encode('utf8')).hexdigest(),
-               'fuente': source}
+               'situacion': summary['situacion'], 'fuente': 'sin_lectura' if truncated else 'ledger'}
         result['initiatives'].append(row)
     if not result['complete']:
         result['status'] = 'partial'
@@ -1547,18 +1588,22 @@ def progress_snapshot(project, scrub=None):
     return result
 
 
-def _header_summary(relative, text, progress):
-    """Progress of a large ledger from its frontmatter and "Resumen de progreso" table only (H-18).
+def _resumen_vivo(relative, text, parsed, progress, dashboard):
+    """`progress-report.resumir` over the live tasks only: a cancelled task is neither pending work nor progress,
+    so it cannot hold the current phase either. The counts are the ones of `_recuento`."""
+    alive = [t for t in parsed['tareas'] if t['estado'] != 'cancelado']
+    phases = [dict(f, tareas=[t for t in f['tareas'] if t['estado'] != 'cancelado']) for f in parsed['fases']]
+    summary = progress.resumir(relative, text=text, parsed=dict(parsed, tareas=alive, fases=phases) if alive else parsed)
+    return dict(summary, fase=summary['fase'] if alive else None,
+                **_recuento(dashboard, [t['estado'] for t in parsed['tareas']]))
 
-    Delegates to `progress-report.resumir_cabecera` (fix1, C1/B6): one header parser, cell split by
-    `|` with no competing regex quantifiers (a row of thousands of spaces is linear, not cubic).
-    `en_progreso` is unknown from a header, so it stays empty. `None` without a usable table."""
-    summary = progress.resumir_cabecera(relative, text)
-    if summary is None:
-        return None
-    summary['estado'] = summary['estado'] or 'unknown'
-    summary['slug'] = progress.slug_de(relative, {})
-    return summary
+
+def _sin_lectura(relative, text, progress, dashboard):
+    """Row of a ledger whose tasks were not read whole (H-18): its declared state and no figure at all. What its
+    "Resumen de progreso" table says is not used: people count cancelled tasks there and it can lag behind."""
+    declared = dashboard.parse_frontmatter(text).get('estado')
+    return {'slug': progress.slug_de(relative, {}), 'estado': progress.norm_estado(declared) if declared else 'unknown',
+            'total': None, 'completadas': None, 'pct': None, 'fase': None, 'en_progreso': [], 'situacion': None}
 
 
 ACTIVITY_REASONS = frozenset(('disabled', 'invalid_config', 'state_missing',
@@ -1745,7 +1790,7 @@ class RutasDatos:
 
     def snapshot(self):
         """`api/progress` (H-32, T-15). Every 2 s of polling the ledgers' signature is checked (one `lstat`
-        per folder); unchanged, the same version is served (for up to `CACHE_MAX_AGE`, which keeps
+        of `tasks.md`, `spec.md` and `evaluation.md` per folder); unchanged, the same version is served (for up to `CACHE_MAX_AGE`, which keeps
         `observed_at` honest). A change is recomputed on ONE background thread while the previous version
         keeps being served, like the portfolio: a slow projection never holds this or another request. Only
         the very first version is computed in the request. `tiene_plan` is applied when serving: the plan

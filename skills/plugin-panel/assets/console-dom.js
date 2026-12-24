@@ -17,6 +17,14 @@ const states={
  borrador:['Por preparar','neutral'],'en-progreso':['En marcha','active'],'en-revision':['En revisión','warning'],
  completado:['Completado','success'],cancelado:['Cancelado','neutral'],aprobada:['Aprobada','active'],
  implementada:['Implementada','success'],obsoleta:['Obsoleta','neutral'],sin_spec:['Sin definición','neutral']}
+// `situacion` comes from the portfolio (build_dashboard.situacion): the console never derives it from the counts.
+const situations={cerrada:['done','completado','Completado'],activa:['active','en-progreso','Trabajo pendiente'],
+ por_preparar:['draft','borrador','Por preparar'],cancelada:['cancelled','cancelado','Cancelado'],
+ sin_datos:['unknown','unknown','No se pudo leer']}
+export function situation(row){
+ const [group,badge,label]=Object.hasOwn(situations,row?.situacion)?situations[row.situacion]:situations.sin_datos
+ return {group,badge,label}
+}
 export function el(tag,text,cls){
  const node=document.createElement(tag)
  if(text!==undefined&&text!==null)node.textContent=String(text)

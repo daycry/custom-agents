@@ -118,12 +118,19 @@ _CITAS_POR_NOMBRE = {
     ("hooks/run-hook.mjs", "file-context.py"): "agent-kits/shared/file-context.py",
     ("hooks/run-hook.mjs", "ledger-post.py"): "hooks/ledger-post.py",
     ("hooks/run-hook.mjs", "session-context.py"): "hooks/session-context.py",
+    ("hooks/session-context.py", "code-memo.py"): "agent-kits/shared/code-memo.py",
+    ("hooks/subagent-progress.py", "code-memo.py"): "agent-kits/shared/code-memo.py",
+    ("hooks/ledger-post.py", "code-memo.py"): "agent-kits/shared/code-memo.py",
     ("hooks/session-context.py", "captura-delegada.py"): "agent-kits/shared/captura-delegada.py",
     ("hooks/session-context.py", "journal.py"): "agent-kits/shared/journal.py",
     ("hooks/session-context.py", "skill-index.py"): "agent-kits/shared/skill-index.py",
     ("hooks/session-context.py", "progress-report.py"): "agent-kits/shared/progress-report.py",
     ("hooks/session-context.py", "knowledge-find.py"): "agent-kits/shared/knowledge-find.py",
     ("hooks/subagent-progress.py", "progress-report.py"): "agent-kits/shared/progress-report.py",   # T-14 (H-30)
+    ("agent-kits/shared/roadmap-sync.py", "build_dashboard.py"):
+        "skills/roadmap-dashboard/scripts/build_dashboard.py",
+    ("skills/roadmap-dashboard/scripts/build_dashboard.py", "ledger-lint.py"): "agent-kits/shared/ledger-lint.py",
+    ("skills/roadmap-dashboard/scripts/build_dashboard.py", "usage-meter.py"): "agent-kits/shared/usage-meter.py",
     ("hooks/ledger-post.py", "ledger-lint.py"): "agent-kits/shared/ledger-lint.py",
     ("hooks/ledger-post.py", "progress-report.py"): "agent-kits/shared/progress-report.py",
     ("hooks/ledger-post.py", "local-read.py"): "agent-kits/shared/local-read.py",
@@ -152,13 +159,13 @@ _CARGAS_LOCALES_REVISADAS = {
                          "agent-kits/shared/knowledge-find.py", "agent-kits/shared/redact.py"),
     },
     "hooks/session-context.py": {
-        "sha256_lf": "028767e00192b051ed61983a30db5747e0618c2fa62ab403f006a53bb48aa8a1",   # T-41 fix1: el replay corre siempre y el detector solo decide la reinyección; mismas cargas. Lo que journal.py pregunta a otro plugin lo vigila test_sesion_capturada_por_otro_plugin.py. T-41: detección local acotada, sin procesos ni red. T-35: cambia el formato y el recorte, sin cargas nuevas;  plugin-audit-2 T-24: carga perezosa (los mismos cuatro modulos, solo si existe lo que leen); revisado el diff: sin imports ni cargas nuevas y sin red; T-20 650b2c3: solo pasa --solo-cabecera al modulo ya declarado; mismas cargas locales, sin red; f4fix3 (gaps 1 y 5): modo `drain` (solo replay); token SHAREDKIT neutralizado salvo tras `$` (expansión, no asignación); el token SHAREDKIT del consumidor se neutraliza sin distinguir mayúsculas ni forma; f4fix2 (gap 1): el texto del consumidor se neutraliza (`neutralise_kit_text`), solo vale la línea del hook; f4fix1 (gaps 1 y 17): la línea «Kit activo» va entre comillas simples (CWE-78) y también con el bloque vacío; T-19 (H-45): línea «Kit activo» con la ruta local del bundle; T-13 (H-28): título y corpus de la memoria sin releer; mismas cargas locales, sin red
-        "dependencies": ("agent-kits/shared/captura-delegada.py", "agent-kits/shared/journal.py", "agent-kits/shared/skill-index.py",
+        "sha256_lf": "42cceccb1af84f5cfbe71226467210f63ea3eb85c7047bea41f503a1aa422d59",   # arranque-y-errores T-01: carga code-memo.py, que solo envuelve la compilación en memoria; sin red. T-41 fix1: el replay corre siempre y el detector solo decide la reinyección; mismas cargas. Lo que journal.py pregunta a otro plugin lo vigila test_sesion_capturada_por_otro_plugin.py. T-41: detección local acotada, sin procesos ni red. T-35: cambia el formato y el recorte, sin cargas nuevas;  plugin-audit-2 T-24: carga perezosa (los mismos cuatro modulos, solo si existe lo que leen); revisado el diff: sin imports ni cargas nuevas y sin red; T-20 650b2c3: solo pasa --solo-cabecera al modulo ya declarado; mismas cargas locales, sin red; f4fix3 (gaps 1 y 5): modo `drain` (solo replay); token SHAREDKIT neutralizado salvo tras `$` (expansión, no asignación); el token SHAREDKIT del consumidor se neutraliza sin distinguir mayúsculas ni forma; f4fix2 (gap 1): el texto del consumidor se neutraliza (`neutralise_kit_text`), solo vale la línea del hook; f4fix1 (gaps 1 y 17): la línea «Kit activo» va entre comillas simples (CWE-78) y también con el bloque vacío; T-19 (H-45): línea «Kit activo» con la ruta local del bundle; T-13 (H-28): título y corpus de la memoria sin releer; mismas cargas locales, sin red
+        "dependencies": ("agent-kits/shared/code-memo.py", "agent-kits/shared/captura-delegada.py", "agent-kits/shared/journal.py", "agent-kits/shared/skill-index.py",
                          "agent-kits/shared/progress-report.py", "agent-kits/shared/knowledge-find.py"),
     },
     "hooks/ledger-post.py": {
-        "sha256_lf": "d973901509c4ae0a14fc609334ba29eb7df636921971c5c11c86d288f2f89013",   # fase 3 fix1 (B-nota): último estado por hook; mismas cargas locales, sin red
-        "dependencies": ("agent-kits/shared/ledger-lint.py", "agent-kits/shared/progress-report.py",
+        "sha256_lf": "58c7eb8422a74083b3b451eff53588b9a92c10d027ca99cea7d408824e610363",   # arranque-y-errores T-01: carga code-memo.py, que solo envuelve la compilación en memoria; sin red. fase 3 fix1 (B-nota): último estado por hook; mismas cargas locales, sin red
+        "dependencies": ("agent-kits/shared/code-memo.py", "agent-kits/shared/ledger-lint.py", "agent-kits/shared/progress-report.py",
                          "agent-kits/shared/local-read.py", "agent-kits/shared/local-state.py",
                          "agent-kits/shared/redact.py"),
     },

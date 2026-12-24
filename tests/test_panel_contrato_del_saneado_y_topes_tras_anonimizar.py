@@ -213,7 +213,7 @@ def test_recorte_no_parte_la_marca_del_redactor():
 # proyecto de prueba (no una fixture a mano), la pasa por el saneador unico del servidor y comprueba que cada
 # cadena esta clasificada: texto del repo que se muestra (se anonimiza) o vocabulario/forma (queda intacto).
 CARTERA_MOSTRADO = {'slug', 'titulo', 'literal', 'est_texto'}
-CARTERA_INTACTO = {'source', 'observed_at', 'status', 'id', 'fecha', 'categoria', 'ledger', 'motivo', 'codigo'}
+CARTERA_INTACTO = {'source', 'observed_at', 'status', 'id', 'fecha', 'categoria', 'situacion', 'ledger', 'motivo', 'codigo'}
 
 
 def _proyecto_cartera(tmp_path):

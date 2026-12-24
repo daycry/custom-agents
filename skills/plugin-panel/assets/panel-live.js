@@ -8,6 +8,7 @@
  const button=document.getElementById('progress-refresh');
  const states={'borrador':'Borrador','en-progreso':'En progreso','en-revision':'En revisión','completado':'Completado','cancelado':'Cancelado','unknown':'Sin estado reconocido'};
  let timer=null,inFlight=false,last=null,controller=null;
+ const situations={'cerrada':'Cerrada','activa':'Con trabajo pendiente','por_preparar':'Por preparar','cancelada':'Cancelada','sin_datos':'No se pudo leer'};
  const integer=value=>Number.isSafeInteger(value)&&value>=0;
  const text=value=>typeof value==='string'&&value.length<=320&&[...value].length<=160;
  function valid(data){
@@ -19,11 +20,14 @@
   for(const item of data.initiatives){
    if(!item||typeof item.id!=='string'||!/^[a-f0-9]{16}$/.test(item.id)||ids.has(item.id)||!text(item.title)||!Object.hasOwn(states,item.estado))return false;
    ids.add(item.id);
-   if(!integer(item.total)||!integer(item.completadas)||item.completadas>item.total||!integer(item.pct)||item.pct>100)return false;
+   if(item.fuente!==undefined&&item.fuente!=='ledger'&&item.fuente!=='sin_lectura')return false;
+   // A ledger that was not read whole carries no figure at all: never a partial one.
+   if(item.fuente==='sin_lectura'){if([item.total,item.completadas,item.pct,item.fase,item.situacion].some(value=>value!==null))return false;}
+   else if(!integer(item.total)||!integer(item.completadas)||item.completadas>item.total||!integer(item.pct)||item.pct>100)return false;
    if(typeof item.source_sha256!=='string'||!/^[a-f0-9]{64}$/.test(item.source_sha256))return false;
    if(item.fase!==null&&(!item.fase||!integer(item.fase.indice)||!integer(item.fase.total)||item.fase.indice<1||item.fase.indice>item.fase.total||!text(item.fase.nombre)))return false;
    if(item.tiene_plan!==undefined&&typeof item.tiene_plan!=='boolean')return false;
-   if(item.fuente!==undefined&&item.fuente!=='ledger'&&item.fuente!=='resumen')return false;
+   if(item.situacion!==undefined&&item.situacion!==null&&!Object.hasOwn(situations,item.situacion))return false;
    if(!Array.isArray(item.en_progreso)||item.en_progreso.length>8||item.en_progreso.some(task=>!task||!text(task.id)||[...task.id].length>20||!text(task.titulo)))return false;
   }
   return true;
@@ -45,9 +49,10 @@
   for(const item of unchanged?[]:data.initiatives){
    const card=element('article',undefined,'card progress-card');card.dataset.state=item.estado;
    card.append(element('small',states[item.estado]),element('h3',item.title||'Iniciativa sin título'));
-   card.append(element('p',item.completadas+' de '+item.total+' tareas completadas · '+item.pct+' %'));
+   if(item.situacion)card.append(element('p','Situación: '+situations[item.situacion]));
+   card.append(element('p',item.fuente==='sin_lectura'?'Sin cifras: no se han leído todas sus tareas (ledger grande o límite de lectura alcanzado)'
+    :item.total?item.completadas+' de '+item.total+' tareas completadas · '+item.pct+' %':'Tareas: todas canceladas'));
    if(item.fase)card.append(element('p','Fase '+item.fase.indice+' de '+item.fase.total+' · '+item.fase.nombre));
-   if(item.fuente==='resumen')card.append(element('p','Cifras del resumen de progreso del ledger (ledger grande: sus tareas en curso no se han leído)'));
    if(item.en_progreso.length){
     card.append(element('p','Tareas declaradas en progreso'));
     const list=element('ul');for(const task of item.en_progreso)list.append(element('li',task.id+' · '+task.titulo));card.append(list);

@@ -1166,6 +1166,73 @@ def test_los_bullets_reales_del_repo_estan_equilibrados_en_markdown():
             assert ln.count("…") <= fuente.count("…"), f"{slug}/{t['id']}: `…` añadido en {ln}"
 
 
+# ---- tareas canceladas: lo que no se hizo no es una novedad ----
+def con_canceladas(tmp, *estados):
+    """Iniciativa cerrada con una tarea por estado; cada título lleva su número y es reconocible."""
+    root = proyecto(str(tmp))
+    p = os.path.join(root, "docs", "roadmap", "2026-05-05-demo", "tasks.md")
+    cabecera = open(p, encoding="utf-8").read().split("### T-01")[0]
+    cuerpo = "".join(f"### T-{i:02d} — Tarea número {i}\n\n- **Descripción**: Frase {i}.\n"
+                     f"- **Changelog**: Novedad {i}.\n{linea}\n- **Archivos**: `m{i}.py`\n\n"
+                     for i, linea in enumerate(estados, 1))
+    open(p, "w", encoding="utf-8").write(cabecera + cuerpo)
+    return root
+
+
+@pytest.mark.parametrize("linea", ["- **Estado**: cancelado", "-  **Estado** : Cancelado ❌",
+                                   "- **Estado**: ❌ cancelado", "- **Estado**: _cancelado_",
+                                   "- **Estado**: **CANCELADO**", "- **Estado**: `cancelado`"])
+def test_una_tarea_cancelada_no_sale_en_ninguno_de_los_dos_idiomas(tmp_path, linea):
+    root = con_canceladas(tmp_path, "- **Estado**: completado", linea)
+    r = run(root=root)
+    assert r.returncode == 0, r.stdout + r.stderr
+    for fn in ("CHANGELOG.md", "CHANGELOG.es.md"):
+        texto = open(os.path.join(root, fn), encoding="utf-8").read()
+        assert "Novedad 1." in texto
+        assert "T-02" not in texto and "Novedad 2." not in texto, fn
+
+
+ESTADOS_ESCRITOS = ["cancelado", "Cancelado ❌", "_cancelado_", "**cancelado**", "~~cancelado~~", "`cancelado`",
+                    "cancelado.", "~~cancelado~~ completado", "~~completado~~ cancelado", "cancelado (la cubre T-01)",
+                    "cancelada", "no cancelado", "completado", "_completado_", "en progreso", "en_revision", "borrador", "—", ""]
+
+
+@pytest.mark.skipif(not os.path.isfile(LEDGER_LINT), reason="paquete portable: sin el kit shared")
+@pytest.mark.parametrize("escrito", ESTADOS_ESCRITOS)
+def test_cancelada_es_lo_que_el_linter_da_por_cancelado(escrito):
+    texto = f"## Fase 1 — x\n\n### T-01 — Una\n\n- **Estado**: {escrito}\n- **Estado**: cancelado\n"
+    esperado = _mod(LEDGER_LINT, "ledger_lint_e").parse_ledger(texto)["tareas"][0]["estado"] == "cancelado"
+    assert cs.tareas(texto)[0]["cancelada"] is esperado
+
+
+def test_una_cancelada_no_decide_la_categoria_ni_cuenta_como_deuda(tmp_path):
+    root = con_canceladas(tmp_path, "- **Estado**: completado", "- **Estado**: cancelado")
+    p = os.path.join(root, "docs", "roadmap", "2026-05-05-demo", "tasks.md")
+    s = open(p, encoding="utf-8").read()
+    open(p, "w", encoding="utf-8").write(s.replace("Tarea número 2", "Corrige el fallo")
+                                         .replace("- **Changelog**: Novedad 2.\n", ""))
+    d = json.loads(run("--check", "--json", root=root).stdout)
+    assert [(x["categoria"], x["tareas"]) for x in d["pendientes"]] == [("Added", 1)]
+    assert d["degradacion"]["sin_campo"] == 0 and d["avisos"] == []
+
+
+def test_una_iniciativa_con_todo_cancelado_no_genera_seccion_ni_queda_pendiente(tmp_path):
+    root = con_canceladas(tmp_path, "- **Estado**: cancelado", "- **Estado**: cancelado")
+    antes = [open(os.path.join(root, fn), encoding="utf-8").read() for fn in ("CHANGELOG.md", "CHANGELOG.es.md")]
+    r = run("--check", root=root)
+    assert r.returncode == 0 and "sin entradas pendientes" in r.stdout, r.stdout
+    for extra in ((), ("--only", "demo")):           # está cerrada: pedirla por su nombre no es error de uso
+        r = run(*extra, root=root)
+        assert r.returncode == 0, r.stdout + r.stderr
+    assert antes == [open(os.path.join(root, fn), encoding="utf-8").read()
+                     for fn in ("CHANGELOG.md", "CHANGELOG.es.md")]
+
+
+def test_una_linea_de_estado_citada_en_una_valla_no_cancela_la_tarea(tmp_path):
+    root = con_canceladas(tmp_path, "```markdown\n- **Estado**: cancelado\n```\n- **Estado**: completado")
+    run(root=root)
+    assert "Novedad 1." in open(os.path.join(root, "CHANGELOG.md"), encoding="utf-8").read()
+
 
 def main():
     sys.exit(pytest.main([os.path.abspath(__file__), "-q"]))

@@ -21,8 +21,9 @@ sale con 2.
      y parsea el **% global y por fichero** de ese informe (rutas relativas al proyecto).
   3. `--changed-only [--base <ref>]`: mide SOLO los ficheros de CÓDIGO del diff (`git diff
      --name-only <base>` ∪ untracked; sin tests ni prosa), como la media de sus % individuales del
-     informe (no el % global del proyecto). `--base` por defecto: merge-base con `main`/`master`;
-     sin ninguna, HEAD (aviso). Sin ficheros de código en el diff → nada que evaluar, exit 0.
+     informe (no el % global del proyecto). `--base` por defecto: el merge-base más reciente
+     con `main`/`master`, local o remota ya descargada (`base_rama_principal`); sin
+     ninguna, HEAD (aviso). Sin ficheros de código en el diff → nada que evaluar, exit 0.
   4. Sin `--changed-only`: usa el % GLOBAL del informe.
 
 Exit: 0 (>= --min) · 1 (< --min) · 2 (sin herramienta/stack detectado/error de parseo — uso
@@ -334,6 +335,69 @@ def repo_root(ruta):
         return None
 
 
+# --8<-- base del diff (rama principal más reciente) — REPLICADO LITERAL en agent-kits/shared/scope-check.py,
+# skills/adversarial-review/scripts/review-lens-select.py y skills/unit-tests/scripts/coverage-gate.py: las
+# tres puertas miran el MISMO diff.
+# DECLARADO en agent-kits/shared/copias.json (ADR-016): no lo edites en una sola.
+def base_rama_principal(root):
+    """(commit, descripción, aviso o None) del merge-base MÁS RECIENTE de HEAD con la rama principal, o None
+    si no hay rama principal.
+
+    Candidatas: la rama principal local y UNA copia remota, tal como estén ya descargadas (nunca la red):
+    la que sigue la local, solo si su rama en el remoto es exactamente `main` o `master`; sin seguimiento,
+    `origin/<rama>`. Cualquier otro seguimiento se descarta con aviso y vale la local: si una rama de trabajo
+    pasara por principal (`origin/wip/main`), el diff saldría vacío y las puertas, apagadas (CWE-693). Límite:
+    los demás remotos no se miran; con un fork atrasado hay que pasar `--base`.
+    Si HEAD contiene dos copias que han divergido, ninguna base es más reciente: manda la remota, porque los
+    commits locales sin subir irían en la misma PR y sus ficheros deben contar."""
+    def lee(*args):
+        r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace")
+        return r.stdout.strip() if r.returncode == 0 else ""
+
+    def commit(ref):
+        # Se compara el nombre listado: donde el disco no distingue mayúsculas, `rev-parse` abre `Main` por `main`.
+        for linea in lee("for-each-ref", "--format=%(objectname) %(refname)", ref).splitlines():
+            sha, _, nombre = linea.partition(" ")
+            if nombre == ref:
+                return sha
+        return ""
+
+    aviso, principales = None, tuple(f"refs/heads/{rama}" for rama in MAIN_BRANCHES)
+    rama = next((r for r in MAIN_BRANCHES if commit(f"refs/heads/{r}")), None)   # la local decide el nombre
+    if rama:
+        refs = [f"refs/heads/{rama}"]
+        en_remoto = lee("config", "--get-all", f"branch.{rama}.merge")
+        sigue = lee("for-each-ref", "--format=%(upstream)", refs[0])
+        if not en_remoto:
+            refs.append(f"refs/remotes/origin/{rama}")
+        elif en_remoto in principales and sigue.startswith("refs/remotes/"):
+            refs.append(sigue)
+        elif en_remoto not in principales or sigue:      # vacío: el remoto seguido ya no existe
+            otra = (sigue or en_remoto.split()[0]).split("/", 2)[-1]
+            aviso = (f"la rama principal local «{rama}» sigue a «{otra}», que no es la rama principal de un "
+                     f"remoto: se ignora y vale la copia local. Corrige el seguimiento o pasa `--base <ref>`")
+    else:
+        refs = [ref for ref in (f"refs/remotes/origin/{r}" for r in MAIN_BRANCHES) if commit(ref)][:1]
+    if not refs:
+        return None
+    copias = [(ref.split("/", 2)[2], commit(ref)) for ref in refs]
+    bases = [(nombre, lee("merge-base", sha, "HEAD")) for nombre, sha in copias if sha]
+    bases = [par for par in bases if par[1]]             # sin historia común con HEAD no hay base
+    if not bases:
+        raise RuntimeError(f"HEAD no comparte historia con la rama principal ({copias[0][0]}) "
+                           f"— pasa `--base <ref>`")
+    nota, (nombre, base) = "", bases[0]
+    if len(bases) == 2 and bases[1][1] != base:
+        comun = lee("merge-base", base, bases[1][1])
+        if comun != bases[1][1]:                         # la remota no es anterior a la local
+            if comun != base:
+                nota = f"; {nombre} y {bases[1][0]} han divergido"
+            nombre, base = bases[1]
+    return base, f"merge-base {nombre}…HEAD ({base[:8]}{nota})", aviso
+# --8<-- fin base del diff (rama principal más reciente)
+
+
 def resolver_base(root, base):
     if base:
         return base, None
@@ -343,10 +407,9 @@ def resolver_base(root, base):
         return "HEAD", "repo sin commits: solo ficheros sin comitear"
     if actual in MAIN_BRANCHES:
         return "HEAD", None
-    for b in MAIN_BRANCHES:
-        if subprocess.run(["git", "rev-parse", "--verify", "--quiet", b], cwd=root,
-                          capture_output=True).returncode == 0:
-            return git(root, "merge-base", b, "HEAD").strip(), None
+    principal = base_rama_principal(root)
+    if principal:
+        return principal[0], principal[2]
     return "HEAD", f"sin base clara (rama «{actual}», sin main/master): pasa --base <ref> para el rango completo"
 
 
@@ -428,7 +491,10 @@ def evaluar(ruta, minimo, changed_only, base_ref, runner, root_arg=None):
             detalle["ficheros"] = []
             pct = None
         else:
-            base, av = resolver_base(groot, base_ref)
+            try:
+                base, av = resolver_base(groot, base_ref)
+            except RuntimeError as e:            # nunca exit 1: significaría «por debajo del mínimo»
+                return {"ok": False, "exit": 2, "stack": stack, "aviso": f"no se puede calcular el diff: {e}"}
             if av:
                 avisos.append(av)
             detalle["base"] = base
@@ -483,7 +549,9 @@ def main(argv=None):
     ap.add_argument("ruta")
     ap.add_argument("--min", type=float, default=80.0)
     ap.add_argument("--changed-only", action="store_true")
-    ap.add_argument("--base", default=None)
+    ap.add_argument("--base", default=None,
+                    help="ref base del diff (por defecto, el merge-base más reciente con main/master: la copia local y la "
+                         "remota que sigue, o la de origin, ya descargadas; con otros remotos, pásala)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--runner", default=None, help="comando que sustituye al oficial del stack (tests)")
     args = ap.parse_args(argv)

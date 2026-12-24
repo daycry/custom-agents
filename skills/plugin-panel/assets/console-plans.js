@@ -1,10 +1,10 @@
-import {$,el,icon,button,badge,relative,empty,loading,panel,progress,markdown,key} from './console-dom.js'
+import {$,el,icon,button,badge,relative,empty,loading,panel,progress,markdown,key,situation} from './console-dom.js'
 
 export function createPlans(app){
  const state=app.state
  let mode='list',detailData=null,detailSignature='',detailTab='board',phase='all',taskSequence=0,taskContext=null,commentRequest=null
  const drafts=new Map()
- const group=row=>row.tareas&&row.tareas.total>0?(row.tareas.completadas===row.tareas.total?'done':'active'):'draft'
+ const group=row=>situation(row).group
  function clear(){detailData=null;detailSignature='';detailTab='board';phase='all';taskSequence++;taskContext=null;commentRequest=null;$('plan-detail').replaceChildren();$('plans-content').replaceChildren();$('task-content').replaceChildren();$('task-comments').replaceChildren();$('comment-input').value='';$('comment-submit').disabled=true}
  async function portfolio(){
   const data=await app.api('plans');state.portfolio=data
@@ -13,13 +13,13 @@ export function createPlans(app){
  }
  function card(row){
   const node=el('article',undefined,'plan-card'),top=el('div',undefined,'plan-card-top')
-  const status=group(row),statusNode=badge(status==='done'?'completado':status==='active'?'en-progreso':'borrador',status==='active'?'Trabajo pendiente':undefined)
+  const status=situation(row),statusNode=badge(status.badge,status.label),counted=row.tareas?.total>0
   top.append(statusNode,el('span',row.fecha||'Sin fecha','date'))
   const title=button(row.titulo||row.slug,app.safe(()=>app.navigate('plan',{plan:row.id})),'quiet');title.className='plan-title-button'
-  node.append(top,title,el('p',row.tareas?row.tareas.total+' tareas · '+row.tareas.completadas+' completadas':'Sin registro de tareas disponible'))
-  if(row.tareas)node.append(progress(row.tareas.pct))
+  node.append(top,title,el('p',counted?row.tareas.total+' tareas · '+row.tareas.completadas+' completadas':row.tareas?'Todas sus tareas están canceladas':'Sin registro de tareas disponible'))
+  if(counted)node.append(progress(row.tareas.pct))
   const bottom=el('div',undefined,'plan-card-bottom')
-  bottom.append(el('span',row.tareas?row.tareas.pct+'% del registro':'Por preparar'),button('Abrir plan',app.safe(()=>app.navigate('plan',{plan:row.id})),'quiet','arrow'))
+  bottom.append(el('span',counted?row.tareas.pct+'% del registro':status.label),button('Abrir plan',app.safe(()=>app.navigate('plan',{plan:row.id})),'quiet','arrow'))
   node.append(bottom);return node
  }
  function render(){
@@ -35,8 +35,9 @@ export function createPlans(app){
   root.replaceChildren()
   if(mode==='board'){
    const board=el('div',undefined,'kanban');board.setAttribute('aria-label','Cartera por situación de trabajo')
-   for(const [id,title] of [['draft','Por preparar'],['active','Trabajo pendiente'],['done','Completados']]){
-    const column=el('section',undefined,'kanban-column'),heading=el('h3',title),items=rows.filter(r=>group(r)===id)
+   for(const [id,title,optional] of [['draft','Por preparar'],['active','Trabajo pendiente'],['done','Completados'],['cancelled','Cancelados',true],['unknown','Sin lectura',true]]){
+    const items=rows.filter(r=>group(r)===id);if(optional&&!items.length)continue
+    const column=el('section',undefined,'kanban-column'),heading=el('h3',title)
     heading.append(el('span',items.length,'column-count'));column.append(heading)
     for(const row of items)column.append(card(row))
     if(!items.length)column.append(el('p','Sin planes en esta columna.','column-empty'));board.append(column)
@@ -87,8 +88,7 @@ export function createPlans(app){
   const summary=el('div',undefined,'plan-summary'),copy=el('div')
   copy.append(el('h2','Progreso de la entrega'),el('p',(detailData.tareas?.length??0)+' tareas en el registro · abre una tarjeta para consultar sus criterios, revisión y notas.'))
   const controls=el('div',undefined,'plan-summary-right')
-  const tasks=detailData.tareas||[],done=tasks.filter(t=>t.estado_tarea==='completado').length
-  controls.append(el('span',tasks.length?Math.round(done*100/tasks.length)+'%':'—','metric-value'),
+  controls.append(el('span',detailData.resumen?.total?detailData.resumen.pct+'%':'—','metric-value'),
    button('Continuar en una sesión',app.safe(()=>app.run(state.plan)),'primary','arrow'))
   summary.append(copy,controls)
   const tabs=el('nav',undefined,'detail-tabs');tabs.setAttribute('aria-label','Contenido del plan')

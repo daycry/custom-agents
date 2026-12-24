@@ -849,6 +849,27 @@ def hallazgo(grado="Important", tareas=("T-02",), estado="pendiente", origen=("B
             "gap": "falta validar `a|b`", "evidencia": "x.py:3", **extra}
 
 
+def test_un_hallazgo_escrito_despues_se_muestra_aunque_su_intento_sea_menor(ledger, tmp_path):
+    """T-01 cierra en el intento 2; luego el intento 1 de T-02 deja un Important sobre T-01: la puerta y la vista lo ven."""
+    def ronda(tarea, intento, hallazgos, *veredicto):
+        args = ("--tasks", tarea, "--attempt", str(intento))
+        entrada = registro_entrada(tmp_path, hallazgos, **({"B": "hallazgos"} if hallazgos else {}))
+        for paso in (("review", *args, "--summary", "Fixture"), ("record", *args, "--input", entrada),
+                     *([("verdict", *args, "--result", *veredicto)] if veredicto else [])):
+            result = writer(ledger, *paso)
+            assert result.returncode == 0, result.stdout + result.stderr
+
+    vista, lint = load_script(KIT / "ledger-view.py"), load_script(KIT / "ledger-lint.py")
+    ronda("T-01", 1, [hallazgo(tareas=("T-01",))], "gaps", "--gap-tasks", "T-01")
+    ronda("T-01", 2, [], "limpio")
+    assert vista.hallazgos_abiertos(source(ledger)) == 0
+    ronda("T-02", 1, [hallazgo(tareas=("T-01",))])
+    text = source(ledger)
+    assert lint.decision_revision(lint.secciones_revision(text), "T-01")["resultado"] == "con-hallazgos"
+    assert vista.hallazgos_abiertos(text) == 1
+    assert [len(t["gaps"]) for t in vista.proyectar(text)["tareas"]] == [1, 0]
+
+
 def decisiones_de_todos(ledger, task, monkeypatch, sin_kit=False):
     """(lint, brief con gaps, Jira aprueba, writer reconcile en seco) sobre el MISMO ledger."""
     text = source(ledger)

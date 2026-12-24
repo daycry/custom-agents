@@ -1,4 +1,4 @@
-"""T-18: página Inicio (estados de spec, avance global, coste real frente al estimado).
+"""T-18: página Inicio (estados de spec y avance global).
 
 Dos capas: el HTML que sale del exportador/servidor (esqueleto, scripts, datos incrustados) y el JS de la página
 ejecutado en Node con un DOM falso, alimentado con la cartera REAL que produce `panel_data.cartera()` sobre la
@@ -23,8 +23,7 @@ ASSETS = ROOT / 'skills/plugin-panel/assets'
 SCRIPTS = ROOT / 'skills/plugin-panel/scripts'
 DASHBOARD = ROOT / 'skills/roadmap-dashboard/scripts/build_dashboard.py'
 PROGRESS = ROOT / 'agent-kits/shared/progress-report.py'
-IDS_INICIO = ('cartera-estado', 'grafico-estados', 'avance-global', 'avance-fuera-de-tope', 'coste-cartera',
-              'coste-procedencia')
+IDS_INICIO = ('cartera-estado', 'grafico-estados', 'avance-global', 'avance-fuera-de-tope')
 
 
 def _panel_data():
@@ -227,29 +226,6 @@ assert.match(aparte,/fuera del tope de lectura/);assert.ok(aparte.includes('2026
 assert.ok(!ids['avance-global'].textContent.includes('2026-01-14-epsilon'));
 '''.replace('EXP', json.dumps(f"{esperado['completadas']} de {esperado['total']} tareas completadas ({esperado['pct']} %)")),
             datos=_exportado(cartera))
-
-
-def test_sin_estimacion_no_suma_cero_y_la_procedencia_se_cuenta_por_tipo(tmp_path, cartera, esperado):
-    _correr(tmp_path, '''
-const coste=ids['coste-cartera'].textContent;
-assert.match(coste,/Coste real/);assert.match(coste,/Coste estimado/);
-assert.match(coste,/dato en \\d+ de 6 iniciativas/);
-assert.ok(!/ 0 €/.test(coste),'un total ausente no se pinta como 0 €');
-assert.match(coste,/no suma 0/);
-assert.equal(ids['coste-procedencia'].textContent,'procedencia: '+MED+' medidos · '+EST+' estimados · '+DES+' desconocidos');
-'''.replace('MED', str(esperado['medidos'])).replace('EST', str(esperado['estimados'])).replace('DES', str(esperado['desconocidos'])),
-            datos=_exportado(cartera))
-
-
-def test_sin_ninguna_estimacion_el_coste_estimado_dice_sin_datos(tmp_path, cartera):
-    sin = json.loads(json.dumps(cartera))
-    for fila in sin['iniciativas']:
-        fila['coste'].update(est_eur=None, est_texto=None)
-    sin['totales']['coste'].update(est_eur=None, est_n=0)
-    _correr(tmp_path, '''
-const dd=walk(ids['coste-cartera'],n=>n.tagName==='dd').map(n=>n.textContent);
-assert.equal(dd[1],'sin datos');assert.notEqual(dd[0],'sin datos');
-''', datos=_exportado(sin))
 
 
 def test_estados_sin_datos_cuando_la_cartera_no_se_pudo_leer(tmp_path):

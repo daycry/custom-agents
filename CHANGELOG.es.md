@@ -11,6 +11,16 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Fixed
+
+- El índice del roadmap muestra las horas y el coste estimados en cuanto existen, cada uno en su columna, en lugar de decir siempre que no los hay. Lo que hayas escrito a mano en una fila no se toca.
+- Las métricas del roadmap ya no toman por cero lo que no se ha medido, y el panel retira una comparación de coste que mezclaba dos cosas distintas.
+- El panel y la consola dejan de contar como pendientes las tareas canceladas y los hallazgos de revisión ya resueltos, y muestran como cerradas las iniciativas cerradas. Si un ledger es demasiado grande para leerlo, el progreso sale sin cifras en vez de con cifras equivocadas.
+- Con el fichero de configuración antiguo de Confluence, traer documentos vuelve a apuntar a la herramienta que lo hace, y no a una retirada.
+- Las notas de cambios generadas ya no incluyen tareas canceladas, y una iniciativa con todas sus tareas canceladas no genera sección.
+- La comprobación de alcance, el selector de lentes y la puerta de cobertura de los ficheros cambiados ya no cuentan ficheros que ya están integrados cuando tu rama principal local va por detrás de la copia remota descargada. Solo miran la rama principal remota que sigue la tuya, o la de `origin`; si esa copia también está atrasada, como en un fork sin actualizar, usa `--base`.
+- Arrancar una sesión gasta menos CPU, porque los hooks dejan de compilar los mismos ficheros varias veces: entre un 24 % y un 44 % menos en nuestras medidas en Windows, según el proyecto.
+
 ## [5.0.2] - 2026-12-23
 
 ### Security

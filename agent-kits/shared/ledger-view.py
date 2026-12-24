@@ -6,7 +6,7 @@ ledger-view.py — PROYECCIÓN pura de un `tasks.md` (agent-kits/shared: la cons
 Dueño único de «qué dice el ledger de cada tarea» para los consumidores de vista: no valida (eso es de
 `ledger-lint.py`) ni resume (eso es de `progress-report.py`), y NO crea un segundo lector de nada. Reutiliza
 los parsers de `ledger-lint.py` (`parse_ledger`, `secciones_revision`, `ultimo_intento_para`,
-`seleccionar_seccion`, `filas_pendientes_de_tarea`, `gap_pendiente`; ADR-016) y el formato del archivado de
+`seleccionar_seccion`, `gap_pendiente`; ADR-016) y el formato del archivado de
 `ledger-archive.py` (`PUNTERO`, `HISTORIAL_HDR`). Lo que `parse_ledger` no daba (descripción, dependencias,
 horas humanas y de supervisión, casilla de cada criterio, salida de la verificación, `Cerrada`) se lee ahí,
 en el parser único.
@@ -67,7 +67,6 @@ parse_ledger = _ll.parse_ledger
 secciones_revision = _ll.secciones_revision
 ultimo_intento_para = _ll.ultimo_intento_para
 seleccionar_seccion = _ll.seleccionar_seccion
-filas_pendientes_de_tarea = _ll.filas_pendientes_de_tarea
 VERIFICACION_MAX = _ll.VERIFICACION_MAX
 TOPE_LECTURA_BYTES = _lr.MAX_BYTES
 
@@ -179,8 +178,20 @@ class _Indice:
         self.efectivas = _ll._menciones_efectivas(secciones)
         self.propias, self.ajenas = {}, {}
         self.por_intento = {}
+        self.cierres = {}      # tarea -> posición en el ledger de su última ronda registrada y completa
+        self.ultimos = {}      # tarea -> último intento que la cita
+        self.pendientes = []   # (posición de la sección, fila, tareas), en orden del ledger
+        self.por_tarea = {}    # tarea -> índices de `pendientes`
         for i, s in enumerate(secciones):
             self.por_intento.setdefault(s["intento"], []).append(i)
+            for ident in self.efectivas[i]:
+                self.ultimos[ident] = max(self.ultimos.get(ident, 0), s["intento"])
+            for fila, tareas in _pendientes(s):
+                for ident in tareas:
+                    self.por_tarea.setdefault(ident, []).append(len(self.pendientes))
+                self.pendientes.append((i, fila, tareas))
+            if _completa(s):
+                self.cierres.update(dict.fromkeys(s["registro"]["alcance"], i))
             for ident in _ll.ids_de_tarea(s["cabecera"]):
                 self.propias.setdefault(ident, set()).add(i)
             for f in s["filas"]:
@@ -198,8 +209,41 @@ class _Indice:
                     return self.secciones[hit[-1]]
         return self.secciones[candidatas[-1]]
 
+    def _abierta(self, i, ident):
+        """¿Lo que la sección `i` dejó pendiente de `ident` sigue abierto? Solo lo cierra una ronda completa que venga
+        DESPUÉS en el ledger: el número de intento no ordena (cada tarea y cada ciclo llevan el suyo)."""
+        return i >= self.cierres.get(ident, -1)
+
     def abiertas(self, ident):
-        return filas_pendientes_de_tarea(self.secciones, ident, efectivas=self.efectivas)
+        """(último intento que cita la tarea, sus hallazgos abiertos en orden del ledger)."""
+        filas = (self.pendientes[n] for n in self.por_tarea.get(ident, ()))
+        return self.ultimos.get(ident), [dict(fila, intento=self.secciones[i]["intento"]) for i, fila, _ in filas
+                                         if self._abierta(i, ident)]
+
+    def total_abiertos(self):
+        """Hallazgos abiertos del ledger, cada uno una vez aunque afecte a varias tareas o la suya no exista."""
+        return sum(not tareas or any(self._abierta(i, t) for t in tareas) for i, _, tareas in self.pendientes)
+
+
+def _completa(seccion):
+    """¿Es una ronda registrada con veredicto y sin lentes fallidas o sin ejecutar? Solo esa cierra lo anterior."""
+    registro = seccion.get("registro")
+    return bool(registro and seccion.get("veredicto") and not {"fallida", "no-ejecutada"} & set(registro["lentes"].values()))
+
+
+def _pendientes(seccion):
+    """(fila, tareas) de los hallazgos sin corregir de una sección: los de su registro o, sin él, los de su tabla."""
+    registro = seccion.get("registro")
+    if registro is not None:
+        return [(_ll._fila_de_hallazgo(h), frozenset(h["tareas"])) for h in registro["hallazgos"] if h["estado"] == "pendiente"]
+    return [(f, _ll.tareas_de_fila(f)) for f in seccion["filas"] if _ll.gap_pendiente(f)]
+
+
+def hallazgos_abiertos(text):
+    """Cuántos hallazgos de revisión siguen abiertos, para MOSTRARLO: de cada tarea cuenta su última ronda registrada y
+    completa (lo que esa ronda no repite está cerrado) y lo que se anotó después a mano. No decide cierres: la puerta
+    sigue siendo `ledger-lint.decision_revision`, que exige un veredicto limpio."""
+    return _Indice(secciones_revision(text)).total_abiertos()
 
 
 def _tarea(t, fase, indice, archivadas):

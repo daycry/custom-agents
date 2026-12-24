@@ -11,6 +11,9 @@
   var ESTADOS_LEDGER = ['ok', 'fuera_de_tope', 'ilegible', 'sin_lectura', 'sin_ledger'];
   var MOTIVOS = { sin_estado: 'la spec no declara un estado legible', sin_lectura: 'no se pudo leer',
                   fuera_de_tope: 'fuera del tope de lectura' };
+  /* `situacion` (build_dashboard.situacion): vocabulario cerrado; el texto es el mismo en todas las páginas. */
+  var SITUACIONES = { cerrada: 'Cerrada', activa: 'Con trabajo pendiente', por_preparar: 'Por preparar',
+                      cancelada: 'Cancelada', sin_datos: 'No se pudo leer' };
   var CODIGOS = ['fuera_de_tope', 'gaps_abiertos', 'completado_sin_marcar', 'sin_estimacion'];
   var ESTADOS_RESPUESTA = ['ok', 'partial', 'not_found', 'unavailable'];
   var REFRESCO_MS = 10000;
@@ -39,7 +42,8 @@
     if (!CATEGORIAS.some(function (c) { return c[0] === f.categoria; })) { return false; }
     if (f.literal !== undefined && !texto(f.literal, 48)) { return false; }
     if (f.motivo !== undefined && !Object.prototype.hasOwnProperty.call(MOTIVOS, f.motivo)) { return false; }
-    if (typeof f.tiene_plan !== 'boolean' || !incluye(ESTADOS_LEDGER, f.ledger) || !validaTareas(f.tareas)) { return false; }
+    if (typeof f.tiene_plan !== 'boolean' || !incluye(ESTADOS_LEDGER, f.ledger) || !validaTareas(f.tareas)
+        || !Object.prototype.hasOwnProperty.call(SITUACIONES, f.situacion)) { return false; }
     var h = f.horas, c = f.coste, p = f.procedencia;
     if (!par(h) || !par(h.humanas)) { return false; }
     if (!objeto(c) || !numero(c.real_eur) || !numero(c.est_eur) || typeof c.real_parcial !== 'boolean'
@@ -155,7 +159,7 @@
     leer();
   }
 
-  var Cartera = { REINTENTO_S: REINTENTO_MS / 1000, CATEGORIAS: CATEGORIAS, MOTIVOS: MOTIVOS, validar: validar, iniciar: iniciar, num: num, eur: eur,
+  var Cartera = { REINTENTO_S: REINTENTO_MS / 1000, CATEGORIAS: CATEGORIAS, SITUACIONES: SITUACIONES, MOTIVOS: MOTIVOS, validar: validar, iniciar: iniciar, num: num, eur: eur,
                   horas: horas, alertaTexto: alertaTexto, categoriaTexto: categoriaTexto };
   raiz.PanelCartera = Cartera;
   if (typeof module === 'object' && module.exports) { module.exports = Cartera; }

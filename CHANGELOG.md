@@ -11,6 +11,16 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Fixed
+
+- The roadmap index shows the estimated hours and cost as soon as they exist, each in its own column, instead of always saying there are none. What you wrote by hand in a row is left alone.
+- Roadmap metrics no longer treat what was never measured as zero, and the panel drops a cost comparison that mixed two different things.
+- The panel and the console no longer count cancelled tasks or resolved review findings as pending, and show closed initiatives as closed. When a task ledger is too large to read, progress shows no figures instead of wrong ones.
+- With the old Confluence settings file, bringing documents in points again to the tool that does it, instead of one that was removed.
+- Generated release notes no longer include cancelled tasks, and an initiative whose tasks were all cancelled gets no section.
+- The scope check, the review lens selector and the coverage gate for changed files no longer count files that are already merged when your local main branch is behind the remote copy you have downloaded. They only look at the remote main branch that yours follows, or at `origin`; if that copy is behind too, as with an outdated fork, use `--base`.
+- Starting a session uses less CPU, because the hooks no longer compile the same files several times: between 24 % and 44 % less in our Windows measurements, depending on the project.
+
 ## [5.0.2] - 2026-12-23
 
 ### Security
