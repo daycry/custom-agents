@@ -71,6 +71,9 @@ Con solo el writer y el archivador, la cuenta es exacta y nunca pide un OK de m�
 
 RED: `agent-kits/shared/test_ledger_write_ciclo.py` falló con 23 failed, 23 passed (arreglo del intento 1): 'ok' != 'summary_claims_cycle_ok' con el resumen que empieza por la raya, 'ok' == 'review_sequence' al reabrir en el intento 1 con el histórico perdido, 'ok' == 'new_cycle_ok_required' tras archivar un hallazgo cruzado y 'review_cycle_limit' == 'new_cycle_ok_required' en la tarea que acompaña · 2026-12-24.
 
+
+RED: `agent-kits/shared/test_ledger_write_ciclo.py::test_un_ok_ajeno_no_perdona_a_quien_parece_en_el_tope_por_lo_ilegible` falló con 3 failed sobre el primer borrador del arreglo: 'ok' == 'new_cycle_ok_required'. Lo encontró la prueba de propiedad con más semillas: con el histórico perdido, una tarea parecía en el tope y el OK pedido por otra le perdonaba rondas · 2026-12-24.
+
 ### T-02 — Los avisos del ledger dicen qué hacer y no piden lo que no aplica
 
 - **Descripción**: Al crecer un ledger, el aviso y las instrucciones recomiendan archivar sin la opción que de verdad reduce el fichero. Un ledger de vía rápida recién creado recibe un aviso de tabla ausente que su plantilla no pide. El rechazo por evidencia no segura no dice qué hallazgo ni qué campo. La tabla de revisión escribe estados que la orden de registro no admite.

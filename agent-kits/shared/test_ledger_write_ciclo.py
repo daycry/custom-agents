@@ -290,6 +290,26 @@ def test_perder_el_historico_sin_secciones_vivas_no_perdona_ni_renumera(ledger, 
     assert ledger.open(["T-01"], 4) == "new_cycle_ok_required"
 
 
+@pytest.mark.parametrize("how", LOST)
+def test_un_ok_ajeno_no_perdona_a_quien_parece_en_el_tope_por_lo_ilegible(ledger, how):
+    """T-01 has one round after a clean verdict; with that verdict lost it seems to have three or more."""
+    group = list(PHASES[0])
+    for attempt in (1, 2):
+        ledger.round(group, attempt, gaps=["T-01"])
+    ledger.round(group, 3)
+    ledger.archive("--fases-cerradas")
+    ledger.round(group, 4, gaps=["T-01", "T-02"])
+    for attempt in (5, 6):
+        ledger.round(["T-02"], attempt, gaps=["T-02"])
+    ledger.round(["T-01", "T-02"], 7, "--new-cycle-ok", "seguir", gaps=["T-01"])
+    ledger.round(["T-01"], 8, gaps=["T-01"])
+    assert ledger.open(["T-01"], 9, "--dry-run") == "new_cycle_ok_required"
+    ledger.lose_history(how)
+    code, row = ledger.write("review", "--tasks", "T-01", "--attempt", 9, "--summary", "Fixture")
+    assert (code, row["status"]) == (1, "new_cycle_ok_required")
+    assert "execution-history.md" in row["message"]
+
+
 def test_archivar_no_perdona_un_hallazgo_cruzado_posterior_al_limpio(ledger):
     ledger.round(["T-01", "T-03"], 1)
     ledger.round(["T-01", "T-03"], 2)
@@ -327,7 +347,7 @@ def test_archivar_un_hallazgo_cruzado_sin_resolver_no_impide_perdonarlo_despues(
 def test_el_archivado_dice_por_que_se_queda_la_seccion_que_cambiaria_la_cuenta(ledger):
     ledger.by_hand(1, ["T-02"], "T-01")
     ledger.round(["T-01"], 2)
-    ledger.round(["T-02"], 2)
+    ledger.by_hand(3, ["T-02"], "T-01")
     out = ledger.archive()
     assert ledger.live == 3
     assert "rondas" in out and "T-01" in out
