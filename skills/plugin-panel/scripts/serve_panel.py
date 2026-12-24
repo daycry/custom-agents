@@ -194,7 +194,7 @@ class PanelServer(D.RutasDatos, ThreadingMixIn, HTTPServer):
         """`plan-<id16>.html`: the page rendered at startup or, for a plan created afterwards, rendered once from the
         same template when its id resolves to a current roadmap folder with tasks or a plan (H-20). `None` -> 404."""
         page = self.plan_pages.get(route)
-        if page is not None or not PLAN_PAGE.fullmatch(route) or len(self.plan_pages) >= 2 * MAX_INITIATIVES:
+        if page is not None or not PLAN_PAGE.fullmatch(route) or len(self.plan_pages) >= MAX_SCAN + MAX_INITIATIVES:
             return page
         ident = route[len('plan-'):-len('.html')]
         if D.plan_page_path(self.project, ident) is None:
@@ -704,16 +704,14 @@ def create_server(project, inventory, *, port=0, review_selection=None, review_s
         server.warnings = warnings
         # The portfolio is computed ONCE here, before `serving`: the same reading feeds the plan inventory and the first
         # `api/cartera` answer (no request computes it afterwards; see `PanelServer.cartera`).
-        planes, con_plan = [], {}
+        planes, con_plan, planes_fuera = [], {}, None
         try:
             data = _load_data()
             firma = data.cartera_firma(project)
-            body_cartera = _encoded(D._scrubbed(data.cartera(project), scrub))
-            if len(body_cartera) > MAX_RESPONSE_BYTES:
-                raise ValueError('response budget')
-            inicial = json.loads(body_cartera)
-            planes = D._planes_de(inicial)
-            con_plan = {fila['id']: fila['tiene_plan'] for fila in inicial['iniciativas']}
+            inicial, abribles = D.publicar_cartera(data.cartera(project), scrub)
+            body_cartera = _encoded(inicial)
+            planes, planes_fuera = abribles['planes'], abribles['fuera']   # every open initiative, listed or not
+            con_plan = {plan['id']: plan['tiene_plan'] for plan in planes}
             built = time.monotonic()
             server._cartera, server._cartera_at, server._cartera_built, server._cartera_firma = body_cartera, built, built, firma
         except Exception:
@@ -727,7 +725,7 @@ def create_server(project, inventory, *, port=0, review_selection=None, review_s
         reviewable = set(review_initiatives(project)) if review_scope is not None else set()  # plans the panel can review
         bodies = builder.cuerpos_paginas(inventory, live=True, review_enabled=review_selection is not None,
                                          review_id=review_id, actividad='assets/panel-activity.js' in files,
-                                         planes=planes, review_panel=review_scope is not None)
+                                         planes=planes, planes_fuera=planes_fuera, review_panel=review_scope is not None)
         generated = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
         hidden = {name for name in pages.LIVE_ASSET_FILES if 'assets/' + name not in files}  # review not selected or asset missing
         server.pages = {archivo: pages.render_page(slug, modo='servido', generado=generated, chart_ok=chart_ok, nonce=nonce,

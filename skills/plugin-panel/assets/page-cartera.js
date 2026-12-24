@@ -1,6 +1,6 @@
 /* Cartera del roadmap: carga, validación y formato compartidos por Inicio e Iniciativas.
    Servido: consulta `api/cartera` (ruta relativa, sin credenciales). Exportado: lee el JSON incrustado en
-   `panel-data` (clave `cartera`). Los topes de texto son los de `panel_data.TOPES` y `panel_data._CAPS`.
+   `panel-data` (clave `cartera`). Los topes de texto son los de `panel_data._CAPS`.
    Un dato ausente es `null` y se dice; nunca se pinta como 0. Sin red salvo `api/cartera`, sin HTML insertado. */
 (function (raiz) {
   'use strict';
@@ -85,6 +85,13 @@
       && objeto(p) && entero(p.medidos) && entero(p.estimados) && entero(p.desconocidos);
   }
 
+  /* `recorte`: qué iniciativas no caben en la lista, con la frase que se enseña (`panel_data._recorte`). */
+  function validaRecorte(r) { return r === null || r === undefined || (objeto(r) && entero(r.mostradas) && entero(r.omitidas) && texto(r.frase, 240)); }
+  /* ¿Es «parcial» solo porque la lista tiene un tope? Entonces no falta nada por leer y basta con decir lo que no sale. */
+  function soloRecortada(d) {
+    return !!d.recorte && d.issues.length > 0 && d.issues.every(function (i) { return i.status === 'row_budget' || i.status === 'output_budget'; });
+  }
+
   /* Forma y topes de `api/cartera`. Un campo fuera de contrato invalida la respuesta entera. */
   function validar(d) {
     if (!objeto(d) || d.version !== 1 || d.source !== 'roadmap_cartera' || !incluye(ESTADOS_RESPUESTA, d.status)
@@ -96,7 +103,7 @@
     })) { return false; }
     if (!Array.isArray(d.iniciativas) || d.iniciativas.length > 64) { return false; }
     var ids = {};
-    return validaAtencion(d.atencion) && d.iniciativas.every(function (f) { return validaFila(f, ids); })
+    return validaAtencion(d.atencion) && validaRecorte(d.recorte) && d.iniciativas.every(function (f) { return validaFila(f, ids); })
       && validaTotales(d.totales, d.status === 'ok' || d.status === 'partial');
   }
 
@@ -178,7 +185,7 @@
     leer();
   }
 
-  var Cartera = { REINTENTO_S: REINTENTO_MS / 1000, CATEGORIAS: CATEGORIAS, SITUACIONES: SITUACIONES, MOTIVOS: MOTIVOS, leerDatos: leerDatos, validar: validar, iniciar: iniciar, num: num, eur: eur,
+  var Cartera = { REINTENTO_S: REINTENTO_MS / 1000, CATEGORIAS: CATEGORIAS, SITUACIONES: SITUACIONES, MOTIVOS: MOTIVOS, leerDatos: leerDatos, validar: validar, soloRecortada: soloRecortada, iniciar: iniciar, num: num, eur: eur,
                   horas: horas, alertaTexto: alertaTexto, categoriaTexto: categoriaTexto };
   raiz.PanelCartera = Cartera;
   if (typeof module === 'object' && module.exports) { module.exports = Cartera; }

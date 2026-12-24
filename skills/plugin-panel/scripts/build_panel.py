@@ -919,16 +919,17 @@ def _cuerpo_iniciativas():
         '<div id="grafico-horas"></div></section>')
 
 
-def _cuerpo_plan_indice(planes):
+def _cuerpo_plan_indice(planes, fuera=None):
     """Índice de `plan.html`: un enlace por iniciativa con tareas o plan, estático (sin JS y válido en servido y exportado).
-    `planes` = `[{'id', 'slug', 'titulo'}]` ya saneados."""
+    `planes` = `[{'id', 'slug', 'titulo'}]` ya saneados; `fuera`, la frase con lo que no cabe en la lista."""
+    nota = f'<p id="plan-indice-fuera" class="filter-note">{html.escape(fuera)}</p>' if fuera else ''
     if not planes:
         return ('<section id="plan-indice"><h2>Planes por iniciativa</h2><p class="ausencia">Ninguna iniciativa del '
-                'roadmap tiene tareas ni plan.</p></section>')
+                'roadmap tiene tareas ni plan.</p>' + nota + '</section>')
     items = ''.join(f'<li><a href="plan-{html.escape(p["id"])}.html">{html.escape(p["slug"])}</a>'
                     f' <span class="filter-note">{html.escape(p["titulo"])}</span></li>' for p in planes)
     return ('<section id="plan-indice"><h2>Planes por iniciativa</h2><p>Cada página muestra el kanban de sus tareas, en solo '
-            'lectura.</p><nav aria-label="Planes por iniciativa"><ul>' + items + '</ul></nav></section>')
+            'lectura.</p>' + nota + '<nav aria-label="Planes por iniciativa"><ul>' + items + '</ul></nav></section>')
 
 
 REVISION_ACTIVAR = '--serve --project &lt;proyecto&gt; --review-panel --review-state-root &lt;proyecto&gt;/.claude/plan-review'
@@ -980,10 +981,11 @@ def cuerpo_plan_iniciativa(revision='exportado', plan_id=None):
 
 
 def cuerpos_paginas(data, *, live=False, review_enabled=False, review_id='', actividad=True, planes=None, review_panel=False,
-                    paginas=None):
+                    paginas=None, planes_fuera=None):
     """Cuerpo HTML (ya escapado) de cada una de las 7 páginas, por slug. `paginas`: slugs de la copia exportada.
 
-    `planes` (`[{'id', 'slug', 'titulo'}]`, ya saneados) alimenta el índice de `plan.html`.
+    `planes` (`[{'id', 'slug', 'titulo'}]`, ya saneados) alimenta el índice de `plan.html` y `planes_fuera` dice lo que
+    no cabe en él.
 
     Catálogo y Diagnóstico llevan todo su contenido; el resto lleva, en modo servido, la sección viva que le toca
     (progreso → Inicio y Plan; revisión → Plan; actividad → Agentes; memoria → Memoria).
@@ -996,7 +998,7 @@ def cuerpos_paginas(data, *, live=False, review_enabled=False, review_id='', act
     cuerpos['iniciativas'] = _cuerpo_iniciativas()
     if review_panel:  # servido con `--review-panel`: las tarjetas piden `api/review-summary` (T-58)
         cuerpos['iniciativas'] += '<p id="iniciativas-revision" data-revision="activa" hidden></p>'
-    cuerpos['plan'] = _cuerpo_plan_indice(planes)
+    cuerpos['plan'] = _cuerpo_plan_indice(planes, planes_fuera)
     cuerpos['memoria'] = _cuerpo_memoria()
     if live:
         cuerpos['agentes'] = _seccion_actividad(actividad)
@@ -1039,44 +1041,47 @@ def _scrubber(args):
 
 
 def _cartera_exportada(args, scrub):
-    """Cartera para la copia estática: la proyecta `panel_data` y la limpia el MISMO saneador que el servidor
-    (`panel_data._scrubbed`). Sin `--project` no hay roadmap que leer y la página lo dice."""
+    """`(cartera, paginas)` para la copia estática, publicadas por el MISMO punto que en el servidor
+    (`panel_data.publicar_cartera`). Sin `--project` no hay roadmap que leer y la página lo dice."""
     if not args.project:
-        return None
+        return None, None
     try:
         data = _load_data()
-        return data._scrubbed(data.cartera(Path(args.project)), scrub)
+        return data.publicar_cartera(data.cartera(Path(args.project)), scrub)
     except (OSError, ValueError, ImportError, AttributeError, SyntaxError):
-        return None
+        return None, None
 
 
-def _planes_exportados(args, scrub, cartera):
-    """Páginas Plan de la copia estática: una por iniciativa con tareas o plan de la cartera (ya anonimizada), con su plan
+def _plan_exportado(data, project, ident, scrub):
+    """`{plan, detalles}` ya saneados de una iniciativa, o `None` si ya no existe. Un plan que no se puede proyectar o
+    escribir dice que no está disponible: no deja sin página a los demás."""
+    try:
+        proyectado = data.plan_y_detalles(project, ident)   # UNA lectura y UNA proyección por plan
+        if proyectado is None:
+            return None
+        plan, proyectados = proyectado
+        limpio = data._scrubbed(plan, scrub)
+        # Detalle de cada tarea del plan, incrustado: la copia estática no puede preguntar a `api/plan-<id16>-<T-XX>`.
+        detalles = {t['id']: data._scrubbed(proyectados[t['id']], scrub)
+                    for t in limpio.get('tareas') or [] if proyectados.get(t['id']) is not None}
+        datos = {'plan': limpio, 'detalles': detalles}
+        data._encoded(datos)                                # una cifra infinita no es JSON
+        return datos
+    except Exception:  # noqa: BLE001 - ningún contenido de una iniciativa impide exportar las demás
+        return {'plan': data._unavailable_plan(ident), 'detalles': {}}
+
+
+def _planes_exportados(args, scrub, paginas):
+    """Páginas Plan de la copia estática: una por iniciativa que se puede abrir (`paginas`, ya anonimizada), con su plan
     proyectado y saneado por el MISMO saneador que el servidor. Sin `--project`, `None` (el índice lo dice)."""
-    if cartera is None or not args.project:
+    if paginas is None or not args.project:
         return None
     try:
         data = _load_data()
-        planes = []
-        for fila in cartera.get('iniciativas', []):
-            if not fila.get('tiene_pagina'):
-                continue
-            proyectado = data.plan_y_detalles(Path(args.project), fila['id'])   # UNA lectura y UNA proyección por plan
-            if proyectado is None:
-                continue
-            plan, proyectados = proyectado
-            limpio = data._scrubbed(plan, scrub)
-            # Detalle de cada tarea del plan, incrustado: la copia estática no puede preguntar a `api/plan-<id16>-<T-XX>`.
-            detalles = {}
-            for fila_tarea in limpio.get('tareas') or []:
-                detalle = proyectados.get(fila_tarea['id'])
-                if detalle is not None:
-                    detalles[fila_tarea['id']] = data._scrubbed(detalle, scrub)
-            planes.append({'id': fila['id'], 'slug': fila['slug'], 'titulo': fila['titulo'], 'tiene_plan': fila['tiene_plan'],
-                           'datos': {'plan': limpio, 'detalles': detalles}})
-        return planes
     except (OSError, ValueError, ImportError, AttributeError, SyntaxError):
         return None
+    planes = ((fila, _plan_exportado(data, Path(args.project), fila['id'], scrub)) for fila in paginas['planes'])
+    return [{**fila, 'datos': datos} for fila, datos in planes if datos is not None]
 
 
 def _memoria_exportada(args, scrub):
@@ -1091,14 +1096,14 @@ def _memoria_exportada(args, scrub):
         return None
 
 
-def _export(args, data, cartera=None, planes=None, memoria=None):
+def _export(args, data, cartera=None, planes=None, memoria=None, planes_fuera=None):
     pages = _load_pages()
     indice = None if planes is None else [{k: p[k] for k in ('id', 'slug', 'titulo')} for p in planes]
     detalle = None if planes is None else [{'id': p['id'], 'datos': p['datos'],
                                             'cuerpo': cuerpo_plan_iniciativa('exportado' if p['tiene_plan'] else None)} for p in planes]
     paginas = pages.paginas_exportadas(data, cartera=cartera, planes=planes, memoria=memoria, catalogo=args.with_catalog)
     written, warnings = pages.exportar_sitio(args.export, data, unsafe_link=_unsafe_link,
-                                             cuerpos=cuerpos_paginas(data, planes=indice, paginas=paginas),
+                                             cuerpos=cuerpos_paginas(data, planes=indice, paginas=paginas, planes_fuera=planes_fuera),
                                              cartera=cartera, planes=detalle, memoria=memoria, catalogo=args.with_catalog)
     if paginas == ('inicio',):
         warnings = [*warnings, 'la copia solo lleva Inicio: no se han encontrado iniciativas ni memoria. Indica el proyecto con '
@@ -1175,9 +1180,9 @@ def main(argv=None):
             return server.run(args.project, data, port=args.port or 0, review_selection=selection, review_scope=scope,
                               scrub=scrub)
         if args.export:
-            cartera = _cartera_exportada(args, scrub)
-            written = _export(args, data, cartera, _planes_exportados(args, scrub, cartera),
-                             _memoria_exportada(args, scrub))
+            cartera, abribles = _cartera_exportada(args, scrub)
+            written = _export(args, data, cartera, _planes_exportados(args, scrub, abribles),
+                             _memoria_exportada(args, scrub), abribles and abribles['fuera'])
             print(f'plugin-panel: exportados {len(written)} ficheros ({sum(1 for f in written if f.endswith(".html"))} páginas y sus recursos) con su export-manifest.json',
                   file=sys.stderr if args.json else sys.stdout)
         if args.json or not args.export:

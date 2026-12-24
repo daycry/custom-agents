@@ -294,6 +294,19 @@ def _borrar_si_es_nuestro(destino, raiz, rel, sha, unsafe_link, escritos_resuelt
     return True
 
 
+def _sigue_ahi(ruta, sha, unsafe_link, escritos_resueltos):
+    """Por qué sigue en la carpeta un fichero retirado que generó el panel, o `None` si ya no está o no es suyo."""
+    try:
+        if unsafe_link(ruta) or not ruta.is_file() or ruta.resolve() in escritos_resueltos:
+            return None
+        cambiado = _sha256(ruta.read_bytes()) != sha
+    except (OSError, ValueError):
+        cambiado = False
+    return ('no se ha borrado porque ha cambiado desde que se generó.' if cambiado else
+            'no se ha podido borrar: puede estar abierto en otro programa o ser de solo lectura. Se volverá a intentar en '
+            'la próxima exportación.')
+
+
 def _leer_manifiesto(ruta, destino, unsafe_link):
     """{ruta: sha256} del manifiesto previo; ValueError si existe y no es nuestro o si una entrada no es
     segura (CWE-22: el manifiesto guía un `unlink`, así que no es de fiar). Una entrada inválida ABORTA
@@ -343,7 +356,8 @@ def exportar_sitio(destino, datos, *, generado=None, unsafe_link=lambda ruta: ru
     'datos'}]`), los `assets/` y `vendor/chart.js/` que usan y `export-manifest.json` en `destino`.
 
     Lo que generó el panel es lo que lista el manifiesto anterior con el SHA-256 que escribió. Al exportar otra vez, eso
-    es lo único que se retira si ya no hace falta; si cambió desde entonces se conserva, sin enlazar, y se avisa.
+    es lo único que se retira si ya no hace falta. Lo retirado que siga en la carpeta (cambió desde entonces o no se pudo
+    borrar) se conserva sin enlazar, sigue en el manifiesto, se avisa con el motivo y se reintenta la próxima vez.
     Solo sobrescribe HTML con MARKER o ficheros del manifiesto previo cuyo hash sea el que se escribió;
     cualquier otro choque aborta ANTES de escribir nada. Devuelve (rutas escritas, avisos).
     """
@@ -400,12 +414,16 @@ def exportar_sitio(destino, datos, *, generado=None, unsafe_link=lambda ruta: ru
     escritos = {_clave_fs(rel) for rel in ficheros}
     raiz = destino.resolve()
     resueltos = {(destino / rel).resolve() for rel in ficheros}
+    retirados = []
     for rel, sha in previo.items():
-        if rel not in ficheros and _clave_fs(rel) not in escritos:
-            if not _borrar_si_es_nuestro(destino, raiz, rel, sha, unsafe_link, resueltos) and (destino / rel).is_file():
-                avisos.append(f'{rel} ya no forma parte de la copia y no se ha borrado porque ha cambiado desde que se generó.')
+        if rel not in ficheros and _clave_fs(rel) not in escritos and not _borrar_si_es_nuestro(
+                destino, raiz, rel, sha, unsafe_link, resueltos):
+            motivo = _sigue_ahi(destino / rel, sha, unsafe_link, resueltos)
+            if motivo:
+                avisos.append(f'{rel} ya no forma parte de la copia y {motivo}')
+                retirados.append({'ruta': rel, 'sha256': sha, 'retirado': True})
     manifiesto = {'generador': GENERADOR, 'version': 1, 'generado': generado,
-                  'ficheros': [{'ruta': rel, 'sha256': _sha256(c), 'bytes': len(c)} for rel, c in sorted(ficheros.items())]}
+                  'ficheros': [{'ruta': rel, 'sha256': _sha256(c), 'bytes': len(c)} for rel, c in sorted(ficheros.items())] + retirados}
     _escribir_atomico(destino / MANIFEST, (json.dumps(manifiesto, ensure_ascii=False, indent=2) + '\n').encode('utf8'))
     return sorted(ficheros), avisos
 

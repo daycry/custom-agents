@@ -11,8 +11,9 @@ pinta. El orden es fijo (`CASOS`) y dentro de cada caso manda, también siempre 
 5. `decision`  spec en borrador o evaluación en revisión, si aún no ha empezado ninguna tarea
 
 En los tres últimos, y a igualdad en los demás, va antes la iniciativa más nueva. Una iniciativa cerrada o cancelada no
-genera filas. «Nada pendiente de ti» solo se dice cuando se ha leído TODO lo que aplica: cada fuente dice si se leyó
-(`leida`), si faltó algo (`parcial`, `no_leida`) o si en esa pantalla no existe (`no_aplica`).
+genera filas. «Nada pendiente de ti» solo se dice cuando se ha leído TODO lo que aplica y en la última lectura: cada
+fuente dice si se leyó (`leida`), si faltó algo (`parcial`, `no_leida`) o si en esa pantalla no existe (`no_aplica`). Lo
+que no se reconoce o no se puede enlazar cuenta como sin leer; nunca se calla.
 
 Los textos que salen de ledgers, specs o sesiones viajan en `titulo`, `tarea_titulo` y `motivo_atencion`, que sanea
 `panel_data._scrubbed`; los destinos son ids de forma cerrada, nunca rutas ni enlaces.
@@ -32,6 +33,9 @@ MAX_FILAS = 20
 RUNTIMES = {'claude-code': 'Claude Code', 'codex': 'Codex', 'opencode': 'OpenCode'}
 SESION_RE = re.compile(r'[a-f0-9]{32}')
 TAREA_RE = re.compile(r'T-[0-9]{1,4}')
+EMPEZADA = ('en-progreso', 'en-revision', 'completado')         # cancelar una tarea no es empezar
+# Estados que dicen algo de la evaluación: los suyos (`build_dashboard.EVAL_STATES`) y los de una spec, que también se usan.
+EVALUACIONES = ('borrador', 'en-progreso', 'en-revision', 'completado', 'cancelado', 'aprobada', 'implementada', 'obsoleta')
 
 
 def _fila(caso, asunto, titulo, motivo, accion, destino, tarea_titulo=None):
@@ -91,26 +95,35 @@ def _decision(iniciativa, evaluacion):
 
 
 def de_iniciativa(iniciativa, registro, tareas, rondas):
-    """Filas de una iniciativa abierta, o `None` si no se leyó lo necesario para saberlo. `iniciativa` es su fila de la
-    cartera; `registro`, el de `build_dashboard`; `tareas` y `rondas`, lo que `ledger-view` saca de su ledger."""
+    """`(filas, entera)` de una iniciativa abierta; `entera` es falso si algo no se leyó, no se reconoce o no se puede
+    enlazar. `iniciativa` es su fila de la cartera; `registro`, el de `build_dashboard`; `tareas` y `rondas`, lo que
+    `ledger-view` saca de su ledger."""
     if registro is None or iniciativa['situacion'] == 'sin_datos' or iniciativa['ledger'] not in ('ok', 'sin_ledger'):
-        return None
-    evaluacion = next(iter(re.findall(r'[a-z-]+', (registro.get('eval_estado') or '').lower())), None)
-    sin_empezar = all(t['estado'] in (None, 'borrador') for t in tareas)
-    if sin_empezar and (iniciativa['categoria'] in ('ilegible', 'no_reconocido') or registro.get('has_eval') and not evaluacion):
-        return None                                    # no se sabe si espera una decisión
-    filas = []
+        return [], False
+    filas, entera = [], True
     for tarea in tareas:
-        if tarea['estado'] in ('completado', 'cancelado') or not TAREA_RE.fullmatch(tarea['id']):
+        if tarea['estado'] in ('completado', 'cancelado'):
             continue
+        suyas = []
         if tarea['bloqueo']:
-            filas.append(_bloqueo(iniciativa, tarea) | {'_orden': tarea['bloqueo']['desde'] or '9999'})
+            suyas.append(_bloqueo(iniciativa, tarea) | {'_orden': tarea['bloqueo']['desde'] or '9999'})
         n, graves = rondas.get(tarea['id'], (0, 0))
         if n >= RONDAS and graves:
-            filas.append(_revision(iniciativa, tarea, n, graves))
-    filas.append(_desvio(iniciativa))
-    filas.append(_decision(iniciativa, evaluacion) if sin_empezar else None)
-    return [f for f in filas if f]
+            suyas.append(_revision(iniciativa, tarea, n, graves))
+        if suyas and not TAREA_RE.fullmatch(tarea['id']):      # ninguna página abre ese id: no se puede enlazar
+            suyas, entera = [], False
+        if tarea['estado'] is None and tarea.get('literal'):   # un estado que no se reconoce puede ser cualquiera
+            entera = False
+        filas += suyas
+    desvio = _desvio(iniciativa)
+    filas += [desvio] if desvio else []
+    if not any(t['estado'] in EMPEZADA for t in tareas):
+        evaluacion = next(iter(re.findall(r'[a-z-]+', (registro.get('eval_estado') or '').lower())), None)
+        decision = _decision(iniciativa, evaluacion)
+        filas += [decision] if decision else []
+        if iniciativa['categoria'] in ('ilegible', 'no_reconocido') or registro.get('has_eval') and evaluacion not in EVALUACIONES:
+            entera = False                                     # no se sabe si espera una decisión
+    return filas, entera
 
 
 def _plural(n, uno, varios):
@@ -132,7 +145,8 @@ def _resumen(filas, omitidas, fuentes):
 
 
 def del_roadmap(filas, *, leido, existe=True, sin_leer=0, omitidas=0, completo=True):
-    """Atención del panel sin consola. `filas` van en el orden de la cartera; el orden de casos se aplica aquí."""
+    """Atención del panel sin consola. `filas` van en el orden de la cartera; el orden de casos se aplica aquí.
+    `sin_leer` = abiertas (o carpetas) de las que no se sabe todo; `omitidas` = iniciativas que no se han mirado."""
     ordenadas = sorted(filas, key=lambda f: (CASOS.index(f['caso']), f.get('_orden', '')))
     visibles = [{k: v for k, v in f.items() if k != '_orden'} for f in ordenadas[:MAX_FILAS]]
     if not existe:
@@ -150,6 +164,21 @@ def del_roadmap(filas, *, leido, existe=True, sin_leer=0, omitidas=0, completo=T
         {'id': 'sesiones', 'lectura': 'no_aplica', 'detalle': 'Las sesiones que esperan respuesta solo se ven en la consola.'}])
 
 
+def caducada(atencion, *, fallo=True):
+    """La misma atención cuando no viene de la última lectura (falló, o se está repitiendo una vieja): conserva las filas
+    y deja de valer como completa."""
+    detalle = ('La última lectura de las iniciativas falló: se muestra la anterior.' if fallo else
+               'Las iniciativas se están volviendo a leer: se muestra una lectura de hace más de un minuto.')
+    return _resumen(atencion['filas'], atencion['omitidas'], [
+        {**f, 'lectura': 'no_leida', 'detalle': detalle} if f['id'] == 'iniciativas' and f['lectura'] != 'no_leida' else f
+        for f in atencion['fuentes']])
+
+
+def con_una_menos(atencion):
+    """La misma atención sin su última fila, que pasa a contarse: para que una respuesta quepa en su presupuesto."""
+    return _resumen(atencion['filas'][:-1], atencion['omitidas'] + 1, atencion['fuentes'])
+
+
 def _sesion(sesion):
     hora = re.match(r'(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})', str(sesion.get('updated_at') or ''))
     return _fila('sesion', 'Una sesión espera tu respuesta', sesion['title'],
@@ -158,14 +187,14 @@ def _sesion(sesion):
 
 
 def con_sesiones(atencion, sesiones, *, vigente=True):
-    """La atención de la consola: la del roadmap (`None` si aún no se ha leído) más sus sesiones (`None` si no se
-    pudieron leer). `vigente` = la última lectura del roadmap no falló."""
+    """La atención de la consola: la del roadmap (`None` si no hay ninguna lectura) más sus sesiones (`None` si no se
+    pudieron leer). `vigente` = la última lectura del roadmap no falló; sin lectura y vigente, es que está en marcha."""
     base = atencion or del_roadmap([], leido=False)
+    if atencion is not None and not vigente:
+        base = caducada(base)
     iniciativas = next(f for f in base['fuentes'] if f['id'] == 'iniciativas')
-    if atencion is None:
+    if atencion is None and vigente:
         iniciativas = {**iniciativas, 'detalle': 'Las iniciativas se están leyendo todavía.'}
-    elif not vigente:
-        iniciativas = {**iniciativas, 'lectura': 'no_leida', 'detalle': 'La última lectura de las iniciativas falló: se muestra la anterior.'}
     esperan = sorted((s for s in sesiones or () if s.get('status') == 'waiting' and SESION_RE.fullmatch(str(s.get('id')))),
                      key=lambda s: str(s.get('updated_at') or ''))
     filas = [_sesion(s) for s in esperan] + base['filas']

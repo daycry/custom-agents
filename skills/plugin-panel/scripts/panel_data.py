@@ -49,7 +49,7 @@ ESTADOS_SPEC = ('borrador', 'aprobada', 'implementada', 'obsoleta')
 CATEGORIAS = ESTADOS_SPEC + ('ilegible', 'sin_spec', 'no_reconocido')
 ARTEFACTOS = ('spec.md', 'evaluation.md', 'design.md', 'improvement-plan.md', 'tasks.md')
 _FECHA = re.compile(r'\d{4}-\d{2}-\d{2}', re.ASCII)   # `\d` de str casa dígitos Unicode; el validador de JS, no
-_CONTROLES = re.compile('[' + chr(0) + '-' + chr(0x1f) + chr(0x7f) + '-' + chr(0x9f) + chr(0x202a) + '-' + chr(0x202e) + chr(0x2066) + '-' + chr(0x2069) + chr(0x2028) + '-' + chr(0x2029) + ']')
+_CONTROLES = re.compile('[' + chr(0) + '-' + chr(0x1f) + chr(0x7f) + '-' + chr(0x9f) + chr(0x202a) + '-' + chr(0x202e) + chr(0x2066) + '-' + chr(0x2069) + chr(0x2028) + '-' + chr(0x2029) + chr(0xd800) + '-' + chr(0xdfff) + ']')
 
 
 def _load(name, path):
@@ -83,12 +83,6 @@ def _load_dashboard():
     return _load('panel_data_build_dashboard', REPO / 'skills/roadmap-dashboard/scripts/build_dashboard.py')
 
 
-# Topes de los textos libres, en code points: los mismos que valida el JS de las páginas (`page-cartera.js`)
-# y que el servidor aplica DESPUÉS de anonimizar (`_CAPS`, más abajo); aquí solo evitan que una respuesta
-# con textos enormes agote el presupuesto de 64 KiB antes de llegar al saneador.
-TOPES = {'titulo': 160, 'slug': 80, 'est_texto': 120, 'literal': 48, 'fase_nombre': 160,
-         'descripcion': 1500, 'criterio': 400, 'verificacion': 2000, 'ejecutada': 1000, 'salida': 1000,
-         'cabecera': 160, 'gap': 400, 'correccion': 400}
 MAX_TAREAS = 400                    # tarjetas de la respuesta de `plan`; el servidor recorta más si pesa > 64 KiB
 MAX_CRITERIOS = 40                  # criterios y gaps de la respuesta de `tarea`; el servidor recorta más si pesa > 64 KiB
 MAX_GAPS = 20
@@ -99,11 +93,10 @@ ID16_RE = re.compile(r'[a-f0-9]{16}')
 ESTADOS_LEDGER = ('borrador', 'en-progreso', 'en-revision', 'completado', 'cancelado')
 
 
-def _limpio(valor, tope=None):
-    if valor is None:
-        return None
-    texto = _CONTROLES.sub('', str(valor))
-    return texto[:TOPES[tope]] if tope else texto
+def _limpio(valor):
+    """El texto sin caracteres de control y ENTERO: aquí no se recorta nada. Los topes son `_CAPS` y los aplica
+    `_scrubbed` después de ocultar los datos sensibles; antes, el corte podría dejar a la vista un trozo de uno."""
+    return None if valor is None else _CONTROLES.sub('', str(valor))
 
 
 def _eur(dashboard, texto):
@@ -130,10 +123,10 @@ def _horas(dashboard, progreso):
 
 def _coste(dashboard, rec):
     cos = (rec.get('procedencia') or {}).get('coste') or {}
-    texto = _limpio(rec.get('coste'), 'est_texto')
+    texto = _limpio(rec.get('coste'))
     return {'real_eur': _suma([v.get('eur') for v in cos.values()]),
             'real_parcial': bool((cos.get('estimado_incompleto') or {}).get('artefactos')),
-            'est_eur': _eur(dashboard, texto), 'est_texto': texto}
+            'est_eur': _eur(dashboard, texto and texto[:_CAPS['est_texto'][0]]), 'est_texto': texto}
 
 
 def _categoria(rec):
@@ -144,7 +137,7 @@ def _categoria(rec):
         return 'ilegible', None, 'sin_estado'
     if estado in ESTADOS_SPEC:
         return estado, None, None
-    return 'no_reconocido', _limpio(estado, 'literal'), None
+    return 'no_reconocido', _limpio(estado), None
 
 
 def _fecha(carpeta, rec):
@@ -171,12 +164,12 @@ def _tamano_artefactos(ruta):
 
 
 def _id16(carpeta):
-    return hashlib.sha256(carpeta.encode('utf8')).hexdigest()[:16]
+    return hashlib.sha256(carpeta.encode('utf8', 'surrogatepass')).hexdigest()[:16]
 
 
 def _fila_base(carpeta, rec):
     categoria, literal, motivo = _categoria(rec) if rec else ('ilegible', None, 'sin_lectura')
-    fila = {'id': _id16(carpeta), 'slug': _limpio(carpeta, 'slug'), 'titulo': _limpio((rec or {}).get('titulo') or carpeta, 'titulo'),
+    fila = {'id': _id16(carpeta), 'slug': _limpio(carpeta), 'titulo': _limpio((rec or {}).get('titulo') or carpeta),
             'fecha': _fecha(carpeta, rec or {}), 'categoria': categoria, 'tiene_plan': bool((rec or {}).get('has_plan')),
             'ledger': 'sin_ledger', 'tareas': None, 'situacion': 'sin_datos'}
     # Tiene página propia (`plan-<id16>.html`) quien tiene algo que abrir: un registro de tareas o un plan.
@@ -285,7 +278,12 @@ def _leer_ledger(fila, project, carpeta, reader, progress, view, dashboard, pres
     return alertas, None, lectura['text']
 
 
-def _totales(filas, issues):
+def _finita(valor):
+    """La suma de muchas cifras válidas puede no caber en un número: entonces no hay total."""
+    return valor if valor is None or math.isfinite(valor) else None
+
+
+def _totales(filas):
     por_estado = dict.fromkeys(CATEGORIAS, 0)
     for fila in filas:
         por_estado[fila['categoria']] += 1
@@ -297,7 +295,7 @@ def _totales(filas, issues):
             'tareas': {'completadas': n, 'total': m, 'pct': round(100 * n / m) if m else 0, 'ledgers': len(con_tareas)}
             if con_tareas else None,
             'fuera_de_tope': [{'id': f['id'], 'slug': f['slug']} for f in filas if f['ledger'] == 'fuera_de_tope'],
-            'coste': {'real_eur': _suma(reales), 'real_n': len(reales), 'est_eur': _suma(estimados), 'est_n': len(estimados)},
+            'coste': {'real_eur': _finita(_suma(reales)), 'real_n': len(reales), 'est_eur': _finita(_suma(estimados)), 'est_n': len(estimados)},
             'procedencia': {k: sum(f['procedencia'][k] for f in filas) for k in ('medidos', 'estimados', 'desconocidos')}}
 
 
@@ -367,7 +365,7 @@ def cartera_firma(project):
         lectura = _LecturaFirma(project, _load_shared('local-read.py'))
         firma = [_estado_fichero(raiz)]
         with os.scandir(raiz) as it:
-            nombres = sorted(e.name for e in it)
+            nombres = sorted((e.name for e in it), reverse=True)      # las mismas carpetas que recorre `cartera`
         for nombre in nombres[:MAX_SCAN]:
             ruta = os.path.join(raiz, nombre)
             firma.append((nombre, _estado_fichero(ruta), tuple(
@@ -384,29 +382,146 @@ def _portfolio_helpers(shared_loader, dashboard_loader):
             _load_ledger_view(), dashboard_loader())
 
 
+CERRADAS = ('cerrada', 'cancelada')
+
+
 def _asuntos(view, fila, rec, texto):
-    """Asuntos que la iniciativa espera de la persona, o `None` si está abierta y no se pudo leer del todo."""
-    if fila['situacion'] in ('cerrada', 'cancelada'):
-        return []
+    """`(asuntos, entera)`: lo que la iniciativa espera de la persona y si se sabe todo lo que hace falta."""
+    if fila['situacion'] in CERRADAS:
+        return [], True
     try:
-        return ATENCION.de_iniciativa(fila, rec, view.proyectar(texto)['tareas'] or [] if texto else [],
-                                      view.rondas_graves(texto) if texto else {})
-    except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
-        return None
+        vista = view.proyectar(texto) if texto else {'status': 'ok', 'tareas': []}
+        filas, entera = ATENCION.de_iniciativa(fila, rec, vista['tareas'] or [], view.rondas_graves(texto) if texto else {})
+        return filas, entera and vista['status'] == 'ok' and not vista.get('avisos')
+    except Exception:  # noqa: BLE001 - ningún contenido de una iniciativa impide mostrar las demás
+        return [], False
 
 
-def _atencion(resultado, asuntos, candidatas):
-    filas = resultado['iniciativas']
-    propios = [asuntos[f['id']] for f in filas]
-    return ATENCION.del_roadmap([a for grupo in propios for a in grupo or ()], leido=True,
-                                sin_leer=propios.count(None), omitidas=max(0, candidatas - len(filas)),
-                                completo=resultado['complete'])
+def _comprobar_cifras(valor):
+    """`ValueError` u `OverflowError` si una cifra de la fila no es un número finito y no negativo: el validador de la
+    página rechazaría la respuesta ENTERA."""
+    if isinstance(valor, dict):
+        for v in valor.values():
+            _comprobar_cifras(v)
+    elif isinstance(valor, (int, float)) and not (math.isfinite(valor) and valor >= 0):
+        raise ValueError('cifra fuera de rango')
+
+
+def _fila(project, vista, ayudantes, presupuesto, issue):
+    """`(fila, texto del ledger)` de una carpeta ya escaneada; `presupuesto[0]` = bytes de ledger que quedan."""
+    reader, progress, view, dashboard = ayudantes
+    carpeta, rec = vista['carpeta'], vista['rec']
+    fila = _fila_base(carpeta, rec)
+    fila['situacion'] = vista['situacion']
+    if vista['fuera_de_tope']:
+        fila['motivo'] = 'fuera_de_tope'
+    alertas, problema, texto = _leer_ledger(fila, project, carpeta, reader, progress, view, dashboard, presupuesto)
+    if problema:
+        issue(problema if problema in ('malformed', 'scan_budget') else 'ledger_' + problema)
+    if rec is None:
+        fila.update(_sin_cifras())
+        if fila['ledger'] == 'sin_ledger' and fila.get('motivo') == 'fuera_de_tope':
+            fila['ledger'] = 'fuera_de_tope'
+            alertas.append({'codigo': 'fuera_de_tope', 'n': 1})
+    else:
+        dashboard.vista_json([rec])                         # cifras de cartera: las de `--json`, en sitio
+        fila['horas'] = _horas(dashboard, rec.get('progreso'))
+        fila['coste'] = _coste(dashboard, rec)
+        fila['procedencia'] = {'medidos': rec['medidos'], 'estimados': rec['estimados'],
+                               'desconocidos': rec['generacion_otros']}
+    if fila['situacion'] in ('activa', 'por_preparar') and fila['horas']['est'] is None and fila['horas']['humanas']['est'] is None \
+            and not re.search(r'\d', fila['coste']['est_texto'] or ''):
+        alertas.append({'codigo': 'sin_estimacion', 'n': 1})
+    fila['alertas'] = alertas
+    _comprobar_cifras(fila)
+    return fila, texto
+
+
+def _sin_cifras():
+    return {'horas': {'real': None, 'est': None, 'humanas': {'real': None, 'est': None}},
+            'coste': {'real_eur': None, 'real_parcial': False, 'est_eur': None, 'est_texto': None},
+            'procedencia': {'medidos': 0, 'estimados': 0, 'desconocidos': 0}}
+
+
+def _presentar(project, vista, ayudantes, presupuesto, issue):
+    """Añade a `vista` su `fila`, sus `asuntos` y si se sabe `entera`. Lo que falle con el contenido de una iniciativa se
+    queda en ella: su fila dice que no se pudo leer y cuenta como sin leer, salvo que ya conste cerrada."""
+    try:
+        vista['fila'], texto = _fila(project, vista, ayudantes, presupuesto, issue)
+    except Exception:  # noqa: BLE001 - ningún contenido de una iniciativa impide mostrar las demás
+        issue('malformed')
+        rec, cerrada = vista['rec'] or {}, vista['situacion'] in CERRADAS
+        vista['fila'] = {**_fila_base(vista['carpeta'], None), **_sin_cifras(), 'ledger': 'sin_lectura', 'alertas': [],
+                         'tiene_plan': bool(rec.get('has_plan')), 'tiene_pagina': bool(rec.get('has_plan') or rec.get('has_tasks')),
+                         'situacion': vista['situacion'] if cerrada else 'sin_datos'}
+        texto = None
+    vista['asuntos'], vista['entera'] = _asuntos(ayudantes[2], vista['fila'], vista['rec'], texto)
+
+
+def _escanear(project, carpetas, ayudantes, issue):
+    """`(vistas, carpetas sin leer)`: lo que se sabe de cada carpeta de iniciativa sin leer todavía su ledger entero. Una
+    carpeta sin spec, evaluación ni tareas no es una iniciativa y no cuenta."""
+    reader, _, _, dashboard = ayudantes
+    vistas, sin_leer, escaneado = [], 0, 0
+    for carpeta in carpetas:
+        directorio = reader.list_names(project, 'docs/roadmap/' + carpeta, max_entries=MAX_SCAN)
+        if directorio['status'] in ('not_found', 'not_regular'):
+            continue                                            # los índices del roadmap son ficheros
+        if directorio['status'] not in ('ok', 'incomplete'):
+            issue(directorio['status']); sin_leer += 1; continue
+        ruta = os.path.join(str(project), 'docs', 'roadmap', carpeta)
+        rec, situacion, tamano = None, 'sin_datos', _tamano_artefactos(ruta)
+        if tamano is not None and escaneado + tamano > MAX_SCAN_BYTES:
+            issue('scan_budget'); tamano = None
+        if tamano is not None:
+            escaneado += tamano
+            try:
+                rec = dashboard._scan_una(ruta)
+                situacion = dashboard.situacion(rec)
+            except Exception:  # noqa: BLE001 - ningún contenido de una iniciativa impide mostrar las demás
+                rec = None; issue('unreadable')
+        if rec is None and not set(directorio['names']) & {'spec.md', 'evaluation.md', 'tasks.md'} \
+                and (tamano is not None or directorio['status'] == 'ok'):
+            continue
+        vistas.append({'carpeta': carpeta, 'rec': rec, 'situacion': situacion, 'fuera_de_tope': tamano is None, 'asuntos': [], 'entera': True})
+    return vistas, sin_leer
+
+
+def _fuera(cerradas, abiertas, sin_mirar):
+    """Qué queda fuera de una lista de iniciativas, en una frase; `None` si no falta ninguna."""
+    partes = [f'{n} {uno if n == 1 else varios}' for n, uno, varios in (
+        (abiertas, 'abierta', 'abiertas'), (cerradas, 'cerrada o cancelada', 'cerradas o canceladas'),
+        (sin_mirar, 'más antigua sin mirar', 'más antiguas sin mirar')) if n]
+    return 'Fuera de la lista: ' + ', '.join(partes) + '.' if partes else None
+
+
+def _recorte(mostradas, cerradas, abiertas, sin_mirar):
+    """Lo que la lista deja fuera, con la frase que enseñan todas las pantallas que listan iniciativas."""
+    omitidas = cerradas + abiertas + sin_mirar
+    return {'mostradas': mostradas, 'omitidas': omitidas, 'cerradas': cerradas, 'abiertas': abiertas, 'sin_mirar': sin_mirar,
+            'criterio': 'abiertas_primero',
+            'frase': f'Se muestran {mostradas} de {mostradas + omitidas} iniciativas. ' + _fuera(cerradas, abiertas, sin_mirar)} \
+        if omitidas else None
+
+
+def _preferencia(situacion, ident, con_asunto):
+    """Orden en que entran en la lista: las que enlaza la portada, las demás abiertas y las cerradas; a igualdad, la más
+    nueva. Al recortar por tamaño salen en el orden contrario."""
+    return situacion in CERRADAS, ident not in con_asunto
+
+
+def _enlazadas(atencion):
+    return {f['destino'].get('plan') for f in (atencion or {}).get('filas', ())}
 
 
 def cartera(project):
-    """Cartera del roadmap de `project`: una fila por iniciativa y los totales de Inicio. Solo lectura."""
+    """Cartera del roadmap de `project`: una fila por iniciativa, los totales y lo que espera de la persona. Solo lectura.
+
+    La situación se conoce de TODAS las iniciativas del escaneo (`MAX_SCAN`): las abiertas dan sus asuntos y su página
+    aunque no quepan en la lista, y las cerradas solo se listan. Los textos van enteros y sin ocultar: quien la enseña la
+    pasa por `publicar_cartera`, que además separa `paginas` (las iniciativas que se pueden abrir)."""
     try:
-        reader, progress, view, dashboard = _portfolio_helpers(_load_shared, _load_dashboard)
+        ayudantes = _portfolio_helpers(_load_shared, _load_dashboard)
     except Exception:  # noqa: BLE001 - un ayudante ausente o roto no revela su ruta ni su error
         return _vacia('unavailable', 'reader_unavailable')
     resultado = _vacia('ok')
@@ -417,100 +532,82 @@ def cartera(project):
         if len(issues) < 16 and {'status': status} not in issues:
             issues.append({'status': status})
 
-    listado = reader.list_names(project, 'docs/roadmap', max_entries=MAX_NOMBRES, newest_first=True)
+    listado = ayudantes[0].list_names(project, 'docs/roadmap', max_entries=MAX_NOMBRES, newest_first=True)
     if listado['status'] not in ('ok', 'incomplete'):
         resultado = _vacia('not_found' if listado['status'] == 'not_found' else 'unavailable', listado['status'])
         resultado['complete'] = False
         return resultado
     if not listado['complete']:
         issue('incomplete_scan')
-    raiz = os.path.join(str(project), 'docs', 'roadmap')
-    registros, filas, extra = [], [], {}
-    escaneado = 0
-    # H-17: de la más nueva a la más antigua (las carpetas empiezan por su fecha): los topes de filas, lectura y
-    # salida recortan siempre las más ANTIGUAS, y `recorte` dice cuántas quedan fuera.
-    # fix2 (D-1, C-1): ordenados los nombres, se recorren como mucho MAX_SCAN carpetas; las demás con
-    # nombre de iniciativa (fecha delante) se cuentan como omitidas POR NOMBRE, sin tocar el disco.
+    # H-17: de la más nueva a la más antigua (las carpetas empiezan por su fecha): los topes de lectura recortan siempre
+    # las más ANTIGUAS. fix2 (D-1, C-1): se recorren como mucho MAX_SCAN carpetas; las demás con nombre de iniciativa
+    # (fecha delante) se cuentan POR NOMBRE, sin tocar el disco.
     carpetas = sorted(listado['names'], reverse=True)
     restantes = carpetas[MAX_SCAN:]
-    carpetas = carpetas[:MAX_SCAN]
     if restantes:
         issue('scan_budget')
-    candidatas = sum(1 for nombre in restantes if _FECHADA.fullmatch(nombre))
-    for indice, carpeta in enumerate(carpetas):
-        if len(filas) == MAX_INITIATIVES:
-            # fix3 (A2/B2): el corte va ANTES de leer la 65.ª; las que quedan se cuentan por nombre
-            # de carpeta de iniciativa (sin extensión), sin tocar el disco
-            issue('row_budget')
-            candidatas += sum(1 for resto in carpetas[indice:] if _FECHADA.fullmatch(resto))
-            break
-        directorio = reader.list_names(project, 'docs/roadmap/' + carpeta, max_entries=MAX_SCAN)
-        if directorio['status'] in ('not_found', 'not_regular'):
-            continue                                            # los índices del roadmap son ficheros
-        if directorio['status'] not in ('ok', 'incomplete'):
-            issue(directorio['status']); continue
-        ruta = os.path.join(raiz, carpeta)
-        tamano = _tamano_artefactos(ruta)
-        if tamano is not None and escaneado + tamano > MAX_SCAN_BYTES:
-            issue('scan_budget'); tamano = None
-        rec = None
-        if tamano is not None:
-            escaneado += tamano
-            try:
-                rec = dashboard._scan_una(ruta)
-            except (OSError, ValueError, UnicodeError, RecursionError, KeyError, TypeError, AttributeError):
-                rec = None; issue('unreadable')
-            if rec is None and not set(directorio['names']) & {'spec.md', 'evaluation.md', 'tasks.md'}:
-                continue                                        # no es una carpeta de iniciativa (por su listado)
-        candidatas += 1
-        fila = _fila_base(carpeta, rec)
-        if tamano is None and rec is None:
-            fila['motivo'] = 'fuera_de_tope'
-        fila['situacion'] = dashboard.situacion(rec)
-        filas.append(fila); registros.append(rec)
-        extra[fila['id']] = carpeta
-    vistos = [r for r in registros if r is not None]
-    if vistos:
-        dashboard.vista_json(vistos)                            # cifras de cartera: las de `--json`, en sitio
+    sin_mirar = sum(1 for nombre in restantes if _FECHADA.fullmatch(nombre))
+    dudosas = any('.' not in nombre and not _FECHADA.fullmatch(nombre) for nombre in restantes)   # carpetas sin fecha
+    vistas, sin_leer = _escanear(project, carpetas[:MAX_SCAN], ayudantes, issue)
     presupuesto = [MAX_LEDGER_BYTES]
-    asuntos = {}                                                # id de la iniciativa -> lo que espera de la persona
-    for fila, rec in zip(filas, registros):
-        carpeta = extra[fila['id']]
-        alertas, problema, texto = _leer_ledger(fila, project, carpeta, reader, progress, view, dashboard, presupuesto)
-        if problema:
-            issue(problema if problema in ('malformed', 'scan_budget') else 'ledger_' + problema)
-        if rec is None:
-            fila['horas'] = _horas(dashboard, None)
-            fila['coste'] = {'real_eur': None, 'real_parcial': False, 'est_eur': None, 'est_texto': None}
-            fila['procedencia'] = {'medidos': 0, 'estimados': 0, 'desconocidos': 0}
-            if fila['ledger'] == 'sin_ledger' and fila.get('motivo') == 'fuera_de_tope':
-                fila['ledger'] = 'fuera_de_tope'
-                alertas.append({'codigo': 'fuera_de_tope', 'n': 1})
-        else:
-            fila['horas'] = _horas(dashboard, rec.get('progreso'))
-            fila['coste'] = _coste(dashboard, rec)
-            fila['procedencia'] = {'medidos': rec['medidos'], 'estimados': rec['estimados'],
-                                   'desconocidos': rec['generacion_otros']}
-        if fila['situacion'] in ('activa', 'por_preparar') and fila['horas']['est'] is None and fila['horas']['humanas']['est'] is None \
-                and not re.search(r'\d', fila['coste']['est_texto'] or ''):
-            alertas.append({'codigo': 'sin_estimacion', 'n': 1})
-        fila['alertas'] = alertas
-        asuntos[fila['id']] = _asuntos(view, fila, rec, texto)
-    resultado['iniciativas'] = filas
-    resultado['totales'] = _totales(filas, issues)
-    resultado['atencion'] = _atencion(resultado, asuntos, candidatas)
-    # Se reserva el tamaño del aviso antes de medir la respuesta (nunca la empuja por encima del tope).
-    resultado['recorte'] = {'mostradas': MAX_INITIATIVES, 'omitidas': MAX_SCAN, 'criterio': 'mas_nuevas_primero'}
-    while filas and len(json.dumps(resultado, ensure_ascii=False).encode('utf8')) > MAX_RESPONSE_BYTES:
-        filas.pop(); issue('output_budget'); resultado['totales'] = _totales(filas, issues)
-        resultado['atencion'] = _atencion(resultado, asuntos, candidatas)
-    resultado['recorte'] = None
-    if candidatas > len(filas):
-        resultado['recorte'] = {'mostradas': len(filas), 'omitidas': candidatas - len(filas),
-                                'criterio': 'mas_nuevas_primero'}
+
+    def atencion():
+        return ATENCION.del_roadmap([a for v in vistas for a in v['asuntos']], leido=True,
+                                    sin_leer=sin_leer + sum(not v['entera'] for v in vistas), omitidas=sin_mirar,
+                                    completo=listado['complete'] and not dudosas)
+    for vista in vistas:                                        # las abiertas, antes: el presupuesto de lectura es suyo
+        if vista['situacion'] not in CERRADAS:
+            _presentar(project, vista, ayudantes, presupuesto, issue)
+    con_asunto = _enlazadas(atencion())
+    elegidas = sorted(vistas, key=lambda v: _preferencia(v['situacion'], _id16(v['carpeta']), con_asunto))[:MAX_INITIATIVES]
+    for vista in elegidas:
+        if 'fila' not in vista:
+            _presentar(project, vista, ayudantes, presupuesto, issue)
+    dentro = {v['carpeta'] for v in elegidas}
+    fuera = [v for v in vistas if v['carpeta'] not in dentro]
+    if fuera:
+        issue('row_budget')
+    cerradas = sum(v['situacion'] in CERRADAS for v in fuera)
+    resultado['iniciativas'] = filas = [v['fila'] for v in vistas if v['carpeta'] in dentro]
+    resultado['totales'] = _totales(filas)
+    resultado['atencion'] = atencion()
+    resultado['recorte'] = _recorte(len(filas), cerradas, len(fuera) - cerradas, sin_mirar)
+    resultado['paginas'] = {'planes': [{k: v['fila'][k] for k in ('id', 'slug', 'titulo', 'tiene_plan')} for v in vistas
+                                       if 'fila' in v and v['fila']['tiene_pagina']], 'fuera': _fuera(cerradas, 0, sin_mirar)}
     if not resultado['complete']:
         resultado['status'] = 'partial'
     return resultado
+
+
+def publicar_cartera(datos, scrub):
+    """`(cartera, paginas)` tal como se enseñan. Es el único camino de `cartera()` a una pantalla, y siempre en este orden:
+    ocultar los datos sensibles, recortar cada texto a su tope y medir la respuesta (`MAX_RESPONSE_BYTES`). Si no cabe,
+    salen iniciativas de la lista (la última en preferencia primero) y, sin ninguna, asuntos: lo que sale se cuenta.
+    `paginas` = `{'planes': [{id, slug, titulo, tiene_plan}], 'fuera': frase o None}`."""
+    publica = _scrubbed(datos, scrub)
+    paginas = publica.pop('paginas', None) or {'planes': [], 'fuera': None}
+    filas, con_asunto = publica.get('iniciativas') or [], _enlazadas(publica.get('atencion'))
+    while len(_encoded(publica)) > MAX_RESPONSE_BYTES:
+        if filas:
+            i = max(range(len(filas)), key=lambda n: (_preferencia(filas[n]['situacion'], filas[n]['id'], con_asunto), n))
+            cerrada = filas.pop(i)['situacion'] in CERRADAS
+            r = publica.get('recorte') or {'cerradas': 0, 'abiertas': 0, 'sin_mirar': 0}
+            publica['recorte'] = _recorte(len(filas), r['cerradas'] + cerrada, r['abiertas'] + (not cerrada), r['sin_mirar'])
+            publica['totales'] = _totales(filas)
+        elif (publica.get('atencion') or {}).get('filas'):
+            publica['atencion'] = ATENCION.con_una_menos(publica['atencion'])
+        else:
+            raise ValueError('response budget')
+        publica['complete'], publica['status'] = False, 'partial'
+        if {'status': 'output_budget'} not in publica['issues']:
+            publica['issues'] = publica['issues'][:15] + [{'status': 'output_budget'}]
+    return publica, paginas
+
+
+def cartera_caducada(cartera, *, fallo=True):
+    """Una cartera ya publicada que no viene de la última lectura: conserva sus datos y su `observed_at`, y su portada
+    deja de darse por completa."""
+    return {**cartera, 'atencion': ATENCION.caducada(cartera['atencion'], fallo=fallo)}
 
 
 # --- Plan de una iniciativa (T-23/T-24) -----------------------------------------------------------------------
@@ -580,8 +677,8 @@ def _bloqueo(t):
 
 
 def _fila_plan(t):
-    return {'id': t['id'], 'titulo': _limpio(t['titulo'], 'titulo'), 'fase_nombre': _limpio(t['fase'], 'fase_nombre'),
-            'estado_tarea': t['estado'], 'literal': _limpio(t['literal'], 'literal'),
+    return {'id': t['id'], 'titulo': _limpio(t['titulo']), 'fase_nombre': _limpio(t['fase']),
+            'estado_tarea': t['estado'], 'literal': _limpio(t['literal']),
             'horas': {'real': t['horas']['ia']['real'], 'est': t['horas']['ia']['est'],
                       'fuente': t['horas']['ia']['fuente']},
             'gaps': len(t['gaps']), 'ronda': t['revision']['intento'] if t['gaps'] else None, 'cerrada': t['cerrada'], 'bloqueo': _bloqueo(t)}
@@ -671,27 +768,27 @@ def _detalle(ident, tarea_id, t):
         respuesta['status'], respuesta['complete'] = 'partial', False
         respuesta['issues'].append({'status': 'task_budget'})
     respuesta['tarea'] = {
-        'id': t['id'], 'titulo': _limpio(t['titulo'], 'titulo'), 'fase_nombre': _limpio(t['fase'], 'fase_nombre'),
-        'estado_tarea': t['estado'], 'literal': _limpio(t['literal'], 'literal'),
-        'descripcion': _limpio(t['descripcion'], 'descripcion'),
-        'criterios': [{'criterio': _limpio(c['texto'], 'criterio'), 'marcado': c['marcado']}
+        'id': t['id'], 'titulo': _limpio(t['titulo']), 'fase_nombre': _limpio(t['fase']),
+        'estado_tarea': t['estado'], 'literal': _limpio(t['literal']),
+        'descripcion': _limpio(t['descripcion']),
+        'criterios': [{'criterio': _limpio(c['texto']), 'marcado': c['marcado']}
                       for c in t['criterios'][:MAX_CRITERIOS]],
-        'verificacion': _limpio(v['texto'], 'verificacion') if v else None,
+        'verificacion': _limpio(v['texto']) if v else None,
         'verificacion_recortada': bool(v and v['recortada']),
-        'ejecutada': _limpio(v['ejecutada'], 'ejecutada') if v else None,
-        'salida': _limpio(v['salida'], 'salida') if v else None,
+        'ejecutada': _limpio(v['ejecutada']) if v else None,
+        'salida': _limpio(v['salida']) if v else None,
         'dependencias': t['dependencias'][:40], 'archivado': t['archivado'], 'cerrada': t['cerrada'],
         'horas': t['horas'], 'bloqueo': _bloqueo(t), 'notas': _limpio(t['notas']),
-        'revision': {'intento': r['intento'], 'cabecera': _limpio(r['cabecera'], 'cabecera'),
+        'revision': {'intento': r['intento'], 'cabecera': _limpio(r['cabecera']),
                      'abiertos': r['abiertos']} if r else None,
-        'gaps': [{'intento': g['intento'], 'num': g['num'], 'grado': g['grado'], 'gap': _limpio(g['gap'], 'gap'),
-                  'correccion': _limpio(g['correccion'], 'correccion')} for g in t['gaps'][:MAX_GAPS]]}
+        'gaps': [{'intento': g['intento'], 'num': g['num'], 'grado': g['grado'], 'gap': _limpio(g['gap']),
+                  'correccion': _limpio(g['correccion'])} for g in t['gaps'][:MAX_GAPS]]}
     return respuesta
 
 
 def _plan_vacio(ident, carpeta, status, issue):
     return {'version': 1, 'source': 'ledger_plan', 'status': status, 'complete': status == 'ok',
-            'observed_at': _ahora(), 'id': ident, 'slug': _limpio(carpeta, 'slug'),
+            'observed_at': _ahora(), 'id': ident, 'slug': _limpio(carpeta),
             'issues': [{'status': issue}] if issue else [], 'vocabulario': list(ESTADOS_LEDGER),
             'omitidas': 0, 'resumen': None, 'tareas': None}
 
@@ -1381,8 +1478,8 @@ def _scrubbed(value, scrub, key=None, in_section=False):
     """Apply the panel's single scrubber (redact -> anonymize) to the displayed free text of a JSON
     answer coming from another owner (memory notes; review plan sections and agent answers), then cut it
     to the ceiling of the browser validator."""
-    if scrub is None:
-        return value
+    if scrub is None:                       # sin nada que ocultar, los topes se aplican igual
+        return _scrubbed(value, str, key, in_section)
     if isinstance(value, str):
         if key in _DISPLAY_KEYS or (in_section and key in _SECTION_KEYS):
             value = scrub(value)
@@ -1808,11 +1905,6 @@ def plan_page_path(project, ident, names=('tasks.md', 'improvement-plan.md')):
     return folder if found else None
 
 
-def _planes_de(cartera):
-    return [{'id': fila['id'], 'slug': fila['slug'], 'titulo': fila['titulo']}
-            for fila in cartera.get('iniciativas', []) if fila.get('tiene_pagina')]
-
-
 class RutasDatos:
     """Rutas de datos de `serve_panel.PanelServer` (api/progress, api/cartera, api/plan-*, api/memoria, actividad).
     El servidor aporta `project`, `scrub`, sus cachés y cerrojos (`create_server`) y `_datos()`, el módulo de
@@ -1877,14 +1969,15 @@ class RutasDatos:
                 self._cartera_hilo.start()
             if self._cartera is None:
                 return _encoded({**_unavailable_cartera(), 'issues': [{'status': 'calculando'}]})
+            if now - self._cartera_built > CARTERA_MAX_AGE and (firma is None or firma != self._cartera_firma):
+                # Older than a minute and the roadmap is not known to be the same: it no longer counts as the last reading.
+                return _encoded(cartera_caducada(json.loads(self._cartera), fallo=False))
             return self._cartera
 
     def _recalcular_cartera(self, firma):
         """Background thread: on failure the last good version stays and says so (`recalculo_fallido`), never why."""
         try:
-            body = _encoded(_scrubbed(self._datos().cartera(self.project), self.scrub))
-            if len(body) > MAX_RESPONSE_BYTES:
-                raise ValueError('response budget')
+            body = _encoded(publicar_cartera(self._datos().cartera(self.project), self.scrub)[0])
         except Exception:
             body, firma = None, None
         built = time.monotonic()   # taken when the calculation ENDS: the client polls 10 s after receiving the response
@@ -1897,7 +1990,7 @@ class RutasDatos:
                 if previa is not None and previa.get('status') != 'unavailable':
                     if {'status': 'recalculo_fallido'} not in previa['issues']:
                         previa['issues'] = (previa['issues'] + [{'status': 'recalculo_fallido'}])[:16]
-                    self._cartera, self._cartera_at = _encoded(previa), built   # same `observed_at`, same signature: retried later
+                    self._cartera, self._cartera_at = _encoded(cartera_caducada(previa)), built   # same `observed_at`, same signature: retried later
                     return
                 body = _encoded(_unavailable_cartera())
             self._cartera, self._cartera_at, self._cartera_built, self._cartera_firma = body, built, built, firma

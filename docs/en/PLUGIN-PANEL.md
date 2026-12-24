@@ -59,8 +59,10 @@ and provenance) if any page has charts, and an `export-manifest.json` listing ea
 
 **Exporting again onto the same folder.** What belongs to the panel is what the previous `export-manifest.json` lists
 with the SHA-256 it wrote. That, and nothing else, is deleted when it is no longer part of the copy: this is how pages
-from an earlier version go away, or the catalogue when you stop asking for it. A listed file that has changed since
-then is kept, unlinked, and a warning names it. Anything not on the list is left alone.
+from an earlier version go away, or the catalogue when you stop asking for it. If a listed file has
+changed since then, or cannot be deleted (for example, because another program has it open), it is kept, unlinked, and a
+warning gives its name and the reason. It stays in the manifest as retired and the next export tries again. Anything not
+on the list is left alone.
 
 The folder opens from `file://` and makes no network requests. Only an HTML file with
 the panel marker, or a manifest file whose hash is the one it wrote, is overwritten; a
@@ -135,16 +137,22 @@ A missing value is `null` and is stated ("sin datos"); it is never drawn as 0.
   5. A draft spec or an evaluation in review, when no task has started yet.
 
   Ties go to the newest initiative. Closed and cancelled ones never produce rows, and at most 20 are shown, with the
-  total. "Nada pendiente de ti" (nothing pending) only appears when everything that applies has been read: if an open
-  initiative could not be read, if the cap leaves initiatives unread or if the last read failed, the page says so
-  instead. Sessions only exist in the console, and those opened in other applications do not report whether they wait.
+  total. "Nada pendiente de ti" (nothing pending) only appears when everything that applies has been read and the
+  reading is the latest one: if an open initiative could not be read or has a state that is not recognised, if there are
+  more than 128 folders and some are not looked at, or if the last read failed, the page says so instead. Closed ones that
+  do not fit in the list do not count as unread. If the console cannot refresh, it keeps the rows and only the sentence
+  changes. Sessions only exist in the console, and those opened in other applications do not report whether they wait.
 - **What is missing is said once**: a card only has the lines that have data. A summary above the kanban
   counts, over all the initiatives, how many lack tasks, plan, date, hours or cost, and says they are not
   zeros. "Sin estimación" only warns on open ones. An unreadable or over-limit ledger is still stated on its card.
 - **`api/cartera`**: initiatives of `docs/roadmap/` (reads up to 4,096 names, sorts them newest first and walks at most 128 folders; the others are
-  counted in `recorte.omitidas` by initiative folder name (date first, no extension) without touching the disk;
+  counted in `recorte.sin_mirar` by initiative folder name (date first, no extension) without touching the disk;
   progress walks up to 1,024 initiative-named folders and stops at 64 rows; 64 rows, response
-  <= 64 KiB). Each initiative falls in ONE spec category: the four states, `ilegible`,
+  <= 64 KiB). The situation of every folder walked is known. Open initiatives take the 64 rows first, and every open one
+  with tasks or a plan has its page even if it does not fit. `recorte` counts what is left out (`cerradas`, closed;
+  `abiertas`, open; `sin_mirar`, not looked at) and carries the sentence shown wherever initiatives are listed. Sensitive
+  data is hidden before texts are cut, and the size is measured last: if it does not fit, rows leave the list and the page
+  says how many. An initiative whose content cannot be read shows as "sin datos" and does not affect the others. Each initiative falls in ONE spec category: the four states, `ilegible`,
   `sin_spec` (fast path) or `no_reconocido` (with its literal). The estimated cost is shown as
   `evaluation.md` writes it; it is added up only when it is a single figure. Parentheses
   do not prevent it if their amounts add up to that figure, with their margin and up to rounding ("X h base" without a

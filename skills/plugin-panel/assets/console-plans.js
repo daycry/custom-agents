@@ -1,4 +1,4 @@
-import {$,el,icon,button,badge,relative,empty,loading,panel,progress,markdown,key,situation} from './console-dom.js'
+import {$,el,icon,button,badge,relative,empty,loading,panel,progress,markdown,key,situation,portfolioNotice} from './console-dom.js'
 
 export function createPlans(app){
  const state=app.state
@@ -27,14 +27,20 @@ export function createPlans(app){
  function render(){
   const root=$('plans-content'),query=$('plan-search').value.trim().toLowerCase(),filter=$('plan-filter').value
   const all=state.portfolio?.iniciativas||[]
+  const cut=state.portfolio?.recorte?.frase
+  if(state.portfolio?.status==='unavailable'){
+   empty(root,'No se pudieron leer los planes.','No se interpreta una lectura fallida como una lista vacía. Se vuelve a intentar sola.','board',
+    [button('Volver a leer',()=>app.refresh(),'secondary','refresh')]);return
+  }
   const rows=all.filter(row=>(row.titulo||row.slug||'').toLowerCase().includes(query)&&(filter==='all'||group(row)===filter))
   if(!rows.length){
    empty(root,all.length?'No hay planes con ese filtro.':'Tu próxima entrega empieza aquí.',
-    all.length?'Cambia el texto o el estado para ver otros planes.':'Describe una necesidad y prepara un plan con pasos y criterios que puedas revisar.','board',
+    all.length?'Cambia el texto o el estado para ver otros planes.'+(cut?' '+cut:''):'Describe una necesidad y prepara un plan con pasos y criterios que puedas revisar.','board',
     all.length?[button('Limpiar filtros',()=>{$('plan-search').value='';$('plan-filter').value='all';render()},'secondary')]:
      [button('Crear un plan',()=>app.openDialog('idea-dialog'),'primary','plus')]);return
   }
   root.replaceChildren()
+  if(cut)root.append(el('p',cut,'small-muted'))
   if(mode==='board'){
    const board=el('div',undefined,'kanban');board.setAttribute('aria-label','Cartera por situación de trabajo')
    for(const [id,title,optional] of [['draft','Por preparar'],['active','Trabajo pendiente'],['done','Completados'],['cancelled','Cancelados',true],['unknown','Sin lectura',true]]){
@@ -51,9 +57,7 @@ export function createPlans(app){
   const data=await portfolio()
   if(state.view!=='plans')return
   if(data.status==='calculating'){loading($('plans-content'));return}
-  if(data.freshness?.state==='refresh_failed')app.notice('La actualización de la cartera falló. Se conserva la lectura anterior con su fecha original.','warning')
-  else if(!data.complete&&data.status!=='not_found')app.notice('La cartera es parcial. Algunas fuentes no se han podido leer; sus datos no cuentan como cero.','warning')
-  else app.notice('')
+  app.notice(portfolioNotice(data),'warning')
   render()
  }
  function board(){

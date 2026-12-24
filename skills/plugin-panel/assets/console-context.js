@@ -1,4 +1,4 @@
-import {$,el,icon,button,badge,provider,providers,busy,relative,time,empty,loading,panel,progress,markdown,observedSessionCount,sessionCountLabel,focusById,situation} from './console-dom.js'
+import {$,el,icon,button,badge,provider,providers,busy,relative,time,empty,loading,panel,progress,markdown,observedSessionCount,sessionCountLabel,focusById,situation,portfolioNotice} from './console-dom.js'
 
 const taskStates={'borrador':'Borrador','en-progreso':'En marcha','en-revision':'En revisión','completado':'Completada','cancelado':'Cancelada'}
 const activityOutcomes={
@@ -32,7 +32,11 @@ export function createContext(app){
  function visit(target){
   const plan=/^[a-f0-9]{16}$/.test(target?.plan||'')?target.plan:null
   if(target?.lugar==='sesion'&&/^[a-f0-9]{32}$/.test(target.sesion||''))return()=>app.navigate('sessions',{session:target.sesion})
-  if(plan&&target.lugar==='tarea'&&/^T-[0-9]{1,4}$/.test(target.tarea||''))return async()=>{await app.navigate('plan',{plan});await app.plans.openTask(target.tarea)}
+  if(plan&&target.lugar==='tarea'&&/^T-[0-9]{1,4}$/.test(target.tarea||''))return async()=>{
+   const workspace=state.workspace,going=app.navigate('plan',{plan}),navigation=state.navigation
+   await going   // the person may have gone elsewhere meanwhile: then this task is no longer what they asked for
+   if(navigation===state.navigation&&workspace===state.workspace&&state.view==='plan'&&state.plan===plan)await app.plans.openTask(target.tarea)
+  }
   if(plan&&target.lugar==='documento'&&['spec','evaluation'].includes(target.documento))return()=>app.navigate('plan',{plan,document:target.documento})
   return plan&&target.lugar==='plan'?()=>app.navigate('plan',{plan}):null
  }
@@ -41,16 +45,22 @@ export function createContext(app){
   title.tabIndex=-1
   const phrase=el('p',undefined,'attention-phrase'),list=el('ol',undefined,'attention-list'),sources=el('p',undefined,'small-muted attention-sources')
   phrase.setAttribute('role','status');box.append(phrase,list,sources)
-  return {box,title,phrase,list,sources,rows:[],signature:''}
+  return {box,title,phrase,list,sources,rows:[],signature:'[]',read:false}
  }
+ function say(node,text){if(node.textContent!==text)node.textContent=text}   // an unchanged sentence is not announced again
  function paintAttention(value){
-  const host=home.attention,signature=JSON.stringify(value??null)
+  const host=home.attention
+  if(!value){   // a failed poll keeps the rows and the focus: only the sentence changes
+   say(host.phrase,host.read?'No se pudo actualizar: la lista puede haber cambiado desde la última lectura.':
+    'No se puede decir si hay algo pendiente de ti: no se pudo leer el proyecto.')
+   return
+  }
+  host.read=true;say(host.phrase,value.frase);say(host.sources,value.fuentes.map(source=>source.detalle).join(' '))
+  const signature=JSON.stringify(value.filas)
   if(signature===host.signature)return
   host.signature=signature
   const at=host.rows.findIndex(row=>row.action&&row.action===document.activeElement),held=host.rows[at]?.key
-  host.phrase.textContent=value?.frase||'No se puede decir si hay algo pendiente de ti: no se pudo leer el proyecto.'
-  host.sources.textContent=(value?.fuentes||[]).map(source=>source.detalle).join(' ')
-  host.rows=(value?.filas||[]).map(item=>{
+  host.rows=value.filas.map(item=>{
    const node=el('li',undefined,'attention-row'),copy=el('div',undefined,'row-copy'),go=visit(item.destino)
    const subject=(item.destino.tarea?item.destino.tarea+' · '+item.tarea_titulo+' · ':'')+item.titulo
    copy.append(el('span',item.asunto,'attention-kind'),el('strong',subject),el('p',item.motivo_atencion))
@@ -81,17 +91,14 @@ export function createContext(app){
   const sessionCount=sessionCountLabel(inventory,sessions)
   if(sessions)state.sessions=sessions;if(runtimes)state.runtimes=runtimes
   $('nav-sessions-count').textContent=sessionCount??'—'
-  if(portfolio?.freshness?.state==='refresh_failed')app.notice('La actualización de la cartera falló. Se conserva la lectura anterior con su fecha original.','warning')
-  else if(results.some(r=>r.status==='rejected'))app.notice('Algunas fuentes no se han podido actualizar. Los datos ausentes se muestran sin cifra.','warning')
-  else if(portfolio&&!portfolio.complete&&portfolio.status!=='not_found')app.notice('La cartera es parcial; se indican únicamente los datos observados.','warning')
-  else app.notice('')
+  app.notice(results.some(r=>r.status==='rejected')?'Algunas fuentes no se han podido actualizar. Los datos ausentes se muestran sin cifra.':portfolioNotice(portfolio),'warning')
   const root=$('overview-content')
   if(!home){
    home={attention:attentionPanel(),rest:el('div',undefined,'overview-grid')}
    root.replaceChildren(home.attention.box,home.rest)
   }
   paintAttention(portfolio?.atencion)
-  const signature=JSON.stringify([portfolio?.iniciativas,portfolio?.status,sessions?.map(s=>[s.id,s.title,s.status]),runtimes])
+  const signature=JSON.stringify([portfolio?.iniciativas,portfolio?.status,portfolio?.recorte,sessions?.map(s=>[s.id,s.title,s.status]),runtimes])
   if(signature===overviewSignature)return;overviewSignature=signature
   const rows=portfolio?.iniciativas||[],held=home.rest.contains(document.activeElement)?document.activeElement.dataset?.focusKey:null
   const actions=new Map(),keep=(id,node)=>{node.dataset.focusKey=id;actions.set(id,node);return node}
@@ -118,7 +125,7 @@ export function createContext(app){
   }
   if(!strip.childElementCount)strip.append(el('span','Entornos sin comprobar.','small-muted'))
   work.append(strip);left.append(work)
-  const plans=panel('Planes del proyecto',measured?rows.length+' iniciativas observadas':'Preparando la cartera',keep('plans',button('Ver cartera',app.safe(()=>app.navigate('plans')),'quiet','arrow')))
+  const plans=panel('Planes del proyecto',measured?portfolio.recorte?.frase||rows.length+' iniciativas observadas':portfolio?.status==='unavailable'?'No se pudo leer la cartera':'Preparando la cartera',keep('plans',button('Ver cartera',app.safe(()=>app.navigate('plans')),'quiet','arrow')))
   if(rows.length){
    for(const plan of rows.slice(0,5)){
     const row=el('div',undefined,'compact-row'),copy=el('div',undefined,'row-copy')

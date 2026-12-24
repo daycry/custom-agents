@@ -61,8 +61,10 @@ y su procedencia) si alguna tiene gráficos y un `export-manifest.json` con cada
 
 **Exportar otra vez sobre la misma carpeta.** Es del panel lo que lista el `export-manifest.json` anterior con el
 SHA-256 que se escribió. Eso, y nada más, se borra cuando ya no forma parte de la copia: así se retiran las páginas de
-una versión anterior o el catálogo si dejas de pedirlo. Un fichero de esa lista que haya cambiado desde entonces se
-conserva sin enlazar y sale un aviso con su nombre. Lo que no está en la lista no se toca.
+una versión anterior o el catálogo si dejas de pedirlo. Si un fichero de esa lista ha cambiado desde entonces, o no se
+puede borrar (por ejemplo, porque está abierto en otro programa), se conserva sin enlazar y sale un aviso con su nombre
+y el motivo. Sigue en el manifiesto como retirado y la próxima exportación lo intenta de nuevo. Lo que no está en la
+lista no se toca.
 
 La carpeta se abre con `file://` y no hace peticiones de red. Solo se sobrescribe un
 HTML con la marca del panel o un fichero del manifiesto con el hash que se escribió; un
@@ -137,15 +139,20 @@ Un dato ausente es `null` y se dice («sin datos»); nunca se pinta como 0.
   5. Spec en borrador o evaluación en revisión, si aún no ha empezado ninguna tarea.
 
   A igualdad va antes la iniciativa más nueva. Las cerradas y canceladas no generan filas y salen 20 como mucho,
-  con el total. «Nada pendiente de ti» solo aparece si se ha leído todo lo que aplica: si una iniciativa abierta no
-  se pudo leer, si quedan iniciativas sin mirar por el tope o si falló la última lectura, la página lo dice en su
-  lugar. Las sesiones solo existen en la consola, y las abiertas en otras aplicaciones no informan de si esperan.
+  con el total. «Nada pendiente de ti» solo aparece si se ha leído todo lo que aplica y la lectura es la última: si una
+  iniciativa abierta no se pudo leer o tiene un estado que no se reconoce, si hay más de 128 carpetas y alguna queda
+  sin mirar o si falló la última lectura, la página lo dice en su lugar. Las cerradas que no caben en la lista no
+  cuentan como pendientes de leer. Si la consola no puede actualizar, conserva las filas y solo cambia la frase. Las sesiones solo existen en la consola, y las abiertas en otras aplicaciones no informan de si esperan.
 - **Lo ausente se dice una vez**: una tarjeta solo lleva las líneas que tienen dato. Un resumen encima del
   kanban cuenta, de todas las iniciativas, cuántas no tienen tareas, plan, fecha, horas o coste, y dice que
   no son ceros. «Sin estimación» solo avisa en las abiertas. Un ledger ilegible o fuera de tope sí se dice en su tarjeta.
 - **`api/cartera`**: iniciativas de `docs/roadmap/` (lee hasta 4.096 nombres, los ordena de la más nueva a la más antigua y recorre como mucho 128 carpetas;
-  las demás se cuentan en `recorte.omitidas` por nombre de carpeta de iniciativa (fecha delante, sin extensión), sin tocar el disco; el progreso recorre hasta 1.024 carpetas con nombre de iniciativa y para a las 64 filas; 64 filas, respuesta
-  ≤ 64 KiB). Cada iniciativa cae en UNA categoría de spec: los cuatro estados, `ilegible`,
+  las demás se cuentan en `recorte.sin_mirar` por nombre de carpeta de iniciativa (fecha delante, sin extensión), sin tocar el disco; el progreso recorre hasta 1.024 carpetas con nombre de iniciativa y para a las 64 filas; 64 filas, respuesta
+  ≤ 64 KiB). La situación se conoce de todas las carpetas recorridas. En las 64 filas entran primero las abiertas, y toda
+  abierta con tareas o plan tiene su página aunque no quepa. `recorte` cuenta lo que queda fuera (`cerradas`, `abiertas`,
+  `sin_mirar`) y trae la frase que enseñan las pantallas que listan iniciativas. Los datos sensibles se ocultan antes de
+  recortar los textos, y el tamaño se mide al final: si no cabe, salen filas de la lista y se dice cuántas. Una
+  iniciativa con un contenido que no se puede leer sale como «sin datos» y no afecta a las demás. Cada iniciativa cae en UNA categoría de spec: los cuatro estados, `ilegible`,
   `sin_spec` (vía rápida) o `no_reconocido` (con su literal). El coste estimado se muestra
   como lo escribe `evaluation.md`; solo se suma si es una cifra única. Un paréntesis
   no se lo impide si sus cantidades suman esa cifra, con su margen y salvo el redondeo («X h base» sin porcentaje

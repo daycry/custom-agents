@@ -194,8 +194,9 @@ def test_una_iniciativa_abierta_que_no_se_pudo_leer_impide_decir_que_no_hay_nada
     assert atencion(cerrada)['completa'], 'lo que no se leyó está cerrado: no puede esperar nada'
 
 
-def test_las_iniciativas_que_no_caben_impiden_decir_que_no_hay_nada(tmp_path):
-    muchas = {f'2026-01-{i % 28 + 1:02d}-n{i:03d}': {'spec.md': spec('implementada', 'x')} for i in range(DATOS.MAX_INITIATIVES + 3)}
+def test_las_iniciativas_que_no_se_miran_impiden_decir_que_no_hay_nada(tmp_path, monkeypatch):
+    monkeypatch.setattr(DATOS, 'MAX_SCAN', 5)
+    muchas = {f'2026-01-{i + 1:02d}-n{i:03d}': {'spec.md': spec('implementada', 'x')} for i in range(DATOS.MAX_SCAN + 3)}
     datos = atencion(proyecto(tmp_path, muchas))
     assert not datos['completa'] and '3' in next(f['detalle'] for f in datos['fuentes'] if f['id'] == 'iniciativas')
 
@@ -340,7 +341,7 @@ assert.equal(document.activeElement&&document.activeElement.attrs.id,'ini-{ident
 
 CONSOLA = r'''
 state.view='overview';const visitas=[]
-app.navigate=async(vista,opciones={})=>{visitas.push([vista,opciones])}
+app.navigate=async(vista,opciones={})=>{visitas.push([vista,opciones]);state.view=vista;state.plan=opciones.plan}
 app.plans.openTask=async id=>{visitas.push(['tarea',id])}
 let actual=cartera;app.plans.portfolio=async()=>{if(actual instanceof Error)throw actual;return actual}
 const contexto=createContext(app),raiz=()=>ids['overview-content']

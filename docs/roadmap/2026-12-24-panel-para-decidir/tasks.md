@@ -123,13 +123,13 @@ Garantía del paréntesis: da cifra solo si sus cantidades suman el total (con s
 
 ## Fase 2 — portada y páginas
 
-**Estado**: en-progreso · **Estimado**: 6h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 6h IA · **Real**: — · **Lentes**: A + B
 
 ### T-03 — La portada dice qué necesita tu atención y por qué
 
 - **Descripción**: La portada tiene un título fijo («Todo listo para avanzar») y contadores de los que no depende ninguna decisión. Pasa a ser una lista única y ordenada: sesión que espera respuesta, tarea bloqueada, revisión con tres rondas y un hallazgo importante abierto, horas reales más de un 50 % por encima de lo estimado, y spec o evaluación pendiente de decisión. Cada fila lleva su motivo y un enlace o botón.
 - **Changelog**: La portada del panel y de la consola muestra una lista única de lo que necesita tu atención, con el motivo y el acceso directo.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-01, T-02
@@ -153,7 +153,7 @@ Garantía del paréntesis: da cifra solo si sus cantidades suman el total (con s
 - Edge sin interfaz, a 1280 y a 375 px, con un proyecto sintético: la copia exportada enseña 4 filas y la consola 5 (la quinta es la sesión que espera); cada enlace o botón llega a su iniciativa, tarea, plan, documento o sesión; un proyecto sin asuntos dice «Nada pendiente de ti.». Sin errores de consola ni desplazamiento horizontal.
 - En el mismo navegador, solo con teclado: el tabulador llega a la primera fila, Intro abre su destino y el foco sigue en la misma fila después de varios refrescos.
 
-**Notas**: las reglas están en `skills/plugin-panel/scripts/panel_attention.py` y su orden, en `docs/PLUGIN-PANEL.md` y su espejo. Las rondas salen de un solo punto, `ledger-view.rondas_graves`: cuenta los intentos con hallazgos desde la última revisión completa limpia que siguen en `tasks.md`; las archivadas en otro fichero no se cuentan. Sale una fila de desvío por iniciativa, no por tarea. La spec solo cuenta como pendiente mientras no haya empezado ninguna tarea. Con más de 64 iniciativas, las más antiguas no se miran y la portada no dice «Nada pendiente de ti».
+**Notas**: las reglas están en `skills/plugin-panel/scripts/panel_attention.py` y su orden, en `docs/PLUGIN-PANEL.md` y su espejo. Las rondas salen de un solo punto, `ledger-view.rondas_graves`: cuenta los intentos con hallazgos desde la última revisión completa limpia que siguen en `tasks.md`; las archivadas en otro fichero no se cuentan. Sale una fila de desvío por iniciativa, no por tarea. La spec solo cuenta como pendiente mientras no haya empezado ninguna tarea. Con más de 64 iniciativas se listan 64, las abiertas primero, y se conoce la situación de todas; solo por encima de 128 carpetas quedan algunas sin mirar, y entonces la portada no dice «Nada pendiente de ti».
 
 
 RED: `tests/test_panel_portada_dice_que_necesita_tu_atencion.py` falló con 24 failed: KeyError 'atencion' en la cartera, 0 filas donde se esperaban 5 y la consola no sabe abrir el documento pendiente · 2026-12-24.
@@ -169,11 +169,19 @@ RED: `tests/test_panel_portada_dice_que_necesita_tu_atencion.py` falló con 24 f
 
 RED: `tests/test_panel_portada_no_calla_lo_que_no_sabe.py` falló con revisión 1: 60 failed, 81 passed: con horas desmesuradas no hay cartera (InvalidOperation), con 70 cerradas la portada no llega a decir que no hay nada, un recálculo fallido lo sigue diciendo y la consola borra las filas · 2026-12-24.
 
+**Corrección de la revisión 1 (2026-12-24)**. Los once hallazgos vigentes son ciertos; ninguno se rebate. En la misma clase se corrigió además que el panel servido vigilaba las 128 carpetas más antiguas y no las que enseña.
+
+- `python -m pytest -q tests -k "panel or console"` (con `-n 4`) → `1 failed, 2609 passed, 7 skipped in 1248.96s`. El fallo es el plazo de `test_project_pieces.py`, ya visto en T-04 con la máquina cargada; repetido solo → `1 passed in 25.55s`. Las 141 pruebas nuevas van dentro.
+- `node --test tests/console-live.test.mjs tests/console-inventory.test.mjs` → 98 de 98.
+- Edge sin interfaz, dos proyectos de mentira de 72 y 70 iniciativas, a 1280 y 375 px: 32 vistas exportadas, servidas y de consola sin errores ni desplazamiento horizontal. Con el sondeo cortado, la consola conserva 6 filas y el foco y solo cambia la frase; al volver la red, la frase se recupera.
+- Coste en este repositorio (82 iniciativas), con la máquina cargada: mirar las 18 que antes no se miraban añade 307 ms de mediana (de 1.971 a 2.218 ms), por encima de los 75–141 ms que estimó la revisión. Es abrir sus ficheros, a unos 14 ms cada uno en ese momento; la consola y el panel servido lo hacen en segundo plano.
+- Pruebas adaptadas: cuatro comprobaban el tope anterior (las 64 más nuevas) y dos medían los 64 KiB antes de recortar.
+
 ### T-04 — El panel exportado lleva solo lo que se comparte
 
 - **Descripción**: El exportado tiene siete entradas de menú. «Agentes en vivo» no puede tener datos en una copia estática, «Diagnóstico» sin informe solo da instrucciones, el índice de planes repite Iniciativas y el catálogo repite la consola. La biblioteca de gráficos se carga también donde no hay gráficos.
 - **Changelog**: El panel exportado se queda con Inicio, Iniciativas, los planes y la memoria si la hay; el catálogo se incluye solo si se pide.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2.5h · real —
 - **Dependencias**: T-02
@@ -210,6 +218,8 @@ RED: `tests/test_panel_exporta_solo_lo_compartible.py` falló con 9 failed, 1 pa
 
 
 RED: `tests/test_panel_portada_no_calla_lo_que_no_sabe.py` falló con revisión 1: la abierta que no cabe entre las 64 no tiene página, plan.html no dice cuántas quedan fuera y la página que no se pudo borrar sale del manifiesto · 2026-12-24.
+
+**Corrección de la revisión 1 (2026-12-24)**: salidas y medidas, en T-03. Una abierta con tareas que no cabe entre las 64 tiene su página en la copia y en el servido, `plan.html` dice cuántas cerradas quedan fuera, y lo retirado que no se pudo borrar sigue en `export-manifest.json` con `retirado: true` hasta que desaparece.
 
 ## Revisión de dos lentes — intento 1: T-01 y T-02 (T-01, T-02)
 
