@@ -1,0 +1,115 @@
+---
+tasks: gastar-menos
+descripcion: >
+  La auditoría posterior a la 5.0.0 mide que el gasto está en el bucle de corrección (29 de los 48 hallazgos Critical o Important
+  de la segunda ronda en adelante los introdujo un arreglo) y en contexto que se relee. Se cuentan bien los intentos, se
+  cambian las reglas del bucle y se acortan instrucciones, sin quitar puertas, pruebas ni lentes.
+estado: en-progreso     # borrador | en-progreso | completado | cancelado
+creado: 2026-12-24
+actualizado: 2026-12-24
+flujo: rapido             # vía rápida de /dev-cycle: sin spec/evaluación/plan; conserva verificación + revisión de dos lentes
+changelog: Changed
+verificacion: obligatoria # cada `### T-XX` lleva `- **Verificación**:`; ledger-lint lo exige
+test-plan: n/a (sin UI nueva)   # scripts e instrucciones; sin interfaz
+---
+
+# Checklist de Tareas — gastar-menos (vía rápida)
+
+| | |
+|---|---|
+| **Estado** | en-progreso |
+| **Fecha** | 2026-12-24 |
+| **Plan** | n/a — **vía rápida** (sin spec, evaluación ni plan; ledger ligero, verificación y revisión de dos lentes) |
+
+> **⚠️ Ledger canónico de progreso.** Este fichero es la **fuente única de verdad** del avance del cambio.
+
+- **Retro**: exenta (vía rápida)
+
+## Fase 1 — scripts del bucle de revisión y del ledger
+
+**Estado**: en-progreso · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
+
+### T-01 — El tope de tres intentos se cuenta por tarea y desde su último veredicto limpio
+
+- **Descripción**: `ledger-write.py review` usa el intento máximo del grupo: la primera revisión de una tarea nueva junto a otra ya limpia exige abrir un ciclo con el OK del usuario. El tope pasa a contar las rondas con hallazgos de cada tarea desde su último veredicto limpio. La numeración visible de los intentos no cambia, porque la usa la identidad de los hitos que se envían a la memoria.
+- **Changelog**: El tope de tres intentos de revisión se cuenta por tarea, así que ya no se te pide permiso para abrir otro ciclo solo por revisar juntas una tarea nueva y otra ya aprobada.
+- **Estado**: borrador
+- **Tipo**: fix
+- **Tiempo IA (ejec.)**: est. 1.5h · real —
+- **Dependencias**: —
+- **Archivos**: `agent-kits/shared/ledger-write.py`, `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/ledger-write.md`, `agent-kits/shared/`, `skills/adversarial-review/`, `interop/`, `docs/`, `tests/`, `CHANGELOG.md`, `CHANGELOG.es.md`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py` → verde.
+  - `python scripts/lint_plugin.py` → sin errores.
+
+**Criterios de aceptación**
+
+- [ ] La primera revisión de una tarea junto a otra ya limpia no pide abrir ciclo, sea cual sea el número del intento.
+- [ ] Una tarea con tres rondas con hallazgos desde su último veredicto limpio sigue exigiendo el OK citado, también si se agrupa con otras o si sus revisiones están archivadas; una prueba intenta reiniciar el contador agrupando y no lo consigue.
+- [ ] La numeración y las cabeceras de los intentos no cambian: la identidad de los hitos es la misma antes y después.
+- [ ] Los ledgers existentes del repositorio siguen validando igual.
+
+### T-02 — Los avisos del ledger dicen qué hacer y no piden lo que no aplica
+
+- **Descripción**: Al crecer un ledger, el aviso y las instrucciones recomiendan archivar sin la opción que de verdad reduce el fichero. Un ledger de vía rápida recién creado recibe un aviso de tabla ausente que su plantilla no pide. El rechazo por evidencia no segura no dice qué hallazgo ni qué campo. La tabla de revisión escribe estados que la orden de registro no admite.
+- **Changelog**: Los avisos del registro de tareas dicen qué hallazgo y qué campo corregir, recomiendan el archivado que de verdad reduce el fichero y dejan de pedir una tabla a la vía rápida.
+- **Estado**: borrador
+- **Tipo**: fix
+- **Tiempo IA (ejec.)**: est. 1.5h · real —
+- **Dependencias**: T-01
+- **Archivos**: `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/ledger-write.py`, `agent-kits/shared/ledger-archive.py`, `agent-kits/shared/ledger-write.md`, `commands/dev-cycle.md`, `agent-kits/shared/`, `skills/adversarial-review/`, `interop/`, `tests/`
+- **Verificación**:
+  - `python -m pytest -q agent-kits/shared -k "ledger_lint or ledger_write or ledger_archive"` → verde.
+
+**Criterios de aceptación**
+
+- [ ] El aviso de tamaño y las instrucciones recomiendan archivar las fases cerradas y dan la orden exacta.
+- [ ] Los hallazgos menores que queden pendientes en una fase archivada se listan en el recibo, no se pierden.
+- [ ] Un ledger de vía rápida sin tabla de resumen no da aviso; uno de vía completa sin ella sí.
+- [ ] El rechazo por evidencia no segura nombra el hallazgo y el campo sin repetir el texto rechazado.
+- [ ] El vocabulario de la tabla y el de la orden de registro coinciden, y las tablas antiguas se siguen leyendo.
+
+## Fase 2 — reglas del bucle e instrucciones más cortas
+
+**Estado**: borrador · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+
+### T-03 — El bucle de corrección cambia de método cuando un arreglo rompe algo
+
+- **Descripción**: Tres reglas en el método de revisión. Si un hallazgo Critical o Important lo introdujo el arreglo anterior o sigue la misma clase, el arreglo siguiente declara antes una garantía (lista blanca, propiedad contra la versión anterior o retirar la función). Una tarea limpia no se reabre por hallazgos menores: van a deuda agrupada. A partir del segundo intento, las lentes leen el diff desde lo ya revisado, con libertad para abrir cualquier fichero, y las lentes condicionales se deciden sobre el rango completo. Se resuelve además la contradicción entre dos instrucciones sobre quién ejecuta la verificación.
+- **Changelog**: Las rondas de revisión son menos y más cortas: si un arreglo rompe algo, el siguiente parte de una garantía, y una tarea aprobada no se reabre por detalles menores.
+- **Estado**: borrador
+- **Tipo**: fix
+- **Tiempo IA (ejec.)**: est. 1.5h · real —
+- **Dependencias**: T-01
+- **Archivos**: `skills/adversarial-review/`, `agents/reviewer.md`, `agents/implementer.md`, `commands/dev-cycle.md`, `skills/quick-implement/`, `agent-kits/shared/`, `interop/`, `docs/`, `tests/`
+- **Verificación**:
+  - `python -m pytest -q tests/test_skill_size.py` → verde.
+  - `python scripts/export-interop.py --check` → al día.
+
+**Criterios de aceptación**
+
+- [ ] Las tres reglas están en una sola fuente y las demás piezas remiten a ella.
+- [ ] Los menores de seguridad tienen una pasada al cierre y no se acumulan sin destino.
+- [ ] Un Critical o Important solo se da por corregido en una revisión posterior: esa regla no cambia.
+- [ ] `reviewer.md` y los textos de las lentes dicen lo mismo sobre ejecutar la verificación.
+
+### T-04 — Los agentes leen menos sin perder reglas
+
+- **Descripción**: El implementer con encargo recibe órdenes contradictorias sobre el ledger y lee pasos que no le aplican. `ledger-write.md` obliga a leer gramática y migración que casi nunca hacen falta. qa y el flujo clásico leen el ledger entero aunque sea grande. El `CLAUDE.md` de este repositorio repite en tablas lo que el runtime ya lista.
+- **Changelog**: Los agentes cargan menos instrucciones en cada tarea, sin perder ninguna regla ni puerta.
+- **Estado**: borrador
+- **Tipo**: fix
+- **Tiempo IA (ejec.)**: est. 3.5h · real —
+- **Dependencias**: T-03
+- **Archivos**: `agents/implementer.md`, `agents/qa.md`, `agent-kits/implementer/`, `agent-kits/shared/ledger-write.md`, `agent-kits/shared/task-brief.py`, `agent-kits/shared/`, `CLAUDE.md`, `docs/`, `skills/`, `commands/`, `interop/`, `tests/`
+- **Verificación**:
+  - `python -m pytest -q tests/test_context_footprint.py tests/test_source_snapshot.py` → verde.
+  - `python scripts/lint_plugin.py` → sin errores.
+
+**Criterios de aceptación**
+
+- [ ] El tamaño que lee siempre cada rol queda medido antes y después con el mismo método, y baja en implementer con encargo, en quien escribe el ledger y en `CLAUDE.md`.
+- [ ] Una comprobación de párrafos demuestra que ninguna regla se ha perdido: cada una sigue en el núcleo o en una referencia que dice cuándo abrirla.
+- [ ] Con encargo no queda ninguna orden contradictoria sobre quién escribe el ledger.
+- [ ] qa sigue cubriendo todos los criterios con un ledger grande; los scripts de cobertura y validación leen el fichero completo.
+- [ ] `docs/TOKEN-EFFICIENCY.md` y su espejo inglés recogen el cambio y separan tamaño medido de consumo observado.
