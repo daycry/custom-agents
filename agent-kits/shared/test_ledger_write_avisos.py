@@ -64,7 +64,8 @@ def test_la_orden_del_aviso_de_tamano_reduce_un_ledger_con_la_fase_cerrada(ledge
 def test_la_orden_del_aviso_no_escribe_la_carpeta_personal(ledger, monkeypatch, tmp_path):
     """The notice is pasted into ledgers: under the home folder it says `$HOME`, under the project nothing."""
     monkeypatch.setattr(LINT, "__file__", str(tmp_path / "casa" / "kit" / "ledger-lint.py"))
-    monkeypatch.setattr(LINT.Path, "home", lambda: tmp_path / "casa")
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(tmp_path / "casa"))
     monkeypatch.chdir(ledger.path.parent.parent)
     warning = next(w for w in LINT.lint(str(ledger.path), umbral_bytes=10)[1] if "ledger-archive.py" in w)
     assert f'`python3 "$HOME/kit/ledger-archive.py" "{ledger.path.parent.name}" --fases-cerradas' in warning

@@ -1838,6 +1838,16 @@ def _tdd_activo(path):
     return False
 
 
+def _ruta_de_orden(ruta):
+    """`ruta` para una orden que el usuario copia: relativa a la carpeta actual o, bajo la personal, con
+    `$HOME` (los avisos se pegan en ledgers, y ahi no va el nombre de nadie)."""
+    ruta = Path(os.path.abspath(ruta))
+    for base, prefijo in ((Path.cwd(), ""), (Path(os.path.expanduser("~")), "$HOME/")):
+        if ruta.is_relative_to(base):
+            return prefijo + ruta.relative_to(base).as_posix()
+    return ruta.as_posix()
+
+
 def lint(path, *, text=None, parsed=None, umbral_bytes=None, closed_measurements=None):
     """Validate a ledger; a composing caller may supply matching text and its shared parse."""
     errors, warnings = [], []
@@ -1971,7 +1981,8 @@ def lint(path, *, text=None, parsed=None, umbral_bytes=None, closed_measurements
         carpeta = os.path.dirname(path) or "."
         warnings.append(f"ledger de {tam} bytes (aviso a {umbral} bytes por tokens; tope de "
                         f"lectura {TOPE_LECTURA_BYTES} bytes): archiva la historia cerrada con "
-                        f"`python3 \"$SHAREDKIT/ledger-archive.py\" \"{Path(carpeta).as_posix()}\" "
+                        f"`python3 \"{_ruta_de_orden(Path(__file__).with_name('ledger-archive.py'))}\" "
+                        f"\"{_ruta_de_orden(carpeta)}\" "
                         f"--fases-cerradas --apply` (sin `--apply`, plan en seco)")
 
     # ---- Changelog por tarea (changelog-brief): AVISO, nunca incoherencia ----
