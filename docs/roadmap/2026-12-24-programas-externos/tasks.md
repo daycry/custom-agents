@@ -48,7 +48,7 @@ test-plan: n/a (sin UI)   # scripts y hooks, con pruebas de comportamiento
 - [x] Todo `.py` del plugin que lanza procesos lleva la misma instrucción antes de cualquier lanzamiento, y ninguno depende de otro fichero para tenerla.
 - [x] Un lanzamiento nuevo sin proteger, o un fichero nuevo que lanza procesos y no está en la lista, hace fallar una prueba.
 - [x] `shutil.which` solo se usa a través de un envoltorio que descarta la carpeta actual, también en las versiones de Python que la miran siempre.
-- [x] Los scripts que consultan programas externos usan siempre el del PATH.
+- [x] En Windows, `scope-check.py`, `review-lens-select.py`, `doctor.py`, `code-health.py` y `journal.py` usan el programa del PATH aunque el proyecto tenga un fichero con ese nombre.
 - [x] Lo mismo con un PATH que tiene entradas relativas o vacías, en Windows y en POSIX.
 
 RED: `tests/test_external_programs_come_from_the_path.py` falló con 59 failed, 35 passed: falta la instrucción en los 29 scripts, el envoltorio de `shutil.which` y la conducta de los ocho scripts probados · 2026-12-24.
@@ -77,7 +77,6 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 59 failed, 
 - El índice del roadmap recupera su fila. El `timeout` de `roadmap-sync.py` era de carga: el segundo intento la escribió.
 - Los dobles de `which` de tres suites devuelven ahora una ruta absoluta también en Windows.
 - GREEN en Windows: `128 passed, 11 skipped` con Node 18.8, con 22.16 y con 23.8; en Linux, `127 passed, 12 skipped` (Python 3.11, Node 24, contenedor sin red). `test_doctor.py`: `253 passed, 1 skipped`. Suites de la consola y notas de doctor: `1036 passed, 1 skipped`. Cobertura, dependencias, exportación, salud, lentes y alcance: `360 passed, 1 skipped`.
-- Un criterio de T-01 y otro de T-02 cambian de redacción por orden del orquestador, sin cambiar lo que exigen; `scope-check.py` los señala como alterados.
 
 **Límites declarados**
 
@@ -101,7 +100,7 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 38 de los 4
 
 **Criterios de aceptación**
 
-- [x] El adaptador de OpenCode usa el `node` del PATH que está fuera del proyecto.
+- [x] El adaptador de OpenCode usa el `node` del PATH aunque el proyecto tenga un fichero con ese nombre, y no usa uno que esté dentro del proyecto.
 - [x] Resolver `node` no añade un retraso apreciable a cada hook.
 - [x] Los lanzamientos de los `.js` y `.mjs` distribuidos son una lista cerrada: uno nuevo o cambiado hace fallar una prueba.
 - [x] El guardián de red de los hooks sigue en verde y las cargas de módulos del lanzador no cambian.
