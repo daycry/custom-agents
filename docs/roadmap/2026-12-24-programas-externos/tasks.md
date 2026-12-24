@@ -80,7 +80,7 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 59 failed, 
 
 - **Descripción**: El adaptador de OpenCode resuelve `node` a una ruta absoluta del PATH que no esté en el proyecto. El lanzador de hooks y el instalador aplican la misma regla a lo que todavía lanzaban por su nombre. La lista cerrada cubre los `.js` y `.mjs`.
 - **Changelog**: En OpenCode, los hooks usan siempre el `node` del PATH.
-- **Estado**: en-revision
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: T-01
@@ -113,3 +113,25 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 6 de los 59
 - En Node 23 y en Bun 1.4, pasar la variable en la opción `env` no cambia dónde se busca el programa; fijarla en `process.env`, sí. El adaptador corre dentro de OpenCode y no debe cambiar su entorno, así que resuelve `node` por su ruta. `run-hook.mjs` es un proceso propio y la fija en sí mismo.
 - El adaptador salta las carpetas del PATH que están dentro del proyecto. Si el proyecto contiene la carpeta personal del usuario, no hay límite: su propio `node` puede estar ahí.
 - El instalador ya resolvía sus programas por ruta. Solo cambia el intérprete de comandos cuando falta `COMSPEC`: pasa a ser el de la carpeta del sistema.
+
+## Revisión de dos lentes — intento 1: T-01 y T-02 (T-01, T-02)
+
+**Veredicto del plugin**: gaps (T-02)
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02"],"hallazgos":[{"correccion":"ningún JavaScript distribuido lanza un nombre sin carpeta en Windows; la prueba corre también con la versión mínima","estado":"pendiente","evidencia":"hooks/run-hook.mjs:361; agent-kits/shared/codex-plugin-state.mjs:146: 2 failed, 4 passed con Node 18; 6 passed con Node 22 y 23","gap":"CWE-427: con la versión mínima de Node declarada, dos lanzamientos por nombre no cumplen la regla","grado":"Important","id":"H1","origen":["C"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"se guarda exactamente lo que se ha comprobado y _which solo devuelve rutas absolutas","estado":"pendiente","evidencia":"agent-kits/shared/scope-check.py:101; hooks/run-hook.mjs:192-193","gap":"CWE-426: el filtro del PATH comprueba un texto y guarda otro cuando la entrada lleva comillas o espacios fuera de Windows","grado":"Minor","id":"H2","origen":["C"],"reclasificado_desde":null,"tareas":["T-01","T-02"]},{"correccion":"sincronizar el índice; --check con exit 0","estado":"pendiente","evidencia":"docs/roadmap/README.md: roadmap-sync --check con exit 1","gap":"La integración de master perdió la fila de la iniciativa en el índice","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"la sesión interactiva recibe el entorno que tenía el usuario; el programa lanzado sigue siendo una ruta","estado":"pendiente","evidencia":"skills/plugin-panel/scripts/console_transport.py:14; console_codex.py:24 y 81; console_opencode.py:62","gap":"Las sesiones abiertas desde la consola heredan la variable y cambia cómo encuentran los programas del proyecto","grado":"Minor","id":"H4","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"aviso con el motivo, una vez por sesión","estado":"pendiente","evidencia":"hooks/opencode-plugin.js:127","gap":"El adaptador de OpenCode no dice el motivo si no encuentra node","grado":"Minor","id":"H5","origen":["B"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"importar child_process solo con nombres y sin alias; en Python, tratar como lanzador todo alias o importación completa de os y shutil","estado":"pendiente","evidencia":"tests/test_external_programs_come_from_the_path.py","gap":"La prueba de lista cerrada no ve algunas formas de importar un lanzador; hoy ninguna está en uso","grado":"Minor","id":"H6","origen":["B"],"reclasificado_desde":null,"tareas":["T-01","T-02"]}],"id":"R1:T-01,T-02","intento":1,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"con-hallazgos"},"seleccion":{"C":{"marcada":true,"motivo":"ruta: scripts/bench-session-end.py (session)"},"D":{"marcada":true,"motivo":"ruta: progress-report.py (repo) y export-cases.py (export)"},"rango":"f8e314e..f1371e7"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Important | CWE-427: con la versión mínima de Node declarada, dos lanzamientos por nombre no cumplen la regla (C) | T-02 | pendiente: ningún JavaScript distribuido lanza un nombre sin carpeta en Windows; la prueba corre también con la versión mínima | hooks/run-hook.mjs:361; agent-kits/shared/codex-plugin-state.mjs:146: 2 failed, 4 passed con Node 18; 6 passed con Node 22 y 23 |
+| 2 | Minor | CWE-426: el filtro del PATH comprueba un texto y guarda otro cuando la entrada lleva comillas o espacios fuera de Windows (C) | T-01, T-02 | pendiente: se guarda exactamente lo que se ha comprobado y _which solo devuelve rutas absolutas | agent-kits/shared/scope-check.py:101; hooks/run-hook.mjs:192-193 |
+| 3 | Minor | La integración de master perdió la fila de la iniciativa en el índice (A) | T-01 | pendiente: sincronizar el índice; --check con exit 0 | docs/roadmap/README.md: roadmap-sync --check con exit 1 |
+| 4 | Minor | Las sesiones abiertas desde la consola heredan la variable y cambia cómo encuentran los programas del proyecto (B) | T-01 | pendiente: la sesión interactiva recibe el entorno que tenía el usuario; el programa lanzado sigue siendo una ruta | skills/plugin-panel/scripts/console_transport.py:14; console_codex.py:24 y 81; console_opencode.py:62 |
+| 5 | Minor | El adaptador de OpenCode no dice el motivo si no encuentra node (B) | T-02 | pendiente: aviso con el motivo, una vez por sesión | hooks/opencode-plugin.js:127 |
+| 6 | Minor | La prueba de lista cerrada no ve algunas formas de importar un lanzador; hoy ninguna está en uso (B) | T-01, T-02 | pendiente: importar child_process solo con nombres y sin alias; en Python, tratar como lanzador todo alias o importación completa de os y shutil | tests/test_external_programs_come_from_the_path.py |
+
+Selección (`review-lens-select`, `f8e314e..f1371e7`): C marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D sin hallazgos. Resultado: 0 Critical, 1 Important, 5 Minor. Por tarea: T-01 limpia, T-02 con hallazgos.
+<!-- fin del registro de revisión -->
