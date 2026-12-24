@@ -3,7 +3,7 @@ tasks: cifras-del-panel
 descripcion: >
   El panel y la consola cuentan tareas canceladas como pendientes, revisiones ya resueltas como abiertas e iniciativas
   cerradas como por preparar, y comparan dos costes que no miden lo mismo. Se corrigen las cifras y se retira esa comparación.
-estado: en-progreso     # borrador | en-progreso | completado | cancelado
+estado: completado     # borrador | en-progreso | completado | cancelado
 creado: 2026-12-23
 actualizado: 2026-12-23
 flujo: rapido             # vía rápida de /dev-cycle: sin spec/evaluación/plan; conserva verificación + revisión de dos lentes
@@ -16,7 +16,7 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 | | |
 |---|---|
-| **Estado** | en-progreso |
+| **Estado** | completado |
 | **Fecha** | 2026-12-23 |
 | **Plan** | n/a — **vía rápida** (sin spec, evaluación ni plan; ledger ligero, verificación y revisión de dos lentes) |
 
@@ -26,13 +26,14 @@ test-plan: n/a (sin UI nueva)   # correcciones con pruebas de comportamiento
 
 ## Fase 1 — cifras ciertas en el panel, la consola y el índice
 
-**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
+**Estado**: completado · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — Las tareas canceladas y las revisiones resueltas dejan de contar como trabajo pendiente
 
 - **Descripción**: El panel exportado, el servido y la consola toman los recuentos y la fase de una sola fuente. Una tarea cancelada no cuenta como pendiente ni en el avance, un hallazgo cuenta como abierto solo si sigue abierto tras la última revisión de su tarea, y una iniciativa cerrada sale como cerrada aunque su ledger sea grande.
 - **Changelog**: El panel y la consola dejan de contar como pendientes las tareas canceladas y los hallazgos de revisión ya resueltos, y muestran como cerradas las iniciativas cerradas.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -96,7 +97,8 @@ RED: `agent-kits/shared/test_ledger_write_transitions.py::test_un_hallazgo_escri
 
 - **Descripción**: La fila «0 / X» de la plantilla se trata como falta de dato y no como 0 horas reales. Se retiran el bloque «Coste real frente al estimado» y el gráfico de coste, porque enfrentan el coste de generar los documentos con el coste humano de hacer el trabajo. Las horas se conservan.
 - **Changelog**: Las métricas del roadmap ya no toman por cero lo que no se ha medido, y el panel retira una comparación de coste que mezclaba dos cosas distintas.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01
@@ -144,7 +146,8 @@ RED: `tests/test_dashboard_sin_medir_no_es_cero.py::test_el_total_es_la_fila_tot
 
 - **Descripción**: El generador del índice escribe siempre «No estimado» y «No medido» en las filas nuevas. Pasa a tomar los datos de la evaluación y del ledger, y deja un guion si no existen. Se corrige el texto dañado de una fila y los enlaces a una carpeta no publicada.
 - **Changelog**: El índice del roadmap muestra las horas y el coste estimados cuando existen, en lugar de decir siempre que no los hay.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-24
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: —
@@ -238,4 +241,22 @@ Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Result
 
 Selección (`review-lens-select`, `2703777..f08bd40`): C no marcada · D marcada.
 Lentes: A con hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Resultado: 0 Critical, 1 Important, 4 Minor. Por tarea: T-01 con hallazgos, T-02 limpia, T-03 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: T-01, T-02 y T-03 (T-01, T-02, T-03)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01","T-02","T-03"],"hallazgos":[{"correccion":"deuda: lista cerrada de la forma del desglose, no más exclusiones; destino, la entrega del panel para decidir","estado":"deuda","evidencia":"skills/roadmap-dashboard/scripts/build_dashboard.py:284","gap":"Un paréntesis con un cálculo, un rango o una alternativa se acepta como desglose y da una cifra dudosa; ninguna evaluación del repositorio lo sufre","grado":"Minor","id":"H1","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-01","T-03"]},{"correccion":"deuda: elegir la ronda por posición; destino, la entrega del panel para decidir","estado":"deuda","evidencia":"agent-kits/shared/ledger-view.py:188,220,256; skills/plugin-panel/assets/page-plan.js:214-215","gap":"La tarjeta atribuye un hallazgo abierto a la ronda limpia, porque la última revisión se elige por número de intento; el recuento y la lista son correctos","grado":"Minor","id":"H2","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R3:T-01,T-02,T-03","intento":3,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"sin-hallazgos"},"registro":"revision","resultado":{"T-01":"limpia","T-02":"limpia","T-03":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"sin rutas ni patrones sensibles"},"D":{"marcada":true,"motivo":"concatenación en bucle en roadmap-sync.py"},"rango":"2703777..815557d"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | Un paréntesis con un cálculo, un rango o una alternativa se acepta como desglose y da una cifra dudosa; ninguna evaluación del repositorio lo sufre (A, B) | T-01, T-03 | deuda aceptada: deuda: lista cerrada de la forma del desglose, no más exclusiones; destino, la entrega del panel para decidir | skills/roadmap-dashboard/scripts/build_dashboard.py:284 |
+| 2 | Minor | La tarjeta atribuye un hallazgo abierto a la ronda limpia, porque la última revisión se elige por número de intento; el recuento y la lista son correctos (B) | T-01 | deuda aceptada: deuda: elegir la ronda por posición; destino, la entrega del panel para decidir | agent-kits/shared/ledger-view.py:188,220,256; skills/plugin-panel/assets/page-plan.js:214-215 |
+
+Selección (`review-lens-select`, `2703777..815557d`): C no marcada · D marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D sin hallazgos. Resultado: 0 Critical, 0 Important, 2 Minor. Por tarea: T-01 limpia, T-02 limpia, T-03 limpia.
 <!-- fin del registro de revisión -->
