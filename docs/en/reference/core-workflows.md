@@ -98,16 +98,16 @@ Playwright for applicable E2E, without inventing visual tests where there is no 
 | Step | Owner | Action | Evidence and optional external effect |
 |---|---|---|---|
 | 1 | Orchestrator | Selects a task and a bounded brief; applies normal/lite mode and the chosen delegation | Scope, persona, capabilities and extensions of that task |
-| 2 | Implementer | Opens the measurement with `usage-meter.py start`; the script moves the task to `en-progreso` | `tasks.md`; event `task.started` |
+| 2 | Implementer without a brief; orchestrator with a brief | Opens the measurement with `usage-meter.py start`; the script moves the task to `en-progreso` | `tasks.md`; event `task.started` |
 | 3 | Implementer + TDD skill | Observes a red test before the code when TDD applies | Case, failure and date; a fixture failure does not count as a product red |
-| 4 | Implementer | Implements, runs the declared verification and closes the measurement; the script moves the task to `en-revision` | Actual command and result, files and measurements; `task.implemented` |
+| 4 | Implementer; the orchestrator closes it when there is a brief | Implements, runs the declared verification and closes the measurement; the script moves the task to `en-revision` | Actual command and result, files and measurements; `task.implemented` |
 | 5 | Review skill | Checks scope and selects lenses A/B and conditional C/D | Lens A: conformance; B: defects; C: security; D: performance |
 | 6 | Reviewers | Inspect with fresh context and provide scenarios/evidence | Graded findings; they do not edit the code they review |
 | 7 | Review skill | Arbitrates findings and rebuttals and records the attempt; the script marks the task `completado` if it is clean or returns it to `en-progreso` if there are gaps | Verdicts per criterion; `review.completed` or `review.gaps` |
 | 8 | Implementer | Fixes valid findings with a dedicated regression test | New reviewable change; does not dismiss feedback without evidence |
 | 9 | QA | Runs applicable tests and the official runner/gate | `testing/`, count, screenshots if applicable and the result of `qa-gate.py` |
 | 10 | QA | Returns the verdict to the orchestrator | `task.qa-passed` or `task.qa-failed`; does not move to Done by itself |
-| 11 | Orchestrator | Checks review without gaps and green QA; if QA is red, reopens the task | Allows the acceptance to be projected; emits `task.done` with evidence |
+| 11 | Orchestrator | Checks review without gaps, green QA and, with `scope-check.py --desde-qa`, that the code is the one QA tested; if QA is red, reopens the task | Allows the acceptance to be projected; emits `task.done` with evidence |
 
 The implementer provides criteria and evidence: with a brief it returns them in its report and
 the orchestrator records them; without a brief it records them. It does not decide final acceptance of the

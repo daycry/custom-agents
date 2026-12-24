@@ -255,6 +255,16 @@ def test_line_ending_conversion_is_not_a_change(repo):
     assert run(repo, "--desde-qa")[0] == 0
 
 
+def test_the_executable_bit_set_only_in_the_commit_is_not_a_change_where_the_disk_has_none(repo):
+    git(repo, "config", "core.fileMode", "false")
+    put(repo, "src/orden.sh", "#!/bin/sh\n")
+    mark(repo)
+    git(repo, "add", "--chmod=+x", "--", "src/orden.sh")
+    git(repo, "commit", "-qm", "T-01: orden")
+    assert git(repo, "ls-files", "-s", "src/orden.sh").startswith("100755")
+    assert run(repo, "--desde-qa")[0] == 0
+
+
 def test_an_untracked_nested_repository_does_not_break_the_check(repo):
     nested = repo / "ajeno" / "clon"
     nested.mkdir(parents=True)

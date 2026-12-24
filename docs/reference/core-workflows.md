@@ -98,16 +98,16 @@ Playwright para E2E aplicable, sin inventar pruebas visuales donde no hay UI.
 | Paso | Dueño | Acción | Evidencia y efecto externo opcional |
 |---|---|---|---|
 | 1 | Orquestador | Selecciona tarea y brief acotado; aplica modo normal/lite y delegación elegida | Scope, persona, capacidades y extensiones de esa tarea |
-| 2 | Implementer | Abre la medición con `usage-meter.py start`; el script pasa la tarea a `en-progreso` | `tasks.md`; evento `task.started` |
+| 2 | Implementer sin brief; orquestador con brief | Abre la medición con `usage-meter.py start`; el script pasa la tarea a `en-progreso` | `tasks.md`; evento `task.started` |
 | 3 | Implementer + skill TDD | Observa un test rojo antes del código cuando TDD aplica | Caso, fallo y fecha; no cuenta un fallo del fixture como rojo del producto |
-| 4 | Implementer | Implementa, ejecuta la verificación declarada y cierra la medición; el script pasa la tarea a `en-revision` | Comando y resultado real, archivos y mediciones; `task.implemented` |
+| 4 | Implementer; el cierre, el orquestador si hay brief | Implementa, ejecuta la verificación declarada y cierra la medición; el script pasa la tarea a `en-revision` | Comando y resultado real, archivos y mediciones; `task.implemented` |
 | 5 | Skill de revisión | Comprueba scope y selecciona lentes A/B y C/D condicionales | Lente A: conformidad; B: defectos; C: seguridad; D: rendimiento |
 | 6 | Revisores | Inspeccionan con contexto fresco y aportan escenarios/evidencia | Hallazgos graduados; no editan el código que revisan |
 | 7 | Skill de revisión | Arbitra hallazgos y rebates y registra el intento; el script marca la tarea `completado` si está limpia o la devuelve a `en-progreso` si hay gaps | Veredictos por criterio; `review.completed` o `review.gaps` |
 | 8 | Implementer | Corrige hallazgos válidos con regresión dedicada | Nuevo cambio revisable; no descarta feedback sin evidencia |
 | 9 | QA | Ejecuta pruebas aplicables y runner/gate oficial | `testing/`, conteo, capturas si aplica y resultado de `qa-gate.py` |
 | 10 | QA | Devuelve veredicto al orquestador | `task.qa-passed` o `task.qa-failed`; no mueve por sí solo a Done |
-| 11 | Orquestador | Comprueba revisión sin gaps y QA verde; si QA está en rojo, reabre la tarea | Permite proyectar la aceptación; emite `task.done` con evidencia |
+| 11 | Orquestador | Comprueba revisión sin gaps, QA verde y, con `scope-check.py --desde-qa`, que el código es el que probó QA; si QA está en rojo, reabre la tarea | Permite proyectar la aceptación; emite `task.done` con evidencia |
 
 El implementer aporta criterios y evidencia: con brief los devuelve en su informe y
 los registra el orquestador; sin brief los registra él. No decide la aceptación final

@@ -67,14 +67,34 @@ Es una sola pasada y ninguno sale sin destino:
 Un Critical o Important que salga de esa revisión sigue el bucle normal. Si una revisión posterior deja otro
 Minor de seguridad, dale destino antes de repetir qa.
 
-Con el código comiteado, deja una línea en las notas del ledger: recuento, destinos (también si no había
-ninguno) y el SHA que va a probar qa. Actualiza el SHA en cada despacho de qa: el cierre compara con él (paso 1
-de `phase6-close.md`).
+Deja una línea en las notas del ledger con el recuento y los destinos, también si no había ninguno.
+
+### Del código que prueba qa al cierre
+
+Ningún código llega al cierre sin una revisión posterior a su último cambio, y con qa tampoco sin probar.
+Vale también para el arreglo de un rojo de qa. Lo comprueba un script, con el código ya comiteado:
+
+```bash
+python3 "$SHAREDKIT/scope-check.py" docs/roadmap/<fecha>-<slug> --marca-qa   # justo antes de cada despacho de qa
+python3 "$SHAREDKIT/scope-check.py" docs/roadmap/<fecha>-<slug> --marca-qa --sin-qa   # si el usuario omitió qa: tras la revisión limpia
+python3 "$SHAREDKIT/scope-check.py" docs/roadmap/<fecha>-<slug> --desde-qa   # al cerrar, con los commits hechos
+```
+
+La marca queda en la cabecera del ledger: el commit y, si había algo sin comitear, su huella sin rutas.
+`--desde-qa` compara contenidos con las mismas exclusiones que la puerta de alcance. La documentación, los
+artefactos de la iniciativa y lo ajeno que no entra en la rama no bloquean. Su exit code decide:
+
+| Exit | Qué haces |
+|---|---|
+| 0 | Sigue. Si nombra ficheros sin comitear, comitéalos antes de cerrar |
+| 1 | Cambió el código que nombra: reabre su tarea y repite revisión, esta pasada, la marca y qa |
+| 2 | Corrige lo que dice el mensaje y repite la orden |
+| 3 | No hay con qué comparar. `sin-git`: no repitas nada, confirma con el usuario que el código no cambió tras la última revisión y dilo en el resumen. `sin-marca` o `marca-inalcanzable`: marca y despacha qa una sola vez o, si el usuario la omitió, marca tras una revisión limpia |
 
 ## 4. Desde el intento 2 se revisa el diff que aún no se ha visto
 
 `<revisado>` es el extremo final del rango (`seleccion.rango`) que registró la última revisión de esa
-tarea. Por eso el rango se registra con SHA y no con `HEAD`.
+tarea. Por eso `record` solo admite SHA en el rango.
 
 - **Qué leen las lentes:** lo que fija la línea de contrato de `lens-prompts.md`, con `<revisado>` como
   `<desde>`. Juzgan todo ese diff, no solo las líneas de los gaps, y comprueban cada gap pendiente. Pueden

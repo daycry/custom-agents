@@ -1,5 +1,5 @@
 ---
-description: "Ejecuta un plan aprobado por fases en una rama de trabajo. Implementa cada tarea y registra criterios y evidencia en el ledger canónico `tasks.md`. El plugin mueve los estados. Entrega a `qa` al terminar. Úsalo cuando el usuario diga \"implementa el plan\", \"ejecuta las tareas\", \"desarrolla el roadmap\", \"implementa la fase X\"."
+description: "Ejecuta un plan aprobado por fases en una rama de trabajo. Implementa cada tarea y aporta criterios y evidencia para el ledger canónico `tasks.md`. El plugin mueve los estados. Entrega a `qa` al terminar. Úsalo cuando el usuario diga \"implementa el plan\", \"ejecuta las tareas\", \"desarrolla el roadmap\", \"implementa la fase X\"."
 mode: subagent
 permissions: [{"action": "read", "resource": "*", "effect": "allow"}, {"action": "grep", "resource": "*", "effect": "allow"}, {"action": "glob", "resource": "*", "effect": "allow"}, {"action": "list", "resource": "*", "effect": "allow"}, {"action": "edit", "resource": "*", "effect": "allow"}, {"action": "shell", "resource": "*", "effect": "allow"}, {"action": "webfetch", "resource": "*", "effect": "deny"}, {"action": "websearch", "resource": "*", "effect": "deny"}, {"action": "subagent", "resource": "*", "effect": "deny"}, {"action": "skill", "resource": "*", "effect": "allow"}]
 ---

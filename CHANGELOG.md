@@ -16,6 +16,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 - The three-attempt review cap is now counted per task, so you are no longer asked to open another cycle just because a new task is reviewed together with one that is already approved. The limit of nine attempts per review is gone: what stops a task now is three cycles without a clean verdict. Archiving a task ledger, or losing its history, never gives rounds back.
 - Task ledger notices now say which finding and which field to fix, recommend the archiving option that really shrinks the file, and no longer ask the fast track for a summary table. When archiving, the receipt lists the minor findings still open.
 - Review rounds are fewer and shorter: when a fix breaks something, the next one starts from a guarantee, and an approved task is not reopened over minor details. From the second round on, only what has not been reviewed yet is read.
+- Before an initiative is closed, a command checks whether the code has changed since what qa tested, and only then asks you to repeat the review and the tests. Documentation, unrelated files and a pending commit do not block the close.
 - Agents load fewer instructions in each task, without losing any rule or gate. With a brief, only the orchestrator writes the ledger, and qa reads it by phase when it is large.
 
 ### Fixed

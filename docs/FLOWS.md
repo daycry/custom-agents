@@ -228,7 +228,7 @@ flowchart LR
     evaluator -.->|"go + complejidad Alta<br/>(opt-in)"| architect["🏗️ architect<br/>2-3 opciones → design.md<br/>2 pasadas: opciones → elección del usuario → propuesta"]
     architect -->|design aprobado| planner
     evaluator -.->|no-go| fin1(["✋ se descarta"])
-    planner --> implementer["⚙️ implementer<br/>código + ledger"]
+    planner --> implementer["⚙️ implementer<br/>código (+ ledger sin brief)"]
     implementer --> scope{"scope-check.py<br/>diff ⊆ Archivos?"}
     scope -.->|fuera de alcance| implementer
     scope -->|exit 0| review["🔍 skill adversarial-review<br/>lentes A+B → agente reviewer (solo lectura)<br/>en paralelo, contexto fresco<br/>(+ lente C seguridad si el diff lo amerita)"]
@@ -325,14 +325,14 @@ flowchart TD
     SC -.->|"exit 1: gap Important<br/>(sin gastar revisores)"| H
     SC -->|exit 0| R["🔍 skill adversarial-review<br/>lentes A+B → agente reviewer<br/>(solo lectura, tier model-tier.py)<br/>+ C seguridad + D rendimiento<br/>(condicionales: review-lens-select.py)<br/>(fusión + dedupe)"]
     R -.->|"verdict gaps → en-progreso<br/>siguiente ronda: diff aún sin revisar"| H
-    R -->|"record + verdict limpio → completado<br/>+ pasada de menores de seguridad"| I["qa · E2E local<br/>veredicto: qa-gate.py"]
-    I -->|"rojo (máx. 3 intentos,<br/>luego preguntar)"| H
+    R -->|"record + verdict limpio → completado<br/>+ pasada de menores de seguridad<br/>+ scope-check.py --marca-qa"| I["qa · E2E local<br/>veredicto: qa-gate.py"]
+    I -->|"rojo (máx. 3 intentos, luego preguntar)<br/>el arreglo vuelve por alcance y revisión"| H
     I -->|verde| J["documenter<br/>una vez al final<br/>estados: roadmap-sync en Fase 6"]
     J --> KG{"¿hay candidatos en<br/>pending o needs_changes?"}
     KG -->|sí| KC["knowledge-curator<br/>juicio + gate solo lectura<br/>servicio apply · SHA original"]
     KG -.->|"no: omisión honesta<br/>(una línea, sin fallo)"| CP
     KC --> CP["Fase 6: verifica la selección literal por tarea<br/>(commits del implementer, P4: commit-selection.py)<br/>selección · patch · staging ajeno"]
-    CP -.->|"código cambiado tras la última qa verde:<br/>reabrir y repetir revisión y qa"| H
+    CP -.->|"scope-check.py --desde-qa exit 1:<br/>cambió código desde lo que probó qa<br/>reabrir y repetir revisión y qa"| H
     CP --> CV{"validate por stdin<br/>snapshot vigente · exit 0?"}
     CV -->|sí| GC["Git nativo commit --only<br/>lista UTF-8/NUL revisada<br/>verificar árbol y staging ajeno"]
     CV -.->|no| CH["commit pendiente<br/>motivo visible · nuevo preview"]
@@ -467,7 +467,7 @@ declaran que no aplican, el paso `agent-kits/shared/confluence-optin.md`):
 | `evaluator` | `evaluation.md` (+ `spec.md` si lo crea) | ✅ Sí |
 | `architect` | `design.md` + propuesta pending por el servicio | ✅ Design; ❌ candidato: elegir diseño no aprueba conocimiento |
 | `planner` | `improvement-plan.md`, `tasks.md` | ❌ No — plan y ledger (D1): su sitio es el repo y Jira, no Confluence |
-| `implementer` | actualiza `tasks.md` por tarea; dispara la sincronización **al cerrar cada fase** (D3) | ⚠️ El disparo sí ocurre, pero `tasks.md` en sí **no** sube (D1) — refresca lo demás que haya cambiado bajo `docs/` (típicamente `dashboard.md`) |
+| `implementer` | actualiza `tasks.md` por tarea (con brief lo hace el orquestador); dispara la sincronización **al cerrar cada fase** (D3) | ⚠️ El disparo sí ocurre, pero `tasks.md` en sí **no** sube (D1) — refresca lo demás que haya cambiado bajo `docs/` (típicamente `dashboard.md`) |
 | `qa` | `testing/report.md` + `report.pdf`, `screenshots/`, `raw/` | ❌ No — `**/testing/**` (D4): el informe embebe capturas que el conector no puede adjuntar; queda solo-local |
 | `documenter` | documentación de referencia bajo `docs/` (arquitectura, stack, guías, producto…) | ✅ Sí |
 | `/pm-backlog` | `docs/roadmap/BACKLOG.md` | ✅ Sí |

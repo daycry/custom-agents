@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Ejecuta un plan aprobado por fases en una rama de trabajo. Implementa cada tarea y registra criterios y evidencia en el ledger canónico `tasks.md`. El plugin mueve los estados. Entrega a `qa` al terminar. Úsalo cuando el usuario diga "implementa el plan", "ejecuta las tareas", "desarrolla el roadmap", "implementa la fase X".
+description: Ejecuta un plan aprobado por fases en una rama de trabajo. Implementa cada tarea y aporta criterios y evidencia para el ledger canónico `tasks.md`. El plugin mueve los estados. Entrega a `qa` al terminar. Úsalo cuando el usuario diga "implementa el plan", "ejecuta las tareas", "desarrolla el roadmap", "implementa la fase X".
 model: sonnet
 effort: medium
 # tools: Write/Edit sobre el CÓDIGO del proyecto (único agente que lo hace) + tasks.md como ledger. Sobre rama.

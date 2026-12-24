@@ -4,7 +4,7 @@
 # Copia este fichero a `.codex/agents/` (proyecto) o `~/.codex/agents/` (usuario).
 
 name = "custom-agents-implementer"
-description = "Ejecuta un plan aprobado por fases en una rama de trabajo. Implementa cada tarea y registra criterios y evidencia en el ledger canónico `tasks.md`. El plugin mueve los estados. Entrega a `qa` al terminar. Úsalo cuando el usuario diga \"implementa el plan\", \"ejecuta las tareas\", \"desarrolla el roadmap\", \"implementa la fase X\"."
+description = "Ejecuta un plan aprobado por fases en una rama de trabajo. Implementa cada tarea y aporta criterios y evidencia para el ledger canónico `tasks.md`. El plugin mueve los estados. Entrega a `qa` al terminar. Úsalo cuando el usuario diga \"implementa el plan\", \"ejecuta las tareas\", \"desarrolla el roadmap\", \"implementa la fase X\"."
 model_reasoning_effort = "medium"
 developer_instructions = '''
 > **Adaptación a Codex** (fichero generado; la fuente es `agents/implementer.md`).

@@ -253,7 +253,7 @@ flowchart LR
 | **evaluator** | Presupuesta la spec: esfuerzo, coste €, tokens, riesgos, veredicto — calibrando con el histórico real. |
 | **architect** | Diseño con opciones (opt-in): 2-3 alternativas con trade-offs → `design.md` validado contigo por trozos, más el ADR. No estima ni planifica. |
 | **planner** | Plan ejecutable: fases y tareas `T-XX` con criterios de aceptación verificables y presupuesto por fase. |
-| **implementer** | Escribe el código fase a fase sobre rama/worktree, con `tasks.md` como ledger canónico y coste medido por tarea. |
+| **implementer** | Escribe el código fase a fase sobre rama/worktree, con `tasks.md` como ledger canónico y coste medido por tarea; con brief, escribe y mide el orquestador. |
 | **reviewer** | Una lente de revisión (A/B/C) en contexto fresco, revisa sin modificar el código; salida estructurada que `adversarial-review` fusiona. |
 | **qa** | E2E con Playwright (solo hosts locales), veredicto por `qa-gate.py`, informe Markdown con evidencias; PDF opcional con el módulo documents y motor disponibles. |
 | **ci-triage** | Compara resultados de CI entre entornos, distingue los reintentos y propone una reproducción mínima. |

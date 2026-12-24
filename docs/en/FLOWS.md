@@ -226,7 +226,7 @@ flowchart LR
     evaluator -.->|"go + High complexity<br/>(opt-in)"| architect["🏗️ architect<br/>2-3 options → design.md<br/>2 passes: options → user choice → proposal"]
     architect -->|design approved| planner
     evaluator -.->|no-go| fin1(["✋ discarded"])
-    planner --> implementer["⚙️ implementer<br/>code + ledger"]
+    planner --> implementer["⚙️ implementer<br/>code (+ ledger without a brief)"]
     implementer --> scope{"scope-check.py<br/>diff ⊆ Archivos?"}
     scope -.->|out of scope| implementer
     scope -->|exit 0| review["🔍 skill adversarial-review<br/>lenses A+B → reviewer agent (read-only)<br/>in parallel, fresh context<br/>(+ security lens C when the diff warrants it)"]
@@ -324,14 +324,14 @@ flowchart TD
     SC -.->|"exit 1: Important gap<br/>(no reviewers spent)"| H
     SC -->|exit 0| R["🔍 skill adversarial-review<br/>lenses A+B → reviewer agent<br/>(read-only, tier from model-tier.py)<br/>+ C security + D performance<br/>(conditional: review-lens-select.py)<br/>(merge + dedupe)"]
     R -.->|"verdict gaps → en-progreso<br/>next round: diff not reviewed yet"| H
-    R -->|"record + verdict limpio → completado<br/>+ security-minors pass"| I["qa · local E2E<br/>verdict: qa-gate.py"]
-    I -->|"red (max 3 attempts,<br/>then ask)"| H
+    R -->|"record + verdict limpio → completado<br/>+ security-minors pass<br/>+ scope-check.py --marca-qa"| I["qa · local E2E<br/>verdict: qa-gate.py"]
+    I -->|"red (max 3 attempts, then ask)<br/>the fix goes back through scope and review"| H
     I -->|green| J["documenter<br/>once at the end<br/>states: roadmap-sync in Phase 6"]
     J --> KG{"any candidates in<br/>pending or needs_changes?"}
     KG -->|yes| KC["knowledge-curator<br/>judgment + read-only gate<br/>service apply · original SHA"]
     KG -.->|"no: honest omission<br/>(one line, no failure)"| CP
     KC --> CP["Phase 6: verifies the literal selection per task<br/>(implementer commits, P4: commit-selection.py)<br/>selection · patch · other staging"]
-    CP -.->|"code changed after the last green qa:<br/>reopen, repeat review and qa"| H
+    CP -.->|"scope-check.py --desde-qa exit 1:<br/>code changed since what qa tested<br/>reopen, repeat review and qa"| H
     CP --> CV{"validate on stdin<br/>current snapshot · exit 0?"}
     CV -->|yes| GC["Native Git commit --only<br/>reviewed UTF-8/NUL list<br/>check tree and preserved staging"]
     CV -.->|no| CH["commit pending<br/>visible reason · new preview"]
@@ -469,7 +469,7 @@ declare they do not apply, the `agent-kits/shared/confluence-optin.md` step):
 | `evaluator` | `evaluation.md` (+ `spec.md` if it creates it) | ✅ Yes |
 | `architect` | `design.md` + pending proposal through the service | ✅ Design; ❌ candidate: no approval by choosing design |
 | `planner` | `improvement-plan.md`, `tasks.md` | ❌ No — plan and ledger (D1): they live in the repo and in Jira, not in Confluence |
-| `implementer` | updates `tasks.md` per task; triggers the sync **when closing each phase** (D3) | ⚠️ The trigger DOES fire, but `tasks.md` itself does **not** get published (D1) — it refreshes whatever else changed under `docs/` (typically `dashboard.md`) |
+| `implementer` | updates `tasks.md` per task (with a brief, the orchestrator does it); triggers the sync **when closing each phase** (D3) | ⚠️ The trigger DOES fire, but `tasks.md` itself does **not** get published (D1) — it refreshes whatever else changed under `docs/` (typically `dashboard.md`) |
 | `qa` | `testing/report.md` + `report.pdf`, `screenshots/`, `raw/` | ❌ No — `**/testing/**` (D4): the report embeds screenshots the connector cannot attach; stays local-only |
 | `documenter` | reference documentation under `docs/` (architecture, stack, guides, product…) | ✅ Yes |
 | `/pm-backlog` | `docs/roadmap/BACKLOG.md` | ✅ Yes |

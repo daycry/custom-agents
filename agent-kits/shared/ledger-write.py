@@ -44,6 +44,8 @@ ERROR_DETAILS = {
                               "review-lens-select y el resultado de las lentes C/D que marcó."),
 }
 RECORD_INPUT_MAX = 64 * 1024
+# The next attempt starts at the end of the recorded range: both ends must be commits that do not move.
+FIXED_RANGE = re.compile(r"[0-9a-f]{7,64}(?:[~^]\d*)*\.{2,3}[0-9a-f]{7,64}(?:[~^]\d*)*|sin-git\.\.sin-git")
 # T-02 fix1: `state completado` is the explicit manual correction; the clean close of a review is
 # `record` + `verdict limpio` (single rule: adversarial-review §6).
 REVIEW_RULE = "`record` + `verdict` (`adversarial-review` §6)"
@@ -415,6 +417,8 @@ def record(text, known, tasks, args):
         pass  # malformed lenses or findings: the validator names the problem
     reason = LINT.validar_registro(entry, args.attempt, set(known))
     need(reason is None, "invalid_record", 1, reason)
+    need(FIXED_RANGE.fullmatch(entry["seleccion"]["rango"]), "invalid_record", 1,
+         "seleccion: los dos extremos de rango son SHA (`git rev-parse HEAD`), no HEAD ni una rama; sin git, sin-git..sin-git")
     need(data.get("resultado", entry["resultado"]) == entry["resultado"], "invalid_record", 1,
          "resultado distinto del derivado de lentes y hallazgos")
     for finding in findings:
@@ -437,6 +441,18 @@ def record(text, known, tasks, args):
     if section["fin"] < len(text) and not body.endswith("\n\n"):
         body += "\n"
     return text[:section["inicio"]] + body + text[section["fin"]:]
+
+
+def header_line(text, line):
+    """Put a one-line `- **Field**: value` in the ledger header, replacing the same field there."""
+    field = single_line(line, 64 * 1024, "cabecera").split(":", 1)[0] + ":"
+    lines, clean = text.split("\n"), LINT.sin_vallas(text).split("\n")
+    end = next((i for i, row in enumerate(clean) if re.match(r"#{2,3} ", row)), len(lines))
+    head = [row for row in lines[:end] if not row.startswith(field)]
+    while head and not head[-1].strip():
+        head.pop()
+    gap = [] if head and head[-1].startswith("- **") else [""]
+    return "\n".join(head + gap + [line, ""] + lines[end:])
 
 
 def handoff_current(text, args):
@@ -463,6 +479,8 @@ def handoff_current(text, args):
 
 def transform(text, parsed, args):
     known = {task["id"]: task for task in parsed["tareas"]}
+    if args.operation == "header":   # only from scope-check.py --marca-qa
+        return header_line(text, args.line)
     if args.operation in ("state", "red"):
         need(args.task in known, "unknown_task", 2)
         if args.operation == "state":

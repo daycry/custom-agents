@@ -132,6 +132,7 @@ RED: `tests/test_hook_network_egress.py` falló con 2 failed: [('agent-kits/shar
 - **Verificación**:
   - `python -m pytest -q tests/test_skill_size.py` → verde.
   - `python scripts/export-interop.py --check` → al día.
+  - `python -m pytest -q agent-kits/shared/test_scope_check_codigo_probado_por_qa.py` → verde.
 
 **Criterios de aceptación**
 
@@ -146,7 +147,7 @@ GREEN: `python -m pytest -q tests/test_skill_size.py` → `36 passed`. `python s
 
 **Notas**: la fuente única es `skills/adversarial-review/references/correction-loop.md`; la skill, `/dev-cycle`, su ritual de cierre, el implementer y el reviewer remiten a ella, y `lens-prompts.md` lleva el texto literal que recibe cada lente. Comprobado con el writer real en una iniciativa de prueba: la marca del gap llega al brief del arreglo, un Minor registrado como `deuda` con su tarea de destino deja limpia la tarea, y la orden de la pasada de cierre lo encuentra. Sobre la verificación queda una sola regla: si la salida consta, el revisor puede repetir el comando; si no consta, es gap Important aunque a él le pase. Además se reparan cuatro pruebas de `tests/test_dev_cycle_split.py` que la Fase 1 dejó en rojo: `/dev-cycle` pasaba de su tope de 23.000 caracteres y dos párrafos habían cambiado sin registrar su sustitución.
 
-**Corrección del intento 1 (fix1)**: qué lee un revisor lo dice solo la línea de contrato de `lens-prompts.md`, que recibe toda lente en todo intento: `git diff <desde>` más los ficheros sin seguimiento. `reviewer.md`, la skill y la sección 4 del bucle remiten a ella. La pasada de menores de seguridad va antes de despachar qa, igual que la deuda agrupada que se corrija; se anota el SHA que prueba qa y el paso 1 del cierre exige que desde él solo cambie documentación: si cambia código, se reabre la tarea y se repiten revisión, pasada y qa. Lo dicen igual `/dev-cycle`, `quick-implement` y los dos `FLOWS.md`. `ledger-write.md` pide SHA en los dos extremos de `rango`; que `record` rechace `HEAD` queda pendiente en `ledger-write.py`.
+**Corrección del intento 1 (fix1)**: qué lee un revisor lo dice solo la línea de contrato de `lens-prompts.md`, que recibe toda lente en todo intento: `git diff <desde>` más los ficheros sin seguimiento. `reviewer.md`, la skill y la sección 4 del bucle remiten a ella. La pasada de menores de seguridad va antes de despachar qa, igual que la deuda agrupada que se corrija; se anota el SHA que prueba qa y el paso 1 del cierre exige que desde él solo cambie documentación: si cambia código, se reabre la tarea y se repiten revisión, pasada y qa. Lo dicen igual `/dev-cycle`, `quick-implement` y los dos `FLOWS.md`. `ledger-write.md` pide SHA en los dos extremos de `rango`; que `record` rechace `HEAD` queda pendiente en `ledger-write.py` (hecho en fix2).
 
 GREEN fix1: `python -m pytest -q tests/test_review_scope_and_close_prose_contracts.py` → `13 passed`. `python -m pytest -q tests/test_skill_size.py` → `36 passed`. `python scripts/export-interop.py --check` → `export-interop --check: 86 ficheros al día`.
 
@@ -161,6 +162,14 @@ RED: `agent-kits/shared/test_scope_check_codigo_probado_por_qa.py::test_the_whol
 
 RED: `agent-kits/shared/test_ledger_write_transitions.py::test_record_solo_acepta_un_rango_que_no_se_mueve` falló con AssertionError: `record` acepta `HEAD` y ramas en el rango (5 failed, 5 passed) · 2026-12-24.
 
+RED: `agent-kits/shared/test_scope_check_codigo_probado_por_qa.py::test_the_executable_bit_set_only_in_the_commit_is_not_a_change_where_the_disk_has_none` falló con AssertionError: exit 1 al poner en Windows el bit de ejecución en el commit · 2026-12-24.
+
+**Corrección del intento 2 (fix2)**: `scope-check.py --marca-qa` anota en la cabecera del ledger el commit que va a probar qa y, si hay algo sin comitear, su huella sin rutas; `--desde-qa` compara contenidos y decide por exit code (0, 1, 2 o 3). Reutiliza la clasificación y las exclusiones de la puerta de alcance y el escritor del ledger; no hay script nuevo. Qué hacer con cada exit lo dice solo la sección 3 de `correction-loop.md`: `/dev-cycle`, `quick-implement`, el paso 2 de `phase6-close.md` y los dos `FLOWS.md` remiten a ella o solo nombran la orden. Con qa omitida por el usuario se marca lo revisado (`--sin-qa`) y nunca se pide qa. El arreglo de un rojo de qa vuelve por alcance y revisión. `record` rechaza un rango con `HEAD` o una rama, y admite `sin-git..sin-git` donde no hay git; los registros ya escritos se leen igual, porque el validador común no cambia.
+
+De `tests/test_review_scope_and_close_prose_contracts.py` quedan tres pruebas, que ejecutan las órdenes que dan los textos. Se borran las demás: solo comparaban frases. Quedan sin prueba, a juicio de la revisión, las reglas que son solo prosa: «ignora los no seguidos» añadido al texto, quién añade un fichero a `Archivos`, leer el ledger entero si no hay sección de fase y saltarse un exit 1.
+
+GREEN fix2: `python -m pytest -q agent-kits/shared/test_scope_check_codigo_probado_por_qa.py` → `38 passed`. `python -m pytest -q tests/test_review_scope_and_close_prose_contracts.py` → `3 passed`. `python -m pytest -q tests/test_skill_size.py` → `36 passed`. `python scripts/export-interop.py --check` → `export-interop --check: 86 ficheros al día`.
+
 ### T-04 — Los agentes leen menos sin perder reglas
 
 - **Descripción**: El implementer con encargo recibe órdenes contradictorias sobre el ledger y lee pasos que no le aplican. `ledger-write.md` obliga a leer gramática y migración que casi nunca hacen falta. qa y el flujo clásico leen el ledger entero aunque sea grande. El `CLAUDE.md` de este repositorio repite en tablas lo que el runtime ya lista.
@@ -169,7 +178,7 @@ RED: `agent-kits/shared/test_ledger_write_transitions.py::test_record_solo_acept
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-03
-- **Archivos**: `agents/implementer.md`, `agents/qa.md`, `agent-kits/implementer/`, `agent-kits/shared/ledger-write.md`, `agent-kits/shared/task-brief.py`, `agent-kits/shared/`, `CLAUDE.md`, `docs/`, `skills/`, `commands/`, `interop/`, `tests/`, `agent-kits/dev-cycle/references/phase3-subagents.md`, `CHANGELOG.md`, `CHANGELOG.es.md` (nota: el orquestador registra lo que devuelve el informe)
+- **Archivos**: `agents/implementer.md`, `agents/qa.md`, `agent-kits/implementer/`, `agent-kits/shared/ledger-write.md`, `agent-kits/shared/task-brief.py`, `agent-kits/shared/`, `CLAUDE.md`, `docs/`, `skills/`, `commands/`, `interop/`, `tests/`, `agent-kits/dev-cycle/references/phase3-subagents.md`, `CHANGELOG.md`, `CHANGELOG.es.md` (nota: el orquestador registra lo que devuelve el informe), `README.md`, `README.es.md`, `agent-kits/planner/templates/` (nota: también decían quién escribe el ledger)
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared/test_context_footprint.py agent-kits/shared/test_source_snapshot.py` → verde.
   - `python scripts/lint_plugin.py` → sin errores.
@@ -201,6 +210,14 @@ Quedan en rojo por una sola causa, a la espera de regenerar los manuales PDF: `s
 
 
 RED: `tests/test_review_scope_and_close_prose_contracts.py::test_with_a_brief_the_orchestrator_settles_undeclared_files` falló con AssertionError: el texto anterior no da esa garantía (13 failed en el fichero) · 2026-12-24.
+
+**Corrección del intento 2 (fix2)**: quién mide y quién escribe el ledger, con brief y sin él, en `docs/reference/core-workflows.md`, `docs/FLOWS.md`, `docs/README.md` y sus espejos; además en los dos README de la raíz, en `docs/en/agents/implementer.md`, en las dos plantillas de `planner`, en el paso 1 de la Fase 3 de `/dev-cycle` y en la descripción del implementer.
+
+Tamaños tras fix2, medidos en el commit del arreglo: implementer con brief 16.206; quien escribe el ledger 7.372; implementer sin brief 33.877; una lente 14.147; qa sin interfaz 22.503; orquestador 40.816 (`/dev-cycle`, 22.979); `correction-loop.md`, 6.858. `docs/TOKEN-EFFICIENCY.md` y su espejo publican esas sumas.
+
+GREEN fix2: `python -m pytest -q agent-kits/shared/test_context_footprint.py agent-kits/shared/test_source_snapshot.py` → `48 passed, 1 skipped`. `python scripts/lint_plugin.py` → `11 agentes · 0 errores · 0 avisos`.
+
+`tests/test_lite_profile.py` falla a veces con la máquina cargada por un plazo: `writer_available` de `execution-profile.py` da 2 s a `ledger-write.py --help` y, si no llega, el perfil lite sale bloqueado con «ledger writer unavailable». Afecta también a quien use lite en una máquina lenta. Queda como deuda, porque ese script no es de esta tarea.
 
 ## Revisión de dos lentes — intento 1: T-01 y T-02 (T-01, T-02)
 
