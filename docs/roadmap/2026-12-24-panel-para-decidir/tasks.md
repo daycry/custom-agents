@@ -139,7 +139,7 @@ RED: `tests/test_panel_portada_dice_que_necesita_tu_atencion.py` falló con 24 f
 
 - **Descripción**: El exportado tiene siete entradas de menú. «Agentes en vivo» no puede tener datos en una copia estática, «Diagnóstico» sin informe solo da instrucciones, el índice de planes repite Iniciativas y el catálogo repite la consola. La biblioteca de gráficos se carga también donde no hay gráficos.
 - **Changelog**: El panel exportado se queda con Inicio, Iniciativas, los planes y la memoria si la hay; el catálogo se incluye solo si se pide.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2.5h · real —
 - **Dependencias**: T-02
@@ -156,3 +156,6 @@ RED: `tests/test_panel_portada_dice_que_necesita_tu_atencion.py` falló con 24 f
 - [ ] La biblioteca de gráficos solo se carga en páginas con gráficos.
 - [ ] El panel servido y la consola conservan sus páginas.
 - [ ] Exportar de nuevo sobre una carpeta antigua no deja páginas retiradas enlazadas ni borra ficheros que no haya generado el panel.
+
+RED: `tests/test_panel_exporta_solo_lo_compartible.py` falló con 9 failed, 1 passed: el menú lleva siete entradas, un proyecto vacío exporta siete páginas, la iniciativa sin plan da KeyError en la copia y 404 en el servido, SystemExit 2 porque no hay opción para el catálogo y las páginas retiradas siguen en la carpeta · 2026-12-24.
+
