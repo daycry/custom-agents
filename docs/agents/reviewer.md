@@ -33,7 +33,7 @@ tier propio (`opus` · `effort: high`, override en `dev.json` `modelos.reviewer`
   `scope-check`, fusión y traza), no al agente directamente; el agente solo es la lente.
 
 ## Qué NO hace
-- No corrige, no propone refactors, no comenta estilo, no decide qué pasa al 3.º intento (skill/orquestador).
+- No corrige, no propone refactors, no comenta estilo, no decide qué pasa a la 3.ª ronda con hallazgos (skill/orquestador).
 - No duplica la tabla de racionalización del revisor: la aplica desde `skills/adversarial-review/references/lentes.md`, lo único de la skill que lee (no el `SKILL.md` entero).
 - No audita seguridad completa (`nemesis`) ni da el verde de pruebas (`qa`).
 

@@ -439,15 +439,6 @@ def record(text, known, tasks, args):
     return text[:section["inicio"]] + body + text[section["fin"]:]
 
 
-def cycle_state(text, history, tasks, attempt):
-    """({task: rounds} of the tasks that need the user's OK, quoted cycles they already used). Only
-    what precedes `attempt` counts, so repeating the opening of a review decides the same."""
-    sections = [s for s in LINT.secciones_de_ciclo(text, history) if s["intento"] < attempt]
-    state = {task: LINT.ciclo_de_tarea(sections, task) for task in tasks}
-    over = {task: row["rondas"] for task, row in state.items() if row["rondas"] >= LINT.RONDAS_POR_CICLO}
-    return over, max((state[task]["ciclos"] for task in over), default=0)
-
-
 def handoff_current(text, args):
     """Inspect the target without projecting or validating unrelated tasks."""
     start, stop, clean = task_range(text, args.task)
@@ -509,41 +500,52 @@ def transform(text, parsed, args):
     if args.operation == "record":
         return record(text, known, tasks, args)
     summary = single_line(args.summary, 512, "`--summary`")
-    need(LINT.ids_de_tarea(summary) <= set(tasks), "summary_task_outside_tasks")
-    need(not LINT.OK_CICLO_RE.search(summary), "summary_claims_cycle_ok")
-    history = LINT.leer_historial(args.path)
-    over, cycles = cycle_state(text, history, tasks, args.attempt)
+    quote = None
     if args.new_cycle_ok is not None:
         quote = single_line(args.new_cycle_ok, 200, "`--new-cycle-ok`")
         need(bool(quote.strip()) and not any(c in quote for c in "«»()"), "invalid_new_cycle_ok")
         # B3: un `T-NN` citado no es una tarea de este intento; el guion se cambia por U+2011
         # (se lee igual y `ids_de_tarea` no lo cuenta).
         quote = re.sub(r"\bT-(\d+)", "T\u2011\\1", quote.strip())
-        summary = LINT.resumen_con_ok(summary, cycles + 2, quote)
-    header = f"## Revisión de dos lentes — intento {args.attempt}: {summary} ({', '.join(tasks)})"
-    sections = LINT.secciones_revision(text)
-    if any(section["cabecera"] == header for section in sections):
+
+    def header(cycle):
+        full = summary if quote is None else LINT.resumen_con_ok(summary, cycle, quote)
+        return f"## Revisión de dos lentes — intento {args.attempt}: {full} ({', '.join(tasks)})"
+    # What counts is what the reader of the ledger gets from the header, whatever the summary says.
+    *sections, opened = LINT.secciones_revision(text + "\n\n" + header(2) + "\n") or [None]
+    need(opened is not None and opened["cabecera"] == header(2), "invalid_ledger", 1,
+         "La cabecera quedaría dentro de una valla de código sin cerrar.")
+    need(opened["ids_cabecera"] == set(tasks), "summary_task_outside_tasks")
+    need(bool(LINT.OK_CICLO_RE.search(opened["cabecera"])) == (quote is not None), "summary_claims_cycle_ok")
+    repeated = {header(cycle) for cycle in range(2, LINT.CICLOS_MAX + 1)}
+    if any(section["cabecera"] in repeated for section in sections):
         return text
-    prior = LINT.ultimo_intento_para(sections, set(tasks))
-    # T-44: a task whose reviews were archived with its closed phase keeps its numbering; only a
-    # pointer whose SHA-256 is in this folder's execution-history.md counts (T-44-fix1).
-    archived = [v["intento"] for task, v in LINT.veredictos_archivados(text, history).items()
-                if task in tasks]
-    following = max([prior or 0, *archived]) + 1
+    counted = LINT.secciones_de_ciclo(text, LINT.leer_historial(args.path))
+    # T-44: a task whose reviews were archived keeps its numbering, even if the history is lost.
+    following = 1 + max([LINT.ultimo_intento_para(sections, tasks) or 0,
+                         *(n for section in counted for task, n in section["citas"].items() if task in tasks)])
     need(args.attempt == following, "review_sequence", 1,
          f"El intento siguiente de {', '.join(tasks)} es el {following}.")
     # H-24 + gastar-menos T-01: three rounds with findings per task and cycle. «Seguir» opens the next
     # cycle only with the user's OK quoted in the header; an OK that no task needs is rejected.
-    named = ", ".join(f"{task} ({rounds} rondas)" for task, rounds in over.items())
+    state = {task: LINT.ciclo_de_tarea(counted, task) for task in tasks}
+    over = {task: row for task, row in state.items() if row["rondas"] >= LINT.RONDAS_POR_CICLO}
+    cycles = max((row["ciclos"] for row in over.values()), default=0)
+    named = ", ".join(f"{task} ({row['rondas']} rondas)" for task, row in over.items())
+    if not all(section["legible"] for section in counted):
+        named = "Hay revisiones archivadas que no se pueden leer (restaura execution-history.md). " + named
     need(not over or cycles + 1 < LINT.CICLOS_MAX, "review_cycle_limit", 1,
          f"{named}: {LINT.CICLOS_MAX} ciclos sin un veredicto limpio. Re-planifica o acepta la deuda.")
-    need(not over or args.new_cycle_ok is not None, "new_cycle_ok_required", 1,
+    need(not over or quote is not None, "new_cycle_ok_required", 1,
          f"{named} sin un veredicto limpio ni un OK citado posterior: pregunta al usuario y repite con "
          "--new-cycle-ok \"<su OK>\".")
-    need(over or args.new_cycle_ok is None, "new_cycle_ok_unexpected")
+    need(over or quote is None, "new_cycle_ok_unexpected")
+    # The header identifies the milestones sent outside: attempts 4 and 7 keep the cycle number they
+    # had when the cap came from the attempt.
+    opening = header({4: 2, 7: 3}.get(args.attempt, cycles + 2))
     text = set_states(text, parsed, {task: "en-revision" for task in tasks
                                      if known[task]["estado"] != "cancelado"})
-    return text + ("\n" if text.endswith("\n") else "\n\n") + header + "\n\n" + LINT._OPEN_REVIEW + "\n"
+    return text + ("\n" if text.endswith("\n") else "\n\n") + opening + "\n\n" + LINT._OPEN_REVIEW + "\n"
 
 
 def decode(raw):

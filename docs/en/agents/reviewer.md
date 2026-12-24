@@ -33,7 +33,7 @@ its own tier (`opus` · `effort: high`, override in `dev.json` `modelos.reviewer
   `scope-check` gate, merge and trace), not to the agent directly; the agent is only the lens.
 
 ## What it does NOT do
-- It does not fix, does not propose refactors, does not comment on style, does not decide what happens at the 3rd attempt (skill/orchestrator).
+- It does not fix, does not propose refactors, does not comment on style, does not decide what happens at the third round with findings (skill/orchestrator).
 - It does not duplicate the reviewer's rationalization table: it applies it from `skills/adversarial-review/references/lentes.md`, the only part of the skill it reads (not the whole `SKILL.md`).
 - It does not run a full security audit (`nemesis`) or give the green for tests (`qa`).
 

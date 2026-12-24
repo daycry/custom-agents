@@ -13,7 +13,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ### Changed
 
-- El tope de tres intentos de revisión se cuenta por tarea, así que ya no se te pide permiso para abrir otro ciclo solo por revisar juntas una tarea nueva y otra ya aprobada.
+- El tope de tres intentos de revisión se cuenta por tarea, así que ya no se te pide permiso para abrir otro ciclo solo por revisar juntas una tarea nueva y otra ya aprobada. Desaparece el máximo de nueve intentos por revisión: lo que detiene a una tarea son tres ciclos sin un veredicto limpio. Archivar el registro de tareas, o perder su histórico, no devuelve rondas.
 - Los avisos del registro de tareas dicen qué hallazgo y qué campo corregir, recomiendan el archivado que de verdad reduce el fichero y dejan de pedir una tabla a la vía rápida. Al archivar, el recibo lista los hallazgos menores que siguen abiertos.
 
 ### Fixed

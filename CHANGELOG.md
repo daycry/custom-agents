@@ -13,7 +13,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ### Changed
 
-- The three-attempt review cap is now counted per task, so you are no longer asked to open another cycle just because a new task is reviewed together with one that is already approved.
+- The three-attempt review cap is now counted per task, so you are no longer asked to open another cycle just because a new task is reviewed together with one that is already approved. The limit of nine attempts per review is gone: what stops a task now is three cycles without a clean verdict. Archiving a task ledger, or losing its history, never gives rounds back.
 - Task ledger notices now say which finding and which field to fix, recommend the archiving option that really shrinks the file, and no longer ask the fast track for a summary table. When archiving, the receipt lists the minor findings still open.
 
 ### Fixed

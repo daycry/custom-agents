@@ -34,8 +34,11 @@ python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.m
   ciclo sin un `limpio` es el último (`review_cycle_limit`). También cuentan la revisión
   sin veredicto, la lente que no corrió, la sección escrita a mano con gaps y el
   Critical/Important llegado desde la revisión de otra tarea. Una tarea que sale limpia de
-  un veredicto `gaps` ni suma ni reinicia. Agrupar, separar, reordenar, cancelar o
-  archivar no reduce la cuenta.
+  un veredicto `gaps` ni suma ni reinicia. El OK solo perdona a las tareas que ya estaban
+  en el tope: a las que las acompañan ni les borra rondas ni les gasta un ciclo. Agrupar,
+  separar, reordenar, cancelar o archivar no cambia la cuenta. `ledger-archive.py` deja en
+  el ledger la sección que la cambiaría y dice por qué. Si se pierde o se altera
+  `execution-history.md`, la numeración sigue y las revisiones ilegibles cuentan como rondas.
 - `record` escribe el registro estructurado de la revisión abierta. La entrada JSON
   (`--input <fichero>` o `-`) trae `lentes` (`A`-`D`: `sin-hallazgos`, `hallazgos`,
   `no-aplica` solo en C/D, `no-ejecutada` o `fallida`) y `hallazgos` (`grado`,

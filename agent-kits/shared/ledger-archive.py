@@ -61,6 +61,8 @@ C) Histórico: una sección `## Archivado AAAA-MM-DD — <qué> (bytes sin cambi
    conserva su final de línea (CRLF/LF; uno mixto queda con el dominante). El histórico es de SOLO
    AÑADIR: lo previo no se re-codifica nunca, lo añadido lleva su final dominante y uno nuevo nace
    con el del ledger.
+   Archivar no cambia la cuenta de rondas y ciclos de revisión de ninguna tarea (`ciclo_de_tarea` de
+   `ledger-lint`): la sección que la cambiaría se queda, en (A) y en (E), y el informe dice por qué.
    Escrituras atómicas (temporal hermano + `os.replace`): primero el histórico, después el ledger.
    Antes de escribir verifica que `ledger-lint` no da MÁS incoherencias que antes y que los
    invariantes de (A) se mantienen; si no, no escribe nada y sale con 1.
@@ -243,7 +245,29 @@ def herencia_cambiada(secs, i, efectivas, nuevo):
     return None
 
 
-def _una_pasada(texto, base, historial=None):
+def al_archivar(ciclo, salen):
+    """(`secciones_de_ciclo()` con las vivas de posición `salen` ya archivadas, tareas cuya cuenta de
+    rondas y ciclos de revisión cambiaría). Lo calcula el mismo lector que usa `ledger-write review`."""
+    vivas = [k for k, s in enumerate(ciclo) if s["orden"] is not None]
+    movidas = {vivas[i] for i in salen}
+    nuevo = [dict(s, orden=None) if k in movidas else s for k, s in enumerate(ciclo)]
+    citadas = set().union(*(LL.menciones(ciclo[k]) for k in movidas))
+    return nuevo, sorted(t for t in citadas if LL.ciclo_de_tarea(ciclo, t) != LL.ciclo_de_tarea(nuevo, t))
+
+
+def motivo_de_cuenta(tareas):
+    return (f"cambiaría la cuenta de rondas de revisión de {', '.join(tareas)}: fuera del ledger no se "
+            "demuestra qué revisión fue antes")
+
+
+def cuentas(texto, historial):
+    """Cuenta de rondas y ciclos de cada tarea, leída del ledger y su histórico."""
+    ciclo = LL.secciones_de_ciclo(texto, historial)
+    tareas = {t["id"] for t in LL.parse_ledger(texto)["tareas"]}.union(*map(LL.menciones, ciclo))
+    return {t: LL.ciclo_de_tarea(ciclo, t) for t in sorted(tareas)}
+
+
+def _una_pasada(texto, base, historial, ciclo):
     cur, archivadas, omitidas, i = texto, [], [], 0
     while True:
         secs = bloques_revision(cur)
@@ -256,28 +280,31 @@ def _una_pasada(texto, base, historial=None):
             nuevo = cur[:s["a"]] + cur[s["b"]:]
             dif = diferencia(base, invariantes(nuevo, historial))
             otra = None if dif else herencia_cambiada(secs, i, efectivas, nuevo)
-            if dif is None and otra is None:
+            tras, cambiadas = al_archivar(ciclo, [i]) if dif is None and otra is None else (ciclo, [])
+            if dif is None and otra is None and not cambiadas:
+                ciclo = tras
                 archivadas.append({"cabecera": sin_almohadillas(s["cabecera"]),
                                    "bloque": cur[s["a"]:s["b"]]})
                 cur = nuevo
                 continue                    # la siguiente sección ocupa ahora la posición i
-            motivo = (f"invariante: {dif}" if dif else
+            motivo = (f"invariante: {motivo_de_cuenta(cambiadas)}" if cambiadas else
+                      f"invariante: {dif}" if dif else
                       f"invariante: cambiaría la herencia de «{otra[:70]}»")
         omitidas.append({"cabecera": sin_almohadillas(s["cabecera"]), "motivo": motivo})
         i += 1
-    return cur, archivadas, omitidas
+    return cur, archivadas, omitidas, ciclo
 
 
-def seleccionar_revisiones(texto, base, historial=None):
-    """(texto sin las secciones archivadas, [archivadas], [omitidas]): pasadas greedy por invariante
+def seleccionar_revisiones(texto, base, historial, ciclo):
+    """(texto sin las secciones archivadas, [archivadas], [omitidas], ciclo resultante): pasadas greedy por invariante
     hasta el PUNTO FIJO (una pasada que no archiva nada), para que una segunda ejecución no encuentre
     candidatas nuevas. `omitidas` son las de la última pasada: las que se quedan."""
     cur, archivadas = texto, []
     while True:
-        cur, nuevas, omitidas = _una_pasada(cur, base, historial)
+        cur, nuevas, omitidas, ciclo = _una_pasada(cur, base, historial, ciclo)
         archivadas += nuevas
         if not nuevas:
-            return cur, archivadas, omitidas
+            return cur, archivadas, omitidas, ciclo
 
 
 # ------------------------------------------------------- fases cerradas (T-44, opt-in) ----
@@ -366,7 +393,7 @@ def _secciones_que_se_quedan(secs, efectivas, estados, cerradas, cand, motivos):
     return out
 
 
-def archivar_fases_cerradas(texto, cerradas, omitidas):
+def archivar_fases_cerradas(texto, cerradas, omitidas, ciclo):
     """(texto sin las secciones, [archivadas con `veredictos`], informe). Se archiva una sección
     cuando TODAS sus menciones efectivas son tareas de fases cerradas cuyas secciones citantes se
     archivan enteras (una tarea citada aún por una sección que se queda conserva toda su historia
@@ -384,7 +411,12 @@ def archivar_fases_cerradas(texto, cerradas, omitidas):
         tareas = {t for t, c in citantes.items() if c and c <= cand}
         nuevo = {i for i in cand if efectivas[i] <= tareas}
         if nuevo == cand:
-            break
+            cambiadas = al_archivar(ciclo, cand)[1]
+            if not cambiadas:
+                break
+            fijas = {i for i in cand if efectivas[i] & set(cambiadas)}
+            motivos.update(dict.fromkeys(fijas, motivo_de_cuenta(cambiadas)))
+            nuevo = cand - fijas
         cand = nuevo
     omitidas = omitidas + _secciones_que_se_quedan(secs, efectivas, estados, cerradas, cand, motivos)
     informe = {"archivadas": [], "omitidas": omitidas, "veredictos": {}}
@@ -772,8 +804,9 @@ def planificar(carpeta, maximo, fecha, notas_max=NOTAS_MAX, fases=False):
     base = invariantes(texto, previo)
     # Una valla abierta oculta el resto del ledger. Se conservan revisiones y campos, y solo
     # se consideran bloques de evidencia cuyas cabeceras están en el prefijo visible.
-    tras_a, archivadas, omitidas = (seleccionar_revisiones(texto, base, previo) if abierta is None
-                                    else (texto, [], []))
+    ciclo = LL.secciones_de_ciclo(texto, previo)
+    tras_a, archivadas, omitidas, ciclo = (seleccionar_revisiones(texto, base, previo, ciclo)
+                                           if abierta is None else (texto, [], [], ciclo))
     fases_info = None
     elegibles = set()
     if fases:
@@ -781,7 +814,7 @@ def planificar(carpeta, maximo, fecha, notas_max=NOTAS_MAX, fases=False):
         cerradas, fases_omitidas = fases_cerradas(visible)
         elegibles = {t["id"] for f in cerradas for t in f["tareas"] if t["estado"] == "completado"}
         if abierta is None:
-            tras_a, por_fase, fases_info = archivar_fases_cerradas(tras_a, cerradas, fases_omitidas)
+            tras_a, por_fase, fases_info = archivar_fases_cerradas(tras_a, cerradas, fases_omitidas, ciclo)
             archivadas += por_fase
         else:
             fases_omitidas.append({"fase": "—", "motivo": f"valla sin cerrar en la línea {abierta + 1}"})
@@ -805,7 +838,7 @@ def planificar(carpeta, maximo, fecha, notas_max=NOTAS_MAX, fases=False):
                    for r in notas] + evidencias)
     # Histórico tal como quedará: los punteros nuevos se validan contra él (T-44-fix1).
     previsto = componer_historico(previo, slug_de(carpeta), entradas, fecha)[0]
-    return {"source_raw": source_raw, "source_identity": source_identity, "tasks": tasks, "texto": texto, "final": final, "nl": nl, "base": base,
+    return {"source_raw": source_raw, "source_identity": source_identity, "tasks": tasks, "texto": texto, "final": final, "nl": nl, "base": base, "previo": previo,
             "antes": antes, "despues": despues, "archivadas": archivadas, "recortes": recortes,
             "base_evidencia": base_evidencia, "tareas_evidencia": elegibles,
             "notas": notas, "evidencias": evidencias, "evidencias_omitidas": evidencias_omitidas,
@@ -828,6 +861,9 @@ def verificar(plan):
     dif = diferencia(plan["base"], invariantes(plan["final"], plan["historial"]))
     if dif:
         return f"los invariantes de revisión cambiarían: {dif}"
+    antes, despues = cuentas(plan["texto"], plan["previo"]), cuentas(plan["final"], plan["historial"])
+    if antes != despues:
+        return motivo_de_cuenta([t for t in antes if antes[t] != despues.get(t)])
     e_antes, e_despues = errores_lint(plan["antes"]), errores_lint(plan["despues"])
     if len(e_despues) > len(e_antes):
         nuevas = [e for e in e_despues if e not in e_antes][:3]
@@ -907,14 +943,18 @@ def _hallazgos(seccion):
 def hallazgos_sin_cerrar(texto, archivadas):
     """Lo que sale del ledger sin cierre registrado: los Minor pendientes y toda deuda aceptada. Un
     Critical/Important pendiente no se lista porque solo se archiva superado por una revisión limpia.
-    Si el mismo gap vuelve a salir en otra revisión, vale su último estado."""
+    Lo que vuelve a salir en una revisión posterior vale con su último estado; dentro de una misma
+    sección cada fila cuenta por separado."""
     bloques, ultimo = {a["bloque"] for a in archivadas}, {}
     for s in sorted(bloques_revision(texto), key=lambda s: s["intento"]):
+        filas = {}
         for grado, gap, tarea, estado in _hallazgos(s):
-            ultimo[(gap, tarea)] = {"tarea": tarea, "grado": grado, "gap": gap, "estado": estado,
-                                    "intento": s["intento"], "archivado": texto[s["a"]:s["b"]] in bloques}
-    return [{k: v for k, v in h.items() if k != "archivado"} for h in ultimo.values()
-            if h["archivado"] and (h["estado"] == "deuda" or (h["estado"] == "pendiente" and h["grado"] == "Minor"))]
+            filas.setdefault((gap, tarea), []).append(
+                {"tarea": tarea, "grado": grado, "gap": gap, "estado": estado, "intento": s["intento"]})
+        archivada = texto[s["a"]:s["b"]] in bloques
+        ultimo.update({clave: grupo if archivada else [] for clave, grupo in filas.items()})
+    return [h for grupo in ultimo.values() for h in grupo
+            if h["estado"] == "deuda" or (h["estado"] == "pendiente" and h["grado"] == "Minor")]
 
 
 def informe(plan, aplicado):
