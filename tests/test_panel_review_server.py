@@ -339,11 +339,10 @@ def test_actual_owner_receipt_comment_cas_submit_consume_restart(real_review):
     assert unavailable['review']['state'] == 'consumida' and unavailable['review']['decision']['decision_id'] == decision_id
     assert unavailable['review']['current_version'] is None
 
-@pytest.mark.parametrize('line', ['token=' + 'canario' + 'Inventado77', 'Avisar a ana@h.example.com', 'uno\u200bdos', 'uno\u202edos'],
-                         ids=['secret', 'mail', 'zero-width', 'bidi'])
+@pytest.mark.parametrize('line', ['token=' + 'canario' + 'Inventado77', 'uno\u200bdos', 'uno\u202edos'],
+                         ids=['secret', 'zero-width', 'bidi'])
 def test_a_plan_whose_view_is_not_exact_is_approved_only_after_its_original(real_review, line, capfd):
     server, plan, _ = real_review
-    server.scrub = lambda text: text.replace('ana@h.example.com', '<correo>')      # what the panel hides on top of the owner
     plan.write_text('# Plan\n\n' + line + '\n', encoding='utf8')
     code, _, raw = send(server, 'refresh', {'review_id': real_view_id(server)}, method='POST', rid=real_view_id(server))
     assert code == 200, raw
@@ -366,6 +365,21 @@ def test_a_plan_whose_view_is_not_exact_is_approved_only_after_its_original(real
         state = [path for path in server.review_selection['state_root'].rglob('*') if path.is_file()]
         assert state and not [path for path in state if b'Inventado77' in path.read_bytes()]
         assert 'Inventado77' not in ''.join(capfd.readouterr())
+
+
+def test_a_plan_with_addresses_and_personal_paths_is_shown_as_it_is_and_approved_straight_away(real_review):
+    server, plan, _ = real_review
+    server.scrub = lambda text: text.replace('ana@h.example.com', '<correo>').replace('/home/personainventada', '~')
+    line = 'Avisar a ana@h.example.com y copiar en /home/personainventada/notas'
+    plan.write_text('# Plan\n\n' + line + '\n', encoding='utf8')
+    rid = real_view_id(server)
+    view = json.loads(send(server, 'refresh', {'review_id': rid}, method='POST', rid=rid)[2])['review']
+    assert view['exact'] is True and line in view['sections'][0]['text']
+    approve = {'version': view['version'], 'comments': [], 'expected_revision': 0, 'choice': 'approve'}
+    code, _, raw = send(server, 'submit', approve, method='POST', rid=view['review_id'])
+    assert code == 200, raw
+    state = [path for path in server.review_selection['state_root'].rglob('*') if path.is_file()]
+    assert state and not [path for path in state if b'personainventada' in path.read_bytes() or b'ana@h' in path.read_bytes()]
 
 
 def real_view_id(server):

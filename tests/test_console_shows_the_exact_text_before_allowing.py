@@ -2,6 +2,7 @@
 
 Every secret here is invented and built while the test runs.
 """
+import getpass
 import json
 from pathlib import Path
 import random
@@ -231,7 +232,7 @@ def question(made, **field):
     ask(made, type='question', title='Pregunta', choices=['submit', 'cancel'], fields=[{'id': 'q', 'label': 'Cual?', **field}])
 
 
-@pytest.mark.parametrize('field', [{'label': f'Borro {TOKEN}?'}, {'options': ['no', f'{OPEN} dos']}, {'options': ['a ana@h.example.com', 'a eva@h.example.com']},
+@pytest.mark.parametrize('field', [{'label': f'Borro {TOKEN}?'}, {'options': ['no', f'{OPEN} dos']}, {'options': ['a', f'b {TOKEN}']},
                                    {'label': 'L' * 900}])
 def test_a_question_follows_the_same_rule_and_the_agent_gets_the_option_that_was_shown(manager, field):
     m, made = manager
@@ -385,6 +386,73 @@ def test_a_driver_forgets_its_requests_when_the_turn_ends(tmp_path, runtime, end
     assert not driver.pending and TOKEN not in repr(vars(driver))
 
 
+# ---- a personal path or an address is not a secret here: it is what the person has to see -------------------------------------------------
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    house = tmp_path / 'casa-inventada'
+    monkeypatch.setattr(Path, 'home', lambda: house)
+    monkeypatch.setattr(getpass, 'getuser', lambda: 'personainventada')
+    return house
+
+
+def ordinary(runtime, home, command):
+    """What each runtime really sends: its working folder, its identifiers and the command."""
+    folder = str(home / 'proyecto')
+    if runtime == 'claude':
+        return {'type': 'control_request', 'request_id': 'k', 'request': {
+            'subtype': 'can_use_tool', 'tool_name': 'Bash', 'tool_use_id': 'toolu_01AbCdEfGhIjKlMnOpQrStUv',
+            'input': {'command': f'cd "{folder}" && {command}', 'description': 'Copiar el informe'}}}
+    if runtime == 'codex':
+        return {'id': 'k', 'method': 'item/commandExecution/requestApproval', 'params': {
+            'threadId': 't', 'turnId': 'u', 'itemId': 'call_Ab1cD2eF3gH4iJ5kL6mN7oP8', 'startedAtMs': 1700000000000, 'reason': 'Copiar el informe',
+            'command': command, 'cwd': folder, 'commandActions': [{'type': 'unknown', 'command': command}]}}
+    return {'id': 'per_k', 'sessionID': 's', 'action': 'bash', 'resources': [command], 'save': ['scp *'],
+            'metadata': {'command': command, 'cwd': folder}, 'source': {'type': 'tool', 'messageID': 'msg_01', 'callID': 'call_01'}}
+
+
+def deliver(runtime, driver, message):
+    (driver.permission if runtime == 'opencode' else driver.handle)(message)
+
+
+ORDINARY = 'scp informe.pdf personainventada@h.example.com:/srv'
+
+
+@pytest.mark.parametrize('runtime', ['claude', 'codex', 'opencode'])
+def test_an_ordinary_request_inside_the_home_folder_is_allowed_straight_away(manager, tmp_path, home, runtime):
+    m, made = manager
+    session = ready(m)
+    driver, _, sent = native(runtime, tmp_path, made[0].emit)
+    made[0].answer = driver.answer
+    deliver(runtime, driver, ordinary(runtime, home, ORDINARY))
+    shown = pending(m, session)
+    assert shown['reason'] is None and 'allow' in shown['choices'], shown
+    seen = '\n'.join(leaves(json.loads(shown['preview'])))
+    assert ORDINARY in seen and str(home / 'proyecto') in seen
+    m.answer('one', session['id'], shown['id'], {'decision': 'allow'}, shown['version'])
+    assert sent and not driver.pending
+
+
+@pytest.mark.parametrize('runtime', ['claude', 'codex', 'opencode'])
+def test_the_same_request_with_a_secret_needs_its_original(manager, tmp_path, home, runtime):
+    m, made = manager
+    session = ready(m)
+    driver = native(runtime, tmp_path, made[0].emit)[0]
+    deliver(runtime, driver, ordinary(runtime, home, f'{ORDINARY} # {TOKEN}'))
+    shown = pending(m, session)
+    assert 'allow' not in shown['choices'] and 'secreto' in shown['reason'] and TOKEN not in json.dumps(shown)
+
+
+def test_a_question_shows_the_addresses_it_asks_about(manager, home):
+    m, made = manager
+    session = ready(m)
+    options = ['a ana@h.example.com', 'a eva@h.example.com', str(home / 'copia')]
+    question(made, label=f'Lo envio desde {home}?', options=options)
+    shown = pending(m, session)
+    assert shown['choices'] == ['submit', 'cancel'] and shown['fields'][0]['options'] == options
+    m.answer('one', session['id'], 'k', {'answers': {'q': options[1]}}, shown['version'])
+    assert made[0].answers == [('k', {'answers': {'q': options[1]}})]
+
+
 # ---- the API ------------------------------------------------------------------------------------------------------------------------
 @pytest.fixture
 def served(server):
@@ -459,6 +527,30 @@ def test_a_seeded_secret_stays_out_of_files_events_and_output(served, tmp_path, 
     assert SECRET not in printed.out + printed.err
     session = served.server.service.sessions.sessions[served.path.rsplit('/', 1)[1]]
     assert SECRET not in repr(vars(session)) and SECRET not in served.path
+
+
+@pytest.mark.parametrize('runtime', ['claude', 'codex', 'opencode'])
+def test_after_deciding_no_personal_path_is_left_anywhere(served, tmp_path, home, runtime, capfd):
+    driver = native(runtime, tmp_path, served.driver.emit)[0]
+    served.driver.answer = driver.answer
+    private = ('casa-inventada', 'personainventada')
+    deliver(runtime, driver, ordinary(runtime, home, ORDINARY))
+    raw = request(served.server, served.path, cookie=served.cookie)[2].decode()
+    shown = json.loads(raw)['pending'][0]
+    assert all(word in raw for word in private) and shown['choices'][0] == 'allow'
+    listed = [request(served.server, '/api/workspaces/one/' + tail, cookie=served.cookie)[2] for tail in ('sessions', 'activity', 'plans', 'memory')]
+    assert post(served, '/answer', {'request_id': shown['id'], 'response': {'decision': 'allow'}, 'receipt': shown['version']})[0] == 200
+    served.driver.emit({'type': 'tool', 'id': 't', 'name': f'Bash {home} personainventada', 'state': 'completed'})
+    served.driver.emit({'type': 'status', 'status': 'idle'})
+    after = listed + [request(served.server, '/api/workspaces/one/' + tail, cookie=served.cookie)[2] for tail in ('sessions', 'activity', 'plans', 'memory')]
+    after.append(request(served.server, served.path, cookie=served.cookie)[2])
+    assert not [(word, body) for word in private for body in after if word.encode() in body]
+    files = [path for path in tmp_path.rglob('*') if path.is_file()]
+    assert any(path.name == 'sessions.json' for path in files)
+    assert not [path for path in files for word in private if word.encode() in path.read_bytes()]
+    printed = capfd.readouterr()
+    session = served.server.service.sessions.sessions[served.path.rsplit('/', 1)[1]]
+    assert not [word for word in private if word in printed.out + printed.err + repr(vars(session)) + repr(vars(driver.pending))]
 
 
 # ---- what a person writes reaches the agent as written -----------------------------------------------------------------------------
