@@ -224,7 +224,7 @@ def veredicto(root, carpeta):
 
 _BLOQUEAN = {"open_tasks": "tareas abiertas en el ledger (ciérralas o cancélalas; el cierre exige todas cerradas)",
              "sin_estado": "tasks.md sin campo `estado` (añádelo: el cierre no tiene dónde escribirse)",
-             "too_large": "ledger > 256 KiB: archívalo con ledger-archive.py antes de cerrar (no se puede verificar "
+             "too_large": "ledger > 256 KiB: archívalo con ledger-archive.py --fases-cerradas --apply antes de cerrar (no se puede verificar "
                           "que todas las tareas estén cerradas)",
              "unreadable_ledger": "tasks.md ilegible (enlace, no regular o E/S): no se puede verificar que todas las "
                                   "tareas estén cerradas"}

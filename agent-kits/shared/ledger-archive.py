@@ -52,6 +52,8 @@ E) `--fases-cerradas` (T-44, opt-in): además de (A), una fase con TODAS sus tar
    `#` o el fin de la tarea. Los blancos finales se quedan. Si hay Subtareas, Criterios, Notas,
    casillas, campos de tarea o una valla sin cerrar entre medias, se omite el bloque con un aviso.
    Cada bloque conserva su SHA-256 en el histórico y queda un enlace por tarea en el ledger.
+   El recibo (texto y `hallazgos_sin_cerrar` con `--json`) lista los Minor pendientes y la deuda
+   aceptada de las revisiones que se archivan, también en (A).
 C) Histórico: una sección `## Archivado AAAA-MM-DD — <qué> (bytes sin cambios)` por bloque, con
    `SHA-256 del bloque: `<sha>`.` y el bloque tal cual. IDEMPOTENTE: un SHA que ya está en el
    histórico no se vuelve a añadir (cubre un corte entre las dos escrituras). El SHA se calcula
@@ -96,6 +98,7 @@ PUNTERO = f"[{HISTORICO}]({HISTORICO})"
 FRASE_MAX = 400
 NOTAS_MAX = 600
 _NOTAS_RE = re.compile(r"^\*\*Notas\*\*[^\S\n]*:[^\S\n]*(?P<txt>.*)$")
+_DEUDA_RE = re.compile(r"[`*_ \t]*deuda\b", re.I)
 _FECHA_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _TAREA_HDR_RE = re.compile(r"^###\s+(T-\d+)\b")
 _H2_RE = re.compile(r"^##\s")
@@ -891,6 +894,29 @@ def bloque_en_fichero(bloque, nl):
     return len(bloque.replace("\n", nl).encode("utf-8"))
 
 
+def _hallazgos(seccion):
+    """(grado, gap, tareas, estado) de cada hallazgo; `corregido` agrupa lo que ya no está abierto."""
+    registro = seccion.get("registro")
+    if registro is not None:
+        return [(h["grado"], h["gap"], ", ".join(h["tareas"]), h["estado"]) for h in registro["hallazgos"]]
+    return [((LL.grado_de_celda(f["grado"])[0] or f["grado"]).capitalize(), f["gap"], f["tarea"],
+             "pendiente" if LL.gap_pendiente(f) else
+             "deuda" if _DEUDA_RE.match(f["correccion"]) else "corregido") for f in seccion["filas"]]
+
+
+def hallazgos_sin_cerrar(texto, archivadas):
+    """Lo que sale del ledger sin cierre registrado: los Minor pendientes y toda deuda aceptada. Un
+    Critical/Important pendiente no se lista porque solo se archiva superado por una revisión limpia.
+    Si el mismo gap vuelve a salir en otra revisión, vale su último estado."""
+    bloques, ultimo = {a["bloque"] for a in archivadas}, {}
+    for s in sorted(bloques_revision(texto), key=lambda s: s["intento"]):
+        for grado, gap, tarea, estado in _hallazgos(s):
+            ultimo[(gap, tarea)] = {"tarea": tarea, "grado": grado, "gap": gap, "estado": estado,
+                                    "intento": s["intento"], "archivado": texto[s["a"]:s["b"]] in bloques}
+    return [{k: v for k, v in h.items() if k != "archivado"} for h in ultimo.values()
+            if h["archivado"] and (h["estado"] == "deuda" or (h["estado"] == "pendiente" and h["grado"] == "Minor"))]
+
+
 def informe(plan, aplicado):
     nl = plan["nl"]
     d = {
@@ -904,6 +930,7 @@ def informe(plan, aplicado):
         "bytes_antes": len(plan["antes"]),
         "bytes_despues": len(plan["despues"]),
         "omitidas": plan["omitidas"],
+        "hallazgos_sin_cerrar": hallazgos_sin_cerrar(plan["texto"], plan["archivadas"]),
     }
     if plan.get("fases") is not None:
         d["fases_cerradas"] = plan["fases"]
@@ -929,6 +956,10 @@ def imprimir(d, carpeta):
         print(f"  secciones de revisión archivadas ({len(d['secciones'])}):")
         for s in d["secciones"]:
             print(f"    - «{s['cabecera']}» · {s['bytes']} bytes · SHA-256 {s['sha256'][:12]}")
+    if d["hallazgos_sin_cerrar"]:
+        print(f"  hallazgos sin cerrar en lo archivado ({len(d['hallazgos_sin_cerrar'])}); el detalle sigue en {HISTORICO}:")
+        for h in d["hallazgos_sin_cerrar"]:
+            print(f"    - {h['tarea']} · {h['grado']} · {h['estado']} · intento {h['intento']}: {h['gap'][:200]}")
     if d["verificaciones"]:
         print(f"  Verificación recortadas ({len(d['verificaciones'])}):")
         for v in d["verificaciones"]:

@@ -1296,20 +1296,21 @@ def unverified_fix(section, task):
 # lines. `ledger-write.py record` is the only writer; lint warns if the region was edited by hand.
 REGISTRO_INICIO = "<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->"
 REGISTRO_FIN = "<!-- fin del registro de revisión -->"
-_CORRECCION_DE_ESTADO = {"pendiente": "pendiente", "rebatido": "descartado (rebatido)",
-                         "corregido": "corregido", "deuda": "deuda aceptada"}
+# gastar-menos T-02: the table says each state with the word `record` admits. Tables generated before
+# used these two others, and stay valid as they are.
+_ESTADO_EN_TABLA_ANTERIOR = {"rebatido": "descartado (rebatido)", "deuda": "deuda aceptada"}
 _LENTE_LEGIBLE = {"sin-hallazgos": "sin hallazgos", "hallazgos": "con hallazgos",
                   "no-aplica": "no aplica", "no-ejecutada": "no ejecutada", "fallida": "fallida"}
 
 
-def registro_filas(record):
-    """Cells of the generated table, one list of six per finding."""
+def registro_filas(record, palabras=None):
+    """Cells of the generated table, one list of six per finding. `palabras` renames states."""
     rows = []
     for n, finding in enumerate(record["hallazgos"], 1):
         grade = finding["grado"]
         if finding["reclasificado_desde"]:
             grade += f" (reclasificado desde {finding['reclasificado_desde']})"
-        correction = _CORRECCION_DE_ESTADO[finding["estado"]]
+        correction = (palabras or {}).get(finding["estado"], finding["estado"])
         if finding["correccion"]:
             correction += ": " + finding["correccion"]
         rows.append([str(n), grade, f"{finding['gap']} ({', '.join(finding['origen'])})",
@@ -1317,11 +1318,11 @@ def registro_filas(record):
     return rows
 
 
-def render_registro(record):
+def render_registro(record, palabras=None):
     """Generated region: fenced JSON, table and totals. Deterministic (sorted keys, LF)."""
     data = json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")).replace("`", "\\u0060")
     lines = [REGISTRO_INICIO, REGISTRO_VALLA, data, "```", ""]
-    rows = registro_filas(record)
+    rows = registro_filas(record, palabras)
     if rows:
         lines += ["| # | Grado | Gap | Tarea | Corrección | Evidencia |", "|---|---|---|---|---|---|"]
         lines += ["| " + " | ".join(cells) + " |" for cells in rows] + [""]
@@ -1359,7 +1360,8 @@ def _record_warnings(text, sections):
             yield f"línea {line}: registro de revisión no válido ({reason}); la revisión queda indeterminada"
         elif section.get("registro") is not None:
             region = registro_region(text, section)
-            if region is None or text[region[0]:region[1]] != render_registro(section["registro"]):
+            if region is None or text[region[0]:region[1]] not in (
+                    render_registro(section["registro"], words) for words in (None, _ESTADO_EN_TABLA_ANTERIOR)):
                 yield (f"línea {section['registro_linea']}: la tabla o los totales no coinciden con el "
                        f"registro de revisión (editados a mano); la decisión sale del registro")
 
@@ -1962,7 +1964,8 @@ def lint(path, *, text=None, parsed=None, umbral_bytes=None, closed_measurements
         carpeta = os.path.dirname(path) or "."
         warnings.append(f"ledger de {tam} bytes (aviso a {umbral} bytes por tokens; tope de "
                         f"lectura {TOPE_LECTURA_BYTES} bytes): archiva la historia cerrada con "
-                        f"`python3 agent-kits/shared/ledger-archive.py {carpeta} --apply`")
+                        f"`python3 \"$SHAREDKIT/ledger-archive.py\" \"{Path(carpeta).as_posix()}\" "
+                        f"--fases-cerradas --apply` (sin `--apply`, plan en seco)")
 
     # ---- Changelog por tarea (changelog-brief): AVISO, nunca incoherencia ----
     # Opcional por diseño. Solo se avisa en ADOPCIÓN PARCIAL (alguna tarea lo trae y otra no) o
@@ -2015,7 +2018,10 @@ def lint(path, *, text=None, parsed=None, umbral_bytes=None, closed_measurements
         r"^\|\s*\*{0,2}\s*(Fase\s+(?:\d+|única|unica)\b[^|*]*)\*{0,2}\s*\|\s*\*{0,2}(\d+)\*{0,2}\*?\s*\|\s*\*{0,2}(\d+)\*{0,2}\s*\|",
         sin_vallas(text), re.M | re.I)
     if not resumen_rows:
-        warnings.append("sin tabla «Resumen de progreso» reconocible (legacy)")
+        # La plantilla de la via rapida no lleva esa tabla: solo se pide a quien la tiene que tener.
+        if (parsed["frontmatter"].get("flujo") != "rapido"
+                or re.search(r"^##[ \t]+Resumen de progreso", sin_vallas(text), re.M)):
+            warnings.append("sin tabla «Resumen de progreso» reconocible (legacy)")
     else:
         real = {}
         for nombre, ts in fases:

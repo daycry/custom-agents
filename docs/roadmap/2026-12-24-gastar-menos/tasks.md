@@ -27,7 +27,7 @@ test-plan: n/a (sin UI nueva)   # scripts e instrucciones; sin interfaz
 
 ## Fase 1 — scripts del bucle de revisión y del ledger
 
-**Estado**: en-progreso · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
+**Estado**: en-revision · **Estimado**: 4h IA · **Real**: — · **Lentes**: A + B
 
 ### T-01 — El tope de tres intentos se cuenta por tarea y desde su último veredicto limpio
 
@@ -61,24 +61,27 @@ GREEN: `python -m pytest -q agent-kits/shared/test_ledger_write_transitions.py a
 
 - **Descripción**: Al crecer un ledger, el aviso y las instrucciones recomiendan archivar sin la opción que de verdad reduce el fichero. Un ledger de vía rápida recién creado recibe un aviso de tabla ausente que su plantilla no pide. El rechazo por evidencia no segura no dice qué hallazgo ni qué campo. La tabla de revisión escribe estados que la orden de registro no admite.
 - **Changelog**: Los avisos del registro de tareas dicen qué hallazgo y qué campo corregir, recomiendan el archivado que de verdad reduce el fichero y dejan de pedir una tabla a la vía rápida.
-- **Estado**: en-progreso
+- **Estado**: en-revision
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 1.5h · real —
 - **Dependencias**: T-01
-- **Archivos**: `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/ledger-write.py`, `agent-kits/shared/ledger-archive.py`, `agent-kits/shared/ledger-write.md`, `commands/dev-cycle.md`, `agent-kits/shared/`, `skills/adversarial-review/`, `interop/`, `tests/`
+- **Archivos**: `agent-kits/shared/ledger-lint.py`, `agent-kits/shared/ledger-write.py`, `agent-kits/shared/ledger-archive.py`, `agent-kits/shared/ledger-write.md`, `commands/dev-cycle.md`, `agent-kits/shared/`, `skills/adversarial-review/`, `interop/`, `tests/`, `agents/reviewer.md`, `agent-kits/dev-cycle/references/phase6-close.md`, `docs/CONVENTIONS.md`, `docs/en/CONVENTIONS.md`, `CHANGELOG.md`, `CHANGELOG.es.md` (nota: las otras piezas que nombran el archivado o los estados)
 - **Verificación**:
   - `python -m pytest -q agent-kits/shared -k "ledger_lint or ledger_write or ledger_archive"` → verde.
 
 **Criterios de aceptación**
 
-- [ ] El aviso de tamaño y las instrucciones recomiendan archivar las fases cerradas y dan la orden exacta.
-- [ ] Los hallazgos menores que queden pendientes en una fase archivada se listan en el recibo, no se pierden.
-- [ ] Un ledger de vía rápida sin tabla de resumen no da aviso; uno de vía completa sin ella sí.
-- [ ] El rechazo por evidencia no segura nombra el hallazgo y el campo sin repetir el texto rechazado.
-- [ ] El vocabulario de la tabla y el de la orden de registro coinciden, y las tablas antiguas se siguen leyendo.
-
+- [x] El aviso de tamaño y las instrucciones recomiendan archivar las fases cerradas y dan la orden exacta.
+- [x] Los hallazgos menores que queden pendientes en una fase archivada se listan en el recibo, no se pierden.
+- [x] Un ledger de vía rápida sin tabla de resumen no da aviso; uno de vía completa sin ella sí.
+- [x] El rechazo por evidencia no segura nombra el hallazgo y el campo sin repetir el texto rechazado.
+- [x] El vocabulario de la tabla y el de la orden de registro coinciden, y las tablas antiguas se siguen leyendo.
 
 RED: `agent-kits/shared/test_ledger_write_avisos.py` falló con 13 failed, 3 passed: la orden del aviso no reduce el ledger, el recibo no trae menores_sin_cerrar, aviso de tabla en un ledger rápido, KeyError message en unsafe_evidence y 'descartado (rebatido)' != 'rebatido' · 2026-12-24.
+
+GREEN: `python -m pytest -q agent-kits/shared -k "ledger_lint or ledger_write or ledger_archive"` → `402 passed`. Suites afectadas (ledger, brief, Jira, roadmap, retro, progreso, panel, interop, documentación y casos exportados) → `2632 passed, 16 skipped`.
+
+**Notas**: el recibo lista los Minor pendientes y toda deuda aceptada de lo que se archiva, con su último estado registrado. Un Minor corregido sin que ninguna revisión posterior lo anote sigue saliendo como pendiente. Una fase con un Minor `pendiente` en su última revisión se sigue sin archivar: esa puerta no cambia. En los 101 ledgers del repositorio y de las pruebas la salida de `ledger-lint.py` solo cambia en la orden del aviso de tamaño (26) y en el aviso de tabla ausente de los ledgers rápidos (7).
 
 ## Fase 2 — reglas del bucle e instrucciones más cortas
 

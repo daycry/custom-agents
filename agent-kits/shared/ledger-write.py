@@ -88,11 +88,15 @@ def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
-def single_line(value, maximum):
+def single_line(value, maximum, where):
+    """`where` names the argument or field in the rejection, which never repeats the rejected text."""
     need(isinstance(value, str) and 0 < len(value) <= maximum
          and value.splitlines() == [value]
-         and all(ord(char) >= 32 and ord(char) != 127 for char in value), "invalid_text")
-    need(REDACT.redactar(value) == value, "unsafe_evidence")
+         and all(ord(char) >= 32 and ord(char) != 127 for char in value), "invalid_text", 2,
+         f"{where}: hace falta una sola línea de 1 a {maximum} caracteres, sin caracteres de control.")
+    need(REDACT.redactar(value) == value, "unsafe_evidence", 2,
+         f"{where}: contiene algo con forma de secreto o de dato privado. Descríbelo sin copiar el valor "
+         "(ni un ejemplo con esa forma) y repite.")
     return value
 
 
@@ -396,6 +400,9 @@ def record(text, known, tasks, args):
     findings = []
     for n, finding in enumerate(data["hallazgos"], 1):
         need(isinstance(finding, dict), "invalid_record", 1, f"hallazgo {n}: no es un objeto")
+        for key, admitted in (("grado", LINT.GRADOS), ("estado", LINT.ESTADOS_HALLAZGO)):
+            need(finding.get(key) in admitted, "invalid_record", 1,
+                 f"hallazgo {n}: `{key}` admite {', '.join(admitted)}")
         findings.append({"id": f"H{n}", "reclasificado_desde": None, "correccion": "",
                          "evidencia": "", **finding})
     entry = {"registro": "revision", "version": LINT.REGISTRO_VERSION,
@@ -413,7 +420,7 @@ def record(text, known, tasks, args):
     for finding in findings:
         for key in ("gap", "correccion", "evidencia"):
             if finding[key]:
-                single_line(finding[key], LINT._REGISTRO_TEXTO_MAX)
+                single_line(finding[key], LINT._REGISTRO_TEXTO_MAX, f"hallazgo {finding['id'][1:]}, campo `{key}`")
     for cells in LINT.registro_filas(entry):
         need(LINT.split_fila_md("| " + " | ".join(cells) + " |") == cells, "invalid_text", 2,
              "una celda contiene `|` fuera de código o comillas invertidas desparejadas")
@@ -479,8 +486,8 @@ def transform(text, parsed, args):
             return set_states(text, parsed, {args.task: args.state}, close=args.state == "cancelado")
         start, stop, clean = task_range(text, args.task)
         lines = _source_lines(text)
-        single_line(args.test, 512)
-        single_line(args.error, 2048)
+        single_line(args.test, 512, "`--test`")
+        single_line(args.error, 2048, "`--error`")
         need("`" not in args.test, "invalid_test")
         need(bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.date)), "invalid_date")
         try:
@@ -501,13 +508,13 @@ def transform(text, parsed, args):
         return reconcile(text, parsed, known, tasks, args.path, args.notes)
     if args.operation == "record":
         return record(text, known, tasks, args)
-    summary = single_line(args.summary, 512)
+    summary = single_line(args.summary, 512, "`--summary`")
     need(LINT.ids_de_tarea(summary) <= set(tasks), "summary_task_outside_tasks")
     need(not LINT.OK_CICLO_RE.search(summary), "summary_claims_cycle_ok")
     history = LINT.leer_historial(args.path)
     over, cycles = cycle_state(text, history, tasks, args.attempt)
     if args.new_cycle_ok is not None:
-        quote = single_line(args.new_cycle_ok, 200)
+        quote = single_line(args.new_cycle_ok, 200, "`--new-cycle-ok`")
         need(bool(quote.strip()) and not any(c in quote for c in "«»()"), "invalid_new_cycle_ok")
         # B3: un `T-NN` citado no es una tarea de este intento; el guion se cambia por U+2011
         # (se lee igual y `ids_de_tarea` no lo cuenta).

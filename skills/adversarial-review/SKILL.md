@@ -112,7 +112,7 @@ Antes de corregir, el implementador **verifica cada gap** contra el código y la
 también se equivocan, y "corregir" un señalamiento erróneo introduce bugs donde no los había. Si un
 gap es incorrecto, se **rebate con evidencia concreta** (`fichero:línea` + por qué el comportamiento
 actual es el correcto) — nunca con "yo creo que está bien". Arbitra el orquestador (o el usuario a
-demanda): rebatido CON evidencia → `descartado (rebatido)` en la traza y no cuenta como gap
+demanda): rebatido CON evidencia → `rebatido` en la traza y no cuenta como gap
 pendiente (rebatir **no consume intento**); rebatido sin evidencia → se corrige. La graduación se
 aplica sobre los gaps que sobreviven al rebate.
 
@@ -126,7 +126,7 @@ cuenta); a la 3.ª, PARA y devuelve la decisión al orquestador/usuario (seguir 
 aceptar como deuda). «Seguir» abre un ciclo nuevo de hasta 3 rondas con el OK del usuario citado en
 la cabecera (`ledger-write.py review --attempt <N> --new-cycle-ok "<cita>"`). Los subagentes son de un solo uso, así que la memoria del
 revisor se consigue **por traspaso**: al lanzar las lentes del intento N+1, pásales la **tabla
-completa de veredictos y gaps del intento N — incluidos los `descartado (rebatido)` con su
+completa de veredictos y gaps del intento N — incluidos los `rebatido` con su
 evidencia** — con la instrucción "esto ya lo juzgaste así; re-evalúa SOLO lo corregido; no reabras
 ni lo aprobado ni lo rebatido salvo evidencia nueva".
 
@@ -138,7 +138,7 @@ de la skill que lee el agente `reviewer`. Aplica también a la fusión.
 ### 6. Salida y traza
 
 - **Siempre:** tabla por criterio (u objetivo) ✓/✗ + lista de gaps graduados con `fichero:línea`,
-  escenario y veredicto (`corregido` · `descartado (rebatido)` · `deuda aceptada` · `pendiente`),
+  escenario y veredicto (`corregido` · `rebatido` · `deuda` · `pendiente`),
   y qué lentes corrieron (A+B, o A+B+C/D con sus motivos).
 - **Con ledger, además:** sección **`## Revisión de dos lentes — intento N: …`** al final de
   `tasks.md`. Las lentes y los gaps fusionados se registran con `ledger-write.py record`

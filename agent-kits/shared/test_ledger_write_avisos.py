@@ -68,8 +68,8 @@ def test_el_recibo_del_archivado_lista_los_menores_que_quedan(ledger):
          finding(gap="sin límite", tareas=["T-03"], estado="deuda", correccion="se acepta")])
     plan = run(ARCHIVE, ledger.path.parent, "--fases-cerradas", "--json")
     receipt = json.loads(plan[1])
-    left = [(m["tarea"], m["gap"], m["estado"], m["intento"]) for m in receipt["menores_sin_cerrar"]]
-    assert left == [("T-01", "nombre confuso (B)", "pendiente", 1), ("T-03", "sin límite (B)", "deuda", 2)]
+    left = [(m["tarea"], m["gap"], m["estado"], m["intento"]) for m in receipt["hallazgos_sin_cerrar"]]
+    assert left == [("T-01", "nombre confuso", "pendiente", 1), ("T-03", "sin límite", "deuda", 2)]
     printed = ledger.archive("--fases-cerradas")
     assert "nombre confuso" in printed and "sin límite" in printed and "mensaje sin clave" not in printed
 
@@ -84,7 +84,7 @@ def test_el_recibo_lista_los_menores_de_una_tabla_antigua(ledger):
     for task in group:
         assert ledger.write("state", "--task", task, "--state", "cancelado")[0] == 0
     receipt = json.loads(run(ARCHIVE, ledger.path.parent, "--fases-cerradas", "--json")[1])
-    assert [(m["tarea"], m["estado"]) for m in receipt["menores_sin_cerrar"]] == [("T-01, T-02", "deuda")]
+    assert [(m["tarea"], m["estado"]) for m in receipt["hallazgos_sin_cerrar"]] == [("T-01, T-02", "deuda")]
 
 
 @pytest.mark.parametrize("header, table, warned", (

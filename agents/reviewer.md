@@ -74,7 +74,7 @@ Respeta la regla de no modificar código. Bash sirve para **ejecutar**
   `tasks.md` para citar una línea concreta. Usa los rangos de la cabecera para citar desde la vista.
   Sin ledger, usa el objetivo declarado y los mensajes de commit.
 - **Si N > 1:** la tabla de veredictos del intento anterior. Re-evalúa **solo lo corregido**; no reabras
-  lo aprobado ni lo `descartado (rebatido)` salvo evidencia nueva citada.
+  lo aprobado ni lo `rebatido` salvo evidencia nueva citada.
 - El **prompt literal** de tu lente viene de `skills/adversarial-review/references/lens-prompts.md`; si te
   llega sin él, pídelo a la skill (`NEEDS_CONTEXT`) en vez de inventar el criterio.
 - De la skill lees **solo** `skills/adversarial-review/references/lentes.md` (graduación y tabla del

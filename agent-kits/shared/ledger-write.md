@@ -42,7 +42,10 @@ python3 "$SHAREDKIT/ledger-write.py" reconcile docs/roadmap/<iniciativa>/tasks.m
   `tareas`, `origen`, `estado`, `gap`, `evidencia` y, opcionalmente, `correccion` y
   `reclasificado_desde`) y `seleccion`, la de `review-lens-select`: `{"rango":
   "<base>..<head>", "C": {"marcada": true|false, "motivo": "…"}, "D": {…}}`. Una lente
-  marcada no admite `no-aplica`. El alcance del registro es el de la cabecera; un
+  marcada no admite `no-aplica`. `estado` es `pendiente`, `rebatido`, `corregido` o `deuda`, y
+  la tabla usa esas mismas palabras (las antiguas «descartado (rebatido)» y «deuda aceptada»
+  se siguen leyendo). Un texto con forma de secreto da `unsafe_evidence` con el hallazgo y el
+  campo: descríbelo sin copiar el valor. El alcance del registro es el de la cabecera; un
   registro dentro de otra valla no cuenta. Un Critical/Important solo admite `pendiente` o `rebatido`:
   su corrección la verifica el intento siguiente. El writer valida, calcula el
   resultado por tarea (`limpia`, `con-hallazgos` o `indeterminada` si una lente no
@@ -117,7 +120,7 @@ Los avisos existentes del linter siguen visibles, sin reparación incidental.
 El archivo debe ser un `tasks.md` regular de hasta 256 KiB. Conserva contenido
 ajeno, BOM UTF-8, LF/CRLF uniformes y permisos POSIX; rechaza enlaces, hardlinks,
 rutas con traversal y UTF-8 inválido. Para ledgers mayores, archiva primero con
-`ledger-archive.py`; no aumentes el límite para saltar la validación.
+`ledger-archive.py <carpeta> --fases-cerradas --apply`; no aumentes el límite para saltar la validación.
 
 Cada carpeta de iniciativa conserva `.ledger-write/.lock`, ignorado por el
 `.gitignore` propio de ese directorio. Es un lock cooperativo del sistema: no se
