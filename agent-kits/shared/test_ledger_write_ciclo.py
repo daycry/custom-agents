@@ -388,6 +388,18 @@ def test_un_hallazgo_cruzado_ya_corregido_no_retiene_las_fases_cerradas(ledger, 
     assert ledger.open(["T-01"], 6) == "new_cycle_ok_required"
 
 
+def test_la_revision_que_cierra_una_abierta_sale_con_ella(ledger):
+    """A later table by hand names T-04 too: its clean review looked superseded and left alone, and the open
+    review that it closes stayed for good."""
+    assert ledger.open(["T-03", "T-04"], 1) == "ok"
+    ledger.round(["T-04", "T-05"], 2)
+    ledger.by_hand(3, ["T-04", "T-05"])
+    ledger.round(PHASES[0], 2)
+    assert ledger.counts() == dict.fromkeys(TASKS, (0, 0))
+    ledger.archive("--fases-cerradas")
+    assert ledger.live == 0
+
+
 def test_una_mencion_viva_con_un_intento_menor_no_impide_archivar(ledger):
     """T-01 is archived with its attempt 3; the first review of T-04 names it in a finding already refuted."""
     for attempt in (1, 2, 3):

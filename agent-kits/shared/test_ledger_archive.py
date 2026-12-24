@@ -163,7 +163,10 @@ def test_apply_archiva_solo_la_superada_y_deja_el_resto_con_motivo():
         assert d["secciones"][0]["sha256"] == sha
         linea = (f"- {FECHA} · «Revisión de dos lentes — intento 1: Fase 1 (T-01) — un Important» → "
                  f"[execution-history.md](execution-history.md) · SHA-256 `{sha}`")
-        assert nuevo.rstrip("\n").endswith("## Historial archivado\n\n" + linea), nuevo[-600:]
+        # Debajo del puntero, su `cuenta`: el sitio que ocupaba, a quién suma ronda y el sello.
+        puntero, cuenta = nuevo.rstrip("\n").rsplit("\n", 1)
+        assert puntero.endswith("## Historial archivado\n\n" + linea), nuevo[-600:]
+        assert re.fullmatch(r"  - cuenta 0 · rondas T-01 · `[0-9a-f]{12}`", cuenta), cuenta
         motivos = {o["cabecera"][:45]: o["motivo"] for o in d["omitidas"]}
         assert len(d["omitidas"]) == 3, d["omitidas"]
         assert "pendiente" in motivos["Revisión de dos lentes — intento 2: Fase 1 (T"]

@@ -136,6 +136,9 @@ RED: `tests/test_hook_network_egress.py` falló con 2 failed: [('agent-kits/shar
 
 RED: `agent-kits/shared/test_ledger_write_avisos.py` falló con 5 failed, 19 passed (arreglo del intento 2): 'invalid_state' == 'ledger_budget' en review por encima del tope, y el aviso da la orden con --apply en un ledger que no reduce nada · 2026-12-24.
 
+
+RED: `agent-kits/shared/test_ledger_write_ciclo.py::test_la_revision_que_cierra_una_abierta_sale_con_ella` falló con assert 3 == 0 sobre el segundo borrador del arreglo: la revisión limpia que cerraba otra abierta salía antes, sola, y la abierta se quedaba para siempre. Lo encontró el barrido de semillas · 2026-12-24.
+
 ## Fase 2 — reglas del bucle e instrucciones más cortas
 
 **Estado**: borrador · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B
