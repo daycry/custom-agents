@@ -555,8 +555,7 @@ def _execute(operation, project, review_id=None, *, state_root, deadline=None, *
                 _need(type(revision) is int and revision >= 0)
                 if operation == 'submit':
                     choice = args['choice']; _need(choice in ('approve', 'request_changes'))
-                    _need(choice != 'approve' or view['exact'] and not args['must_show']
-                          or args['receipt'] == _receipt(record, view), 'original_not_shown', 'conflict')
+                    _need(choice != 'approve' or view['exact'] or args['receipt'] == _receipt(record, view), 'original_not_shown', 'conflict')
                     _need(choice != 'request_changes' or bool(comments), 'comments_required')
                     if record['decision'] is not None:
                         _need(record['decision']['choice'] == choice and record['decision']['comments'] == comments, 'decision_conflict', 'conflict')
@@ -784,10 +783,10 @@ def get_original(project, review_id, version, *, state_root, deadline=None):
     """The exact text of a pending plan, invisible characters written out, and the receipt that approving it needs. Nothing is stored."""
     return _execute('original', project, review_id, state_root=state_root, deadline=deadline, version=version)
 
-def submit_decision(project, review_id, version, choice, comments, *, expected_revision, state_root, deadline=None, receipt=None, must_show=False):
-    """A plan whose view is not exact is approved only with the receipt of `get_original`. `must_show`: the caller hides more than this owner."""
+def submit_decision(project, review_id, version, choice, comments, *, expected_revision, state_root, deadline=None, receipt=None):
+    """A plan whose view is not exact is approved only with the receipt of `get_original`."""
     return _execute('submit', project, review_id, state_root=state_root, deadline=deadline, version=version, choice=choice, comments=comments,
-                    expected_revision=expected_revision, receipt=receipt, must_show=must_show)
+                    expected_revision=expected_revision, receipt=receipt)
 
 def receive_decision(project, review_id, version, *, gate_key, state_root, deadline=None):
     return _execute('receive', project, review_id, state_root=state_root, deadline=deadline, version=version, gate_key=gate_key)

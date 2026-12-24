@@ -534,8 +534,10 @@ instructions or load external resources. Unreadable, empty, partial or oversized
 disable decisions; no clipped prefix can be approved.
 
 **Approving requires having had the exact text in front of you.** When the view is identical to
-the plan, you approve it directly. When it hides or changes something (a secret, an email, a
-personal path, an invisible character), "Aprobar" is disabled and **Mostrar completo** (show in
+the plan, you approve it directly. Emails, personal paths and user names in the plan are shown as
+they are, because that text only reaches this page; the agent's answers and the exported panel
+still leave them out. When the view hides a secret or an invisible character, "Aprobar" is
+disabled and **Mostrar completo** (show in
 full) appears: it shows the exact plan, with a warning that it may contain secrets and with
 invisible characters written as `⟨U+202E⟩`. You can then approve. Requesting changes never needs
 it. The server enforces this: without the receipt that comes with that text and that version it
@@ -545,7 +547,8 @@ exact text takes more than 512 KiB to send only accepts change requests. A plan 
 hidden cannot be approved from the command line: use the panel.
 
 Console requests follow the same rule: "Permitir" (allow) only appears when you see the exact
-text or, otherwise, after pressing **Mostrar completa**. "Rechazar" (deny) is always available. Details are in the
+text, with its paths and addresses, or, otherwise, after pressing **Mostrar completa**. "Rechazar"
+(deny) is always available. Details are in the
 [console reference](../../skills/plugin-panel/references/control-center.md) (in Spanish).
 
 A comment, message, answer or note is neither saved nor sent when hiding a secret would take away
@@ -555,7 +558,7 @@ stays there so you can fix it.
 | Action | Result |
 |---|---|
 | Save comments | Saves the redacted section drafts before a decision |
-| Show in full | Shows the exact text of the plan, only when the view hides or changes something; stores nothing |
+| Show in full | Shows the exact text of the plan, only when the view hides something; stores nothing |
 | Approve the view | Seals `approve` for that version; comments are optional. Needs the exact view, or the exact text shown |
 | Request changes | Seals `request_changes`; needs at least one nonempty comment |
 | Load current version | Explicitly opens the current version without transferring comments |

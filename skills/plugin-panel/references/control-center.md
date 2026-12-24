@@ -112,10 +112,13 @@ nativos complejos requieren su interfaz original.
 **Nunca se permite una operación sin haber tenido delante su texto exacto.**
 
 - Si la vista previa es idéntica a lo que envió el agente, «Permitir una vez» está disponible.
-- Si oculta o cambia algo (un secreto, un correo, tu usuario, una ruta personal, un carácter
-  invisible) o no cabe, la tarjeta dice por qué y ofrece **Mostrar completa**. Al pulsarlo ves cada
+- Las rutas personales, los nombres de usuario y los correos se ven tal cual: dicen adónde va la
+  operación. Esa vista solo llega a tu navegador y desaparece al resolverse la solicitud; la
+  actividad y los títulos de las herramientas siguen sin ellos.
+- Si oculta un secreto o un carácter invisible, o no cabe en 2000 caracteres, la tarjeta dice por
+  qué y ofrece **Mostrar completa**. Al pulsarlo ves cada
   campo entero, como texto, con los caracteres invisibles escritos como `⟨U+202E⟩`, y entonces
-  puedes permitir. Pasa a menudo: basta una ruta dentro de tu carpeta personal o más de 2000 caracteres.
+  puedes permitir.
 - «Rechazar» está disponible en los dos casos. Una solicitud de más de 200 KiB, o a la que el
   entorno no adjunta lo que va a hacer, solo se puede rechazar aquí.
 - Las preguntas del agente siguen la misma regla antes de enviar la respuesta. La opción que

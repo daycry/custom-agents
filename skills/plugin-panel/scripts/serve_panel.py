@@ -90,15 +90,6 @@ def _version_shape(version):
                     for key in ('raw_sha256', 'view_sha256')))
 
 
-def _served_review(result, scrub):
-    """What the browser gets. `exact` stays true only if this panel hides or cuts nothing on top of the owner's view."""
-    served = D._scrubbed(result, scrub)
-    review = served.get('review')
-    if type(review) is dict and review.get('exact') is True and 'sections' in review:
-        review['exact'] = review['sections'] == result['review']['sections']
-    return served
-
-
 def _review_payload_error(operation, payload, review_id):
     """Validate transport shapes; the owner checks section membership and CAS."""
     if type(payload) is not dict:
@@ -267,11 +258,10 @@ class PanelServer(D.RutasDatos, ThreadingMixIn, HTTPServer):
                         expected_revision=payload['expected_revision'], **args)
                 else:
                     if payload['choice'] == 'approve':
-                        view = _served_review(helper.get_view(self.project, review_id, **args), self.scrub).get('review')
-                        args.update(receipt=payload.get('receipt'), must_show=type(view) is not dict or view.get('exact') is not True)
+                        args['receipt'] = payload.get('receipt')
                     result = helper.submit_decision(*call_args, payload['choice'], payload['comments'],
                         expected_revision=payload['expected_revision'], **args)
-            body = _encoded(result if operation == 'original' else _served_review(result, self.scrub))
+            body = _encoded(result if operation == 'original' else D._scrubbed(result, self.scrub))
             if time.monotonic() >= deadline:
                 raise TimeoutError
             if len(body) > MAX_REVIEW_RESPONSE_BYTES:

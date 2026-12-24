@@ -96,22 +96,20 @@ def whole(text,root=None,maximum=12000):
 
 def written(value):return value if type(value) is str else json.dumps(value,ensure_ascii=False)
 
-def approval_view(value,root,maximum):
+def approval_view(value,maximum):
     """`(what is shown of a request, why it is not its exact text or None)`.
 
     Nothing here decides which differences are harmless: any of them means that the original has to be shown before allowing.
-    Too long a request discloses nothing, because a cut token could leak."""
+    Paths, user names and addresses stay as they are: they say where the operation goes, and this text only reaches the page of the
+    person who decides, while the request is pending. Too long a request discloses nothing, because a cut token could leak."""
     try:text=written(value)
     except (TypeError,ValueError,RecursionError):return '','La solicitud no se puede mostrar'
     if len(text)>maximum:return '[Solicitud larga: no cabe en la vista previa]','La solicitud es m\u00e1s larga que la vista previa'
-    import getpass
     redactor=bundled('redact.py')
     clean=written(redactor.redactar_valores(value))
-    private=redactor.anonimizar(clean,str(root),str(Path.home()),getpass.getuser())
-    shown=redactor.visible(private)
+    shown=redactor.visible(clean)
     why=[reason for changed,reason in ((clean!=text,'oculta algo que parece un secreto'),
-                                       (private!=clean,'cambia un correo, un nombre de usuario o una ruta'),
-                                       (shown!=private,'lleva caracteres invisibles o de control')) if changed]
+                                       (shown!=clean,'lleva caracteres invisibles o de control')) if changed]
     return shown,'Esto no es el texto exacto: '+' y '.join(why) if why else None
 
 MAX_ORIGINAL=200*1024  # encoded; a whole API answer has 256 KiB

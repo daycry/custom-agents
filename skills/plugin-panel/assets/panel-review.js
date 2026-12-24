@@ -91,7 +91,7 @@
   else if (review.state === 'consumida') status.textContent = 'Decisión consumida por el workflow. El ack acredita recepción; no acredita que los comentarios estén atendidos.';
   else if (review.state === 'entregada') status.textContent = 'Decisión entregada; pendiente de confirmación de consumo.';
   else if (review.decision) status.textContent = (review.decision.choice === 'approve' ? 'Vista aprobada.' : 'Cambios solicitados.')+' Decisión pendiente de consumo.';
-  else if (!readOnly && !exact && !notice) status.textContent = receipt ? 'Texto exacto del plan a la vista. Ya puedes aprobarlo o pedir cambios.' : 'La vista no es el texto exacto del plan: oculta o cambia un dato sensible, un correo, una ruta personal o un carácter invisible. Para aprobar, pulsa «Mostrar completo». Pedir cambios no lo necesita.';
+  else if (!readOnly && !exact && !notice) status.textContent = receipt ? 'Texto exacto del plan a la vista. Ya puedes aprobarlo o pedir cambios.' : 'La vista no es el texto exacto del plan: oculta un dato sensible o un carácter invisible. Para aprobar, pulsa «Mostrar completo». Pedir cambios no lo necesita.';
   else if (notice) status.textContent = notice;   // el sondeo no borra por qué no se guardó
   else status.textContent = readOnly ? 'Revisión abierta por otro proceso: se muestra en solo lectura, sin controles de escritura.' : 'Versión actual disponible. Comenta las secciones y decide sobre esta vista.';
  }

@@ -115,11 +115,11 @@ def test_cuenta_codex_y_vocabulario_cerrado_intactos_y_texto_mostrado_anonimizad
     assert rev['feedback']['results'][0]['producer'] == _producer()
     assert rev['state'] == 'consumida' and rev['decision']['choice'] == 'request_changes'
     # (c) lo que solo se muestra sale anonimizado
-    visible = json.dumps([rev['sections'][0], rev['feedback']['results'][0]['response_text']],
-                         ensure_ascii=False)
+    visible = rev['feedback']['results'][0]['response_text']
     for sensible in SENSIBLES:
         assert sensible not in visible, sensible
-    # el comentario sellado por el usuario viaja tal cual
+    # el texto del plan es lo que se aprueba: llega como lo da su dueño, y el comentario sellado, tal cual
+    assert rev['sections'][0]['text'] == rev['sections'][0]['title'] == texto
     assert rev['decision']['comments'][0]['text'] == f'Comentario del usuario {CORREO} en {RUTA}'
     # el validador del navegador acepta la respuesta del servidor
     node = shutil.which('node')
@@ -196,7 +196,7 @@ def test_memoria_anonimiza_texto_libre_y_conserva_vocabulario():
         assert limpio['selected'][clave] == dato['selected'][clave]
 
 
-def test_scrubbed_no_toca_text_fuera_de_sections():
+def test_scrubbed_no_toca_el_plan_ni_los_comentarios():
     servicio = _cargar()
     scrub = lambda t: '<x>'
     valor = {'review': {'draft_comments': [{'text': 'mio'}], 'sections': [{'title': 'a', 'text': 'b'}],
@@ -205,7 +205,7 @@ def test_scrubbed_no_toca_text_fuera_de_sections():
     limpio = servicio.D._scrubbed(valor, scrub)['review']
     assert limpio['draft_comments'][0]['text'] == 'mio'
     assert limpio['decision']['comments'][0]['text'] == 'mio'
-    assert limpio['sections'][0] == {'title': '<x>', 'text': '<x>'}
+    assert limpio['sections'][0] == {'title': 'a', 'text': 'b'}
     assert limpio['feedback']['results'][0]['response_text'] == '<x>'
     assert limpio['feedback']['verifications'][0]['note'] == '<x>'
 

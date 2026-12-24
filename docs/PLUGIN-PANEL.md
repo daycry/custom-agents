@@ -531,8 +531,10 @@ HTML no ejecutan instrucciones ni cargan recursos externos. Un plan ilegible, va
 fuera de límites deshabilita la decisión; nunca se aprueba un prefijo recortado.
 
 **Aprobar exige haber tenido delante el texto exacto.** Si la vista es idéntica al plan, se
-aprueba directamente. Si oculta o cambia algo (un secreto, un correo, una ruta personal, un
-carácter invisible), «Aprobar» queda desactivado y aparece **Mostrar completo**: enseña el plan
+aprueba directamente. Los correos, las rutas personales y los nombres de usuario del plan se ven
+tal cual, porque ese texto solo llega a esta página; las respuestas del agente y el panel
+exportado siguen saliendo sin ellos. Si la vista oculta un secreto o un carácter invisible,
+«Aprobar» queda desactivado y aparece **Mostrar completo**: enseña el plan
 exacto, con un aviso de que puede contener secretos y con los caracteres invisibles escritos como
 `⟨U+202E⟩`. Entonces ya puedes aprobar. Pedir cambios nunca lo necesita. Lo impone el servidor:
 sin el recibo que acompaña a ese texto y a esa versión responde `original_not_shown`. El texto
@@ -541,7 +543,8 @@ si cambia la versión. Un plan cuyo texto exacto pasa de 512 KiB al enviarse sol
 cambios. Por la línea de órdenes no se puede aprobar un plan con algo oculto: usa el panel.
 
 Las solicitudes de la consola siguen la misma regla: «Permitir» solo aparece si ves el texto
-exacto, y si no, tras pulsar **Mostrar completa**. «Rechazar» está siempre disponible. El detalle está en la
+exacto, con sus rutas y direcciones, y si no, tras pulsar **Mostrar completa**. «Rechazar» está
+siempre disponible. El detalle está en la
 [referencia de la consola](../skills/plugin-panel/references/control-center.md).
 
 Un comentario, un mensaje, una respuesta o una nota no se guarda ni se envía si al ocultar un
@@ -551,7 +554,7 @@ interfaz explica por qué y lo escrito sigue en su sitio para que lo corrijas.
 | Acción | Resultado |
 |---|---|
 | Guardar comentarios | Guarda el borrador redactado por sección antes de decidir |
-| Mostrar completo | Enseña el texto exacto del plan, solo si la vista oculta o cambia algo; no guarda nada |
+| Mostrar completo | Enseña el texto exacto del plan, solo si la vista oculta algo; no guarda nada |
 | Aprobar la vista | Fija `approve` para esa versión; admite cero comentarios. Exige la vista exacta o el texto exacto mostrado |
 | Pedir cambios | Fija `request_changes`; exige al menos un comentario no vacío |
 | Cargar versión actual | Abre explícitamente la versión actual; no transfiere comentarios |

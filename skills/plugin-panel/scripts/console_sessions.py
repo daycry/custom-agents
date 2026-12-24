@@ -179,7 +179,7 @@ class SessionManager:
         title,preview=event.get('title'),event.get('preview')
         title='Solicitud' if title is None else title if type(title) is str else C.written(title)
         preview='' if preview is None else preview
-        shown,reason=C.approval_view(title,root,300);body,why=C.approval_view(preview,root,2000)
+        shown,reason=C.approval_view(title,300);body,why=C.approval_view(preview,2000)
         reason=reason or why
         public={'id':event['id'],'version':uuid.uuid4().hex,'type':kind,'title':shown,'preview':body}
         fields=[];options={};blocked=None
@@ -191,7 +191,7 @@ class SessionManager:
                 if type(field) is not dict or type(field.get('id')) is not str or not NATIVE.fullmatch(field['id']) or field['id'] in options:break
                 label,values=field.get('label','Respuesta'),field.get('options',[])
                 if type(label) is not str or type(values) is not list or len(values)>20 or any(type(o) is not str for o in values):break
-                views=[C.approval_view(label,root,500),*(C.approval_view(o,root,200) for o in values)]
+                views=[C.approval_view(label,500),*(C.approval_view(o,200) for o in values)]
                 reason=reason or next((why for _,why in views if why),None)
                 public['fields'].append({'id':field['id'],'label':views[0][0],'options':[text for text,_ in views[1:]]})
                 fields.append({'id':field['id'],'label':visible(label),'options':[visible(o) for o in values]})
