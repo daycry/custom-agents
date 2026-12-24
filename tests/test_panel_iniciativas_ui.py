@@ -14,7 +14,8 @@ import pytest
 
 from test_panel_inicio_ui import (ASSETS, HARNESS, cartera, esperado, inventory, panel, proyecto)  # noqa: F401
 
-IDS = ('cartera-estado', 'kanban-iniciativas', 'grafico-horas')
+IDS = ('cartera-estado', 'iniciativas-controles', 'iniciativas-buscar', 'iniciativas-filtro', 'iniciativas-resultado',
+       'iniciativas-ausentes', 'kanban-iniciativas', 'iniciativas-cerradas', 'iniciativas-cerradas-titulo', 'grafico-horas')
 ESTADOS = ('borrador', 'aprobada', 'implementada', 'obsoleta')
 
 

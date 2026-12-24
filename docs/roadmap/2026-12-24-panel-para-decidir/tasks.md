@@ -67,7 +67,7 @@ RED: `tests/test_panel_dice_que_esta_bloqueado.py` falló con 14 failed, 1 passe
 
 - **Descripción**: Cada tarjeta repite una línea por cada dato que no tiene, y la alerta «Sin estimación» sale en iniciativas cerradas, donde no hay nada que hacer. Se omite lo ausente, se resume una vez y las cerradas aparecen plegadas. Se cierran además dos deudas del panel (el desglose entre paréntesis y la ronda que nombra la tarjeta) y el recuento de canceladas en la línea de progreso.
 - **Changelog**: La página de iniciativas enseña solo lo que hay: los datos ausentes se resumen una vez y las iniciativas cerradas salen plegadas.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2.5h · real —
 - **Dependencias**: T-01
@@ -84,6 +84,9 @@ RED: `tests/test_panel_dice_que_esta_bloqueado.py` falló con 14 failed, 1 passe
 - [ ] El desglose del coste entre paréntesis se acepta por una forma cerrada: un cálculo, un rango o una alternativa dan guion.
 - [ ] La tarjeta nombra la ronda que dejó abierto el hallazgo.
 - [ ] La línea de progreso no cuenta las tareas canceladas.
+
+
+RED: `tests/test_panel_iniciativas_calla_lo_ausente.py` falló con 32 failed, 11 passed: las tarjetas dicen «sin datos», no hay resumen, desplegable ni búsqueda, KeyError 'ronda' en el plan, 20 paréntesis que no son un desglose dan cifra y la línea de progreso cuenta las canceladas · 2026-12-24.
 
 ## Fase 2 — portada y páginas
 
