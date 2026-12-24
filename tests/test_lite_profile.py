@@ -361,3 +361,17 @@ def test_lite_preajuste_lives_in_the_subagents_reference_not_in_the_core():
                    "native-roles.json", "task-brief.py", "fresh_sequential", "qa-gate"):
         assert marker in preset[:1500], marker
     assert "lote paralelo" in reference and "worktree" in reference
+
+
+@pytest.mark.parametrize("profile", ["normal", "lite"])
+def test_a_dispatched_brief_names_a_single_ledger_writer(tmp_path, profile):
+    """gastar-menos T-04: the header forbids the subagent to touch the ledger and another section told it to
+    use the writer. Every order of the brief that names the writer gives it to the orchestrator."""
+    config(tmp_path, {"tdd": True, **({"perfil": "lite"} if profile == "lite" else {})})
+    result = run_brief(brief_fixture(tmp_path))
+    assert result.returncode == 0, result.stderr
+    assert "**NO toques el ledger**" in result.stdout
+    flat = " ".join(line.strip("> ") for line in result.stdout.splitlines())
+    orders = [s for s in re.split(r"(?<=[.;:])\s", flat) if "ledger-write.py" in s]
+    assert orders, "the brief names the writer"
+    assert all("orquestador" in s for s in orders), orders

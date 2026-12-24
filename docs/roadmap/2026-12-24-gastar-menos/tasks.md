@@ -117,7 +117,7 @@ GREEN: `python -m pytest -q tests/test_skill_size.py` → `36 passed`. `python s
 
 - **Descripción**: El implementer con encargo recibe órdenes contradictorias sobre el ledger y lee pasos que no le aplican. `ledger-write.md` obliga a leer gramática y migración que casi nunca hacen falta. qa y el flujo clásico leen el ledger entero aunque sea grande. El `CLAUDE.md` de este repositorio repite en tablas lo que el runtime ya lista.
 - **Changelog**: Los agentes cargan menos instrucciones en cada tarea, sin perder ninguna regla ni puerta.
-- **Estado**: borrador
+- **Estado**: en-progreso
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3.5h · real —
 - **Dependencias**: T-03
@@ -133,3 +133,6 @@ GREEN: `python -m pytest -q tests/test_skill_size.py` → `36 passed`. `python s
 - [ ] Con encargo no queda ninguna orden contradictoria sobre quién escribe el ledger.
 - [ ] qa sigue cubriendo todos los criterios con un ledger grande; los scripts de cobertura y validación leen el fichero completo.
 - [ ] `docs/TOKEN-EFFICIENCY.md` y su espejo inglés recogen el cambio y separan tamaño medido de consumo observado.
+
+RED: `tests/test_lite_profile.py` falló con 3 failed, 33 passed: con perfil lite el brief prohíbe tocar el ledger en la cabecera y ordena usar ledger-write.py al final · 2026-12-24.
+
