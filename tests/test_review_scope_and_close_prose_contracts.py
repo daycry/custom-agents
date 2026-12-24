@@ -1,77 +1,105 @@
-"""Prose contracts of the correction loop: what a reviewer reads, who settles the scope gate
-and what may change after qa. Each test names the behaviour a reader of those files depends on."""
+"""The commands that the review and close instructions hand over do what they are there for.
 
-import re
+Only what can be executed is tested here: the commands are taken from the text and run in a real
+repository, so rewording a sentence passes and handing over a command that hides changes fails.
+What decides whether the code changed after qa is `scope-check.py` (test_scope_check_codigo_probado_por_qa.py)
+and what rejects a range without SHA is `ledger-write.py record` (test_ledger_write_transitions.py).
+Rules that are only prose are judged by the review: a test on their wording would not protect them.
+"""
+
 from pathlib import Path
+import re
+import shlex
+import subprocess
+import sys
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-REFS = "skills/adversarial-review/references"
+REFS = ROOT / "skills/adversarial-review/references"
+INI = "docs/roadmap/2026-01-01-demo"
+LEDGER = """---
+tasks: demo
+estado: en-progreso
+flujo: rapido
+---
+# Checklist — demo
+
+## Fase 1 — Uno
+
+### T-01 — Código
+
+- **Estado**: en-progreso
+- **Archivos**: `src/`
+
+**Criterios de aceptación**
+- [ ] c
+"""
 
 
-def _flat(path):
-    return " ".join((ROOT / path).read_text(encoding="utf-8").replace("\n> ", " ").split())
+def _git(root, *args):
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=root, check=True,
+                          capture_output=True, encoding="utf-8").stdout
 
 
-def test_every_attempt_reads_the_diff_plus_the_untracked_files():
-    prompts = _flat(f"{REFS}/lens-prompts.md")
-    contract = prompts.split("Eres la Lente", 1)[1].split("»", 1)[0]
-    assert "`git diff <desde>`" in contract and "ficheros sin seguimiento" in contract
-    assert "git status --porcelain -uall" in contract
-    # One source: no later instruction narrows the diff again, in the prompts or in the loop rules.
-    assert "sustituye al rango" not in prompts and "SOLO el diff `<base>..HEAD`" not in prompts
-    loop = _flat(f"{REFS}/correction-loop.md")
-    assert "línea de contrato de `lens-prompts.md`" in loop and "`git diff <revisado>`" not in loop
-    assert "ficheros sin seguimiento incluidos, en cualquier intento" in _flat("agents/reviewer.md")
+def _put(root, rel, content):
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8", newline="\n")
 
 
-def test_with_a_brief_the_orchestrator_settles_undeclared_files():
-    core = _flat("agents/implementer.md")
-    assert "un exit 1 debido SOLO a ficheros listados así en tu informe no impide `DONE`" in core
-    done = _flat("agent-kits/dev-cycle/references/phase3-subagents.md").split("`DONE` (valida", 1)[1]
-    done = done.split("`DONE_WITH_CONCERNS", 1)[0]
-    assert "repites `scope-check.py` hasta exit 0 antes de revisar" in done
+@pytest.fixture
+def repo(tmp_path):
+    root = tmp_path / "p"
+    _put(root, f"{INI}/tasks.md", LEDGER)
+    _put(root, "src/comiteado.py", "uno\n")
+    _put(root, "src/pendiente.py", "uno\n")
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "config", "core.autocrlf", "false")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "init")
+    return root
 
 
-def test_no_code_changes_between_the_last_green_qa_and_the_close():
-    step = _flat("commands/dev-cycle.md").split("3. **`qa`** →", 1)[1]
-    assert step.index("pasada de menores de seguridad") < step.index("Pruebas E2E")
-    loop = _flat(f"{REFS}/correction-loop.md")
-    assert "antes de qa" in loop.split("## 3.", 1)[1][:60]
-    assert "SHA que va a probar qa" in loop
-    close = _flat("agent-kits/dev-cycle/references/phase6-close.md")
-    assert "Ningún cambio de código posterior a la última qa verde llega al cierre" in close
-    assert "pasada de menores de seguridad y después `qa`" in _flat("skills/quick-implement/SKILL.md")
-    for flow, label in (("docs/FLOWS.md", "pasada de menores de seguridad"),
-                        ("docs/en/FLOWS.md", "security-minors pass")):
-        arrow = next(line for line in (ROOT / flow).read_text(encoding="utf-8").splitlines() if "| I[" in line)
-        assert label in arrow, flow
+def _sources():
+    """What every lens receives: the quoted contract line and the agent's own instructions."""
+    prompts = (REFS / "lens-prompts.md").read_text(encoding="utf-8")
+    quoted = "\n".join(re.findall(r"^> ?(.*)$", prompts, re.M)).split("»", 1)[0]
+    return {"contract": quoted, "reviewer": (ROOT / "agents/reviewer.md").read_text(encoding="utf-8")}
 
 
-@pytest.mark.parametrize("path", ["agents/qa.md", "agent-kits/implementer/references/classic-flow.md"])
-def test_a_ledger_without_that_phase_section_is_read_whole(path):
-    assert re.search(r"exit 1[^.]*no hay `## Fase N`", _flat(path))
+def test_every_diff_a_lens_is_given_shows_committed_and_pending_changes(repo):
+    base = _git(repo, "rev-parse", "HEAD").strip()
+    _put(repo, "src/comiteado.py", "dos\n")
+    _git(repo, "commit", "-qam", "T-01: x")
+    _put(repo, "src/pendiente.py", "dos\n")
+    for source, text in _sources().items():
+        commands = re.findall(r"`(git diff [^`\n]*<[^`\n]*)`", text)
+        assert commands, source
+        for command in commands:
+            shown = _git(repo, *shlex.split(re.sub(r"<[^>]+>", base, command))[1:])
+            assert "src/comiteado.py" in shown and "src/pendiente.py" in shown, (source, command)
 
 
-def test_the_reviewed_range_is_recorded_with_sha():
-    text = _flat("agent-kits/shared/ledger-write.md")
-    assert "Los dos extremos de `rango` son SHA" in text and "nunca `HEAD` ni una rama" in text
+def test_the_contract_gives_a_command_that_lists_the_files_the_diff_cannot_show(repo):
+    _put(repo, "src/carpeta/nuevo.py", "n\n")
+    commands = re.findall(r"`(git (?:status|ls-files) [^`\n]*)`", _sources()["contract"])
+    assert any("src/carpeta/nuevo.py" in _git(repo, *shlex.split(command)[1:]) for command in commands), commands
 
 
-def test_new_pieces_are_indexed_in_the_docs_and_not_in_claude_md():
-    guide = _flat("skills/project-extensions/references/custom-agents-repo.md")
-    table = guide.split("## Documentación (la pieza", 1)[1].split("Bilingüe EN/ES", 1)[0]
-    assert "docs/README.md" in table and "CLAUDE.md" not in table
+def test_the_documented_commands_mark_what_qa_tests_and_stop_the_close_when_code_changes(repo):
+    text = (REFS / "correction-loop.md").read_text(encoding="utf-8")
+    orders = re.findall(r'^python3 "\$SHAREDKIT/scope-check\.py" \S+ (--\S+(?: --\S+)*)', text, re.M)
+    marks = [flags.split() for flags in orders if "--marca-qa" in flags]
+    checks = [flags.split() for flags in orders if "--desde-qa" in flags]
+    assert marks and len(checks) == 1, orders
 
+    def run(flags):
+        return subprocess.run([sys.executable, str(ROOT / "agent-kits/shared/scope-check.py"), INI, *flags],
+                              cwd=repo, capture_output=True, encoding="utf-8", errors="replace").returncode
 
-@pytest.mark.parametrize("path,with_brief", [
-    ("docs/guides/quality-playbook.md", "el orquestador si hay brief"),
-    ("docs/en/guides/quality-playbook.md", "the orchestrator writes the ledger when there is a brief"),
-    ("docs/reference/core-workflows.md", "con brief los devuelve en su informe"),
-    ("docs/en/reference/core-workflows.md", "with a brief it returns them in its report"),
-    ("docs/agents/implementer.md", "en su informe con brief, en el ledger sin él"),
-    ("docs/en/agents/implementer.md", "in its report with a brief, in the ledger without one"),
-])
-def test_docs_say_who_writes_the_ledger_with_a_brief(path, with_brief):
-    assert with_brief in _flat(path)
+    for flags in marks:
+        _put(repo, "src/comiteado.py", "uno\n")
+        assert (run(flags), run(checks[0])) == (0, 0), flags
+        _put(repo, "src/comiteado.py", "dos\n")
+        assert run(checks[0]) == 1, flags

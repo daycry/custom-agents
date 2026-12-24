@@ -85,7 +85,7 @@ class Ledger:
         self.input.write_text(json.dumps({
             "lentes": {"A": "sin-hallazgos", "B": "hallazgos" if rows else "sin-hallazgos", "C": "no-aplica",
                        "D": "no-aplica", **lenses}, "hallazgos": rows,
-            "seleccion": {"rango": "a1..b2", "C": {"marcada": False, "motivo": "x"},
+            "seleccion": {"rango": "a1a1a1a..b2b2b2b", "C": {"marcada": False, "motivo": "x"},
                           "D": {"marcada": False, "motivo": "x"}}}), encoding="utf-8")
         assert self.write("record", "--tasks", ",".join(tasks), "--attempt", attempt, "--input", self.input)[0] == 0
 

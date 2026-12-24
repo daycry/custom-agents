@@ -155,6 +155,12 @@ Recorrido del revisor, hecho en este árbol con un fichero nuevo sin comitear: e
 
 RED: `tests/test_review_scope_and_close_prose_contracts.py::test_every_attempt_reads_the_diff_plus_the_untracked_files` falló con AssertionError: el texto anterior no da esa garantía (13 failed en el fichero) · 2026-12-24.
 
+**Garantía (fix2)**: lista blanca — si el código cambió desde lo que probó qa lo decide `scope-check.py --desde-qa` por código de salida, no una lectura a ojo. Bloquea (exit 1) si y solo si cambió de contenido un fichero que esa misma puerta considera relevante y que no es documentación ni artefacto de la iniciativa; la documentación es una lista cerrada y todo lo demás cuenta como código. Lo ajeno sin comitear no bloquea mientras no entre en la rama. Sin git, sin marca y con el commit de la marca perdido hay una salida propia (exit 3) que nunca pide repetir lo que no lo arregla. Queda fuera: lo que git ignora y los cambios sin comitear dentro de un submódulo.
+
+RED: `agent-kits/shared/test_scope_check_codigo_probado_por_qa.py::test_the_whole_normal_sequence_closes_without_a_warning` falló con AssertionError: `--marca-qa` no existe (33 failed, 4 passed en el fichero) · 2026-12-24.
+
+RED: `agent-kits/shared/test_ledger_write_transitions.py::test_record_solo_acepta_un_rango_que_no_se_mueve` falló con AssertionError: `record` acepta `HEAD` y ramas en el rango (5 failed, 5 passed) · 2026-12-24.
+
 ### T-04 — Los agentes leen menos sin perder reglas
 
 - **Descripción**: El implementer con encargo recibe órdenes contradictorias sobre el ledger y lee pasos que no le aplican. `ledger-write.md` obliga a leer gramática y migración que casi nunca hacen falta. qa y el flujo clásico leen el ledger entero aunque sea grande. El `CLAUDE.md` de este repositorio repite en tablas lo que el runtime ya lista.

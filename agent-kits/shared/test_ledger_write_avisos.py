@@ -30,7 +30,7 @@ def finding(**fields):
 def record(ledger, attempt, *findings, tasks=("T-01",)):
     entry = {"lentes": {"A": "sin-hallazgos", "B": "hallazgos" if findings else "sin-hallazgos", "C": "no-aplica",
                         "D": "no-aplica"}, "hallazgos": list(findings),
-             "seleccion": {"rango": "a1..b2", "C": {"marcada": False, "motivo": "x"},
+             "seleccion": {"rango": "a1a1a1a..b2b2b2b", "C": {"marcada": False, "motivo": "x"},
                            "D": {"marcada": False, "motivo": "x"}}}
     ledger.input.write_text(json.dumps(entry), encoding="utf-8")
     return ledger.write("record", "--tasks", ",".join(tasks), "--attempt", attempt, "--input", ledger.input)
