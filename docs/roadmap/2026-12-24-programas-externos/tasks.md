@@ -35,7 +35,7 @@ test-plan: n/a (sin UI)   # scripts y hooks, con pruebas de comportamiento
 - **Descripción**: Cada script que lanza procesos fija al arrancar, en una sola instrucción, dónde se buscan los programas. `shutil.which` se usa a través de un envoltorio que devuelve una ruta absoluta o nada. Una prueba de lista cerrada recorre todos los `.py` y falla con un lanzamiento sin proteger o un fichero sin clasificar.
 - **Changelog**: Los scripts y los hooks buscan los programas externos, como git o node, solo en las carpetas absolutas del PATH.
 - **Estado**: completado
-- **Cerrada**: 2026-12-24
+- **Cerrada**: 2026-12-25
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 3h · real —
 - **Dependencias**: —
@@ -78,6 +78,12 @@ RED: `tests/test_external_programs_come_from_the_path.py` falló con 59 failed, 
 - El índice del roadmap recupera su fila. El `timeout` de `roadmap-sync.py` era de carga: el segundo intento la escribió.
 - Los dobles de `which` de tres suites devuelven ahora una ruta absoluta también en Windows.
 - GREEN en Windows: `128 passed, 11 skipped` con Node 18.8, con 22.16 y con 23.8; en Linux, `127 passed, 12 skipped` (Python 3.11, Node 24, contenedor sin red). `test_doctor.py`: `253 passed, 1 skipped`. Suites de la consola y notas de doctor: `1036 passed, 1 skipped`. Cobertura, dependencias, exportación, salud, lentes y alcance: `360 passed, 1 skipped`.
+
+**Corrección tras la CI de la PR 49** · 2026-12-25
+
+- La CI falló en `skills/knowledge-services/scripts/test_backends_init.py`: el adaptador de Kairos leía y cambiaba el entorno al cargarse, y un adaptador no puede hacerlo. Esa suite no se había corrido en local.
+- El adaptador ya no lleva la instrucción común: es la única excepción a «la lista no tiene excepciones» y a «idéntico en los 29 scripts». Filtra el PATH en una copia, en su único lanzador, y ese lanzador rechaza un programa sin ruta absoluta. `taskkill` se lanza por su ruta de System32 y hereda el entorno sin cambios.
+- Los adaptadores tienen regla propia en la lista cerrada, con pruebas de conducta. RED `b34cbe5`: 17 failed. GREEN `d5e258e`: `166 passed, 11 skipped`; suites de Kairos y de sincronización: `978 passed, 10 skipped`.
 
 **Límites declarados**
 
@@ -176,4 +182,23 @@ Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D sin hallazgos
 
 Selección (`review-lens-select`, `f1371e7..dfe5414`): C marcada · D marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D sin hallazgos. Resultado: 0 Critical, 0 Important, 5 Minor. Por tarea: T-01 limpia, T-02 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: T-01, el adaptador de Kairos (T-01)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01"],"hallazgos":[{"correccion":"deuda: la búsqueda usa el mismo PATH que recibe el proceso lanzado","estado":"deuda","evidencia":"skills/knowledge-services/backends/kairos.py:330 y 358, frente a 403","gap":"en Windows, una carpeta escrita entre comillas en el PATH no se mira al buscar kairos-mem o Node, salvo si otro módulo ya limpió el PATH; /doctor y la sincronización pueden discrepar. Igual que en la 5.0.2","grado":"Minor","id":"H1","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"deuda: comprobar la ruta en _matar_arbol, como hace el lanzador","estado":"deuda","evidencia":"tests/test_external_programs_come_from_the_path.py:344-348","gap":"la lista cerrada compara el nombre de la variable de taskkill y no de dónde sale su valor; la prueba que lo cubre solo corre en Windows","grado":"Minor","id":"H2","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"nota añadida sin reescribir el criterio aprobado","estado":"corregido","evidencia":"sección «Corrección tras la CI de la PR 49»","gap":"el ledger decía que la lista no tiene excepciones y ya hay una","grado":"Minor","id":"H3","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R3:T-01","intento":3,"lentes":{"A":"hallazgos","B":"hallazgos","C":"no-aplica","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"limpia"},"seleccion":{"C":{"marcada":false,"motivo":"sin motivos"},"D":{"marcada":false,"motivo":"sin motivos"},"rango":"d826422..d5e258e"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | en Windows, una carpeta escrita entre comillas en el PATH no se mira al buscar kairos-mem o Node, salvo si otro módulo ya limpió el PATH; /doctor y la sincronización pueden discrepar. Igual que en la 5.0.2 (A, B) | T-01 | deuda: deuda: la búsqueda usa el mismo PATH que recibe el proceso lanzado | skills/knowledge-services/backends/kairos.py:330 y 358, frente a 403 |
+| 2 | Minor | la lista cerrada compara el nombre de la variable de taskkill y no de dónde sale su valor; la prueba que lo cubre solo corre en Windows (A, B) | T-01 | deuda: deuda: comprobar la ruta en _matar_arbol, como hace el lanzador | tests/test_external_programs_come_from_the_path.py:344-348 |
+| 3 | Minor | el ledger decía que la lista no tiene excepciones y ya hay una (A) | T-01 | corregido: nota añadida sin reescribir el criterio aprobado | sección «Corrección tras la CI de la PR 49» |
+
+Selección (`review-lens-select`, `d826422..d5e258e`): C no marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C no aplica · D no aplica. Resultado: 0 Critical, 0 Important, 3 Minor. Por tarea: T-01 limpia.
 <!-- fin del registro de revisión -->
