@@ -37,6 +37,7 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ### Fixed
 
+- On Linux and macOS, kairos-mem is found when it is installed with npm, without having to set `KAIROS_MEM_BIN`.
 - Task notes keep the emails and paths you write, so the agent gets the real destination instead of `<correo>`.
 - The 5.0.0 migration guide explains how to sign in with Kairos 0.7.0 and kairos-mem 1.4.3 or later, and how to create a token for CI. Kairos no longer creates `mp_` keys; the ones you have stay valid.
 - `/doctor` warns 14 days before the token of a Kairos key file expires, as it already did with a kairos-mem session.

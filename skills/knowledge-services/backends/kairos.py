@@ -270,6 +270,19 @@ def _mjs_del_shim(ruta):
     return str(candidato) if candidato.is_file() and _clase_nombre(candidato.name, True) == "node" else None
 
 
+def _mjs_del_enlace(ruta, real):
+    """El `.mjs` al que apunta el enlace sin extensión que `npm i -g` deja en Linux y macOS; None si no es ese caso.
+
+    Solo vale si el enlace se llama `kairos-mem` y su destino está dentro de un paquete `@daycry/kairos-mem`."""
+    if Path(ruta).name != "kairos-mem" or _clase_nombre(Path(real).name, True) != "node":
+        return None
+    try:
+        paquete = json.loads((Path(real).parent.parent / "package.json").read_text(encoding="utf-8"))
+        return real if paquete["name"] == "@daycry/kairos-mem" else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def _candidato_mem(ruta, origen, nodo=None):
     """((hallado | None), (motivo | None)): un `.cmd`/`.bat` nunca se lanza, se sustituye por su `.mjs`.
 
@@ -278,6 +291,8 @@ def _candidato_mem(ruta, origen, nodo=None):
     if motivo == "no_existe":
         return None, None
     nombre = f"el candidato de {_ORIGENES.get(origen, origen)} ({_abreviar_hogar(ruta)})"
+    if motivo == "nombre" and (del_enlace := _mjs_del_enlace(ruta, real)):
+        lanzar, motivo = del_enlace, None
     if motivo is not None:
         return None, f"{nombre}: {_MOTIVOS[motivo]}"
     if clase == "shim":

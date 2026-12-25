@@ -37,6 +37,7 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ### Fixed
 
+- En Linux y macOS se encuentra kairos-mem cuando está instalado con npm, sin tener que fijar `KAIROS_MEM_BIN`.
 - Las notas de una tarea conservan los correos y las rutas que escribes, así que el agente recibe el destino real y no `<correo>`.
 - La guía de migración a la 5.0.0 explica cómo iniciar sesión con Kairos 0.7.0 y kairos-mem 1.4.3 o posterior, y cómo crear un token para CI. Kairos ya no crea claves `mp_`; las que tienes siguen valiendo.
 - `/doctor` avisa 14 días antes de que caduque el token de un fichero de clave de Kairos, como ya hacía con la sesión de kairos-mem.
