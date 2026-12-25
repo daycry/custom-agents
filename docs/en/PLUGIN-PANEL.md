@@ -466,6 +466,7 @@ never carries review controls or a write `fetch`.
 | Route | Method | What it does |
 |---|---|---|
 | `api/review-summary` | GET | Review state of every initiative (the `plan-review.py summary` operation), keyed by id16 `initiative_id`, with no paths or `review_id`; 5 s cache |
+| `api/review/<id64>/original` | POST | Exact text of a pending plan and the receipt that approving it needs; only on request, not sanitized and not stored |
 | `api/review-current/<id16>` | GET | Registers for the browser the main review of ONE initiative; answers `review_id`, `estado`, `version_ordinal`, `gate_key` and `escritura` |
 | `api/review-open/<id16>` | POST | Opens the review with the `requested-review` gate; compact answer (`review_id`, `escritura`); the view arrives through `api/review/<id64>/view` |
 
@@ -528,15 +529,38 @@ the user reviews; a waiting consumer must never interpret `waiting` as approval.
 
 The view displays all Markdown as text, split into sections and bound to original
 byte and view hashes. Repeated headings have separate IDs. Redacted secrets and
-sanitized controls are indicated. Approval covers the displayed view, excluding
-hidden values. Text, links, images and HTML cannot execute instructions or load
-external resources. Unreadable, empty, partial or oversized plans disable decisions;
-no clipped prefix can be approved.
+sanitized controls are indicated. Text, links, images and HTML cannot execute
+instructions or load external resources. Unreadable, empty, partial or oversized plans
+disable decisions; no clipped prefix can be approved.
+
+**Approving requires having had the exact text in front of you.** When the view is identical to
+the plan, you approve it directly. Emails, personal paths and user names in the plan are shown as
+they are, because that text only reaches this page; the agent's answers and the exported panel
+still leave them out. When the view hides a secret or an invisible character, "Aprobar" is
+disabled and **Mostrar completo** (show in
+full) appears: it shows the exact plan, with a warning that it may contain secrets and with
+invisible characters written as `⟨U+202E⟩`. You can then approve. Requesting changes never needs
+it. The server enforces this: without the receipt that comes with that text and that version it
+answers `original_not_shown`. The text travels with `Cache-Control: no-store`, is never stored,
+and leaves the page when you decide, when you close it or when the version changes. A plan whose
+exact text takes more than 512 KiB to send only accepts change requests. A plan with something
+hidden cannot be approved from the command line: use the panel.
+
+Console requests follow the same rule: "Permitir" (allow) only appears when you see the exact
+text, with its paths and addresses, or, otherwise, after pressing **Mostrar completa**. "Rechazar"
+(deny) is always available. On a question you see its header, the server that asks and every option
+whole, with its description, and anything else that the agent sends. Details are in the
+[console reference](../../skills/plugin-panel/references/control-center.md) (in Spanish).
+
+A comment, message, answer or note is neither saved nor sent when hiding a secret would take away
+more than its value, for example the server of an address: the interface says why, and your text
+stays there so you can fix it.
 
 | Action | Result |
 |---|---|
 | Save comments | Saves the redacted section drafts before a decision |
-| Approve the view | Seals `approve` for that version; comments are optional |
+| Show in full | Shows the exact text of the plan, only when the view hides something; stores nothing |
+| Approve the view | Seals `approve` for that version; comments are optional. Needs the exact view, or the exact text shown |
 | Request changes | Seals `request_changes`; needs at least one nonempty comment |
 | Load current version | Explicitly opens the current version without transferring comments |
 | Close without deciding | Closes the UI and preserves drafts/receipts without a decision |

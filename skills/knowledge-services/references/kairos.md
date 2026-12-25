@@ -6,8 +6,11 @@ memoria Markdown y los hooks siguen leyendo y escribiendo sus fuentes locales.
 
 ## Preparar el destino y habilitarlo
 
-1. Pide al administrador la URL del servicio MCP, el `project_id` y una clave de
-   lectura con permiso `read` en ese proyecto. Configura la URL de una de estas dos formas.
+1. Consigue la URL del servicio MCP, el `project_id` y una credencial con permiso de lectura en ese proyecto.
+   Desde Kairos 0.7.0 es un **token de CI** (`mpo_…`): lo crea en el portal quien administra el proyecto, con
+   permiso de lectura o de lectura y escritura, y caduca a los 90, 180 o 365 días. Las claves `mp_` anteriores
+   siguen valiendo, pero ya no se crean. Para no guardar ninguna credencial, usa
+   [`kairos-mem`](#detectar-kairos-mem). Configura la URL de una de estas dos formas.
 
    - **URL base.** Con `base_url_is_endpoint: false` (valor predeterminado), el
      adaptador usa `<base>/mcp/` para leer y escribir. Si configuras `<base>/mcp`
@@ -21,8 +24,9 @@ memoria Markdown y los hooks siguen leyendo y escribiendo sus fuentes locales.
 2. Guarda cada clave en su propio fichero privado **fuera del proyecto**, accesible
    por la cuenta que ejecuta el plugin. Configura únicamente las rutas
    `read_key_file` y, si necesitas publicar o capturar, `write_key_file`. Para
-   publicación documental, la clave necesita `read`, `publish` y `validate`.
-   Para captura, la clave de escritura y su propietario necesitan `write` en el proyecto.
+   publicación documental, la clave necesita `read`, `publish` y `validate`; para captura, `read` y `write`, y su
+   propietario también en el proyecto. Con tokens de CI, `write_key_file` necesita un token de **Lectura y escritura**, también si
+   solo capturas: antes de enviar nada se consulta la política de captura, y con solo escritura Kairos no deja leerla.
 3. En el paso de capacidades opcionales de `/setup`, elige un ID de backend para
    este proyecto y el tipo `kairos`. Indica la URL base, el ID de proyecto, las rutas
    privadas y los opt-ins que correspondan. La validación comprueba sintaxis y
@@ -63,7 +67,7 @@ memoria Markdown y los hooks siguen leyendo y escribiendo sus fuentes locales.
 
 ## Detectar `kairos-mem`
 
-Sin `read_key_file` ni `write_key_file` en la configuración, todo lo que va hacia Kairos pasa por `kairos-mem` (plugin aparte, v1.0.0) y este adaptador no guarda credenciales. Con esos ficheros de clave se usa el cliente MCP propio, como se describe arriba; ese modo se mantiene por compatibilidad. Para cambiar, consulta [Migrar a la 5.0.0](../../../docs/guides/migration-5.0.md). Lo localiza en este orden y se queda con el primero que existe: `KAIROS_MEM_BIN` (si está fijada y no existe, no se mira lo demás), `kairos-mem` en el PATH y el `bin` de `~/.kairos/install.json` (solo la ruta). Un `.mjs`, `.cjs` o `.js` se lanza con Node y sin shell.
+Sin `read_key_file` ni `write_key_file` en la configuración, todo lo que va hacia Kairos pasa por `kairos-mem` (plugin aparte; versión 1.4.3 o posterior, la primera que oculta los tokens `mpo_` sueltos) y este adaptador no guarda credenciales. Con esos ficheros de clave se usa el cliente MCP propio, como se describe arriba; ese modo se mantiene por compatibilidad. Para cambiar, consulta [Migrar a la 5.0.0](../../../docs/guides/migration-5.0.md). Lo localiza en este orden y se queda con el primero que existe: `KAIROS_MEM_BIN` (si está fijada y no existe, no se mira lo demás), `kairos-mem` en el PATH y el `bin` de `~/.kairos/install.json` (solo la ruta). Un `.mjs`, `.cjs` o `.js` se lanza con Node y sin shell.
 
 Después ejecuta `kairos-mem version --json`: exige `contracts.cli` igual a `"1"` (si no, error con el remedio de actualizar `kairos-mem`) y expone `contracts.memory`. Sin `memory` compatible, la memoria de sesión queda no disponible con un aviso y el resto del adaptador sigue. Si `kairos-mem` no está, el error dice «instala kairos-mem» con el comando.
 
@@ -91,12 +95,14 @@ Ningún secreto se escribe en el repo, el journal, los logs ni los errores: el s
 
 `/doctor` avisa (⚠️) de la caducidad de la sesión a 14 días o menos y la marca como error (❌) al caducar, con el `expires_at` de `kairos-mem status`; el remedio es `kairos-mem login`. Sin `expires_at` no hay aviso ni error.
 
+Con ficheros de clave, `/doctor` pregunta la caducidad de cada credencial a `GET /v1/auth/me` y avisa igual, a 14 días o menos. Un token de CI no se renueva solo: crea otro en el portal, o rota el que tienes, y sustituye el fichero antes de que caduque; después, Kairos responde 401. Si el servidor no da la fecha, o `base_url` es un endpoint exacto que no acaba en `/mcp`, no hay aviso.
+
 ## Interpretar los remedios de `/doctor`
 
 | Fila o síntoma | Qué revisar |
 |---|---|
 | Lectura o reconciliación sin acceso al proyecto | Verifica que el proyecto existe, que figura en los `project_ids` autorizados para la clave y que su propietario conserva `read`. Si la clave fue caducada, revocada o rotada, sustitúyela en el fichero. |
-| Publicación, revocación, reconciliación o captura sin clave de escritura | Configura `write_key_file` si necesitas esa operación. Las sondas de publicación y revocación confirman acceso al proyecto y dejan el permiso de escritura sin verificar. |
+| Publicación, revocación, reconciliación o captura sin clave de escritura | Configura `write_key_file` si necesitas esa operación, con un token de lectura y escritura. Las sondas de publicación y revocación confirman acceso al proyecto y dejan el permiso de escritura sin verificar. |
 | Captura apagada o denegada | Pide al administrador habilitar la captura del proyecto y comprueba el permiso `write` en la clave y en su propietario. |
 | Rechazo de origen o aviso de URL heredada | Comprueba el origen permitido por el servicio MCP y la ruta que resulta de `base_url` y `base_url_is_endpoint`. Si hay proxy, conserva el `Host` original. |
 | Herramienta ausente o esquema incompatible | Revisa la versión y las herramientas que anuncia el servidor MCP para esa capacidad. |

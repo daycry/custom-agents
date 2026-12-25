@@ -160,7 +160,7 @@ def main(argv=None):
         except (ValueError, UnicodeError, RecursionError):
             value = result('invalid_receipt')
     try:
-        output = module('redact.py').redactar(json.dumps(value, ensure_ascii=False))
+        output = json.dumps(module('redact.py').redactar_valores(value), ensure_ascii=False)
     except (OSError, ImportError, AttributeError):
         print(json.dumps(result('unavailable')))
         return 2

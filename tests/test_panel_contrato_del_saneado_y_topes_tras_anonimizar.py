@@ -78,10 +78,10 @@ def _hojas_con_indice(valor):
     return list(enumerate(t for _, t in _hojas(valor)))
 
 
-# Contrato de `api/review`: `title`/`text` solo dentro de `sections`; `initiative` (slug acotado por regex en
+# Contrato de `api/review`: `title`/`text` de `sections` son el plan que se aprueba y llegan como los da su dueño; `initiative` (slug acotado por regex en
 # plan-review.py, solo se muestra) queda intacto: el anonimizador no casa un usuario unido por guiones a otras
 # palabras, asi que sanearlo seria un no-op y es la identidad publica de la iniciativa; lo escrito por el usuario (`draft_comments`, `decision.comments[].text`) vuelve en Guardar/Decidir.
-REVISION_MOSTRADO = {'title', 'response_text', 'note'}
+REVISION_MOSTRADO = {'response_text', 'note'}
 REVISION_INTACTO = {'review_id', 'artifact', 'gate_key', 'raw_sha256', 'view_sha256', 'view_version', 'state',
                     'created_at', 'observed_at', 'registered_at', 'caller_id', 'runtime', 'identity_basis',
                     'validity', 'decision_id', 'choice', 'submitted_at', 'delivery_id', 'delivered_at',
@@ -105,8 +105,8 @@ def _revision_completa():
 
 def _clasifica_revision(ruta):
     clave = ruta[-1]
-    if clave == 'text':
-        return 'mostrado' if 'sections' in ruta else 'usuario'
+    if clave in ('title', 'text'):
+        return 'plan' if 'sections' in ruta else 'usuario'
     if clave in REVISION_MOSTRADO:
         return 'mostrado'
     return 'intacto' if clave in REVISION_INTACTO else None
@@ -125,7 +125,7 @@ def test_contrato_revision_cada_campo_mostrado_anonimizado_y_el_resto_intacto():
         if tipo == 'mostrado':
             for sensible in SENSIBLES:
                 assert sensible not in nuevo, (ruta, sensible)
-        elif tipo in ('intacto', 'usuario'):
+        elif tipo in ('intacto', 'usuario', 'plan'):
             assert nuevo == original, ruta
     assert REVISION_MOSTRADO <= vistos      # el contrato recorre todos los campos mostrados
 

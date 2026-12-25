@@ -11,6 +11,20 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+### Security
+
+- Los tokens que emite Kairos 0.7.0 (`mpo_…`) se ocultan ya en el journal de sesión, en el panel y en todo lo que se envía a un servidor de memoria. Hasta ahora, un token suelto en un texto podía quedar en claro.
+- Una clave privada a la que le falta la línea final se oculta en todos esos sitios hasta el final del texto, aunque lleve otra clave pegada delante, y nunca se envía a un servidor de memoria. Como no se sabe dónde acaba la clave, también se oculta el texto corriente que la siga.
+- Si al ocultar un secreto se perdería algo más que su valor, el texto ya no se guarda ni se envía recortado sin avisar. Pasa con una clave privada incompleta, con unas comillas sin cerrar, con un signo como `;` pegado al valor, o cuando el secreto va en una dirección y desaparecería también el servidor o la ruta. La consola rechaza el mensaje, la respuesta o la nota y conserva lo que escribiste; las propuestas de conocimiento y las plantillas se rechazan y dicen en qué línea está el problema y cómo corregirlo.
+- La consola ya no te deja permitir una operación sin haber visto su texto exacto. La vista previa enseña las rutas y los correos tal cual. Si oculta un secreto o un carácter invisible, o no cabe entera, pulsa «Mostrar completa»: ves lo que se va a ejecutar, secretos incluidos, y decides. Rechazar siempre es posible. Ese texto solo se enseña en tu navegador y no se guarda. Lo mismo vale para las preguntas del agente y para aprobar un plan en el panel.
+- En las preguntas del agente, la consola enseña cada opción entera con su descripción, la cabecera, el servidor que pregunta y el valor que se envía, y deja elegir varias cuando la pregunta lo admite. Cualquier otro dato que mande el agente sale también en la tarjeta, así que una pregunta corriente se contesta sin más pasos.
+- El journal de sesión, que se versiona y puede enviarse a un servidor de memoria, ya no guarda los correos, tu carpeta personal ni tu nombre de usuario que aparezcan en tus mensajes. Si tu cuenta se llama como una palabra corriente (`dev`, `docker`), esa palabra se conserva. Las entradas escritas antes no cambian: revísalas si contienen esos datos.
+- Al permitir cambios de ficheros de Codex, la consola enseña los cambios. Si Codex no los envía, solo se puede rechazar.
+- Si se reconoce un secreto dentro de una dirección, como en `https://token:…@servidor/ruta`, se oculta solo el secreto y siguen a la vista el servidor y la ruta, salvo que también parezcan un secreto.
+- Una clave privada solo termina en su propia línea final. Antes, la línea final de otro tipo de clave dejaba el resto a la vista.
+- Un documento puede llevar un ejemplo de clave privada sin contenido, como `...` o `<tu clave>`, o una clave entera dentro de un diff o una cita: se oculta y el resto se guarda.
+- El resumen de actividad de los agentes ya no enseña el principio de un token cortado por el límite de longitud.
+
 ### Changed
 
 - El panel y la consola abren con una lista de lo que necesita tu atención: sesiones que esperan respuesta, tareas bloqueadas, revisiones que no se cierran, horas muy por encima de lo previsto y decisiones pendientes. Cada fila dice el motivo y lleva al sitio exacto, y «Nada pendiente de ti» solo aparece cuando se ha podido leer todo.
@@ -23,6 +37,13 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ### Fixed
 
+- En Linux y macOS se encuentra kairos-mem cuando está instalado con npm, sin tener que fijar `KAIROS_MEM_BIN`.
+- Las notas de una tarea conservan los correos y las rutas que escribes, así que el agente recibe el destino real y no `<correo>`.
+- La guía de migración a la 5.0.0 explica cómo iniciar sesión con Kairos 0.7.0 y kairos-mem 1.4.3 o posterior, y cómo crear un token para CI. Kairos ya no crea claves `mp_`; las que tienes siguen valiendo.
+- `/doctor` avisa 14 días antes de que caduque el token de un fichero de clave de Kairos, como ya hacía con la sesión de kairos-mem.
+- Cuando a tu credencial de Kairos le falta un permiso, `/doctor` dice qué revisar también con Kairos 0.7.0, y lo pendiente sigue en la cola como un problema de configuración. Lo mismo ocurre si el proyecto tiene la captura desactivada.
+- La guía de migración dice qué permiso necesita cada token de CI: `write_key_file` pide uno de lectura y escritura, también si solo capturas.
+- Si Kairos tarda en decir cuándo caduca un token, `/doctor` sigue comprobando la cola y los demás servicios de memoria.
 - El índice del roadmap muestra las horas y el coste estimados en cuanto existen, cada uno en su columna, en lugar de decir siempre que no los hay. Lo que hayas escrito a mano en una fila no se toca.
 - Las métricas del roadmap ya no toman por cero lo que no se ha medido, y el panel retira una comparación de coste que mezclaba dos cosas distintas.
 - El panel y la consola dejan de contar como pendientes las tareas canceladas y los hallazgos de revisión ya resueltos, y muestran como cerradas las iniciativas cerradas. Si un ledger es demasiado grande para leerlo, el progreso sale sin cifras en vez de con cifras equivocadas.

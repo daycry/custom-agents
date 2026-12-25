@@ -1734,7 +1734,9 @@ def construir_plan(args):
             op['comando'] += ['--state', os.path.abspath(state_path), '--jira', cfg_path,
                               '--rates', rates_path, '--fecha', fecha]
         if op['tipo'] == 'comentario':
-            op['cuerpo'] = redactor.redactar(op['cuerpo'])
+            op['cuerpo'], _, mensaje = redactor.revisar(op['cuerpo'], "el comentario")
+            if mensaje:
+                avisos.append(f"el comentario sale recortado. {mensaje}")
     for op in ops:   # la referencia permite comprobar en Jira si un envío ambiguo llegó
         if op["tipo"] == "comentario":
             op["cuerpo"] = op["cuerpo"].rstrip("\n") + f"\n\n_Ref. custom-agents: `{clave}`_\n"

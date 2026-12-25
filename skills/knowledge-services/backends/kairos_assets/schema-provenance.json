@@ -1,5 +1,5 @@
 {
-  "commit": "4417ef8",
+  "commit": "6227b5a",
   "files": {
     "ejemplos/observation.v1/invalid/invalid-duplicate-concepts.json": "docs/contracts/examples/observation.v1/invalid/invalid-duplicate-concepts.json",
     "ejemplos/observation.v1/invalid/invalid-empty-title.json": "docs/contracts/examples/observation.v1/invalid/invalid-empty-title.json",

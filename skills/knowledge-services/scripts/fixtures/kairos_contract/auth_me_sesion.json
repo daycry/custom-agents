@@ -1,0 +1,77 @@
+{
+  "origen": {
+    "commit": "6227b5a",
+    "repositorio": "kairos",
+    "procedencia": "etiqueta v0.7.0: server/memory_platform/models.py y docs/contracts/kairos-oauth-clients.examples.json, leidos el 2026-12-24"
+  },
+  "peticion": {
+    "metodo": "GET",
+    "ruta": "/v1/auth/me"
+  },
+  "respuesta": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "cuerpo": {
+      "actor": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "username": "ana@ejemplo.org",
+        "scopes": [
+          "read",
+          "write",
+          "publish",
+          "validate"
+        ],
+        "project_ids": [
+          "kairos"
+        ]
+      },
+      "csrf_token": "csrf-ficticio",
+      "capabilities": {
+        "actions": [
+          "account.password",
+          "account.sessions",
+          "projects.create",
+          "tokens.ci",
+          "accion.nueva"
+        ],
+        "delegate": {
+          "kairos": [
+            "read"
+          ]
+        },
+        "delegate_keys": {
+          "kairos": [
+            "read",
+            "write",
+            "publish",
+            "validate"
+          ]
+        },
+        "projects": {
+          "kairos": {
+            "permissions": [
+              "read"
+            ],
+            "share": [
+              "read",
+              "read_write"
+            ],
+            "owner": true,
+            "owner_offer": null,
+            "can_accept_owner_offer": false
+          }
+        },
+        "features": {
+          "observation_state": false
+        },
+        "project_quota": {
+          "used": 1,
+          "limit": 5
+        }
+      }
+    }
+  },
+  "nota": "Una sesion del portal: sin `key`, con `csrf_token` y una accion que este cliente no conoce."
+}

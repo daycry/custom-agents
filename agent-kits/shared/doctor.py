@@ -3302,7 +3302,7 @@ def main(argv=None):
             redact_spec = importlib.util.spec_from_file_location('doctor_panel_redact', os.path.join(HERE, 'redact.py'))
             redactor = importlib.util.module_from_spec(redact_spec)
             redact_spec.loader.exec_module(redactor)
-            print(redactor.redactar(json.dumps(projection.project(crudo), ensure_ascii=False, indent=2)))
+            print(json.dumps(redactor.redactar_valores(projection.project(crudo)), ensure_ascii=False, indent=2))
         except (OSError, ValueError, TypeError, KeyError, ImportError, AttributeError, SyntaxError):
             print('doctor: portable panel report unavailable', file=sys.stderr)
             return 2

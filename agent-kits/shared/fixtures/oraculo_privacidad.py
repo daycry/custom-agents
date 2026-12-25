@@ -71,6 +71,7 @@ CASOS_19 = {
     "PEM-PGP": "-----BEGIN PGP PRIVATE KEY BLOCK-----\nlQOYBF0abc123\n-----END PGP PRIVATE KEY BLOCK-----",
     "<private>": "antes <private>Sup3rS3cr3t dentro</private> despues",
     "mp_": "clave mp_Zx8K2pQ9vL3mN7rT5wY1aBcDeFgHiJkLmNoPqRsTuVwXyZ01234567890abcdef",
+    "mpo_": "token mp" + "o_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIj",
     # prefijo partido: la protección de secretos de GitHub toma esta clave falsa por una real
     "sk_live_": "stripe sk_" + "live_51AbCdEfGhIjKlMnOpQrStUv",
     "sk_test_": "stripe sk_" + "test_51AbCdEfGhIjKlMnOpQrStUv",

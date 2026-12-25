@@ -71,12 +71,13 @@ def test_api_memory_servida_no_lleva_home_correo_ni_usuario(monkeypatch, tmp_pat
     assert datos['selected']['id'] == 'ADR-001' and '<usuario>' in datos['selected']['texto']
 
 
-def test_api_review_servida_tampoco_lleva_datos_personales_y_conserva_los_ids(monkeypatch, tmp_path):
+def test_api_review_servida_ensena_el_plan_tal_cual_y_anonimiza_la_respuesta_del_agente(monkeypatch, tmp_path):
     rid = 'a' * 64
     texto = 'Plan de jdoeuser en /home/jdoeuser/p, avisar a jdoe@example.org'
     resultado = {'schema_version': 1, 'status': 'ok', 'reason': None,
                  'review': {'review_id': rid, 'revision': 0,
-                            'sections': [{'section_id': 'b' * 64, 'title': texto, 'text': texto}]}}
+                            'sections': [{'section_id': 'b' * 64, 'title': texto, 'text': texto}],
+                            'feedback': {'results': [{'response_text': texto}], 'verifications': [{'note': texto}]}}}
     servicio = _cargar('serve_panel')
     propietario = types.SimpleNamespace(
         open_review=lambda *a, **k: resultado, get_view=lambda *a, **k: resultado,
@@ -92,9 +93,11 @@ def test_api_review_servida_tampoco_lleva_datos_personales_y_conserva_los_ids(mo
     finally:
         _parar(servidor, hilo)
     assert respuesta.status == 200
+    revision = json.loads(cuerpo)['review']
+    assert revision['review_id'] == rid
+    assert revision['sections'] == resultado['review']['sections']      # lo que se aprueba (kairos-0-7-0 T-01)
     for sensible in ('jdoeuser', 'jdoe@example.org', '/home/'):
-        assert sensible not in cuerpo, sensible
-    assert rid in cuerpo and 'b' * 64 in cuerpo
+        assert sensible not in json.dumps(revision['feedback'], ensure_ascii=False), sensible
 
 
 # --- Gaps 2-4 y 2-7: la limpieza del manifiesto previo ----------------------------------------------------

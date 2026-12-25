@@ -38,13 +38,40 @@ class Client:
         except (OSError,http.client.HTTPException):raise C.ConsoleError('native_connection_lost',503) from None
         finally:connection.close()
 
+# What is left out of the card, and nothing else: routing of the message and the constants that say nothing.
+TECHNICAL={('id',):C.ident,('sessionID',):C.ident}
+def origin(value):
+    """The label that the question tool puts on its forms: which call asks, and nothing else."""
+    return type(value) is dict and set(value)=={'kind','tool'} and value['kind']=='question' and type(value['tool']) is dict \
+        and set(value['tool'])=={'messageID','id'} and all(type(one) is str and C.IDENT.fullmatch(one) for one in value['tool'].values())
+FORM={**TECHNICAL,('metadata',):origin,('fields','*','type'):C.only('string'),('fields','*','hidden'):C.only(False,None),('fields','*','when'):C.only(None),('fields','*','required'):C.only(True,False)}
+
+def form_plan(fields):
+    """The fields of a form, or None if this console cannot ask them. An option may send something else than what its label says."""
+    if type(fields) is not list or not 0<len(fields)<=8:return None
+    if not all(type(f) is dict and f.get('type')=='string' and type(f.get('key')) is str and not f.get('hidden') and not f.get('when') for f in fields):return None
+    names=[f['key'] for f in fields];plan=[]
+    if len(set(names))!=len(names):return None
+    for i,(ident,field) in enumerate(zip(C.field_ids(names),fields)):
+        options=field.get('options')
+        if options is not None and type(options) is not list:return None
+        if not all(type(o) is dict and type(o.get('label')) is str and 'value' in o for o in options or []):return None
+        base=('fields',i);notes=[('Nombre del campo',(*base,'key'))] if field.get('title') else []   # without a title, it is the label
+        notes+=[(name,(*base,key)) for name,key in (('Descripci\u00f3n','description'),('Ejemplo','placeholder'),('Valor por defecto','default'))]
+        if field.get('required') is not True:notes.append(('Obligatorio','no para quien pregunta'))   # as OpenCode reads it
+        if field.get('custom') is True:notes.append(('Admite otra respuesta',(*base,'custom'),'s\u00ed; aqu\u00ed solo se puede elegir de la lista' if options else 's\u00ed'))
+        plan.append({'id':ident,'label':(*base,'title') if field.get('title') else (*base,'key'),'notes':notes,
+                     'options':[{'label':(*base,'options',j,'label'),'send':(*base,'options',j,'value'),
+                                 'notes':[('Descripci\u00f3n',(*base,'options',j,'description'))]} for j in range(len(options or []))]})
+    return plan
+
 class Driver:
     def __init__(self,workspace,emit,client=None,monitor=True,process_factory=None):
         self.workspace,self.emit,self.client=workspace,emit,client
         self.monitor=monitor;self.native_id=None;self.process=None
         self.process_factory=process_factory or TRANSPORT.LineProcess
         self.ready=threading.Event();self.stopped=threading.Event();self.wake=threading.Event()
-        self.lock=threading.RLock();self.pending={};self.messages={};self.tool_states={}
+        self.lock=threading.RLock();self.pending=C.Waiting();self.messages={};self.tool_states={}
         self.password=secrets.token_urlsafe(32);self.inflight=False;self.last_idle=0;self.last_prompt=None;self.own_prompts=set()
         self.monitor_thread=None;self.start_error=None
     def _lease(self,message):
@@ -107,26 +134,31 @@ class Driver:
             self.messages[ident]='skill';self.emit({'type':'tool','id':ident,'name':'Skill: '+str(message.get('name') or message.get('skill','')),'state':'completed','actor':''})
         while len(self.messages)>32:self.messages.pop(next(iter(self.messages)))
         while len(self.tool_states)>200:self.tool_states.pop(next(iter(self.tool_states)))
+    def _admit(self,native,item):
+        """The public id of a new request, or None if a poll brings the one that is already waiting."""
+        if self.pending.get(self.pending.public.get(native))==item:return None
+        C.need(len(self.pending)<8 or self.pending.public.get(native) in self.pending,'native_request_budget',503)
+        key,replaced=self.pending.admit(native,item)
+        if replaced:self.emit({'type':'resolved','id':replaced})
+        return key
     def permission(self,request):
         if request.get('sessionID')!=self.native_id:return
         key=request.get('id')
-        if type(key) is not str or re.fullmatch('per[A-Za-z0-9_-]{1,150}',key) is None or key in self.pending:return
-        C.need(len(self.pending)<8,'native_request_budget',503)
-        self.pending[key]={'kind':'permission','request':request}
-        preview=json.dumps({'action':request.get('action'),'resources':request.get('resources',[]),'message':request.get('message')},ensure_ascii=False)
-        self.emit({'type':'approval','id':key,'title':str(request.get('action','Permiso OpenCode')),'preview':preview,'choices':['allow','deny']})
+        if type(key) is not str or re.fullmatch('per[A-Za-z0-9_-]{1,150}',key) is None:return
+        key=self._admit(key,{'kind':'permission','request':request})
+        if key is None:return
+        self.emit({'type':'approval','id':key,'choices':['allow','deny'],'native':request,'technical':TECHNICAL,
+                   'title':('action',) if 'action' in request else 'Permiso OpenCode','body':()})
     def form(self,request):
         if request.get('sessionID')!=self.native_id:return
         key=request.get('id')
-        if type(key) is not str or re.fullmatch('frm_[A-Za-z0-9_-]{1,150}',key) is None or key in self.pending:return
-        C.need(len(self.pending)<8,'native_request_budget',503)
-        fields=request.get('fields') or []
-        self.pending[key]={'kind':'form','request':request}
-        supported=0<len(fields)<=8 and all(type(f) is dict and f.get('type')=='string' and not f.get('hidden') and not f.get('when') for f in fields)
-        if supported:
-            self.emit({'type':'question','id':key,'title':request.get('title','Pregunta OpenCode'),'preview':'','choices':['submit','cancel'],
-                       'fields':[{'id':f['key'],'label':f.get('title') or f['key'],'options':[o['label'] for o in f.get('options') or []]} for f in fields]})
-        else:self.emit({'type':'approval','id':key,'title':'Formulario requiere la interfaz nativa','preview':request.get('title','Formulario avanzado'),'choices':['cancel']})
+        if type(key) is not str or re.fullmatch('frm_[A-Za-z0-9_-]{1,150}',key) is None:return
+        key=self._admit(key,{'kind':'form','request':request})
+        if key is None:return
+        fields=form_plan(request.get('fields'))
+        if fields:self.emit({'type':'question','id':key,'choices':['submit','cancel'],'native':request,'technical':FORM,
+                             'title':('title',) if request.get('title') else 'Pregunta OpenCode','fields':fields})
+        else:self.emit({'type':'approval','id':key,'choices':['cancel'],'native':request,'technical':TECHNICAL,'title':'Formulario requiere la interfaz nativa','body':()})
     def refresh(self):
         with self.lock:
             base='/api/session/'+self.native_id
@@ -145,7 +177,7 @@ class Driver:
                     if type(request) is dict and request.get('sessionID')==self.native_id:
                         live.add(request.get('id'));handler(request)
             for key in list(self.pending):
-                if key not in live:self.pending.pop(key,None);self.emit({'type':'resolved','id':key})
+                if self.pending.native(key) not in live:self.pending.pop(key,None);self.emit({'type':'resolved','id':key})
             idle=(session.get('time') or {}).get('idle') or 0
             if self.native_id in active:self.emit({'type':'status','status':'waiting' if self.pending else 'running','source':'poll'})
             elif self.inflight and type(idle) in (int,float) and idle>self.last_idle:
@@ -162,22 +194,17 @@ class Driver:
     def answer(self,key,payload):
         with self.lock:
             C.need(key in self.pending,'native_request_not_pending',409)
-            item=self.pending[key];base='/api/session/'+self.native_id
+            item=self.pending[key];base='/api/session/'+self.native_id;native=self.pending.native(key)
             if item['kind']=='permission':
                 C.need(payload.get('decision') in ('allow','deny'),'invalid_decision')
-                self.client.call('POST',base+'/permission/'+key+'/reply',{'decision':'once' if payload['decision']=='allow' else 'reject'})
+                self.client.call('POST',base+'/permission/'+native+'/reply',{'decision':'once' if payload['decision']=='allow' else 'reject'})
             elif 'answers' in payload:
-                fields=item['request'].get('fields') or [];answer={}
-                for field in fields:
-                    value=payload['answers'][field['key']]
-                    options=field.get('options') or []
-                    matches=[o['value'] for o in options if o['label']==value]
-                    C.need(len(matches)<=1,'ambiguous_native_option')
-                    answer[field['key']]=matches[0] if matches else value
-                self.client.call('POST',base+'/form/'+key+'/reply',{'answer':answer})
+                names=[f['key'] for f in item['request'].get('fields') or []]
+                answer={name:payload['answers'][ident] for ident,name in zip(C.field_ids(names),names)}   # already the value of the option
+                self.client.call('POST',base+'/form/'+native+'/reply',{'answer':answer})
             else:
                 C.need(payload.get('decision')=='cancel','invalid_decision')
-                self.client.call('DELETE',base+'/form/'+key)
+                self.client.call('DELETE',base+'/form/'+native)
             del self.pending[key];self.wake.set()
     def interrupt(self):
         result=self.client.call('POST','/api/session/'+self.native_id+'/interrupt')
@@ -188,6 +215,7 @@ class Driver:
         self.stopped.set();self.wake.set()
         if self.process:self.process.close()
         if self.monitor_thread and self.monitor_thread is not threading.current_thread():self.monitor_thread.join(timeout=2)
+        self.pending.clear()
 
 
 def discover(workspace,*,client=None,process_factory=None):

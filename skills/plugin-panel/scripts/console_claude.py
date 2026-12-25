@@ -13,12 +13,37 @@ _spec=importlib.util.spec_from_file_location('console_claude_common',Path(__file
 C=importlib.util.module_from_spec(_spec);_spec.loader.exec_module(C)
 TRANSPORT=C.sibling('console_transport.py')
 
+# What is left out of the card, and nothing else: routing of the message and the constants that say nothing.
+TECHNICAL={('type',):C.only('control_request'),('request_id',):C.ident,('request','subtype'):C.only('can_use_tool'),
+           ('request','tool_use_id'):C.ident,('request','agent_id'):C.ident,
+           ('request','permission_suggestions'):C.only(None,[]),('request','blocked_path'):C.only(None),('request','decision_reason'):C.only(None),
+           ('request','requires_user_interaction'):C.only(False)}
+
+def asks_you(request):
+    """Claude marks what a one-tap approval must not answer. Its question tool always has the mark; on a permission it is a warning."""
+    return [('Claude pide que lo leas y respondas t\u00fa',('request','requires_user_interaction'),'s\u00ed; no vale una aprobaci\u00f3n de un toque')] \
+        if request.get('requires_user_interaction') is True else []
+
+def question_plan(inputs):
+    """The fields of AskUserQuestion, or None if it cannot be asked: the answers go back by the text of each question."""
+    questions=inputs.get('questions')
+    if type(questions) is not list or not 0<len(questions)<=8 or not all(type(q) is dict and type(q.get('question')) is str for q in questions):return None
+    if len({q['question'] for q in questions})!=len(questions):return None
+    fields=[]
+    for i,question in enumerate(questions):
+        base=('request','input','questions',i);options=question.get('options')
+        if options is not None and type(options) is not list:return None
+        fields.append({'id':f'q-{i}','label':(*base,'question'),'multi':(*base,'multiSelect'),'notes':[('Cabecera',(*base,'header'))],
+                       'options':[{'label':(*base,'options',j,'label'),'notes':[('Descripci\u00f3n',(*base,'options',j,'description')),
+                                                                              ('Vista previa',(*base,'options',j,'preview'))]} for j in range(len(options or []))]})
+    return fields
+
 class Driver:
     def __init__(self,workspace,emit,process_factory=None,command=None):
         self.workspace,self.emit=workspace,emit
         self.factory=process_factory or TRANSPORT.LineProcess
         self.command=command;self.process=None;self.native_id=None
-        self.lock=threading.RLock();self.controls={};self.pending={}
+        self.lock=threading.RLock();self.controls={};self.pending=C.Waiting()
         self.message_id=None;self.blocks={};self.interrupt_requested=False;self.closing=False
     def _control(self,request,timeout=30):
         key='console-'+uuid.uuid4().hex;pending={'event':threading.Event()}
@@ -53,16 +78,16 @@ class Driver:
         if type(key) is not str or type(request) is not dict:return
         if request.get('subtype')!='can_use_tool':
             self.process.send({'type':'control_response','response':{'subtype':'error','request_id':key,'error':'Unsupported dashboard control request'}});return
-        with self.lock:self.pending[key]=request
         tool=request.get('tool_name','Tool');inputs=request.get('input')
         C.need(type(inputs) is dict,'native_protocol_error',503)
+        with self.lock:key,replaced=self.pending.admit(key,request)
+        if replaced:self.emit({'type':'resolved','id':replaced})
         if tool=='AskUserQuestion':
-            questions=inputs.get('questions') or []
-            fields=[{'id':f'q-{i}','label':q.get('question',''),'options':[o.get('label','') for o in q.get('options') or []]}
-                    for i,q in enumerate(questions) if type(q) is dict]
-            self.emit({'type':'question','id':key,'title':'Pregunta de Claude','preview':'','choices':['submit','cancel'],'fields':fields})
+            self.emit({'type':'question','id':key,'choices':['submit','cancel'],'native':message,'title':'Pregunta de Claude','notes':asks_you(request),'fields':question_plan(inputs),
+                       'technical':{**TECHNICAL,('request','tool_name'):C.only('AskUserQuestion')}})
         else:
-            self.emit({'type':'approval','id':key,'title':str(tool),'preview':json.dumps(inputs,ensure_ascii=False),'choices':['allow','deny']})
+            self.emit({'type':'approval','id':key,'choices':['allow','deny'],'native':message,'technical':TECHNICAL,'notes':asks_you(request),
+                       'title':('request','tool_name') if 'tool_name' in request else tool,'body':('request','input')})
     def _assistant(self,message):
         body=message.get('message') or {};content=body.get('content') or []
         ident=body.get('id') or self.message_id or 'message'
@@ -98,8 +123,8 @@ class Driver:
         elif kind=='control_request':self._request(message)
         elif kind=='control_cancel_request':
             key=message.get('request_id')
-            with self.lock:self.pending.pop(key,None)
-            self.emit({'type':'resolved','id':str(key)})
+            with self.lock:key=self.pending.retire(str(key))
+            self.emit({'type':'resolved','id':key})
         elif kind=='system' and message.get('subtype')=='init':
             directory=message.get('cwd')
             C.need(C.same_root(directory,self.workspace.root),'native_scope_mismatch',403)
@@ -115,6 +140,7 @@ class Driver:
                 if type(block) is dict and block.get('type')=='tool_result':
                     self.emit({'type':'tool','id':str(block.get('tool_use_id','')),'name':'tool_result','state':'failed' if block.get('is_error') is True else 'completed','actor':''})
         elif kind=='result':
+            with self.lock:self.pending.clear()
             failed=message.get('is_error') is True or message.get('subtype') not in ('success',None)
             status='interrupted' if failed and self.interrupt_requested else 'failed' if failed else 'idle'
             self.emit({'type':'status','status':status,'error':'native_turn_failed' if failed and not self.interrupt_requested else None})
@@ -124,20 +150,25 @@ class Driver:
             request=self.pending[key];inputs=request['input']
             if request.get('tool_name')=='AskUserQuestion' and 'answers' in payload:
                 questions=inputs.get('questions') or []
-                answers={q['question']:payload['answers'][f'q-{i}'] for i,q in enumerate(questions)}
+                answers={}
+                for i,question in enumerate(questions):
+                    value=payload['answers'][f'q-{i}']
+                    answers[question['question']]=', '.join(value) if type(value) is list else value
                 response={'behavior':'allow','updatedInput':{**inputs,'answers':answers}}
             else:
                 decision=payload.get('decision');C.need(decision in ('allow','deny','cancel'),'invalid_decision')
                 response={'behavior':'allow','updatedInput':inputs} if decision=='allow' else {'behavior':'deny','message':'Declined in custom-agents dashboard'}
-            self._reply(key,response);del self.pending[key]
+            self._reply(self.pending.native(key),response);del self.pending[key]
     def interrupt(self):
         self.interrupt_requested=True;self._control({'subtype':'interrupt'},timeout=5)
     def _exit(self,code):
         with self.lock:
             for pending in self.controls.values():pending['ok']=False;pending['event'].set()
+            self.pending.clear()
         if not self.closing:self.emit({'type':'status','status':'disconnected','error':code})
     def close(self):
         self.closing=True
+        with self.lock:self.pending.clear()
         if self.process:self.process.close()
 
 

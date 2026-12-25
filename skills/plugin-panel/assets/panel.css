@@ -127,6 +127,7 @@ footer { color: var(--tenue); font-size: .9rem; margin-top: 1.5rem; }
 .memory-actions, .review-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .memory-body { white-space: pre-wrap; overflow-wrap: anywhere; border-top: 1px solid var(--borde); padding-top: 1rem; }
 #review-sections section { margin: 1rem 0; }
+.review-original-text { max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; direction: ltr; unicode-bidi: bidi-override; }
 #review-sections textarea { width: 100%; min-height: 6rem; resize: vertical; }
 #progress-status, #progress-freshness, #progress-results, #memory-status, #memory-freshness, #activity-status,
 #activity-freshness, #activity-coverage, #review-status, #review-metadata { color: var(--tenue); overflow-wrap: anywhere; }

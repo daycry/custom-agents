@@ -48,21 +48,26 @@
   return true;
  }
  function controller(els, initialId, opts = {}) {
- const {status, metadata, versionText, sections, feedback, feedbackHistory, buttons} = els;
+ const {status, metadata, versionText, sections, original, feedback, feedbackHistory, buttons} = els;
  const readOnly = !!opts.readOnly, onChange = opts.onChange || (() => {});
  let stopped = false;
  let reviewId = initialId;
  let current = null, inputs = [], blocked = true, closed = false, active = null, activeOperation = null, poll = null;
- let feedbackSnapshot = null, historySnapshot = null;
+ let feedbackSnapshot = null, historySnapshot = null, notice = '';
+ /* `exact`: la vista es el plan, carácter a carácter. Si no, aprobar exige el recibo del texto exacto, que solo vive aquí. */
+ let exact = true, receipt = null;
+ function forgetOriginal() { receipt = null; original.replaceChildren(); original.hidden = true; }
  function clearPoll() { if (poll !== null) clearTimeout(poll); poll = null; }
- function postActive() { return !!active && ['comments','submit','refresh'].includes(activeOperation); }
+ function postActive() { return !!active && ['comments','submit','refresh','original'].includes(activeOperation); }
  function closedMessage() {
   if (current && current.decision) return 'Panel cerrado. Decisión ya registrada: '+(current.decision.choice === 'approve' ? 'aprobación de la vista' : 'petición de cambios')+'. Estado del recibo: '+current.state+'. Cerrar no modifica ni cancela esta decisión.';
   return 'Panel cerrado. Cerrar no crea una decisión ni cancela envíos anteriores; el borrador se conserva.';
  }
  function controls() {
   const editable = !readOnly && !stopped && current && inputs.length > 0 && !closed && !blocked && current.validity === 'current' && current.state === 'pendiente' && current.decision === null;
-  for (const name of ['save','approve','changes']) buttons[name].disabled = !editable || !!active;
+  for (const name of ['save','approve','changes','original']) buttons[name].disabled = !editable || !!active;
+  if (!exact && !receipt) buttons.approve.disabled = true;
+  buttons.original.hidden = !editable || exact || !!receipt;
   for (const input of inputs) input.disabled = !editable || (!!active && activeOperation !== 'status');
   buttons.refresh.disabled = readOnly || closed || !!active || !hex(reviewId);
   buttons.close.disabled = postActive(); buttons.close.textContent = current && current.decision ? 'Cerrar panel' : 'Cerrar sin decidir';
@@ -86,6 +91,8 @@
   else if (review.state === 'consumida') status.textContent = 'Decisión consumida por el workflow. El ack acredita recepción; no acredita que los comentarios estén atendidos.';
   else if (review.state === 'entregada') status.textContent = 'Decisión entregada; pendiente de confirmación de consumo.';
   else if (review.decision) status.textContent = (review.decision.choice === 'approve' ? 'Vista aprobada.' : 'Cambios solicitados.')+' Decisión pendiente de consumo.';
+  else if (!readOnly && !exact && !notice) status.textContent = receipt ? 'Texto exacto del plan a la vista. Ya puedes aprobarlo o pedir cambios.' : 'La vista no es el texto exacto del plan: oculta un dato sensible o un carácter invisible. Para aprobar, pulsa «Mostrar completo». Pedir cambios no lo necesita.';
+  else if (notice) status.textContent = notice;   // el sondeo no borra por qué no se guardó
   else status.textContent = readOnly ? 'Revisión abierta por otro proceso: se muestra en solo lectura, sin controles de escritura.' : 'Versión actual disponible. Comenta las secciones y decide sobre esta vista.';
  }
  function textNode(tag,text) { const node = document.createElement(tag); node.textContent = text; return node; }
@@ -167,10 +174,31 @@
    sections.append(part);
   });
  }
+ function showOriginal(data) {
+  receipt = data.receipt; notice = '';
+  const text = textNode('pre',data.text); text.className = 'review-original-text'; text.setAttribute('tabindex','0');
+  original.replaceChildren(textNode('h3','Texto exacto del plan'),
+   textNode('p','Puede contener contraseñas, tokens o datos personales: comprueba quién ve tu pantalla. No se guarda, y se quita al decidir, al cerrar o al cambiar de versión. Los caracteres invisibles se escriben como ⟨U+202E⟩.'),text);
+  original.hidden = false; summary(current); original.focus();
+ }
  function accept(data,operation) {
   if (!object(data) || data.schema_version !== 1 || !['ok','waiting','version_changed','conflict','unavailable'].includes(data.status)) throw Error('schema');
+  if (operation === 'original' && data.status === 'ok') {
+   if (closed || stopped || !current || data.review_id !== reviewId || !versionValid(data.version) || !sameVersion(data.version,current.version) || typeof data.text !== 'string' || !hex(data.receipt)) throw Error('schema');
+   showOriginal(data); return;
+  }
+  if (operation === 'original' && data.reason === 'response_budget') {
+   status.textContent = notice = 'El plan es demasiado largo para mostrar aquí su texto exacto, así que no se puede aprobar. Puedes pedir cambios.'; return;
+  }
+  if (data.reason === 'original_not_shown') {
+   forgetOriginal(); exact = false;
+   status.textContent = notice = 'No se ha aprobado: esta vista no es el texto exacto del plan. Pulsa «Mostrar completo» y decide sobre lo que veas.'; return;
+  }
   if (data.status === 'conflict') {
    blocked = true; status.textContent = 'Conflicto: no se guardó una decisión nueva. Carga la revisión actual.'; return;
+  }
+  if (data.reason === 'text_would_be_cut') {
+   status.textContent = notice = 'No se ha guardado: al ocultar un dato sensible se perdería algo más que su valor. Separa el dato o quítalo de tu comentario, igual que una línea BEGIN … PRIVATE KEY suelta, y escribe las direcciones sin su contraseña.'; return;
   }
   if (data.status === 'unavailable' && data.review === null) {
    blocked = true; status.textContent = 'Revisión no disponible. Puedes continuar mediante la confirmación del workflow existente.'; return;
@@ -186,7 +214,10 @@
    for (const input of inputs) input.value = '';
   } else if (concurrentDraft) blocked = true;
   else if (operation !== 'status') blocked = false;
+  if (operation !== 'status') notice = '';
   current = review;
+  if (review.sections) exact = review.exact !== false;
+  if (changed || operation === 'refresh' || review.decision || review.validity !== 'current') forgetOriginal();
   if (review.validity === 'unavailable') { inputs = []; sections.replaceChildren(); }
   if (review.sections && !changed) render(review);
   renderFeedback(review);
@@ -223,6 +254,7 @@
   try {
    payload = {version:current.version,comments:collect(),expected_revision:current.revision};
    if (choice) payload.choice = choice;
+   if (choice === 'approve' && receipt) payload.receipt = receipt;
    if (choice === 'request_changes' && !payload.comments.some(row => row.text.trim())) { status.textContent = 'Añade al menos un comentario para pedir cambios.'; return; }
    if (new TextEncoder().encode(JSON.stringify(payload)).length > 16384) throw Error('limit');
   } catch { status.textContent = 'El comentario supera el límite: 2000 caracteres, 20 filas, 10 KiB de texto y 16 KiB de envío.'; return; }
@@ -231,10 +263,11 @@
  buttons.save.addEventListener('click',() => mutate());
  buttons.approve.addEventListener('click',() => mutate('approve'));
  buttons.changes.addEventListener('click',() => mutate('request_changes'));
+ buttons.original.addEventListener('click',() => { if (current && !exact && !receipt) request('original',{version:current.version}); });
  buttons.refresh.addEventListener('click',() => request('refresh',{review_id:reviewId}));
  buttons.close.addEventListener('click',() => {
   if (postActive()) return;
-  closed = true; clearPoll(); controls(); status.textContent = closedMessage(); buttons.open.focus();
+  closed = true; forgetOriginal(); clearPoll(); controls(); status.textContent = closedMessage(); buttons.open.focus();
  });
  buttons.open.addEventListener('click',() => { closed = false; controls(); request(current ? 'status' : 'view'); });
  document.addEventListener('visibilitychange',() => {
@@ -244,13 +277,13 @@
  controls();
  function obsolete() {
   if (active || (blocked && status.textContent.startsWith('La versión ha cambiado'))) return;
-  blocked = true; for (const input of inputs) input.value = '';
+  blocked = true; forgetOriginal(); for (const input of inputs) input.value = '';
   status.textContent = 'La versión ha cambiado. El borrador de esta pestaña queda invalidado. Carga la versión actual explícitamente.'; controls();
  }
  if (opts.startObsolete) obsolete();
  else if (hex(reviewId)) request('view');
  else status.textContent = 'Revisión no disponible. Usa la confirmación del workflow existente.';
- return {obsolete, id: () => reviewId, poke() { if (current) request('status'); }, stop() { stopped = true; clearPoll(); if (active) active.abort(); }, focused: () => inputs.some(input => input === document.activeElement)};
+ return {obsolete, id: () => reviewId, poke() { if (current) request('status'); }, stop() { stopped = true; forgetOriginal(); clearPoll(); if (active) active.abort(); }, focused: () => inputs.some(input => input === document.activeElement)};
  }
  /* Estado de revisión por iniciativa para las tarjetas de Iniciativas (`page-iniciativas.js`): `api/review-summary` → `{id16: fila}`. */
  globalThis.PanelReview = {leerResumen(done) {
@@ -264,9 +297,9 @@
  }};
  const byId = id => document.getElementById(id);
  const legacy = byId('plan-review');
- if (legacy) controller({status:byId('review-status'),metadata:byId('review-metadata'),versionText:byId('review-version'),sections:byId('review-sections'),
+ if (legacy) controller({status:byId('review-status'),metadata:byId('review-metadata'),versionText:byId('review-version'),sections:byId('review-sections'),original:byId('review-original-box'),
   feedback:byId('review-feedback'),feedbackHistory:byId('review-feedback-history'),
-  buttons:Object.fromEntries(['save','approve','changes','refresh','close','open'].map(name => [name, byId('review-'+name)]))},legacy.dataset.reviewId);
+  buttons:Object.fromEntries(['original','save','approve','changes','refresh','close','open'].map(name => [name, byId('review-'+name)]))},legacy.dataset.reviewId);
  /* Plan of ONE initiative (`#plan-revision`): the id16 comes from the server-published page, never from a path or a file name. */
  const STATES = {sin_revision:'sin revisión',pendiente:'pendiente',cambios_pedidos:'cambios pedidos',obsoleta:'obsoleta por cambio de versión',no_disponible:'no disponible'};
  const stateText = (estado,ordinal) => estado === 'aprobada' ? 'aprobada v'+(Number.isSafeInteger(ordinal) && ordinal > 0 ? ordinal : 1) : STATES[estado];
@@ -294,19 +327,21 @@
    if (mounted && mounted.id() === reviewIdentity && mountedReadOnly === readOnly) { mountedId = reviewIdentity; return; }
    if (mounted && mounted.focused()) return;
    if (mounted) mounted.stop();
-   const els = {status:element('p'),metadata:element('p'),versionText:element('pre'),sections:element('div'),feedback:element('div'),feedbackHistory:element('div')};
+   const els = {status:element('p'),metadata:element('p'),versionText:element('pre'),sections:element('div'),original:element('div'),feedback:element('div'),feedbackHistory:element('div')};
    els.status.setAttribute('role','status'); els.status.setAttribute('aria-live','polite');
+   for (const [name,value] of [['role','region'],['tabindex','-1'],['aria-label','Texto exacto del plan'],['aria-live','off']]) els.original.setAttribute(name,value);
+   els.original.hidden = true;
    els.feedback.setAttribute('aria-live','polite'); els.feedbackHistory.setAttribute('aria-live','polite');
    const actions = element('div'); actions.className = 'review-actions';
    els.buttons = {};
-   for (const [name,label] of [['save','Guardar comentarios'],['approve','Aprobar'],['changes','Pedir correcciones'],['refresh','Cargar versión actual'],['close','Cerrar sin decidir'],['open','Volver a la revisión']]) {
+   for (const [name,label] of [['original','Mostrar completo'],['save','Guardar comentarios'],['approve','Aprobar'],['changes','Pedir correcciones'],['refresh','Cargar versión actual'],['close','Cerrar sin decidir'],['open','Volver a la revisión']]) {
     const control = element('button',label); control.setAttribute('type','button'); control.disabled = name !== 'close' && name !== 'open'; els.buttons[name] = control;
-    if (readOnly && ['save','approve','changes','refresh'].includes(name)) control.hidden = true;
-    if (name === 'open') control.hidden = true;
+    if (readOnly && ['original','save','approve','changes','refresh'].includes(name)) control.hidden = true;
+    if (name === 'open' || name === 'original') control.hidden = true;
     actions.append(control);
    }
    const holder = element('div'); holder.id = 'plan-revision-panel';
-   holder.append(els.status,els.metadata,els.versionText,els.sections,actions,element('h3','Respuestas del agente a tus comentarios'),els.feedback,element('h3','Respuestas de versiones anteriores'),els.feedbackHistory);
+   holder.append(els.status,els.metadata,els.versionText,els.sections,els.original,actions,element('h3','Respuestas del agente a tus comentarios'),els.feedback,element('h3','Respuestas de versiones anteriores'),els.feedbackHistory);
    const old = byId('plan-revision-panel'); if (old) old.replaceWith(holder); else host.append(holder);
    mounted = controller(els,reviewIdentity,{readOnly,noPoll:true,startObsolete:obsoleteNow,onChange:() => schedule(0,false)}); mountedId = reviewIdentity; mountedReadOnly = readOnly;
   }

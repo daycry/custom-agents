@@ -289,6 +289,7 @@ if _redact_mod is not None:
     REDACTADO = _redact_mod.REDACTADO
     _SECRETOS_RE = _redact_mod._SECRETOS_RE
     es_clave_sensible = _redact_mod.es_clave_sensible
+    revisar = _redact_mod.revisar
 else:
     REDACTADO = "[secreto redactado]"
     _SECRETOS_RE = ()
@@ -297,6 +298,10 @@ else:
         """Sin `redact.py`: redacción total (fail-closed)."""
         texto = str(texto)
         return REDACTADO if texto else texto
+
+    def revisar(texto, donde=""):
+        """Sin `redact.py` se oculta todo, y de eso ya avisa la CLI."""
+        return redactar(texto), None, None
 
     def es_clave_sensible(clave):
         """Sin `redact.py`: toda clave se trata como sensible (fail-closed)."""
@@ -1515,7 +1520,7 @@ def _msg_seguro(ex):
 _ID_REGISTRO_RE = re.compile(r"[0-9a-f]{1,64}")   # ids que escribe la captura y la conversión (`os.urandom`)
 
 
-def _registros(data):
+def _registros(data, root=None):
     """`[(linea, registro | None, heredado)]` de los bytes de un log: `registro` es el estado mínimo de la línea
     (una línea heredada con `prompt` se convierte en memoria, con un id aleatorio que solo vale si se persiste) o
     None si la línea no es un registro de turno (rota, vacía, de otra forma)."""
@@ -1529,7 +1534,7 @@ def _registros(data):
             out.append((raw, None, False))
             continue
         if isinstance(rec, dict) and "prompt" in rec:
-            out.append((raw, registro_heredado(rec), True))
+            out.append((raw, registro_heredado(rec, root), True))
         elif isinstance(rec, dict) and isinstance(rec.get("id"), str) and _ID_REGISTRO_RE.fullmatch(rec["id"]):
             limpio = {"ts": rec["ts"] if isinstance(rec.get("ts"), str) else "", "id": rec["id"],
                       "decisiones": [x for x in rec.get("decisiones") or [] if isinstance(x, str)][:MAX_ITEMS]
@@ -1572,7 +1577,7 @@ def capturas(root, session_id):
         if data is None:return []
     except (OSError, ValueError):
         return []
-    regs = _registros(data)
+    regs = _registros(data, root)
     if any(her for _raw, _r, her in regs):
         raise OSError("log anterior a la captura mínima sin convertir; se reintentará")
     return [r for _raw, r, _her in regs if r is not None]
@@ -1591,10 +1596,10 @@ def _reescribir_log(path, transformar):
             pass
 
 
-def _convertir(data):
+def _convertir(data, root=None):
     """Bytes del log con las líneas heredadas convertidas al estado mínimo y las líneas que no son registros
     descartadas (nunca se conserva texto que no sea un registro). Sin cambios si ya está convertido."""
-    regs = _registros(data)
+    regs = _registros(data, root)
     if not any(her or r is None for _raw, r, her in regs):
         return data
     return _serializar(r for _raw, r, _her in regs if r is not None)
@@ -1618,7 +1623,8 @@ def _migrar_log_heredado(path):
     if not _es_heredado(path):
         return False
     info = os.stat(path)
-    _reescribir_log(path, _convertir)
+    root = os.path.dirname(os.path.dirname(os.path.abspath(path)))      # `<root>/.claude/session-prompts-*.log`
+    _reescribir_log(path, lambda data: _convertir(data, root))
     if os.path.lexists(path):
         os.utime(path, (info.st_atime, info.st_mtime))
     return True
@@ -1635,7 +1641,7 @@ def _retirar_estado(root, session_id, hasta):
         return
 
     def quitar(data):
-        regs = [r for _raw, r, _her in _registros(data) if r is not None]
+        regs = [r for _raw, r, _her in _registros(data, root) if r is not None]
         ids = [r["id"] for r in regs]
         if hasta in ids:
             regs = regs[len(ids) - ids[::-1].index(hasta):]
@@ -1859,6 +1865,15 @@ def _cierre_tardio(captured_at):
         return False
 
 
+def _anonimo(valor, root):
+    """`valor` (texto, lista u objeto) sin correos ni rutas personales. Sin `redact.py` ya no queda ningún texto que limpiar."""
+    return valor if _redact_mod is None else _redact_mod.anonimizar_aqui(valor, root)
+
+
+# Lo que escribe una persona o un modelo. El resto de la entrada son identificadores, fechas y datos de git o del ledger, ya versionados.
+_TEXTO_LIBRE = ("resumen", "decisiones", "pendientes", "continuidad", "avisos")
+
+
 def draft(root, session_id=None, transcript=None, reason=None, enrich=None, captured_at=None, git_timeout=GIT_TIMEOUT,
           iniciativa_capturada=None):
     """Borrador SIN modelo a partir del estado mínimo de la captura (T-13): ni el texto de los turnos ni la
@@ -1874,6 +1889,13 @@ def draft(root, session_id=None, transcript=None, reason=None, enrich=None, capt
     fecha = _fecha_local_de_captured_at(captured_at) if captured_at else hoy()
     iniciativa = iniciativa_capturada or iniciativa_activa(root) or "n/a"
     enr = cargar_enrich(enrich, avisos)
+    for campo in ("resumen", "decisiones", "pendientes", *CONTINUIDAD):
+        mensaje = next(filter(None, (revisar(texto, f"el campo {campo}")[2] for texto in _lista(enr.get(campo)))), None)
+        if mensaje:
+            avisos.append(f"{campo}: se guarda recortado. {mensaje}")
+    # Antes de que nada lo corte: medio correo ya no se reconoce como correo.
+    enr = {campo: _anonimo([redactar(x) for x in valor] if isinstance(valor, list) and all(isinstance(x, str) for x in valor)
+                           else redactar(valor) if isinstance(valor, str) else valor, root) for campo, valor in enr.items()}
     registros = capturas(root, session_id)
     previa = _entrada_de_sesion(root, session_id)
     hasta_previo = previa.get("captura_hasta") if previa else None
@@ -1888,8 +1910,9 @@ def draft(root, session_id=None, transcript=None, reason=None, enrich=None, capt
     else:
         hasta_previo = None
     n_turnos = turnos_previos + len(registros)
-    decisiones = _acotar(dec_previas + [x for r in registros for x in r["decisiones"]])
-    pendientes = _acotar(pen_previos + [x for r in registros for x in r["pendientes"]])
+    # Lo que guardó una versión anterior también se anonimiza antes de recortarlo.
+    decisiones = _acotar(_anonimo(dec_previas + [x for r in registros for x in r["decisiones"]], root))
+    pendientes = _acotar(_anonimo(pen_previos + [x for r in registros for x in r["pendientes"]], root))
     captura_hasta = registros[-1]["id"] if registros else hasta_previo
     tocados = ficheros_tocados(root, avisos, timeout=git_timeout)
     if enr.get("resumen"):
@@ -2143,6 +2166,8 @@ def write(root, e, fuente="hook"):
     """Escribe/actualiza la entrada; None (sin tocar disco) si el proyecto no tiene rastro del plugin."""
     if not proyecto_con_plugin(root):
         return None
+    # Se versiona y se envía a la memoria: venga de donde venga el texto, sale de aquí sin correos ni rutas personales.
+    e.update({campo: _anonimo(e[campo], root) for campo in _TEXTO_LIBRE if e.get(campo)})
     d = journal_dir(root)
     JIO.directory(d, create=True)
     _check_index(d)
@@ -2153,7 +2178,7 @@ def write(root, e, fuente="hook"):
             break
     # Continuidad (D-085): lo OMITIDO en esta escritura conserva el valor de la entrada previa de la misma
     # sesión; lo vaciado explícitamente lo sustituye. Un replay del hook sin `--enrich` no borra nada.
-    cont = {k: previa[k] for k in CONTINUIDAD if previa is not None and k in previa
+    cont = {k: _anonimo(previa[k], root) for k in CONTINUIDAD if previa is not None and k in previa
             and isinstance(previa[k], list if k in CONTINUIDAD_LISTAS else str)}
     cont.update(continuidad_de(e.get("continuidad"), e.setdefault("avisos", [])))
     if cont:

@@ -1,6 +1,6 @@
 """Clasificación genérica de errores HTTP del cliente MCP: credencial, permiso, proxy, límite y rechazo.
 
-Las respuestas salen de las fixtures de contrato de Kairos (commit 6d8590b) y de variantes con la
+Las respuestas salen de las fixtures de contrato de Kairos (v0.7.0, commit 6227b5a) y de variantes con la
 credencial repetida en el cuerpo. Ningún texto del servidor llega al resultado.
 """
 

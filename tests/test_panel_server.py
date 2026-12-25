@@ -943,6 +943,10 @@ def test_caracterizacion_del_saneado_publico_no_cambia_al_moverlo():
         'unavailable': [m._unavailable_history('state_missing'), m._unavailable_history('disabled', 'a' * 16)],
         'clip': [m._clip('ab<usuario>cd', 4), m._clip('é' * 10, 8, 9)],
     }
+    # Las secciones de un plan ya no se anonimizan (kairos-0-7-0 T-01): son lo que se aprueba. Todo lo demás da la huella de siempre.
+    seccion = casos['scrubbed']['sections'][0]
+    assert seccion == {'title': 'a@b.es', 'level': 1}
+    seccion['title'] = '<correo>'
     huella = hashlib.sha256(json.dumps(casos, ensure_ascii=True, sort_keys=True).encode()).hexdigest()
     assert huella == '39f686ab27ff811e978d49ac3e73fcbbeb6cb1e1e5b3682cc0ff7bafbba7881b'
 

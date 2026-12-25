@@ -1,8 +1,8 @@
 {
   "origen": {
-    "commit": "6d8590b",
+    "commit": "6227b5a",
     "repositorio": "kairos",
-    "procedencia": "contrato acordado con la sesión kairos el 2026-12-16 sobre 6d8590b"
+    "procedencia": "etiqueta v0.7.0: server/memory_platform/models.py y docs/contracts/kairos-oauth-clients.examples.json, leidos el 2026-12-24"
   },
   "event_type": [
     "note",
@@ -12,13 +12,6 @@
     "session_start",
     "session_end",
     "delete"
-  ],
-  "capabilities_actions": [
-    "account.password",
-    "account.sessions",
-    "projects.create",
-    "users.list",
-    "users.manage"
   ],
   "codigos_error": {
     "401": [
@@ -42,6 +35,10 @@
   "campos_opcionales_aditivos": [
     "key.project_ids",
     "key.scopes",
-    "capabilities.features"
+    "key.kind",
+    "key.client_name",
+    "capabilities.projects",
+    "capabilities.features",
+    "capabilities.project_quota"
   ]
 }

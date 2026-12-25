@@ -1,5 +1,24 @@
 import {$,el,icon,button,badge,provider,providers,busy,relative,time,empty,markdown,panel,externalSessions,sessionCountLabel,reconcileChildren,newMessageAnnouncements,focusById} from './console-dom.js'
 
+// The size of a text and a way to scroll it with the keyboard, when it may not fit in its box.
+function measure(text){
+ const lines=text.split('\n').length,length=[...text].length
+ return {long:lines>1||length>200,said:lines+(lines===1?' línea, ':' líneas, ')+length+' caracteres'}
+}
+function scrollable(text,name){
+ const node=el('pre',text)
+ if(measure(text).long){node.setAttribute('tabindex','0');node.setAttribute('role','region');node.setAttribute('aria-label',name)}
+ return node
+}
+let nodeNumber=0
+const nodeId=prefix=>prefix+'-'+(++nodeNumber)
+// What the agent says about a request, a question or an option: always the whole text, with its line breaks.
+function noteList(notes){
+ const list=el('div',undefined,'request-notes')
+ for(const note of notes||[])list.append(el('strong',note.name),el('pre',note.text,'request-text'))
+ return list
+}
+
 export function createSessions(app){
  const state=app.state,drafts=new Map()
  let activeKey=null,current=null,seenMessages=null,truncatedNote=null,messageSignature='',requestSignature='',listSignature='',inventorySignature='',nativeInventory=null,observedNodes=[],refreshSequence=0,pendingSend=null
@@ -11,6 +30,8 @@ export function createSessions(app){
   $('chat-title').textContent='Tu próxima conversación';$('chat-state').textContent='Elige una sesión de este proyecto.';$('chat-provider').textContent='SESIÓN'
   $('send-button').disabled=true;$('interrupt-button').disabled=true;$('resume-session').hidden=true
  }
+ // The original of a request lives only in its card: whoever leaves the conversation leaves no copy of it on the page.
+ function forget(){$('chat-requests').replaceChildren();requestSignature='';refreshSequence++}
  async function select(id){
   if(state.selectedSession!==id){saveDraft();state.selectedSession=id;current=null;seenMessages=null;$('chat-live').textContent='';messageSignature='';requestSignature='';pendingSend=null}
   const selected=state.workspace+':'+id
@@ -172,20 +193,46 @@ export function createSessions(app){
    }
    const box=el('form',undefined,'request-card');box.dataset.request=request.id
    box._requestJSON=requestJSON
-   box.append(el('h3',request.title||'La sesión necesita tu respuesta'))
-   if(request.preview)box.append(el('pre',request.preview))
-   if(request.truncated)box.append(el('p','La vista previa está recortada. Revisa la operación en el entorno nativo antes de permitirla.','small-muted'))
-   const inputs=new Map()
-   for(const field of request.fields||[]){
-    const id='question-'+Math.random().toString(36).slice(2),label=el('label',field.label);label.htmlFor=id
-    let input
-    if(field.options?.length){
-     input=el('select');input.append(el('option','Elige una respuesta'))
-     input.options[0].value='';input.required=true
-     for(const option of field.options){const node=el('option',option);node.value=option;input.append(node)}
-    }else{input=el('input');input.type='text';input.required=true;input.maxLength=2000}
-    input.id=id;inputs.set(field.id,input);box.append(label,input)
+   const heading=el('h3',request.title||'La sesión necesita tu respuesta'),view=el('div');box.append(heading,view)
+   if(request.notes?.length)view.append(noteList(request.notes))
+   if(request.preview){
+    const size=measure(request.preview)
+    if(size.long)view.append(el('p',size.said+'. Si no cabe, desplázate para leerlo entero.','small-muted'))
+    view.append(scrollable(request.preview,'Solicitud'))
    }
+   // The proof that goes with the decision: the version of an exact request, or the receipt that came with its original.
+   let receipt=request.truncated?null:request.version
+   const why=el('p',request.truncated?(request.reason||'La vista previa no es el texto exacto')+(request.original
+     ?'. Para poder permitirla, pulsa «Mostrar completa» y lee el texto exacto.':'. Aquí no se puede permitir: recházala o decide en el entorno nativo.'):undefined,'small-muted')
+   why.id='request-why-'+Math.random().toString(36).slice(2);why.setAttribute('role','status');box.append(why)
+   const inputs=new Map(),form=el('div')
+   function paintFields(fields,disabled){
+    inputs.clear();form.replaceChildren()
+    for(const field of fields||[]){
+     // A list or a button would cut a long text and join its lines: they only choose, and point at the text painted next to them.
+     const group=el('div',undefined,'request-field'),label=el('pre',field.label,'request-text request-label');label.id=nodeId('question')
+     group.append(label);if(field.notes?.length)group.append(noteList(field.notes))
+     const nodes=[]
+     if(field.options?.length){
+      group.setAttribute('role','group');group.setAttribute('aria-labelledby',label.id)
+      const name=nodeId('answer')
+      if(field.multi)group.append(el('p','Puedes elegir varias.','small-muted'))
+      field.options.forEach((option,index)=>{
+       const row=el('div',undefined,'request-option'),pick=el('label'),input=el('input'),about=el('div'),text=el('pre',option,'request-text')
+       input.type=field.multi?'checkbox':'radio';input.name=name;input.value=String(index);input.required=!field.multi;input.disabled=disabled
+       input.id=nodeId('option');pick.htmlFor=input.id;about.id=nodeId('about');input.setAttribute('aria-describedby',about.id)
+       pick.append(input,el('span','Opción '+(index+1)));about.append(text)
+       if(field.option_notes?.[index]?.length)about.append(noteList(field.option_notes[index]))
+       row.append(pick,about);group.append(row);nodes.push(input)
+      })
+     }else{
+      const input=el('input');input.type='text';input.required=true;input.maxLength=2000;input.disabled=disabled
+      input.id=nodeId('field');input.setAttribute('aria-labelledby',label.id);group.append(input);nodes.push(input)
+     }
+     inputs.set(field.id,{field,nodes});form.append(group)
+    }
+   }
+   paintFields(request.fields,!!request.truncated);box.append(form)
    const error=el('p',undefined,'form-error');error.setAttribute('role','status')
    const actions=el('div',undefined,'request-actions')
    async function answer(payload){
@@ -194,33 +241,80 @@ export function createSessions(app){
     const id=session.id,workspace=state.workspace
     for(const node of box.querySelectorAll('button'))node.disabled=true
     try{
-     await app.api('sessions/'+id+'/answer',{method:'POST',body:{request_id:request.id,response:payload}})
-     if(workspace!==state.workspace||state.selectedSession!==id)return
-     await snapshot()
+     await app.api('sessions/'+id+'/answer',{method:'POST',body:{request_id:request.id,response:payload,...(receipt?{receipt}:{})}})
     }catch(reason){
      if(reason instanceof app.Stale)return
      if(workspace!==state.workspace||state.selectedSession!==id)return
      box._needsReconcile=true;box._submitting=false
      error.textContent=app.explain(reason);app.toast(app.explain(reason),true)
-     // Only a fresh server snapshot can re-enable an unconsumed request.
-     try{await snapshot()}catch{}
-    }finally{box._submitting=false}
-   }
-   for(const choice of request.choices||[]){
-    if(choice==='submit'){
-     const submit=button('Enviar respuesta',null,'primary');submit.type='submit';actions.append(submit)
-    }else{
-     const label={allow:'Permitir una vez',deny:'Rechazar',cancel:'Cancelar solicitud'}[choice]||choice
-     const action=button(label,app.safe(()=>answer({decision:choice})),choice==='allow'?'primary':'secondary')
-     action.dataset.decision=choice;actions.append(action)
+     // Only a fresh server snapshot can re-enable an unconsumed request. Without one, nobody knows whether it is still pending.
+     try{await snapshot()}catch{if(original)withdraw()}
+     return
     }
+    // Accepted: the text goes now, whatever happens to the reading that follows.
+    box.remove();requestSignature=''
+    if(workspace!==state.workspace||state.selectedSession!==id)return
+    try{await snapshot()}
+    catch(reason){if(!(reason instanceof app.Stale))app.toast('Tu decisión se ha enviado, pero no se ha podido leer el estado de la sesión. '+app.explain(reason),true)}
+   }
+   let original=null
+   // The original leaves the page and the card stops deciding; the next reading paints the request again from the start.
+   function withdraw(){original.remove();original=null;receipt=null;form.replaceChildren();inputs.clear();actions.replaceChildren();why.textContent='';box._requestJSON=null}
+   function paintChoices(choices){
+    actions.replaceChildren()
+    for(const choice of choices||[]){
+     if(choice==='submit'){
+      const submit=button('Enviar respuesta',null,'primary');submit.type='submit';actions.append(submit)
+     }else{
+      const label={allow:'Permitir una vez',deny:'Rechazar',cancel:'Cancelar solicitud'}[choice]||choice
+      const action=button(label,app.safe(()=>answer({decision:choice})),choice==='allow'?'primary':'secondary')
+      action.dataset.decision=choice;actions.append(action)
+     }
+    }
+   }
+   paintChoices(request.choices)
+   if(request.original){
+    const show=button('Mostrar completa',app.safe(async()=>{
+     if(box._submitting||show.disabled)return
+     const id=session.id,workspace=state.workspace
+     const here=()=>box.isConnected&&workspace===state.workspace&&state.selectedSession===id
+     show.disabled=true;error.textContent=''
+     let value
+     try{value=await app.api('sessions/'+id+'/original',{method:'POST',body:{request_id:request.id,version:request.version}})}
+     catch(reason){
+      if(reason instanceof app.Stale||!here())return
+      show.disabled=false;error.textContent=app.explain(reason)
+      try{await snapshot()}catch{}
+      return
+     }
+     // It is painted only on the card it was asked from, and only while that card is on the page.
+     if(!here()||value.version!==request.version)return
+     const region=original=el('div',undefined,'request-original')
+     region.setAttribute('role','region');region.setAttribute('tabindex','-1');region.setAttribute('aria-label','Texto exacto de la solicitud');region.setAttribute('aria-live','off')
+     region.append(el('p','Puede contener contraseñas, tokens o datos personales: comprueba quién ve tu pantalla. No se guarda y se quita al decidir o al salir. Los caracteres invisibles se escriben como ⟨U+202E⟩.','request-warning'))
+     for(const row of value.rows||[]){
+      const size=measure(row.text)
+      region.append(el('h4',row.name+(row.json?' (valor JSON)':'')+(size.long?' · '+size.said:'')),scrollable(row.text,row.name))
+     }
+     heading.textContent='Solicitud completa';view.remove();show.remove();form.before(region)
+     receipt=value.receipt;why.textContent='Texto completo a la vista. Lo que decidas se aplica exactamente a este texto.'
+     if(value.fields)paintFields(value.fields,false)
+     paintChoices(value.choices);region.focus()
+    }),'primary','search')
+    show.setAttribute('aria-describedby',why.id);box._show=show
    }
    box.addEventListener('submit',app.safe(async event=>{
     event.preventDefault()
     if(!box.reportValidity())return
-    await answer({answers:Object.fromEntries([...inputs].map(([id,input])=>[id,input.value]))})
+    const answers={}
+    for(const [id,{field,nodes}] of inputs){
+     const chosen=nodes.filter(node=>node.checked).map(node=>Number(node.value))   // the place of the option: two may say the same
+     if(field.options?.length&&!chosen.length){error.textContent=field.multi?'Elige al menos una opción en cada pregunta.':'Elige una opción en cada pregunta.';nodes[0].focus();return}
+     answers[id]=!field.options?.length?nodes[0].value:field.multi?chosen:chosen[0]
+    }
+    await answer({answers})
    }))
-   box.append(error,actions);desired.push(box)
+   box.append(error);if(box._show)box.append(box._show);box.append(actions);desired.push(box)
   }
   reconcileChildren(root,desired)
  }
@@ -292,6 +386,6 @@ export function createSessions(app){
   $('session-inspector').hidden=!$('session-inspector').hidden
   $('chat-inspector-toggle').setAttribute('aria-expanded',String(!$('session-inspector').hidden))
  })
- return {clear,refresh,select,draft,renderList}
+ return {clear,forget,refresh,select,draft,renderList}
 }
 
