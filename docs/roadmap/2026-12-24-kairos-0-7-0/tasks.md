@@ -4,7 +4,7 @@ descripcion: >
   Kairos 0.7.0 emite tokens `mpo_`, que la redacción del plugin deja pasar, y acepta ya `kairos-mem login`, que la guía
   de migración da por roto. Se ocultan los tokens nuevos y las claves privadas sin cierre en todos los destinos, se
   corrige la documentación y se comprueban los contratos copiados.
-estado: en-progreso     # borrador | en-progreso | completado | cancelado
+estado: completado     # borrador | en-progreso | completado | cancelado
 creado: 2026-12-24
 actualizado: 2026-12-25
 flujo: rapido             # vía rápida de /dev-cycle: sin spec/evaluación/plan; conserva verificación + revisión de dos lentes
@@ -17,7 +17,7 @@ test-plan: n/a (sin UI)   # bibliotecas y documentación, con pruebas de comport
 
 | | |
 |---|---|
-| **Estado** | en-progreso |
+| **Estado** | completado |
 | **Fecha** | 2026-12-24 |
 | **Plan** | n/a — **vía rápida** (sin spec, evaluación ni plan; ledger ligero, verificación y revisión de dos lentes) |
 
@@ -27,7 +27,7 @@ test-plan: n/a (sin UI)   # bibliotecas y documentación, con pruebas de comport
 
 ## Fase 1 — al día con Kairos 0.7.0
 
-**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B + **C** (redacción de secretos)
+**Estado**: completado · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B + **C** (redacción de secretos)
 
 ### T-01 — Los tokens de Kairos 0.7.0 y las claves privadas sin cierre se ocultan en todos los destinos
 
@@ -262,7 +262,8 @@ La T-01 agotó sus tres intentos con la misma clase de defecto en la aprobación
 
 - **Descripción**: La guía de la 5.0.0 y su espejo retiran el aviso de que `kairos-mem login` no funciona, fijan Kairos 0.7.0 y kairos-mem 1.4.3 y explican los tokens de CI. `/doctor` avisa de la caducidad de un token usado como fichero de clave.
 - **Changelog**: La guía de migración explica cómo iniciar sesión en Kairos 0.7.0 y cómo crear un token para CI, y `/doctor` avisa cuando el token de un fichero de clave está a punto de caducar.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-25
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -305,7 +306,8 @@ RED: `skills/knowledge-services/scripts/test_caducidad_credencial_aviso.py` fall
 
 - **Descripción**: Los esquemas, los ejemplos y el contrato de línea de comandos se comparan con v0.7.0 y con kairos-mem 1.4.3. El contrato de identidad y errores se pone al día con las respuestas de v0.7.0, que traen `kind`, `client_name` y la cabecera `WWW-Authenticate`.
 - **Changelog**: Cuando a tu credencial de Kairos le falta un permiso, `/doctor` vuelve a decir qué revisar también con Kairos 0.7.0.
-- **Estado**: en-revision
+- **Estado**: completado
+- **Cerrada**: 2026-12-25
 - **Tipo**: chore
 - **Tiempo IA (ejec.)**: est. 1h · real —
 - **Dependencias**: —
@@ -487,4 +489,22 @@ Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D con hallazgos
 
 Selección (`review-lens-select`, `1e22f87..0da30ea`): C marcada · D no marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 9 Minor. Por tarea: T-01 limpia.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 3: T-02 y T-03 (T-02, T-03)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-02","T-03"],"hallazgos":[{"correccion":"añadir la excepción; la iniciativa solo-kairos-mem sube el mínimo a 1.5.1 para todos","estado":"deuda","evidencia":"skills/knowledge-services/references/kairos.md:70; las guías piden 1.5.1 en Windows","gap":"La referencia da kairos-mem 1.4.3 como suficiente, sin la excepción de Windows que ya tienen las guías","grado":"Minor","id":"H1","origen":["A"],"reclasificado_desde":null,"tareas":["T-02"]},{"correccion":"consultar la caducidad con el tiempo que sobre; desaparece al retirar el modo directo en solo-kairos-mem","estado":"deuda","evidencia":"skills/knowledge-services/backends/kairos.py:1517 y agent-kits/shared/doctor.py:2084: 80 ms por petición, 2,10 s frente a un plazo de 2 s","gap":"Con la consulta de caducidad colgada, /doctor puede dejar sin decir si hay documentos atrasados; lo avisa como verificación incompleta","grado":"Minor","id":"H2","origen":["D"],"reclasificado_desde":null,"tareas":["T-02"]}],"id":"R3:T-02,T-03","intento":3,"lentes":{"A":"hallazgos","B":"sin-hallazgos","C":"sin-hallazgos","D":"hallazgos"},"registro":"revision","resultado":{"T-02":"limpia","T-03":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"alcance de T-02 y T-03: credenciales y guía de acceso"},"D":{"marcada":true,"motivo":"quedó sin ejecutar en el intento 2; se pasa sobre el cambio completo de las dos tareas"},"rango":"498ab0d..db1dec9"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | La referencia da kairos-mem 1.4.3 como suficiente, sin la excepción de Windows que ya tienen las guías (A) | T-02 | deuda: añadir la excepción; la iniciativa solo-kairos-mem sube el mínimo a 1.5.1 para todos | skills/knowledge-services/references/kairos.md:70; las guías piden 1.5.1 en Windows |
+| 2 | Minor | Con la consulta de caducidad colgada, /doctor puede dejar sin decir si hay documentos atrasados; lo avisa como verificación incompleta (D) | T-02 | deuda: consultar la caducidad con el tiempo que sobre; desaparece al retirar el modo directo en solo-kairos-mem | skills/knowledge-services/backends/kairos.py:1517 y agent-kits/shared/doctor.py:2084: 80 ms por petición, 2,10 s frente a un plazo de 2 s |
+
+Selección (`review-lens-select`, `498ab0d..db1dec9`): C marcada · D marcada.
+Lentes: A con hallazgos · B sin hallazgos · C sin hallazgos · D con hallazgos. Resultado: 0 Critical, 0 Important, 2 Minor. Por tarea: T-02 limpia, T-03 limpia.
 <!-- fin del registro de revisión -->
