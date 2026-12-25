@@ -27,13 +27,14 @@ test-plan: n/a (sin UI)   # bibliotecas y documentación, con pruebas de comport
 
 ## Fase 1 — al día con Kairos 0.7.0
 
-**Estado**: en-progreso · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B + **C** (redacción de secretos)
+**Estado**: en-revision · **Estimado**: 5h IA · **Real**: — · **Lentes**: A + B + **C** (redacción de secretos)
 
 ### T-01 — Los tokens de Kairos 0.7.0 y las claves privadas sin cierre se ocultan en todos los destinos
 
 - **Descripción**: Se vendorizan el comprobador, su equivalente del cliente y el contrato de casos de v0.7.0. `redactar_para`, `redactar_estructura_para` y `redactar` ocultan `mpo_` con 43 o más caracteres. Una clave privada sin su línea END se busca antes que los tokens: el envío la rechaza y la redacción local la oculta hasta el final. La regla vive solo en `redact.py`.
 - **Changelog**: Los tokens que emite Kairos 0.7.0 se ocultan en el journal, en el panel y en todo lo que se envía a un servidor de memoria. Una clave privada incompleta se oculta también, aunque lleve otra clave pegada delante.
-- **Estado**: en-progreso
+- **Estado**: completado
+- **Cerrada**: 2026-12-25
 - **Tipo**: fix
 - **Tiempo IA (ejec.)**: est. 2h · real —
 - **Dependencias**: —
@@ -248,7 +249,7 @@ La T-01 agotó sus tres intentos con la misma clase de defecto en la aprobación
 - **H3**: la continuidad se anonimiza al fusionarla. El texto de una versión anterior se anonimiza entero antes de extraer sus frases, y las frases antes de recortarlas.
 - **H4**: la página envía la posición de la opción y el núcleo entrega al programa el valor. Con opciones, un texto libre se rechaza.
 - **H5 y H6**: cuentas genéricas, `git@servidor:`, carpeta con guiones y `/mnt/<unidad>`. Los límites están en la garantía de lo que sale a un fichero versionado.
-- **H7**: si la solicitud trae otros cambios que la operación, se ven los dos. Una operación sin identificador válido solo se puede rechazar.
+- **H7**: si la solicitud trae otros cambios que la operación, se ven los dos. Una operación con una lista o un objeto como identificador solo se puede rechazar.
 - **H8 y H9**: al llenarse los 12 KiB de la tarjeta no se redacta nada más, y más de ocho preguntas se descartan antes de darles nombre.
 - **H10**: en una racha de barras ya no se prueba la racha entera desde cada barra. La prueba compara la CPU de un texto con la de otro ocho veces mayor: era entre 38 y 58 veces más, y ahora menos de 24.
 - GREEN: consola exacta, límites nativos, sesiones, los tres controladores e inventario de consumidores, 258 en verde. Redacción y valores delimitados, 488. Journal, solo las pruebas de datos personales, capturas, registros y continuidad, 300 en verde y 5 omitidas (171 sin elegir). Red de los hooks y cifras publicadas, 103. `node --test tests/console-approval.test.mjs`, 14.
@@ -461,4 +462,29 @@ Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D con hallazgos
 
 Selección (`review-lens-select`, `cf21960..4399aee`): C marcada · D marcada.
 Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D con hallazgos. Resultado: 0 Critical, 2 Important, 8 Minor. Por tarea: T-01 con hallazgos.
+<!-- fin del registro de revisión -->
+
+## Revisión de dos lentes — intento 6: T-01 (T-01)
+
+**Veredicto del plugin**: limpio
+
+<!-- registro de revisión: generado por ledger-write.py record; no editar a mano -->
+```revision-registro
+{"alcance":["T-01"],"hallazgos":[{"correccion":"admitirlo en los textos de una pregunta, nunca en una orden","estado":"deuda","evidencia":"skills/plugin-panel/scripts/console_common.py:119: visible(clean) no admite emoji; en los planes ya se admite","gap":"Un emoji corriente con selector de dibujo, como el de aviso, obliga a pulsar Mostrar completa en una pregunta","grado":"Minor","id":"H1","origen":["A","B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"completar desde la operación solo si kind es command o falta; si no, solo rechazar","estado":"deuda","evidencia":"skills/plugin-panel/scripts/console_codex.py:214-215; en el código público de Codex rust-v0.169.0, bespoke_event_handling.rs solo deja command nulo en los permisos de red, y la orden lleva el texto que se escribe","gap":"Si Codex pide escribir en un terminal abierto sin enviar la orden, la tarjeta la rellena con la del terminal sin decirlo; no alcanzable con Codex 0.169.0","grado":"Minor","id":"H2","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"decirlo en la nota; no hace falta quitar Permitir","estado":"deuda","evidencia":"skills/plugin-panel/scripts/console_claude.py, asks_you; el límite solo está en el ledger","gap":"CWE-451: la nota de requires_user_interaction no dice que Claude puede tener un aviso que no llega a la consola","grado":"Minor","id":"H3","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"avisarlo en la tarjeta o dejar solo Cancelar","estado":"deuda","evidencia":"console_claude.py y console_codex.py, answer; no autoriza ninguna operación","gap":"CWE-451: en Claude y Codex la respuesta viaja como texto, así que dos opciones con la misma etiqueta no se distinguen y la tarjeta no lo dice","grado":"Minor","id":"H4","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"escribir de otra forma el nombre nativo que coincida con un rótulo propio","estado":"deuda","evidencia":"skills/plugin-panel/scripts/console_common.py, exact_rows","gap":"CWE-451: en Mostrar completa, una clave del agente llamada como un rótulo de la consola se ve igual que él; la real va primero y no se oculta nada","grado":"Minor","id":"H5","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"admitirlos como límite de palabra si la cuenta no es genérica, o declararlo","estado":"deuda","evidencia":"agent-kits/shared/redact.py, anonimizar: sustitución del usuario","gap":"CWE-359: la cuenta pegada a un guion o a un guion bajo no se quita del journal, y ese límite no está declarado","grado":"Minor","id":"H6","origen":["C"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"no descartar las marcas propias del redactor","estado":"deuda","evidencia":"agent-kits/shared/journal-prompt.py:95, 339 y 373: tras anonimizar, la frase empieza por el signo que el filtro descarta","gap":"Una decisión o un pendiente que empieza por un correo o por la cuenta no llega al journal, sin aviso","grado":"Minor","id":"H7","origen":["B"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"añadir la excepción en los dos idiomas y partir la frase","estado":"deuda","evidencia":"docs/observability.md:196, docs/en/observability.md:197, control-center.md:133-135","gap":"Las guías de observabilidad no dicen que las cuentas genéricas no se quitan, y una frase de la guía de la consola es demasiado larga","grado":"Minor","id":"H8","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]},{"correccion":"texto del ledger corregido al registrar esta revisión","estado":"deuda","evidencia":"skills/plugin-panel/scripts/console_codex.py:193; no es inseguro, la orden está a la vista","gap":"El ledger decía que una operación sin identificador válido solo se puede rechazar; eso solo pasa con una lista o un objeto","grado":"Minor","id":"H9","origen":["A"],"reclasificado_desde":null,"tareas":["T-01"]}],"id":"R6:T-01","intento":6,"lentes":{"A":"hallazgos","B":"hallazgos","C":"hallazgos","D":"no-aplica"},"registro":"revision","resultado":{"T-01":"limpia"},"seleccion":{"C":{"marcada":true,"motivo":"ruta: console_sessions.py y console-sessions.js (sessions)"},"D":{"marcada":false,"motivo":"sin motivos; la Lente B midió el coste de los gaps 8, 9 y 10"},"rango":"1e22f87..0da30ea"},"version":1}
+```
+
+| # | Grado | Gap | Tarea | Corrección | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Minor | Un emoji corriente con selector de dibujo, como el de aviso, obliga a pulsar Mostrar completa en una pregunta (A, B) | T-01 | deuda: admitirlo en los textos de una pregunta, nunca en una orden | skills/plugin-panel/scripts/console_common.py:119: visible(clean) no admite emoji; en los planes ya se admite |
+| 2 | Minor | Si Codex pide escribir en un terminal abierto sin enviar la orden, la tarjeta la rellena con la del terminal sin decirlo; no alcanzable con Codex 0.169.0 (A) | T-01 | deuda: completar desde la operación solo si kind es command o falta; si no, solo rechazar | skills/plugin-panel/scripts/console_codex.py:214-215; en el código público de Codex rust-v0.169.0, bespoke_event_handling.rs solo deja command nulo en los permisos de red, y la orden lleva el texto que se escribe |
+| 3 | Minor | CWE-451: la nota de requires_user_interaction no dice que Claude puede tener un aviso que no llega a la consola (C) | T-01 | deuda: decirlo en la nota; no hace falta quitar Permitir | skills/plugin-panel/scripts/console_claude.py, asks_you; el límite solo está en el ledger |
+| 4 | Minor | CWE-451: en Claude y Codex la respuesta viaja como texto, así que dos opciones con la misma etiqueta no se distinguen y la tarjeta no lo dice (C) | T-01 | deuda: avisarlo en la tarjeta o dejar solo Cancelar | console_claude.py y console_codex.py, answer; no autoriza ninguna operación |
+| 5 | Minor | CWE-451: en Mostrar completa, una clave del agente llamada como un rótulo de la consola se ve igual que él; la real va primero y no se oculta nada (C) | T-01 | deuda: escribir de otra forma el nombre nativo que coincida con un rótulo propio | skills/plugin-panel/scripts/console_common.py, exact_rows |
+| 6 | Minor | CWE-359: la cuenta pegada a un guion o a un guion bajo no se quita del journal, y ese límite no está declarado (C) | T-01 | deuda: admitirlos como límite de palabra si la cuenta no es genérica, o declararlo | agent-kits/shared/redact.py, anonimizar: sustitución del usuario |
+| 7 | Minor | Una decisión o un pendiente que empieza por un correo o por la cuenta no llega al journal, sin aviso (B) | T-01 | deuda: no descartar las marcas propias del redactor | agent-kits/shared/journal-prompt.py:95, 339 y 373: tras anonimizar, la frase empieza por el signo que el filtro descarta |
+| 8 | Minor | Las guías de observabilidad no dicen que las cuentas genéricas no se quitan, y una frase de la guía de la consola es demasiado larga (A) | T-01 | deuda: añadir la excepción en los dos idiomas y partir la frase | docs/observability.md:196, docs/en/observability.md:197, control-center.md:133-135 |
+| 9 | Minor | El ledger decía que una operación sin identificador válido solo se puede rechazar; eso solo pasa con una lista o un objeto (A) | T-01 | deuda: texto del ledger corregido al registrar esta revisión | skills/plugin-panel/scripts/console_codex.py:193; no es inseguro, la orden está a la vista |
+
+Selección (`review-lens-select`, `1e22f87..0da30ea`): C marcada · D no marcada.
+Lentes: A con hallazgos · B con hallazgos · C con hallazgos · D no aplica. Resultado: 0 Critical, 0 Important, 9 Minor. Por tarea: T-01 limpia.
 <!-- fin del registro de revisión -->
