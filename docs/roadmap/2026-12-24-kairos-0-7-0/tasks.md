@@ -6,7 +6,7 @@ descripcion: >
   corrige la documentación y se comprueban los contratos copiados.
 estado: en-progreso     # borrador | en-progreso | completado | cancelado
 creado: 2026-12-24
-actualizado: 2026-12-24
+actualizado: 2026-12-25
 flujo: rapido             # vía rápida de /dev-cycle: sin spec/evaluación/plan; conserva verificación + revisión de dos lentes
 changelog: Security
 verificacion: obligatoria # cada `### T-XX` lleva `- **Verificación**:`; ledger-lint lo exige
@@ -62,6 +62,8 @@ RED: `tests/test_console_shows_the_exact_text_before_allowing.py,test_panel_revi
 
 RED: `tests/test_console_shows_the_exact_text_before_allowing.py,tests/console-approval.test.mjs,agent-kits/shared/test_journal_sin_datos_personales.py,test_redact.py,test_solo_se_acepta_un_texto_si_lo_oculto_son_valores_delimitados.py` falló con 51 failed, 442 passed, y 6 de 13 en `node --test`: las preguntas se dan por exactas sin enseñar todo el mensaje, las opciones largas se cortan, el journal guarda correos y rutas personales, y fallan los topes, los caracteres sin dibujo y los códigos en la ruta · 2026-12-25.
 
+RED: `tests/test_console_shows_the_exact_text_before_allowing.py,test_console_native_boundaries.py,tests/console-approval.test.mjs,agent-kits/shared/test_journal_sin_datos_personales.py,test_redact.py` falló con 65 failed, 158 passed, y 4 de 14 en `node --test`: con los mensajes reales toda pregunta obliga a «Mostrar completa», dos solicitudes distintas dan la misma tarjeta, una opción repetida no llega, y el journal conserva medio correo o borra palabras corrientes · 2026-12-25.
+
 **Evidencia** · 2026-12-24
 
 - Las cuatro copias son iguales a las de v0.7.0 (`6227b5a`) sin contar los finales de línea. El contrato de casos da `5fcc733e08acd7b03b23f685e8225dabc9e5ca23de06b4a28f1846b275f9b008`.
@@ -83,9 +85,9 @@ En la consola nunca se puede permitir una operación sin haber tenido delante el
 - El original vive en la solicitud pendiente y en el driver que la espera. Desaparece al responder, al resolverse en el agente, al acabar el turno, al desconectar y al cerrar.
 - Los caracteres invisibles, de control y bidireccionales se escriben como `⟨U+202E⟩` (`redact.visible`), de forma reversible.
 - Tope: 2000 caracteres de vista previa y 200 KiB de original. Por encima, o si Codex no envía la orden o los cambios, solo se puede rechazar.
-- **La exactitud se decide en un solo sitio, `console_common.card`, sobre el mensaje nativo completo.** Cada driver entrega ese mensaje y dice en qué ruta está cada cosa que pinta la tarjeta; los valores los lee el núcleo. Todo lo demás cuenta como no mostrado: en un permiso se enseña como «Otros datos de la solicitud»; en una pregunta, la solicitud deja de ser exacta y «Mostrar completa» lo enseña.
+- **La exactitud se decide en un solo sitio, `console_common.card`, sobre el mensaje nativo completo.** Cada driver entrega ese mensaje y dice en qué ruta está cada cosa que pinta la tarjeta; los valores los lee el núcleo. Todo lo demás se pinta como «Otros datos de la solicitud», en un permiso y en una pregunta. «Mostrado» significa «pintado»: nada se calla por estar vacío o por parecerse al texto de al lado, y un valor suelto que se podría confundir con otro va entre comillas (`1` y `"1"`, `null` y `""`).
 - Los campos que se omiten son una lista cerrada por driver, y solo si tienen la forma esperada (abajo). Una frase en el sitio de un identificador se enseña.
-- Las preguntas siguen la misma regla; la opción elegida vuelve al agente como él la escribió. Cada etiqueta y cada opción se pintan enteras como texto, y el botón solo elige.
+- Las preguntas siguen la misma regla. La opción se elige por su posición y vuelve al agente como él la escribió; si se envía otro valor que su etiqueta, la tarjeta lo dice. Cada etiqueta y cada opción se pintan enteras como texto, y el botón solo elige.
 - Planes: lo que se aprueba es un documento, así que la regla vive en su dueño. `plan-review.py` dice si la vista es exacta y, si no, `submit_decision` pide el recibo de `get_original`, que se deriva del texto y no se guarda. El panel enseña las secciones como las da su dueño, sin quitar correos ni rutas; las respuestas del agente y el panel exportado siguen anonimizados. En un plan, el selector de emoji de un símbolo (`⚠️`) no cuenta como invisible.
 
 Campos omitidos, con su motivo:
@@ -94,16 +96,20 @@ Campos omitidos, con su motivo:
 |---|---|---|---|
 | Claude | `type`, `request.subtype`, y `request.tool_name` en una pregunta | es la constante del protocolo | dice qué tarjeta es |
 | Claude | `request_id`, `request.tool_use_id`, `request.agent_id` | es un identificador (`[A-Za-z0-9_.:-]`, hasta 200) | encamina la respuesta |
-| Claude | `permission_suggestions` vacío o nulo; `blocked_path` y `decision_reason` nulos; `multiSelect: false` | tiene ese valor | no dice nada |
+| Claude | `permission_suggestions` vacío o nulo; `blocked_path` y `decision_reason` nulos; `multiSelect` y `requires_user_interaction` falsos | tiene ese valor | no dice nada; `requires_user_interaction: true` se avisa |
 | Codex | `id`, `params.threadId`, `turnId`, `itemId`, `approvalId` | es un identificador | encamina la respuesta |
 | Codex | `jsonrpc`; `startedAtMs`; `method` en preguntas y formularios | «2.0»; un entero; uno de los cinco que se atienden | constante, hora de envío y clase de tarjeta |
-| Codex | `isOther` e `isSecret` falsos o nulos; `mode`, `type` y `required` del formulario | tienen el valor corriente; en `required`, el nombre es el de un campo mostrado | no dicen nada; un campo no obligatorio se avisa |
+| Codex | `isOther` e `isSecret` falsos o nulos; `mode`, `type` y `required` del formulario | tienen el valor corriente; en `required`, todos los nombres son de campos mostrados | no dicen nada; un campo no obligatorio se avisa |
+| Codex | `_meta` y `autoResolutionMs` nulos; `options` nulo o vacío | tienen ese valor | no dicen nada; `isBlocking` y un plazo se avisan |
 | OpenCode | `id`, `sessionID` | es un identificador | encamina la respuesta |
-| OpenCode | del campo: `type: string`, `hidden` falso, `when` nulo, `required: true` | tienen ese valor | no dicen nada; `required: false` se avisa |
+| OpenCode | del campo: `type: string`, `hidden` falso, `when` nulo, `required` | tienen ese valor; en `required`, uno de los dos | no dicen nada; si no es `true`, se avisa, igual que `custom: true` |
+| OpenCode | `metadata` de una pregunta | es exactamente `{kind: "question", tool: {messageID, id}}` con dos identificadores | dice qué llamada pregunta |
 
 **Garantía de lo que sale a un fichero versionado** · 2026-12-25
 
-El agente recibe el texto que escribió la persona. Lo que la bitácora extrae de él sale sin correos, sin la carpeta personal y sin el nombre de la cuenta. `journal.write` lo aplica al resumen, las decisiones, los pendientes, la continuidad y los avisos antes de tocar el disco, venga de donde venga el texto; la captura del turno lo aplica antes, para que un correo no se corte por la mitad. Las cuentas genéricas (`root`, `runner`…) no se sustituyen como palabra.
+El agente recibe el texto que escribió la persona. Lo que la bitácora extrae de él sale sin correos, sin la carpeta personal y sin el nombre de la cuenta. `journal.write` lo aplica al resumen, las decisiones, los pendientes, la continuidad y los avisos antes de tocar el disco, venga de donde venga el texto; la captura del turno lo aplica antes, para que un correo no se corte por la mitad. Las cuentas genéricas (`root`, `runner`, `dev`, `docker`, `claude`…, lista cerrada en `redact.py`) no se sustituyen como palabra; su carpeta personal, sí. `git@servidor:org/repo` no cuenta como correo.
+
+La carpeta personal se reconoce con cualquier separador, como `/c/Users/…`, `/mnt/c/Users/…`, con nombre corto 8.3 y con guiones (`C--Users-<cuenta>-…`). Límites declarados: no se reconoce codificada (`%5C`, `%2F`), ni como recurso de red (`\\localhost\C$\…`), ni un correo con `%40` o con la arroba de ancho completo. Tampoco medio correo que una versión anterior ya hubiera cortado al guardarlo.
 
 Adónde llega un mensaje o una nota de la consola:
 
@@ -214,7 +220,7 @@ La T-01 agotó sus tres intentos con la misma clase de defecto en la aprobación
 **Evidencia de la corrección 4** · 2026-12-25
 
 - Los nueve hallazgos se reproducen con las pruebas en rojo; ninguno es falso.
-- **H1**: propiedad por driver y clase de solicitud. Se añade un campo inventado, con ocho formas de valor, en cada nivel del mensaje nativo: o se ve, o hay que pedir el original, que lo contiene. Otra prueba pone una frase en el sitio de cada campo técnico y también se enseña. Una pregunta corriente con descripciones se contesta directamente en los tres drivers.
+- **H1**: propiedad por driver y clase de solicitud. Se añade un campo inventado, con ocho formas de valor, en cada nivel del mensaje nativo: o se ve, o hay que pedir el original, que lo contiene. Otra prueba pone una frase en el sitio de cada campo técnico y también se enseña. Una pregunta corriente con descripciones se contesta directamente en los tres drivers, pero solo con los mensajes simulados de esa prueba: a los de Codex y OpenCode les faltaban campos que el programa envía siempre (corregido en la corrección 5).
 - **H1, de paso**: las preguntas de varias respuestas se pueden contestar con varias. Una pregunta que no se puede representar (sin identificador, repetida, con opciones que no son objetos) lo dice y solo se puede cancelar; antes desaparecía o rompía la sesión.
 - **H2**: cada etiqueta, opción y descripción se pinta entera, en la vista exacta y en el original. En Edge se mide que una opción de más de 1600 caracteres no queda cortada y vuelve al agente igual.
 - **H3**: un turno, un aporte a mano, un estado de una versión anterior y lo que lee el resumen por IA salen sin correo, carpeta personal ni cuenta; las entradas de otras sesiones no cambian un byte. `redactar_para` y los contratos con Kairos y kairos-mem no se tocan.
@@ -231,6 +237,25 @@ La T-01 agotó sus tres intentos con la misma clase de defecto en la aprobación
 - `lint_plugin.py`: 0 errores, 0 avisos. `evals/check.py`: 0 errores. `export-interop.py --check`: 86 ficheros al día. `check-handbook.py`: al día.
 - Límites: si el entorno envía propuestas de permiso o un motivo, se enseñan como «Otros datos de la solicitud». Los formatos de los tres programas se han probado con mensajes simulados, no con los programas reales. Las entradas del journal escritas antes conservan lo que tuvieran.
 - Sin comprobar: un lector de pantalla y los tres programas nativos.
+
+**Evidencia de la corrección 5** · 2026-12-25
+
+- Los diez hallazgos se reproducen con las pruebas en rojo; ninguno es falso.
+- **Regla que cierra la clase**: lo que la tarjeta no conoce se pinta, también en una pregunta. Que a la lista de campos omitidos le falte uno ya no obliga a pulsar «Mostrar completa»; solo hace la tarjeta más larga.
+- **H1, de dónde salen los mensajes de las pruebas**: Codex 0.169.0, tipos generados en local con `codex app-server generate-ts --experimental`. `isBlocking`, `autoResolutionMs`, `_meta` y `options` nulo son como decía la revisión. OpenCode 2.0.12, código de su programa: una pregunta lleva siempre `metadata` y `custom: true`, y un campo sin `required: true` es opcional. Claude Code 2.1.353, texto de su programa: `requires_user_interaction` es verdadero cuando no se debe ofrecer una aprobación de un toque, y siempre en la herramienta de preguntas; se enseña como aviso.
+- **H1, conducta**: una pregunta y un formulario corrientes se contestan sin «Mostrar completa» en los tres programas, y una pregunta libre de Codex también, con `options` nulo, vacío o ausente.
+- **H2**: propiedad en los tres programas y las nueve clases de solicitud. Cada campo del mensaje se quita o se cambia por 26 valores que se parecen entre sí, y se añaden diez campos más, con diez de esos valores (la primera pasada los probó todos). Dos mensajes que dicen cosas distintas nunca dan la misma tarjeta exacta.
+- **H3**: la continuidad se anonimiza al fusionarla. El texto de una versión anterior se anonimiza entero antes de extraer sus frases, y las frases antes de recortarlas.
+- **H4**: la página envía la posición de la opción y el núcleo entrega al programa el valor. Con opciones, un texto libre se rechaza.
+- **H5 y H6**: cuentas genéricas, `git@servidor:`, carpeta con guiones y `/mnt/<unidad>`. Los límites están en la garantía de lo que sale a un fichero versionado.
+- **H7**: si la solicitud trae otros cambios que la operación, se ven los dos. Una operación sin identificador válido solo se puede rechazar.
+- **H8 y H9**: al llenarse los 12 KiB de la tarjeta no se redacta nada más, y más de ocho preguntas se descartan antes de darles nombre.
+- **H10**: en una racha de barras ya no se prueba la racha entera desde cada barra. La prueba compara la CPU de un texto con la de otro ocho veces mayor: era entre 38 y 58 veces más, y ahora menos de 24.
+- GREEN: consola exacta, límites nativos, sesiones, los tres controladores e inventario de consumidores, 258 en verde. Redacción y valores delimitados, 488. Journal, solo las pruebas de datos personales, capturas, registros y continuidad, 300 en verde y 5 omitidas (171 sin elegir). Red de los hooks y cifras publicadas, 103. `node --test tests/console-approval.test.mjs`, 14.
+- Sin terminar por lentitud de la máquina: la suite entera del journal se paró tras 83 pruebas y la del panel y la documentación tras 99, sin fallos hasta ahí. No se han completado `test_console_measure.py`, `test_console_encoding.py` y `test_console_contrast.py`; en una pasada anterior, cortada, falló `test_arranca_sin_reventar_en_consola_no_utf8` con `lint_plugin.py` en `ascii`; repetidas solas, las ocho pruebas de ese programa pasan. No se guardó el error de aquella pasada.
+- `lint_plugin.py`: 0 errores, 0 avisos. `evals/check.py`: 0 errores. `export-interop.py --check`: 86 ficheros al día. Los manuales PDF no cambian: no se ha tocado ninguna de sus guías.
+- Límites: un formulario de Codex con el modo `openaiForm` y una pregunta de OpenCode de varias respuestas (`multiselect`) siguen necesitando la interfaz nativa; solo se pueden cancelar aquí. En un permiso con `requires_user_interaction`, Claude puede tener un aviso que no envía por este canal: la tarjeta enseña la marca, pero deja permitir.
+- Sin comprobar: los tres programas en una sesión real, qué otros campos añade Claude a sus preguntas, un lector de pantalla y el recorrido en navegador, cuya comprobación de la respuesta se ha cambiado y no se ha ejecutado.
 
 ### T-02 — La guía de migración dice que el inicio de sesión funciona y desde qué versión
 
