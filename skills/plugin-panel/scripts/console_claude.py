@@ -13,6 +13,25 @@ _spec=importlib.util.spec_from_file_location('console_claude_common',Path(__file
 C=importlib.util.module_from_spec(_spec);_spec.loader.exec_module(C)
 TRANSPORT=C.sibling('console_transport.py')
 
+# What is left out of the card, and nothing else: routing of the message and the constants that say nothing.
+TECHNICAL={('type',):C.only('control_request'),('request_id',):C.ident,('request','subtype'):C.only('can_use_tool'),
+           ('request','tool_use_id'):C.ident,('request','agent_id'):C.ident,
+           ('request','permission_suggestions'):C.only(None,[]),('request','blocked_path'):C.only(None),('request','decision_reason'):C.only(None)}
+
+def question_plan(inputs):
+    """The fields of AskUserQuestion, or None if it cannot be asked: the answers go back by the text of each question."""
+    questions=inputs.get('questions')
+    if type(questions) is not list or not questions or not all(type(q) is dict and type(q.get('question')) is str for q in questions):return None
+    if len({q['question'] for q in questions})!=len(questions):return None
+    fields=[]
+    for i,question in enumerate(questions):
+        base=('request','input','questions',i);options=question.get('options')
+        if options is not None and type(options) is not list:return None
+        fields.append({'id':f'q-{i}','label':(*base,'question'),'multi':(*base,'multiSelect'),'notes':[('Cabecera',(*base,'header'))],
+                       'options':[{'label':(*base,'options',j,'label'),'notes':[('Descripci\u00f3n',(*base,'options',j,'description')),
+                                                                              ('Vista previa',(*base,'options',j,'preview'))]} for j in range(len(options or []))]})
+    return fields
+
 class Driver:
     def __init__(self,workspace,emit,process_factory=None,command=None):
         self.workspace,self.emit=workspace,emit
@@ -58,12 +77,11 @@ class Driver:
         with self.lock:key,replaced=self.pending.admit(key,request)
         if replaced:self.emit({'type':'resolved','id':replaced})
         if tool=='AskUserQuestion':
-            questions=inputs.get('questions') or []
-            fields=[{'id':f'q-{i}','label':q.get('question',''),'options':[o.get('label','') for o in q.get('options') or []]}
-                    for i,q in enumerate(questions) if type(q) is dict]
-            self.emit({'type':'question','id':key,'title':'Pregunta de Claude','preview':'','choices':['submit','cancel'],'fields':fields})
+            self.emit({'type':'question','id':key,'choices':['submit','cancel'],'native':message,'title':'Pregunta de Claude','fields':question_plan(inputs),
+                       'technical':{**TECHNICAL,('request','tool_name'):C.only('AskUserQuestion')}})
         else:
-            self.emit({'type':'approval','id':key,'title':str(tool),'preview':inputs,'choices':['allow','deny']})
+            self.emit({'type':'approval','id':key,'choices':['allow','deny'],'native':message,'technical':TECHNICAL,
+                       'title':('request','tool_name') if 'tool_name' in request else tool,'body':('request','input')})
     def _assistant(self,message):
         body=message.get('message') or {};content=body.get('content') or []
         ident=body.get('id') or self.message_id or 'message'
@@ -126,7 +144,10 @@ class Driver:
             request=self.pending[key];inputs=request['input']
             if request.get('tool_name')=='AskUserQuestion' and 'answers' in payload:
                 questions=inputs.get('questions') or []
-                answers={q['question']:payload['answers'][f'q-{i}'] for i,q in enumerate(questions)}
+                answers={}
+                for i,question in enumerate(questions):
+                    value=payload['answers'][f'q-{i}']
+                    answers[question['question']]=', '.join(value) if type(value) is list else value
                 response={'behavior':'allow','updatedInput':{**inputs,'answers':answers}}
             else:
                 decision=payload.get('decision');C.need(decision in ('allow','deny','cancel'),'invalid_decision')

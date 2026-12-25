@@ -30,6 +30,7 @@ import json
 import math
 import os
 import re
+from functools import lru_cache
 from heapq import merge
 import sys
 import unicodedata
@@ -621,13 +622,24 @@ def _sin_barra_de_comilla(texto, tramos):
 _DIRECCION_RE = re.compile(r"://([^\s/?#@\"'<>]*)@[A-Za-z0-9.-]+(?::\d{1,5})?(?:/[\w.~+%-]*)*")
 _CIERRE_DE_DIRECCION_RE = re.compile(r"[,)\]};.:]{0,3}")
 _PARECE_UN_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9])(?!(?:[A-Z]?[a-z]+|[0-9]+)(?![A-Za-z0-9]))[A-Za-z0-9]{8,}")   # `x7Kq2Lm9`, no `servidor`
+_PIEZA_DE_RUTA_RE = re.compile(r"[^._~+%-]+")
+_PIEZA_CLARA_RE = re.compile(r"[^\W\d_]*[0-9]{0,2}")   # `repo`, `v2`, `12`
+
+
+def _ruta_clara(ruta):
+    """¿Son nombres corrientes todos los componentes? Un código (`a1b2-c3d4`, `4821`) puede ser parte de la credencial: sigue oculto."""
+    for componente in ruta.split("/"):
+        piezas = _PIEZA_DE_RUTA_RE.findall(componente)
+        if sum(any(c.isdigit() for c in pieza) for pieza in piezas) > 1 or not all(map(_PIEZA_CLARA_RE.fullmatch, piezas)):
+            return False
+    return True
 
 
 def _sin_el_servidor(texto, tramos):
     """Recorta en la arroba el tramo que empieza en la credencial de una dirección y se lleva también su servidor y su ruta.
 
-    Solo si lo que se destapa no puede ser un secreto: ni consulta, ni otra arroba, ni una racha de letras y cifras mezcladas. En
-    otro caso sigue oculto entero, y `revisar` lo cuenta como recorte."""
+    Solo si lo que se destapa no puede ser un secreto: ni consulta, ni otra arroba, ni una racha de letras y cifras mezcladas, ni un
+    código en la ruta. En otro caso sigue oculto entero, y `revisar` lo cuenta como recorte."""
     if "@" not in texto or "://" not in texto:
         return tramos
     credenciales, k, salida = [(m.start(1), m.end(1), m.end()) for m in _DIRECCION_RE.finditer(texto)], 0, []
@@ -638,7 +650,7 @@ def _sin_el_servidor(texto, tramos):
             desde, arroba, final = credenciales[k]
             if desde <= inicio < arroba < fin and final <= fin and _CIERRE_DE_DIRECCION_RE.fullmatch(texto, final, fin):
                 visto = texto[arroba:final]
-                if not _ANCHO_RE.search(visto) and not _PARECE_UN_TOKEN_RE.search(visto):
+                if not _ANCHO_RE.search(visto) and not _PARECE_UN_TOKEN_RE.search(visto) and _ruta_clara(visto.partition("/")[2]):
                     fin = arroba
         salida.append([inicio, fin])
     return salida
@@ -714,10 +726,19 @@ def revisar(valor, donde="el texto"):
 
 
 # Lo que no se ve o cambia el orden de lo que se ve: controles, formato (bidi, ancho cero), sustitutos, uso privado, sin asignar,
-# separadores de línea y todo espacio que no sea el normal. Más los que Unicode clasifica como letra o marca y se pintan vacíos.
+# separadores de línea y todo espacio que no sea el normal. Más los que Unicode clasifica como letra, marca o símbolo y se pintan vacíos:
+# se reconocen por lo que su nombre dice que son (relleno, hueco, unión, selector), no por una lista. Los signos de puntuación con uno
+# de esos nombres sí tienen dibujo, y `␢` también.
 _CATEGORIAS_INVISIBLES = frozenset(("Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp", "Zs"))
-_VACIOS_RE = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")
+_VACIO_POR_NOMBRE_RE = re.compile(r"\bFILLER\b|\bBLANK\b|JOINER\b|\bSELECTOR\b|OBJECT REPLACEMENT|NULL NOTEHEAD|VOWEL INHERENT|PLANE SPACE\b")
 _CORRIENTE_RE = re.compile(r"[\n\t -~]*")
+
+
+@lru_cache(maxsize=4096)
+def _no_se_ve(letra):
+    clase = unicodedata.category(letra)
+    return (letra == "⟨" or clase in _CATEGORIAS_INVISIBLES
+            or clase[0] != "P" and letra != "\u2422" and _VACIO_POR_NOMBRE_RE.search(unicodedata.name(letra, "")) is not None)
 
 
 def visible(texto, emoji=False):
@@ -733,7 +754,7 @@ def visible(texto, emoji=False):
             salida.append(letra)
         elif emoji and letra == "\ufe0f" and i and unicodedata.category(texto[i - 1]) in ("So", "Sm"):
             salida.append(letra)
-        elif letra == "⟨" or unicodedata.category(letra) in _CATEGORIAS_INVISIBLES or _VACIOS_RE.match(letra):
+        elif _no_se_ve(letra):
             salida.append(f"⟨U+{ord(letra):04X}⟩")
         else:
             salida.append(letra)
@@ -908,6 +929,31 @@ def hogares_con_alias(hogares):
             except (OSError, AttributeError):
                 continue
     return sorted(set(lista) | set(extra))
+
+
+# Cuentas que no dicen quién es nadie: «root» en una frase es una palabra, no una persona. La carpeta personal se quita igual.
+_CUENTAS_GENERICAS = frozenset(("root", "admin", "administrator", "administrador", "user", "usuario", "runner", "node", "ubuntu", "vscode",
+                                "codespace", "test", "guest"))
+
+
+def anonimizar_aqui(valor, raiz):
+    """`anonimizar` con la carpeta personal y la cuenta de quien ejecuta, en cada texto de `valor` (texto, lista u objeto).
+
+    Es la salida hacia un fichero versionado: sí lee el entorno. Va DESPUÉS de `redactar` y ANTES de cortar, para que un correo
+    partido por el corte no deje su mitad."""
+    raiz = os.path.abspath(str(raiz))
+    hogares = [h for h in (os.path.expanduser("~"), os.environ.get("USERPROFILE"), os.environ.get("HOME")) if h and h != "~"]
+    usuario = os.environ.get("USERNAME") or os.environ.get("USER") or os.environ.get("LOGNAME") or ""
+    fijos = (sorted({raiz, os.path.realpath(raiz)}), hogares_con_alias(sorted(set(hogares))),
+             "" if usuario.lower() in _CUENTAS_GENERICAS else usuario)
+
+    def limpio(dato):
+        if isinstance(dato, str):
+            return anonimizar(dato, *fijos)
+        if isinstance(dato, dict):
+            return {clave: limpio(hijo) for clave, hijo in dato.items()}
+        return [limpio(hijo) for hijo in dato] if isinstance(dato, (list, tuple)) else dato
+    return limpio(valor)
 
 
 # ---- redactar_para (kairos-memory T-01) — FUERA del bloque replicado: solo vive aquí ---------------

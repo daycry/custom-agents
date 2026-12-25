@@ -102,9 +102,10 @@ def approval_view(value,maximum):
     Nothing here decides which differences are harmless: any of them means that the original has to be shown before allowing.
     Paths, user names and addresses stay as they are: they say where the operation goes, and this text only reaches the page of the
     person who decides, while the request is pending. Too long a request discloses nothing, because a cut token could leak."""
+    if value is ABSENT:return '',None
     try:text=written(value)
     except (TypeError,ValueError,RecursionError):return '','La solicitud no se puede mostrar'
-    if len(text)>maximum:return '[Solicitud larga: no cabe en la vista previa]','La solicitud es m\u00e1s larga que la vista previa'
+    if len(text)>maximum:return TOO_LONG_TO_PREVIEW,'La solicitud es m\u00e1s larga que la vista previa'
     redactor=bundled('redact.py')
     clean=written(redactor.redactar_valores(value))
     shown=redactor.visible(clean)
@@ -112,24 +113,121 @@ def approval_view(value,maximum):
                                        (shown!=clean,'lleva caracteres invisibles o de control')) if changed]
     return shown,'Esto no es el texto exacto: '+' y '.join(why) if why else None
 
+ABSENT=type('Absent',(),{'__repr__':lambda self:'ABSENT'})()
+TOO_LONG_TO_PREVIEW='[Solicitud larga: no cabe en la vista previa]'
 MAX_ORIGINAL=200*1024  # encoded; a whole API answer has 256 KiB
 PLAIN_KEY=re.compile(r'[A-Za-z_][A-Za-z0-9_-]*')
+FIELD=re.compile(r'[A-Za-z0-9_.:-]{1,160}')
+IDENT=re.compile(r'[A-Za-z0-9_.:-]{1,200}')
 
-def exact_rows(title,preview):
+# What a driver may leave out of the card, field by field: each one with the only values that make it technical. A sentence in the
+# place of an identifier is not an identifier, so it counts as not shown.
+def ident(value):return value is None or type(value) is int or type(value) is str and IDENT.fullmatch(value) is not None
+def only(*values):return lambda value:any(type(value) is type(one) and value==one for one in values)
+
+def at(value,path):
+    for key in path:
+        if type(value) is dict and type(key) is str and key in value or type(value) is list and type(key) is int and 0<=key<len(value):value=value[key]
+        else:return ABSENT
+    return value
+
+def rest(value,shown,technical,path=()):
+    """What is left of a native message without the paths that the card shows and without its technical fields. ABSENT if nothing is."""
+    if path in shown or any(len(pattern)==len(path) and all(p in ('*',k) for p,k in zip(pattern,path)) and check(value)
+                            for pattern,check in technical.items()):return ABSENT
+    if type(value) not in (dict,list) or not value:return value
+    kept={}
+    for key,child in value.items() if type(value) is dict else enumerate(value):
+        left=rest(child,shown,technical,(*path,key))
+        if left is not ABSENT:kept[key]=left
+    if not kept:return ABSENT
+    return list(kept.values()) if type(value) is list and len(kept)==len(value) else kept   # otherwise each item keeps its number
+
+def _own_plan(event):
+    """An event without a native message is its own message."""
+    native={k:v for k,v in event.items() if v is not None or k not in ('title','preview')}
+    fields=native.get('fields')
+    return {'native':native,'technical':{(name,):lambda _:True for name in ('type','id','choices','missing')}|{('fields','*','id'):ident},
+            'title':('title',),'body':('preview',),
+            'fields':[{'id':f.get('id'),'label':('fields',i,'label') if 'label' in f else 'Respuesta',
+                       'options':[{'label':('fields',i,'options',j)} for j in range(len(f['options']))] if type(f.get('options',[])) is list and 'options' in f else
+                                 [] if 'options' not in f else None} if type(f) is dict else None
+                      for i,f in enumerate(fields)] if type(fields) is list else None}
+
+def card(event):
+    """The only place that decides what a request says: over the whole native message, never over what a driver picked from it.
+
+    A driver gives the message, where each thing that the card paints is in it, and its closed list of technical fields. The values are
+    read here. Everything else of the message is `left`: a field that nobody expected is there until somebody paints it.
+    Returns `(title, body, left, notes, fields)`; `fields` is None if the question cannot be asked."""
+    plan=event if 'native' in event else _own_plan(event)
+    native,technical,shown=plan['native'],plan.get('technical',{}),set()
+    def read(source):
+        if type(source) is not tuple:return source
+        value=at(native,source)
+        if value is not ABSENT:shown.add(source)
+        return value
+    def notes(rows,beside=None):
+        """What says nothing (empty, or the same as the text next to it) is not repeated."""
+        result=[]
+        for name,source,*instead in rows or []:
+            value=read(source)
+            if value is ABSENT or value is None or value=='' or value==beside:continue
+            result.append((name,written(instead[0] if instead else value)))
+        return result
+    title=read(plan.get('title'))
+    title='Solicitud' if title is ABSENT or title is None else written(title)
+    head=notes(plan.get('notes'),title);fields=None
+    if event['type']=='question':
+        wanted=plan.get('fields');fields=[]
+        for field in wanted if type(wanted) is list and 0<len(wanted)<=8 else [None]:
+            if type(field) is not dict or type(field['id']) is not str or not FIELD.fullmatch(field['id']) or any(f['id']==field['id'] for f in fields) \
+               or type(field.get('options')) is not list or len(field['options'])>20:fields=None;break
+            label=read(field['label']);options=[]
+            for option in field['options']:
+                text=read(option['label']);options.append({'label':text,'notes':notes(option.get('notes'),text)})
+            if type(label) is not str or any(type(o['label']) is not str for o in options):fields=None;break
+            multi=at(native,field['multi']) if 'multi' in field else ABSENT
+            if type(multi) is bool and (options or not multi):shown.add(field['multi'])
+            fields.append({'id':field['id'],'label':label,'multi':multi is True and bool(options),'notes':notes(field.get('notes'),label),'options':options})
+    body=ABSENT
+    if 'body' in plan:
+        body=rest(at(native,plan['body']),shown,technical,plan['body'])
+        shown.add(plan['body'])
+    return title,body,rest(native,shown,technical),head,fields
+
+def field_ids(names):
+    """The public id of each field: its own name if it can be one, or a number of its own. The driver undoes it with the same list."""
+    result=[]
+    for number,name in enumerate(names):
+        key=name if FIELD.fullmatch(name) else f'campo-{number}'
+        while key in result or key!=name and key in names:key+='-'
+        result.append(key)
+    return result
+
+def exact_rows(title,preview,left=ABSENT,notes=()):
     """Every value of a request with the name of its field, whole, or None if it is too long. Line breaks are kept; what cannot be
-    seen is written as U+XXXX by `redact.visible`. `json` tells a number or an empty list from a text that looks the same."""
+    seen is written as U+XXXX by `redact.visible`. `json` tells a number or an empty list from a text that looks the same.
+
+    A name is written once per value below it, so the names are counted before they are written."""
     visible=bundled('redact.py').visible
-    rows=[];size=0;stack=[('Solicitud',title),('' if type(preview) in (dict,list) else 'Contenido',preview)][::-1]
+    rows=[];size=waiting=0
+    stack=[('Solicitud',title),*notes,*([] if preview is ABSENT else [('' if type(preview) in (dict,list) else 'Contenido',preview)]),
+           *([] if left is ABSENT else [('' if type(left) in (dict,list) else 'Contenido',left)])][::-1]
     while stack:
-        name,value=stack.pop()
-        if type(value) is dict and value:
-            keys=[(name+'.' if name else '')+key if PLAIN_KEY.fullmatch(key) else name+'['+visible(json.dumps(key,ensure_ascii=False))+']' for key in value]
-            stack.extend(reversed(list(zip(keys,value.values()))));continue
-        if type(value) is list and value:
-            stack.extend(reversed([(f'{name}[{i}]',child) for i,child in enumerate(value)]));continue
+        name,value=stack.pop();waiting-=len(name)
+        if type(value) in (dict,list) and value:
+            extra=len(value)*(len(name)+1)+(sum(len(k) if type(k) is str else 3 for k in value) if type(value) is dict else 0)
+            if size+waiting+extra>MAX_ORIGINAL or len(stack)+len(value)>20000:return None
+            if type(value) is dict:
+                named=[((name+'.' if name else '')+key if PLAIN_KEY.fullmatch(key) else name+'['+visible(json.dumps(key,ensure_ascii=False))+']')
+                       if type(key) is str else f'{name}[{key}]' for key in value]
+                children=list(zip(named,value.values()))
+            else:children=[(f'{name}[{i}]',child) for i,child in enumerate(value)]
+            waiting+=sum(len(child[0]) for child in children);stack.extend(reversed(children));continue
         row={'name':name or 'Contenido','text':visible(written(value)),'json':type(value) is not str}
         size+=len(encoded(row))+1;rows.append(row)
-        if size>MAX_ORIGINAL or len(rows)>4000 or len(stack)>20000:return None
+        if size>MAX_ORIGINAL or len(rows)>4000:return None
     return rows
 
 class Waiting(dict):

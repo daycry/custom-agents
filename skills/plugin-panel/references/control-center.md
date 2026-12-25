@@ -121,16 +121,29 @@ nativos complejos requieren su interfaz original.
   puedes permitir.
 - «Rechazar» está disponible en los dos casos. Una solicitud de más de 200 KiB, o a la que el
   entorno no adjunta lo que va a hacer, solo se puede rechazar aquí.
-- Las preguntas del agente siguen la misma regla antes de enviar la respuesta. La opción que
-  eliges vuelve al agente tal como él la escribió.
+- Las preguntas del agente siguen la misma regla antes de enviar la respuesta. La tarjeta enseña
+  la cabecera, el servidor que pregunta, el nombre del campo, el valor por defecto y cada opción
+  entera con su descripción; los botones solo eligen y remiten a ese texto. Si la pregunta admite
+  varias respuestas, puedes marcar varias. La opción que eliges vuelve al agente tal como él la
+  escribió.
+- La comparación se hace con el mensaje completo del agente. Un campo que la tarjeta no conoce se
+  enseña o, en una pregunta, obliga a pulsar **Mostrar completa**. Solo se omiten identificadores
+  de la conexión y constantes que no dicen nada, de una lista cerrada por programa (`TECHNICAL`,
+  `QUESTION` y `FORM` en `console_claude.py`, `console_codex.py` y `console_opencode.py`), y solo
+  si tienen la forma esperada.
+- Un texto que no cabe en su recuadro dice cuántas líneas y caracteres tiene, y se puede recorrer
+  con el teclado.
 - El servidor lo impone. `POST …/sessions/<id>/original` entrega el texto exacto y un recibo de
   esa solicitud, solo mientras está pendiente; `…/answer` sin ese recibo (o, si la vista es
   exacta, sin su `version`) responde `409 original_not_shown`. Si el agente cambia la solicitud,
   el recibo anterior no sirve.
 - El texto exacto vive solo en la memoria de la solicitud pendiente. No pasa por disco, notas,
-  actividad, journal, registros ni URL, y se quita de la página al decidir o al salir.
+  actividad, journal, registros ni URL. Se quita de la página en cuanto el servidor acepta la
+  decisión, aunque después no se pueda leer la sesión, y al salir.
 
 Un mensaje, una respuesta o una nota llega al agente con los correos y las rutas que escribiste.
+Lo que el journal de sesión extrae de ellos se guarda sin correos, sin tu carpeta personal y sin tu
+nombre de usuario.
 Un secreto se sustituye por su marca; si con él se perdería otra cosa (texto pegado, el servidor
 o la ruta de una dirección), se rechaza con `text_would_be_cut` y no se guarda. Si se
 reconoce un secreto en una dirección (`https://token:…@servidor/ruta`), se oculta solo el secreto cuando el

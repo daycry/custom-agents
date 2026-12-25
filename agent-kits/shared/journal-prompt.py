@@ -312,8 +312,13 @@ def _ahora_iso():
     return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _texto_capturable(prompt):
-    """El turno redactado y acotado a CAPTURA_MAX_CHARS, SOLO en memoria: de él se extraen decisiones y
+def _anonimo(texto, root):
+    """Sin correos ni rutas personales: de aquí sale lo que acaba en el journal, que se versiona. Sin `redact.py` ya no queda texto."""
+    return texto if root is None or _redact is None else _redact.anonimizar_aqui(texto, root)
+
+
+def _texto_capturable(prompt, root=None):
+    """El turno redactado, anonimizado y acotado a CAPTURA_MAX_CHARS, SOLO en memoria: de él se extraen decisiones y
     pendientes y luego se descarta (T-13). Es exactamente lo que antes se escribía en el log."""
     # Revisión fase 3 intento 2 (6): se redacta una VENTANA algo mayor que lo que se guarda, no el turno
     # entero (2 MiB costaban segundos y un turno de varios MiB superaba el `timeout: 5` del hook). Con
@@ -331,6 +336,7 @@ def _texto_capturable(prompt):
     while True:
         ventana = bruto[:largo]
         texto = redactar(ventana)
+        texto = _anonimo(texto, root)
         if len(ventana) == len(bruto) or len(texto) >= CAPTURA_MAX_CHARS + REDACCION_MARGEN:
             break
         if largo >= REDACCION_TOPE:
@@ -399,7 +405,7 @@ def capture(root, payload):
     # SOLO si pasa `_transcript_seguro`. Vive en este log local no versionado; nunca llega a la entrada.
     tp = payload.get("transcript_path")
     seguro = tp if isinstance(tp, str) and len(tp) <= ENVELOPE_STR_MAX and _transcript_seguro(tp, sid) else None
-    rec = registro_de_turno(_texto_capturable(prompt), transcript=seguro)
+    rec = registro_de_turno(_texto_capturable(prompt, root), transcript=seguro)
     if runtime := _politica.runtime_actual():
         rec["runtime"] = runtime
     with _cerrojo(path):

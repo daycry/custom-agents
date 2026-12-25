@@ -321,7 +321,7 @@ test('shared console: a permission response lost before consumption can be recov
  })
 
 test('shared console: a request with a secret is allowed only after reading its exact text',
- {skip:!process.env.CONSOLE_TEST_URL || !process.env.CONSOLE_BROWSER_MODULE,timeout:180000},async()=>{
+ {skip:!process.env.CONSOLE_TEST_URL || !process.env.CONSOLE_BROWSER_MODULE,timeout:300000},async()=>{
   const {default:puppeteer}=await import(pathToFileURL(resolve(process.env.CONSOLE_BROWSER_MODULE)))
   const browser=await puppeteer.launch({executablePath:process.env.CONSOLE_BROWSER_EXECUTABLE,headless:true})
   const page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message))
@@ -382,6 +382,35 @@ test('shared console: a request with a secret is allowed only after reading its 
     assert.deepEqual(await labels(),['Mostrar completa','Rechazar'])
     assert.equal(await kept(),false)
     await page.click('.request-card button[data-decision="deny"]');await idle()
+
+    // Long options: whole on the page, answered directly and with the keyboard.
+    const long='Copiar  la carpeta de datos\n'.repeat(60)+'y borrar la original'
+    await ask('ask-options')
+    assert.deepEqual(await labels(),['Enviar respuesta','Cancelar solicitud'])
+    assert.equal(await page.$('.request-card select'),null)
+    const painted=await page.$$eval('.request-card .request-text',nodes=>nodes.map(node=>({text:node.innerText,cut:node.scrollHeight>node.clientHeight+1||node.scrollWidth>node.clientWidth+1})))
+    for(const text of ['¿Qué hago con los datos?','Datos','No tocar nada','Se queda como está',long,'No se puede deshacer'])
+      assert.ok(painted.some(row=>row.text===text&&!row.cut),'whole on the page: '+text.slice(0,30))
+    if(process.env.CONSOLE_SCREENSHOTS)await(await page.$('.request-card')).screenshot({path:resolve(process.env.CONSOLE_SCREENSHOTS,'options.png')})
+    await page.evaluate(()=>{const original=window.fetch.bind(window);window.__fetch=original
+      window.fetch=async(input,options)=>{if(String(input).endsWith('/answer'))window.__answer=JSON.parse(options.body);return original(input,options)}})
+    await page.focus('.request-card input[type="radio"]');await page.keyboard.press('ArrowDown')
+    assert.equal(await page.evaluate(()=>document.getElementById(document.activeElement.getAttribute('aria-describedby')).textContent.includes('No se puede deshacer')),true)
+    await tabTo('Enviar respuesta');await page.keyboard.press('Enter');await idle()
+    assert.deepEqual(await page.evaluate(()=>window.__answer.response),{answers:{'q-0':long}})
+
+    // The decision is accepted and the reading that follows fails: the exact text is not on the page any more.
+    await ask('ask-secret');await page.click('.request-card button.primary');await page.waitForSelector('.request-original')
+    assert.equal(await kept(),true)
+    await page.evaluate(()=>{const original=window.__fetch;let decided=false
+      window.fetch=async(input,options)=>{
+        if(decided)return new Response(JSON.stringify({error:'service_unavailable'}),{status:503})
+        const response=await original(input,options);if(String(input).endsWith('/answer')){decided=true;window.__decided=response.status}
+        return response}})
+    await page.click('.request-card button[data-decision="deny"]')
+    await page.waitForFunction(()=>window.__decided===200&&!document.querySelector('.request-original'))
+    assert.equal(await kept(),false,'the exact text leaves the page even if the state cannot be read')
+    await page.evaluate(()=>{window.fetch=window.__fetch});await page.click('#refresh-button');await idle()
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
  })

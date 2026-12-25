@@ -39,6 +39,28 @@ class Client:
         except (OSError,http.client.HTTPException):raise C.ConsoleError('native_connection_lost',503) from None
         finally:connection.close()
 
+# What is left out of the card, and nothing else: routing of the message and the constants that say nothing.
+TECHNICAL={('id',):C.ident,('sessionID',):C.ident}
+FORM={**TECHNICAL,('fields','*','type'):C.only('string'),('fields','*','hidden'):C.only(False,None),('fields','*','when'):C.only(None),('fields','*','required'):C.only(True,None)}
+
+def form_plan(fields):
+    """The fields of a form, or None if this console cannot ask them. An option may send something else than what its label says."""
+    if type(fields) is not list or not 0<len(fields)<=8:return None
+    if not all(type(f) is dict and f.get('type')=='string' and type(f.get('key')) is str and not f.get('hidden') and not f.get('when') for f in fields):return None
+    names=[f['key'] for f in fields];plan=[]
+    if len(set(names))!=len(names):return None
+    for i,(ident,field) in enumerate(zip(C.field_ids(names),fields)):
+        options=field.get('options')
+        if options is not None and type(options) is not list:return None
+        if not all(type(o) is dict and type(o.get('label')) is str and 'value' in o for o in options or []):return None
+        base=('fields',i);notes=[('Nombre del campo',(*base,'key'))]
+        notes+=[(name,(*base,key)) for name,key in (('Descripci\u00f3n','description'),('Ejemplo','placeholder'),('Valor por defecto','default'))]
+        if field.get('required') is False:notes.append(('Obligatorio',(*base,'required'),'no para quien pregunta'))
+        plan.append({'id':ident,'label':(*base,'title') if field.get('title') else field['key'],'notes':notes,
+                     'options':[{'label':(*base,'options',j,'label'),'notes':[('Valor que se env\u00eda',(*base,'options',j,'value')),
+                                                                            ('Descripci\u00f3n',(*base,'options',j,'description'))]} for j in range(len(options or []))]})
+    return plan
+
 class Driver:
     def __init__(self,workspace,emit,client=None,monitor=True,process_factory=None):
         self.workspace,self.emit,self.client=workspace,emit,client
@@ -121,23 +143,18 @@ class Driver:
         if type(key) is not str or re.fullmatch('per[A-Za-z0-9_-]{1,150}',key) is None:return
         key=self._admit(key,{'kind':'permission','request':request})
         if key is None:return
-        preview={k:v for k,v in request.items() if k not in ('id','sessionID')}
-        self.emit({'type':'approval','id':key,'title':str(request.get('action','Permiso OpenCode')),'preview':preview,'choices':['allow','deny']})
+        self.emit({'type':'approval','id':key,'choices':['allow','deny'],'native':request,'technical':TECHNICAL,
+                   'title':('action',) if 'action' in request else 'Permiso OpenCode','body':()})
     def form(self,request):
         if request.get('sessionID')!=self.native_id:return
         key=request.get('id')
         if type(key) is not str or re.fullmatch('frm_[A-Za-z0-9_-]{1,150}',key) is None:return
         key=self._admit(key,{'kind':'form','request':request})
         if key is None:return
-        fields=request.get('fields') or []
-        supported=0<len(fields)<=8 and all(type(f) is dict and f.get('type')=='string' and not f.get('hidden') and not f.get('when') for f in fields)
-        if supported:
-            # The value that an option sends may not be what its label says.
-            values={f['key']:{str(o.get('label')):o.get('value') for o in f.get('options') or [] if o.get('value')!=o.get('label')} for f in fields}
-            values={k:v for k,v in values.items() if v}
-            self.emit({'type':'question','id':key,'title':request.get('title','Pregunta OpenCode'),'preview':{'valores que se env\u00edan':values} if values else '','choices':['submit','cancel'],
-                       'fields':[{'id':f['key'],'label':f.get('title') or f['key'],'options':[o['label'] for o in f.get('options') or []]} for f in fields]})
-        else:self.emit({'type':'approval','id':key,'title':'Formulario requiere la interfaz nativa','preview':request.get('title','Formulario avanzado'),'choices':['cancel']})
+        fields=form_plan(request.get('fields'))
+        if fields:self.emit({'type':'question','id':key,'choices':['submit','cancel'],'native':request,'technical':FORM,
+                             'title':('title',) if request.get('title') else 'Pregunta OpenCode','fields':fields})
+        else:self.emit({'type':'approval','id':key,'choices':['cancel'],'native':request,'technical':TECHNICAL,'title':'Formulario requiere la interfaz nativa','body':()})
     def refresh(self):
         with self.lock:
             base='/api/session/'+self.native_id
@@ -179,8 +196,8 @@ class Driver:
                 self.client.call('POST',base+'/permission/'+native+'/reply',{'decision':'once' if payload['decision']=='allow' else 'reject'})
             elif 'answers' in payload:
                 fields=item['request'].get('fields') or [];answer={}
-                for field in fields:
-                    value=payload['answers'][field['key']]
+                for ident,field in zip(C.field_ids([f['key'] for f in fields]),fields):
+                    value=payload['answers'][ident]
                     options=field.get('options') or []
                     matches=[o['value'] for o in options if o['label']==value]
                     C.need(len(matches)<=1,'ambiguous_native_option')

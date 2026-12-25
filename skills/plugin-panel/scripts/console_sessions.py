@@ -174,39 +174,40 @@ class SessionManager:
         return value
     def _request(self,event,root):
         """What the person decides on. If the view is not the exact text, the choices that let it run come only with the original."""
-        kind=event['type'];raw_choices=event.get('choices',[])
+        kind=event['type'];raw_choices=event.get('choices',[]);blocked=None;reasons=[];seen=[]
         choices=[x for x in raw_choices if x in ('allow','deny','cancel','submit')] if type(raw_choices) is list else []
-        title,preview=event.get('title'),event.get('preview')
-        title='Solicitud' if title is None else title if type(title) is str else C.written(title)
-        preview='' if preview is None else preview
-        shown,reason=C.approval_view(title,300);body,why=C.approval_view(preview,2000)
-        reason=reason or why
-        public={'id':event['id'],'version':uuid.uuid4().hex,'type':kind,'title':shown,'preview':body}
-        fields=[];options={};blocked=None
         if event.get('missing') is not None:blocked=C.scrub(str(event['missing']),root,300)
+        try:title,body,left,notes,fields=C.card(event)
+        except (TypeError,ValueError,RecursionError):title,body,left,notes,fields='Solicitud',C.ABSENT,C.ABSENT,[],None;blocked=blocked or 'La solicitud no se puede mostrar'
+        view=lambda value,maximum=2000:seen.append(C.approval_view(value,maximum)) or seen[-1][0]
+        def told(rows):return [{'name':name,'text':view(text)} for name,text in rows]
+        public={'id':event['id'],'version':uuid.uuid4().hex,'type':kind,'title':view(title,300),'preview':view(body),'notes':told(notes)}
+        whole=[]
         if kind=='question':
-            public['fields']=[];visible=C.bundled('redact.py').visible
-            raw=event.get('fields')
-            for field in raw if type(raw) is list and 0<len(raw)<=8 else [None]:
-                if type(field) is not dict or type(field.get('id')) is not str or not NATIVE.fullmatch(field['id']) or field['id'] in options:break
-                label,values=field.get('label','Respuesta'),field.get('options',[])
-                if type(label) is not str or type(values) is not list or len(values)>20 or any(type(o) is not str for o in values):break
-                views=[C.approval_view(label,500),*(C.approval_view(o,200) for o in values)]
-                reason=reason or next((why for _,why in views if why),None)
-                public['fields'].append({'id':field['id'],'label':views[0][0],'options':[text for text,_ in views[1:]]})
-                fields.append({'id':field['id'],'label':visible(label),'options':[visible(o) for o in values]})
-                options[field['id']]=values
-            if type(raw) is not list or len(fields)!=len(raw) or not fields:blocked=blocked or 'La pregunta no se puede mostrar entera'
-            elif len(C.encoded(public))>8192:public['fields']=[];reason=reason or 'La pregunta es m\u00e1s larga que la vista previa'
-        original=None
+            if fields is None:blocked=blocked or 'La pregunta no se puede mostrar entera'
+            public['fields']=[{'id':f['id'],'label':view(f['label']),'multi':f['multi'],'notes':told(f['notes']),
+                               'options':[view(o['label']) for o in f['options']],'option_notes':[told(o['notes']) for o in f['options']]} for f in fields or []]
+            if left is not C.ABSENT:reasons.append('Esto no es todo: el agente env\u00eda datos que esta tarjeta no ense\u00f1a')
+        elif left is not C.ABSENT:public['notes']+=told([('Otros datos de la solicitud',C.written(left))])
+        # The limit is on what is sent, not on what it was before writing the invisible characters: it has to be read to be denied.
+        if len(C.encoded(public))>12*1024:
+            public.update(preview=C.TOO_LONG_TO_PREVIEW,notes=[]);reasons.append('La solicitud es m\u00e1s larga que la vista previa')
+            if kind=='question':public['fields']=[]
+        reasons=[why for _,why in seen if why]+reasons;reason=reasons[0] if reasons else None;original=None
         if reason and not blocked:
-            rows=C.exact_rows(title,preview)
-            if rows is None or len(C.encoded([rows,fields]))>C.MAX_ORIGINAL:blocked='La solicitud es demasiado larga para mostrarla entera'
-            else:original={'rows':rows,**({'fields':fields} if kind=='question' else {})}
+            rows=C.exact_rows(title,body,left,notes)
+            if rows is not None and kind=='question':
+                visible=C.bundled('redact.py').visible
+                def shown(items):return [{'name':visible(name),'text':visible(text)} for name,text in items]
+                whole=[{'id':f['id'],'label':visible(f['label']),'multi':f['multi'],'notes':shown(f['notes']),
+                        'options':[visible(o['label']) for o in f['options']],'option_notes':[shown(o['notes']) for o in f['options']]} for f in fields]
+            if rows is None or len(C.encoded([rows,whole]))>C.MAX_ORIGINAL:blocked='La solicitud es demasiado larga para mostrarla entera'
+            else:original={'rows':rows,**({'fields':whole} if kind=='question' else {})}
         if blocked and kind=='question':public['fields']=[]
         exact=not (reason or blocked)
         public.update(choices=choices if exact else [x for x in choices if x not in GRANTS],truncated=not exact,reason=blocked or reason,original=original is not None)
-        return Request(public,choices,exact,original,{f['id']:list(zip(f['options'],options[f['id']])) for f in fields})
+        offered={} if blocked else {f['id']:(f['multi'],[o['label'] for o in f['options']]) for f in fields or []}
+        return Request(public,choices,exact,original,offered)
     def emit(self,ident,event,generation=None):
         request=None
         if type(event) is dict and event.get('type') in ('approval','question'):
@@ -319,12 +320,16 @@ class SessionManager:
             C.need(request.original is not None,'original_unavailable',409)
             return request.show()
     def _answers(self,request,answers):
-        C.need(set(answers)==set(request.options) and all(type(v) is str for v in answers.values()),'invalid_answers')
-        result={}
+        C.need(set(answers)==set(request.options),'invalid_answers')
+        visible=C.bundled('redact.py').visible;result={}
         for key,value in answers.items():
-            chosen={raw for shown,raw in request.options[key] if shown==value}
-            C.need(len(chosen)<=1 and (chosen or len(value)<=2000),'invalid_answers')
-            result[key]=chosen.pop() if chosen else C.whole(value,maximum=2000)   # an option goes back as the agent wrote it
+            multi,offered=request.options[key]
+            raw={visible(option):option for option in offered}                    # an option goes back as the agent wrote it
+            if multi:
+                C.need(type(value) is list and 0<len(value)<=20 and all(type(v) is str and v in raw for v in value) and len(set(value))==len(value),'invalid_answers')
+                result[key]=[raw[v] for v in value];continue
+            C.need(type(value) is str and (value in raw or len(value)<=2000),'invalid_answers')
+            result[key]=raw[value] if value in raw else C.whole(value,maximum=2000)
         return {'answers':result}
     def answer(self,workspace,ident,request_id,payload,receipt=None):
         """Allowing needs the proof that the exact text of THIS request was in front of the person. Denying and cancelling never do."""

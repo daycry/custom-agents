@@ -71,6 +71,46 @@ def command_choices(params):
     if type(available) is not list:return []
     return [ui for native,ui in [('accept','allow'),('decline','deny'),('cancel','cancel')] if native in available]
 
+# What is left out of the card, and nothing else: routing of the message and the constants that say nothing.
+TECHNICAL={('id',):C.ident,('jsonrpc',):C.only('2.0'),('params','threadId'):C.ident,('params','turnId'):C.ident,('params','itemId'):C.ident,('params','approvalId'):C.ident,
+           ('params','startedAtMs'):lambda value:type(value) is int}
+QUESTION={**TECHNICAL,('method',):C.only('item/tool/requestUserInput'),('params','questions','*','isOther'):C.only(False,None),('params','questions','*','isSecret'):C.only(False,None)}
+PROPERTY=('params','requestedSchema','properties')
+FORM={**TECHNICAL,('method',):C.only('mcpServer/elicitation/request'),('params','mode'):C.only('form','openai/form'),('params','requestedSchema','type'):C.only('object'),(*PROPERTY,'*','type'):C.only('string'),
+      ('params','requestedSchema','required'):C.only([])}
+KIND=[('Tipo de solicitud',('method',))]
+SAID=[('Descripci\u00f3n','description'),('Valor por defecto','default'),('Formato','format'),('Longitud m\u00ednima','minLength'),('Longitud m\u00e1xima','maxLength')]
+
+def question_plan(questions):
+    if type(questions) is not list or not all(type(q) is dict and type(q.get('id')) is str for q in questions):return None
+    names=[q['id'] for q in questions]
+    if len(set(names))!=len(names):return None
+    fields=[]
+    for i,(ident,question) in enumerate(zip(C.field_ids(names),questions)):
+        base=('params','questions',i);options=question.get('options')
+        if options is not None and type(options) is not list:return None
+        notes=[('Cabecera',(*base,'header')),('Nombre del campo',(*base,'id'))]
+        if question.get('isOther') is True:notes.append(('Admite otra respuesta',(*base,'isOther'),'s\u00ed; aqu\u00ed solo se puede elegir de la lista' if options else 's\u00ed'))
+        if question.get('isSecret') is True:notes.append(('La respuesta es secreta',(*base,'isSecret'),'s\u00ed'))
+        fields.append({'id':ident,'label':(*base,'question'),'notes':notes,
+                       'options':[{'label':(*base,'options',j,'label'),'notes':[('Descripci\u00f3n',(*base,'options',j,'description'))]} for j in range(len(options or []))]})
+    return fields
+
+def form_plan(schema):
+    """`(fields, technical)`: every property by its own name, which is what the server receives."""
+    properties=schema['properties'];required=schema.get('required');fields=[]
+    required=required if type(required) is list else []
+    for ident,(name,value) in zip(C.field_ids(list(properties)),properties.items()):
+        base=(*PROPERTY,name);values=value.get('enum',[]);names=value.get('enumNames')
+        paired=type(values) is list and type(names) is list and len(names)==len(values)
+        notes=[('Nombre del campo',name),*((text,(*base,key)) for text,key in SAID)]
+        if name not in required:notes.append(('Obligatorio','no para quien pregunta'))
+        fields.append({'id':ident,'label':(*base,'title') if value.get('title') else name,'notes':notes,
+                       'options':[{'label':(*base,'enum',j),'notes':[('Nombre',(*base,'enumNames',j))] if paired else []} for j in range(len(values))]
+                                 if type(values) is list else None})
+    known=lambda value:type(value) is str and value in properties
+    return fields,{**FORM,('params','requestedSchema','required','*'):known}
+
 class Driver:
     def __init__(self,workspace,emit,peer_factory=None,command=None):
         self.workspace,self.emit=workspace,emit;self.thread_id=None;self.turn_id=None
@@ -142,31 +182,32 @@ class Driver:
         with self.lock:key,replaced=self.pending.admit(key,message);item=self.items.get(params.get('itemId'),{})
         if replaced:self.emit({'type':'resolved','id':replaced})
         if method=='item/tool/requestUserInput':
-            questions=params.get('questions',[])
-            fields=[{'id':q['id'],'label':q.get('question',''),'options':[o.get('label','') for o in q.get('options') or []]}
-                    for q in questions if type(q) is dict and type(q.get('id')) is str]
-            self.emit({'type':'question','id':key,'title':'Pregunta de Codex','preview':'','choices':['submit','cancel'],'fields':fields});return
+            self.emit({'type':'question','id':key,'choices':['submit','cancel'],'native':message,'technical':QUESTION,'title':'Pregunta de Codex',
+                       'fields':question_plan(params.get('questions'))});return
         if method=='mcpServer/elicitation/request':
-            schema=params.get('requestedSchema') or {};properties=schema.get('properties') or {}
+            schema=params.get('requestedSchema');schema=schema if type(schema) is dict else {};properties=schema.get('properties')
             supported=params.get('mode') in ('form','openai/form') and type(properties) is dict and 0<len(properties)<=8
             supported=supported and all(type(v) is dict and v.get('type')=='string' for v in properties.values())
             if supported:
-                self.emit({'type':'question','id':key,'title':params.get('message','Formulario MCP'),'preview':'','choices':['submit','cancel'],
-                           'fields':[{'id':k,'label':v.get('title') or k,'options':v.get('enum') or []} for k,v in properties.items()]});return
-            self.emit({'type':'approval','id':key,'title':'Solicitud MCP requiere la interfaz nativa','preview':params.get('message',''),'choices':['cancel']});return
+                fields,technical=form_plan(schema)
+                self.emit({'type':'question','id':key,'choices':['submit','cancel'],'native':message,'technical':technical,
+                           'title':('params','message') if params.get('message') else 'Formulario MCP',
+                           'notes':[('Servidor que pregunta',('params','serverName'))],'fields':fields});return
+            self.emit({'type':'approval','id':key,'choices':['cancel'],'native':message,'technical':TECHNICAL,
+                       'title':'Solicitud MCP requiere la interfaz nativa','notes':KIND,'body':('params',)});return
         choices=['allow','deny','cancel'];missing=None
-        preview={k:v for k,v in params.items() if k not in ('threadId','turnId')}
+        completed=dict(params)   # Codex sends the order or the patch of some requests in the item, before the request itself
         if method=='item/commandExecution/requestApproval':
             choices=command_choices(params)
             for name in ('command','cwd'):
-                if preview.get(name) is None and item.get(name) is not None:preview[name]=item[name]
-            if not preview.get('command') and not preview.get('networkApprovalContext'):missing='Codex no ha enviado la orden que quiere ejecutar'
+                if completed.get(name) is None and item.get(name) is not None:completed[name]=item[name]
+            if not completed.get('command') and not completed.get('networkApprovalContext'):missing='Codex no ha enviado la orden que quiere ejecutar'
         elif method=='item/fileChange/requestApproval':
-            if item.get('changes'):preview['changes']=item['changes']
+            if item.get('changes'):completed['changes']=item['changes']
             else:missing='Codex no ha enviado los cambios que quiere hacer'
         if missing:choices=[x for x in choices if x!='allow']
-        self.emit({'type':'approval','id':key,'title':params.get('reason') or method.rsplit('/',1)[0],
-                   'preview':preview,'choices':choices,**({'missing':missing} if missing else {})})
+        self.emit({'type':'approval','id':key,'choices':choices,'native':{**message,'params':completed},'technical':TECHNICAL,
+                   'title':('params','reason') if params.get('reason') else method.rsplit('/',1)[0],'notes':KIND,'body':('params',),**({'missing':missing} if missing else {})})
     def _changes(self,params):
         """The patch of an open file change is another one: a request on the old one is asked again."""
         ident=params.get('itemId')
@@ -214,9 +255,11 @@ class Driver:
             C.need(key in self.pending,'native_request_not_pending',409)
             request=self.pending[key];method=request['method'];params=request['params']
             if method=='item/tool/requestUserInput':
-                result={'answers':{k:{'answers':[v]} for k,v in payload.get('answers',{}).items()}}
+                names=[q['id'] for q in params['questions']] if 'answers' in payload else []
+                result={'answers':{name:{'answers':[payload['answers'][key_]]} for key_,name in zip(C.field_ids(names),names)}}
             elif method=='mcpServer/elicitation/request':
-                result={'action':'accept','content':payload['answers']} if 'answers' in payload else {'action':'cancel','content':None}
+                names=list(params['requestedSchema']['properties']) if 'answers' in payload else []
+                result={'action':'accept','content':{name:payload['answers'][key_] for key_,name in zip(C.field_ids(names),names)}} if names else {'action':'cancel','content':None}
             elif method=='item/permissions/requestApproval':
                 decision=payload.get('decision');C.need(decision in ('allow','deny','cancel'),'invalid_decision')
                 result={'permissions':params.get('permissions',{}) if decision=='allow' else {},'scope':'turn'}

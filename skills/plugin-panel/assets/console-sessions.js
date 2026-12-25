@@ -1,5 +1,24 @@
 import {$,el,icon,button,badge,provider,providers,busy,relative,time,empty,markdown,panel,externalSessions,sessionCountLabel,reconcileChildren,newMessageAnnouncements,focusById} from './console-dom.js'
 
+// The size of a text and a way to scroll it with the keyboard, when it may not fit in its box.
+function measure(text){
+ const lines=text.split('\n').length,length=[...text].length
+ return {long:lines>1||length>200,said:lines+(lines===1?' línea, ':' líneas, ')+length+' caracteres'}
+}
+function scrollable(text,name){
+ const node=el('pre',text)
+ if(measure(text).long){node.setAttribute('tabindex','0');node.setAttribute('role','region');node.setAttribute('aria-label',name)}
+ return node
+}
+let nodeNumber=0
+const nodeId=prefix=>prefix+'-'+(++nodeNumber)
+// What the agent says about a request, a question or an option: always the whole text, with its line breaks.
+function noteList(notes){
+ const list=el('div',undefined,'request-notes')
+ for(const note of notes||[])list.append(el('strong',note.name),el('pre',note.text,'request-text'))
+ return list
+}
+
 export function createSessions(app){
  const state=app.state,drafts=new Map()
  let activeKey=null,current=null,seenMessages=null,truncatedNote=null,messageSignature='',requestSignature='',listSignature='',inventorySignature='',nativeInventory=null,observedNodes=[],refreshSequence=0,pendingSend=null
@@ -174,8 +193,13 @@ export function createSessions(app){
    }
    const box=el('form',undefined,'request-card');box.dataset.request=request.id
    box._requestJSON=requestJSON
-   const heading=el('h3',request.title||'La sesión necesita tu respuesta'),short=request.preview?el('pre',request.preview):null
-   box.append(heading);if(short)box.append(short)
+   const heading=el('h3',request.title||'La sesión necesita tu respuesta'),view=el('div');box.append(heading,view)
+   if(request.notes?.length)view.append(noteList(request.notes))
+   if(request.preview){
+    const size=measure(request.preview)
+    if(size.long)view.append(el('p',size.said+'. Si no cabe, desplázate para leerlo entero.','small-muted'))
+    view.append(scrollable(request.preview,'Solicitud'))
+   }
    // The proof that goes with the decision: the version of an exact request, or the receipt that came with its original.
    let receipt=request.truncated?null:request.version
    const why=el('p',request.truncated?(request.reason||'La vista previa no es el texto exacto')+(request.original
@@ -185,14 +209,27 @@ export function createSessions(app){
    function paintFields(fields,disabled){
     inputs.clear();form.replaceChildren()
     for(const field of fields||[]){
-     const id='question-'+Math.random().toString(36).slice(2),label=el('label',field.label);label.htmlFor=id
-     let input
+     // A list or a button would cut a long text and join its lines: they only choose, and point at the text painted next to them.
+     const group=el('div',undefined,'request-field'),label=el('pre',field.label,'request-text request-label');label.id=nodeId('question')
+     group.append(label);if(field.notes?.length)group.append(noteList(field.notes))
+     const nodes=[]
      if(field.options?.length){
-      input=el('select');input.append(el('option','Elige una respuesta'))
-      input.options[0].value='';input.required=true
-      for(const option of field.options){const node=el('option',option);node.value=option;input.append(node)}
-     }else{input=el('input');input.type='text';input.required=true;input.maxLength=2000}
-     input.id=id;input.disabled=disabled;inputs.set(field.id,input);form.append(label,input)
+      group.setAttribute('role','group');group.setAttribute('aria-labelledby',label.id)
+      const name=nodeId('answer')
+      if(field.multi)group.append(el('p','Puedes elegir varias.','small-muted'))
+      field.options.forEach((option,index)=>{
+       const row=el('div',undefined,'request-option'),pick=el('label'),input=el('input'),about=el('div'),text=el('pre',option,'request-text')
+       input.type=field.multi?'checkbox':'radio';input.name=name;input.value=option;input.required=!field.multi;input.disabled=disabled
+       input.id=nodeId('option');pick.htmlFor=input.id;about.id=nodeId('about');input.setAttribute('aria-describedby',about.id)
+       pick.append(input,el('span','Opción '+(index+1)));about.append(text)
+       if(field.option_notes?.[index]?.length)about.append(noteList(field.option_notes[index]))
+       row.append(pick,about);group.append(row);nodes.push(input)
+      })
+     }else{
+      const input=el('input');input.type='text';input.required=true;input.maxLength=2000;input.disabled=disabled
+      input.id=nodeId('field');input.setAttribute('aria-labelledby',label.id);group.append(input);nodes.push(input)
+     }
+     inputs.set(field.id,{field,nodes});form.append(group)
     }
    }
    paintFields(request.fields,!!request.truncated);box.append(form)
@@ -205,17 +242,24 @@ export function createSessions(app){
     for(const node of box.querySelectorAll('button'))node.disabled=true
     try{
      await app.api('sessions/'+id+'/answer',{method:'POST',body:{request_id:request.id,response:payload,...(receipt?{receipt}:{})}})
-     if(workspace!==state.workspace||state.selectedSession!==id)return
-     await snapshot()
     }catch(reason){
      if(reason instanceof app.Stale)return
      if(workspace!==state.workspace||state.selectedSession!==id)return
      box._needsReconcile=true;box._submitting=false
      error.textContent=app.explain(reason);app.toast(app.explain(reason),true)
-     // Only a fresh server snapshot can re-enable an unconsumed request.
-     try{await snapshot()}catch{}
-    }finally{box._submitting=false}
+     // Only a fresh server snapshot can re-enable an unconsumed request. Without one, nobody knows whether it is still pending.
+     try{await snapshot()}catch{if(original)withdraw()}
+     return
+    }
+    // Accepted: the text goes now, whatever happens to the reading that follows.
+    box.remove();requestSignature=''
+    if(workspace!==state.workspace||state.selectedSession!==id)return
+    try{await snapshot()}
+    catch(reason){if(!(reason instanceof app.Stale))app.toast('Tu decisión se ha enviado, pero no se ha podido leer el estado de la sesión. '+app.explain(reason),true)}
    }
+   let original=null
+   // The original leaves the page and the card stops deciding; the next reading paints the request again from the start.
+   function withdraw(){original.remove();original=null;receipt=null;form.replaceChildren();inputs.clear();actions.replaceChildren();why.textContent='';box._requestJSON=null}
    function paintChoices(choices){
     actions.replaceChildren()
     for(const choice of choices||[]){
@@ -245,16 +289,14 @@ export function createSessions(app){
      }
      // It is painted only on the card it was asked from, and only while that card is on the page.
      if(!here()||value.version!==request.version)return
-     const region=el('div',undefined,'request-original')
+     const region=original=el('div',undefined,'request-original')
      region.setAttribute('role','region');region.setAttribute('tabindex','-1');region.setAttribute('aria-label','Texto exacto de la solicitud');region.setAttribute('aria-live','off')
      region.append(el('p','Puede contener contraseñas, tokens o datos personales: comprueba quién ve tu pantalla. No se guarda y se quita al decidir o al salir. Los caracteres invisibles se escriben como ⟨U+202E⟩.','request-warning'))
      for(const row of value.rows||[]){
-      const lines=row.text.split('\n').length,length=[...row.text].length
-      region.append(el('h4',row.name+(row.json?' (valor JSON)':'')+(lines>1||length>200?' · '+lines+(lines===1?' línea, ':' líneas, ')+length+' caracteres':'')))
-      const text=el('pre',row.text);if(lines>1||length>200){text.setAttribute('tabindex','0');text.setAttribute('aria-label',row.name)}
-      region.append(text)
+      const size=measure(row.text)
+      region.append(el('h4',row.name+(row.json?' (valor JSON)':'')+(size.long?' · '+size.said:'')),scrollable(row.text,row.name))
      }
-     heading.textContent='Solicitud completa';short?.remove();show.remove();form.before(region)
+     heading.textContent='Solicitud completa';view.remove();show.remove();form.before(region)
      receipt=value.receipt;why.textContent='Texto completo a la vista. Lo que decidas se aplica exactamente a este texto.'
      if(value.fields)paintFields(value.fields,false)
      paintChoices(value.choices);region.focus()
@@ -264,7 +306,13 @@ export function createSessions(app){
    box.addEventListener('submit',app.safe(async event=>{
     event.preventDefault()
     if(!box.reportValidity())return
-    await answer({answers:Object.fromEntries([...inputs].map(([id,input])=>[id,input.value]))})
+    const answers={}
+    for(const [id,{field,nodes}] of inputs){
+     const chosen=nodes.filter(node=>node.checked).map(node=>node.value)
+     if(field.options?.length&&!chosen.length){error.textContent=field.multi?'Elige al menos una opción en cada pregunta.':'Elige una opción en cada pregunta.';nodes[0].focus();return}
+     answers[id]=!field.options?.length?nodes[0].value:field.multi?chosen:chosen[0]
+    }
+    await answer({answers})
    }))
    box.append(error);if(box._show)box.append(box._show);box.append(actions);desired.push(box)
   }

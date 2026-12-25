@@ -1849,6 +1849,15 @@ def _cierre_tardio(captured_at):
         return False
 
 
+def _anonimo(valor, root):
+    """`valor` (texto, lista u objeto) sin correos ni rutas personales. Sin `redact.py` ya no queda ningún texto que limpiar."""
+    return valor if _redact_mod is None else _redact_mod.anonimizar_aqui(valor, root)
+
+
+# Lo que escribe una persona o un modelo. El resto de la entrada son identificadores, fechas y datos de git o del ledger, ya versionados.
+_TEXTO_LIBRE = ("resumen", "decisiones", "pendientes", "continuidad", "avisos")
+
+
 def draft(root, session_id=None, transcript=None, reason=None, enrich=None, captured_at=None, git_timeout=GIT_TIMEOUT,
           iniciativa_capturada=None):
     """Borrador SIN modelo a partir del estado mínimo de la captura (T-13): ni el texto de los turnos ni la
@@ -1868,6 +1877,9 @@ def draft(root, session_id=None, transcript=None, reason=None, enrich=None, capt
         mensaje = next(filter(None, (revisar(texto, f"el campo {campo}")[2] for texto in _lista(enr.get(campo)))), None)
         if mensaje:
             avisos.append(f"{campo}: se guarda recortado. {mensaje}")
+    # Antes de que nada lo corte: medio correo ya no se reconoce como correo.
+    enr = {campo: _anonimo([redactar(x) for x in valor] if isinstance(valor, list) and all(isinstance(x, str) for x in valor)
+                           else redactar(valor) if isinstance(valor, str) else valor, root) for campo, valor in enr.items()}
     registros = capturas(root, session_id)
     previa = _entrada_de_sesion(root, session_id)
     hasta_previo = previa.get("captura_hasta") if previa else None
@@ -2137,6 +2149,8 @@ def write(root, e, fuente="hook"):
     """Escribe/actualiza la entrada; None (sin tocar disco) si el proyecto no tiene rastro del plugin."""
     if not proyecto_con_plugin(root):
         return None
+    # Se versiona y se envía a la memoria: venga de donde venga el texto, sale de aquí sin correos ni rutas personales.
+    e.update({campo: _anonimo(e[campo], root) for campo in _TEXTO_LIBRE if e.get(campo)})
     d = journal_dir(root)
     JIO.directory(d, create=True)
     _check_index(d)
