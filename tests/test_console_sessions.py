@@ -66,9 +66,10 @@ def test_truncated_question_cannot_be_submitted_through_the_api(manager):
     m,made=manager;s=ready(m)
     made[0].emit({'type':'question','id':'q','title':'Check full details','preview':'x'*3000,
                  'choices':['submit','cancel'],'fields':[{'id':'answer','label':'Answer','options':[]}]})
-    with pytest.raises(ValueError):m.answer('one',s['id'],'q',{'answers':{'answer':'approve'}})
+    shown=m.get('one',s['id'])['pending'][0]
+    with pytest.raises(ValueError):m.answer('one',s['id'],'q',{'answers':{'answer':'approve'}},shown['version'])
     assert made[0].answers==[]
-    assert m.get('one',s['id'])['pending'][0]['choices']==['cancel']
+    assert shown['choices']==['cancel']
 
 
 def test_many_large_questions_stay_readable_and_only_offer_safe_cancellation(manager):

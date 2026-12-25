@@ -320,6 +320,101 @@ test('shared console: a permission response lost before consumption can be recov
   }finally{await browser.close()}
  })
 
+test('shared console: a request with a secret is allowed only after reading its exact text',
+ {skip:!process.env.CONSOLE_TEST_URL || !process.env.CONSOLE_BROWSER_MODULE,timeout:300000},async()=>{
+  const {default:puppeteer}=await import(pathToFileURL(resolve(process.env.CONSOLE_BROWSER_MODULE)))
+  const browser=await puppeteer.launch({executablePath:process.env.CONSOLE_BROWSER_EXECUTABLE,headless:true})
+  const page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message))
+  const secret='gh'+'p_'+'Ab1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2'
+  const exact='deploy --key '+secret+'\nscp informe.pdf ana@h.example.com:/srv ⟨U+202E⟩'
+  // Everything the page keeps: its markup, the text of its fields, its address and its storage.
+  const kept=()=>page.evaluate(value=>[document.documentElement.outerHTML,...[...document.querySelectorAll('input,textarea,select')].map(node=>node.value),
+   location.href,document.title,JSON.stringify(history.state),JSON.stringify({...localStorage}),JSON.stringify({...sessionStorage})].some(text=>String(text).includes(value)),secret)
+  const create=async name=>{
+    await page.click('#new-session-button');await page.waitForSelector('#session-dialog[open]')
+    await page.type('#session-name',name);await page.click('#session-create-submit')
+    await page.waitForFunction(title=>document.querySelector('#chat-title')?.textContent===title&&document.querySelector('#chat-state')?.textContent.includes('Disponible'),{},name)
+  }
+  const ask=async text=>{await page.type('#chat-input',text);await page.click('#send-button');await page.waitForSelector('.request-card')}
+  const labels=()=>page.$$eval('.request-card button',nodes=>nodes.map(node=>node.textContent.trim()))
+  const tabTo=async label=>{
+    for(let step=0;step<80;step++){
+      if(await page.evaluate(text=>document.activeElement?.closest('.request-card')&&document.activeElement.textContent.trim()===text,label))return
+      await page.keyboard.press('Tab')
+    }
+    assert.fail('not reachable with the keyboard: '+label)
+  }
+  const idle=()=>page.waitForFunction(()=>!document.querySelector('.request-card')&&document.querySelector('#chat-state')?.textContent.includes('Disponible'))
+  try{
+    await page.goto(process.env.CONSOLE_TEST_URL,{waitUntil:'networkidle0'})
+    await page.waitForFunction(()=>document.querySelector('#workspace-select')?.options.length===2)
+    await create('Otra sesion');await create('Texto exacto')
+
+    await ask('ask-home')
+    assert.deepEqual(await labels(),['Permitir una vez','Rechazar'])
+    assert.match(await page.$eval('.request-card pre',node=>node.textContent),/ana@h\.example\.com/)
+    await page.click('.request-card button[data-decision="allow"]');await idle()
+
+    await ask('ask-secret')
+    assert.deepEqual(await labels(),['Mostrar completa','Rechazar'])
+    assert.match(await page.$eval('.request-card [role="status"]',node=>node.textContent),/secreto.*Mostrar completa/)
+    assert.equal(await kept(),false)
+    await tabTo('Mostrar completa');await page.keyboard.press('Enter')
+    await page.waitForSelector('.request-original')
+    assert.equal(await page.evaluate(()=>document.activeElement?.classList.contains('request-original')),true)
+    assert.ok((await page.$$eval('.request-original pre',nodes=>nodes.map(node=>node.innerText))).includes(exact))
+    assert.match(await page.$eval('.request-original',node=>node.textContent),/Puede contener contraseñas/)
+    assert.deepEqual(await labels(),['Permitir una vez','Rechazar'])
+    if(process.env.CONSOLE_SCREENSHOTS)await(await page.$('.request-card')).screenshot({path:resolve(process.env.CONSOLE_SCREENSHOTS,'exact-request.png')})
+    await tabTo('Permitir una vez');await page.keyboard.press('Enter')
+    await idle()
+    assert.equal(await kept(),false,'the exact text leaves the page when deciding')
+
+    await ask('ask-secret');await page.click('.request-card button.primary');await page.waitForSelector('.request-original')
+    assert.equal(await kept(),true)
+    const open=async title=>{
+      await page.evaluate(text=>[...document.querySelectorAll('#session-list button')].find(node=>node.textContent.includes(text)).click(),title)
+      await page.waitForFunction(text=>document.querySelector('#chat-title')?.textContent===text,{},title)
+    }
+    await open('Otra sesion')
+    assert.equal(await kept(),false,'the exact text leaves the page when changing session')
+    await open('Texto exacto');await page.waitForSelector('.request-card')
+    assert.deepEqual(await labels(),['Mostrar completa','Rechazar'])
+    assert.equal(await kept(),false)
+    await page.click('.request-card button[data-decision="deny"]');await idle()
+
+    // Long options: whole on the page, answered directly and with the keyboard.
+    const long='Copiar  la carpeta de datos\n'.repeat(60)+'y borrar la original'
+    await ask('ask-options')
+    assert.deepEqual(await labels(),['Enviar respuesta','Cancelar solicitud'])
+    assert.equal(await page.$('.request-card select'),null)
+    const painted=await page.$$eval('.request-card .request-text',nodes=>nodes.map(node=>({text:node.innerText,cut:node.scrollHeight>node.clientHeight+1||node.scrollWidth>node.clientWidth+1})))
+    for(const text of ['¿Qué hago con los datos?','Datos','No tocar nada','Se queda como está',long,'No se puede deshacer'])
+      assert.ok(painted.some(row=>row.text===text&&!row.cut),'whole on the page: '+text.slice(0,30))
+    if(process.env.CONSOLE_SCREENSHOTS)await(await page.$('.request-card')).screenshot({path:resolve(process.env.CONSOLE_SCREENSHOTS,'options.png')})
+    await page.evaluate(()=>{const original=window.fetch.bind(window);window.__fetch=original
+      window.fetch=async(input,options)=>{if(String(input).endsWith('/answer'))window.__answer=JSON.parse(options.body);return original(input,options)}})
+    await page.focus('.request-card input[type="radio"]');await page.keyboard.press('ArrowDown')
+    assert.equal(await page.evaluate(()=>document.getElementById(document.activeElement.getAttribute('aria-describedby')).textContent.includes('No se puede deshacer')),true)
+    await tabTo('Enviar respuesta');await page.keyboard.press('Enter');await idle()
+    assert.deepEqual(await page.evaluate(()=>window.__answer.response),{answers:{'q-0':1}})
+
+    // The decision is accepted and the reading that follows fails: the exact text is not on the page any more.
+    await ask('ask-secret');await page.click('.request-card button.primary');await page.waitForSelector('.request-original')
+    assert.equal(await kept(),true)
+    await page.evaluate(()=>{const original=window.__fetch;let decided=false
+      window.fetch=async(input,options)=>{
+        if(decided)return new Response(JSON.stringify({error:'service_unavailable'}),{status:503})
+        const response=await original(input,options);if(String(input).endsWith('/answer')){decided=true;window.__decided=response.status}
+        return response}})
+    await page.click('.request-card button[data-decision="deny"]')
+    await page.waitForFunction(()=>window.__decided===200&&!document.querySelector('.request-original'))
+    assert.equal(await kept(),false,'the exact text leaves the page even if the state cannot be read')
+    await page.evaluate(()=>{window.fetch=window.__fetch});await page.click('#refresh-button');await idle()
+    assert.deepEqual(errors,[])
+  }finally{await browser.close()}
+ })
+
 test('shared console: optional source failures and preserved stale figures are visible',
  {skip:!process.env.CONSOLE_TEST_URL || !process.env.CONSOLE_BROWSER_MODULE,timeout:60000},async()=>{
   const {default:puppeteer}=await import(pathToFileURL(resolve(process.env.CONSOLE_BROWSER_MODULE)))

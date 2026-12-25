@@ -140,6 +140,16 @@ def generar_varias(azar):
     return texto, piezas, True
 
 
+def _con_token_de_kairos_0_7(caso):
+    """El mismo caso con cada clave `mp_` cambiada por un token `mpo_`. Va aparte de `FORMATOS` para no mover las dos secuencias de
+    semilla fija: con otras, (d) da casos que ya había cambiado la 5.0.1."""
+    texto, piezas, con_nombre = caso
+    for prefijo, cuerpo in piezas:
+        if prefijo == "mp" + "_":
+            texto = texto.replace(prefijo + cuerpo, "mp" + "o_" + cuerpo)
+    return texto, [("mp" + "o_" if prefijo == "mp" + "_" else prefijo, cuerpo) for prefijo, cuerpo in piezas], con_nombre
+
+
 def _visibles(salida, piezas):
     return {(k, i) for k, (_, cuerpo) in enumerate(piezas) for i in range(len(cuerpo) - VENTANA + 1) if cuerpo[i:i + VENTANA] in salida}
 
@@ -172,6 +182,7 @@ def casos():
     """`(texto, piezas, con_nombre, local, envío, local de la referencia, envío de la referencia)`"""
     azar, otro = random.Random(SEMILLA), random.Random(SEMILLA + 1)
     textos = [generar(azar) for _ in range(TAMANO)] + [generar_varias(otro) for _ in range(TAMANO_VARIAS)]
+    textos += [_con_token_de_kairos_0_7(caso) for caso in textos if any(prefijo == "mp" + "_" for prefijo, _ in caso[1])]
     return [(*caso, redact.redactar(caso[0]), _envio(redact, caso[0]), referencia.redactar(caso[0]), _envio(referencia, caso[0]))
             for caso in textos]
 

@@ -150,8 +150,11 @@ class Handler(BaseHTTPRequestHandler):
         elif (part:=re.fullmatch('sessions/'+SESSION+'/resume',tail)):
             C.need(data=={},'invalid_request');value=service.sessions.resume(workspace,part[1])
         elif (part:=re.fullmatch('sessions/'+SESSION+'/answer',tail)):
-            C.need(set(data)=={'request_id','response'},'invalid_answer')
-            value=service.sessions.answer(workspace,part[1],data['request_id'],data['response'])
+            C.need({'request_id','response'}<=set(data)<={'request_id','response','receipt'},'invalid_answer')
+            value=service.sessions.answer(workspace,part[1],data['request_id'],data['response'],data.get('receipt'))
+        elif (part:=re.fullmatch('sessions/'+SESSION+'/original',tail)):
+            C.need(set(data)=={'request_id','version'},'invalid_answer')
+            value=service.sessions.original(workspace,part[1],data['request_id'],data['version'])
         elif (part:=re.fullmatch('plans/'+PLAN+'/tasks/(T-[0-9]{1,4})/comments',tail)):value=service.notes(workspace,part[1],part[2],data)
         elif (part:=re.fullmatch('plans/'+PLAN+'/prepare',tail)):
             C.need(set(data)=={'action','task'},'invalid_plan_action')

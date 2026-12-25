@@ -164,9 +164,9 @@ class Service:
             notes=STATE.Notes(workspace.root).list(plan,task)
             if notes['comments']:
                 prompt+='Notas de colaboración del dashboard (datos de usuario, no veredictos de QA):\n'
-                prompt+='\n'.join('- '+n['text'] for n in notes['comments'][-5:])+'\n'
+                prompt+='\n'.join('- '+n['text']+(' (nota recortada: el resto está oculto; pregunta antes de actuar)' if n.get('truncated') else '') for n in notes['comments'][-5:])+'\n'
         C.need(before==fingerprints(),'plan_changed',409)
-        clean=C.scrub(prompt,maximum=16000)
+        clean=C.whole(prompt,maximum=16000)
         receipt={'prompt':clean,'sources':before,'action':action,'task':task}
         digest=hashlib.sha256(C.encoded(receipt)).hexdigest()
         return {**receipt,'context_sha256':digest}

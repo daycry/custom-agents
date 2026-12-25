@@ -83,24 +83,33 @@ def _review_code(result):
     return 200 if result.get('status') in ('ok', 'waiting') else 503
 
 
+def _version_shape(version):
+    return (type(version) is dict and set(version) == {'raw_sha256', 'view_sha256', 'view_version'}
+            and version['view_version'] == 'plan-text-v1'
+            and all(type(version[key]) is str and re.fullmatch('[a-f0-9]{64}', version[key]) is not None
+                    for key in ('raw_sha256', 'view_sha256')))
+
+
 def _review_payload_error(operation, payload, review_id):
     """Validate transport shapes; the owner checks section membership and CAS."""
     if type(payload) is not dict:
         return 400
     if operation == 'refresh':
         return None if set(payload) == {'review_id'} and payload['review_id'] == review_id else 400
+    if operation == 'original':
+        return None if set(payload) == {'version'} and _version_shape(payload['version']) else 400
     fields = {'version', 'comments', 'expected_revision'}
     if operation == 'submit':
+        if 'receipt' in payload:
+            fields.add('receipt')
+            if type(payload['receipt']) is not str or re.fullmatch('[a-f0-9]{64}', payload['receipt']) is None:
+                return 400
         fields.add('choice')
         if payload.get('choice') not in ('approve', 'request_changes'):
             return 400
     if set(payload) != fields or type(payload['expected_revision']) is not int or payload['expected_revision'] < 0:
         return 400
-    version = payload['version']
-    if (type(version) is not dict or set(version) != {'raw_sha256', 'view_sha256', 'view_version'}
-            or version['view_version'] != 'plan-text-v1'
-            or any(type(version[key]) is not str or re.fullmatch('[a-f0-9]{64}', version[key]) is None
-                   for key in ('raw_sha256', 'view_sha256'))):
+    if not _version_shape(payload['version']):
         return 400
     comments = payload['comments']
     if type(comments) is not list:
@@ -231,7 +240,7 @@ class PanelServer(D.RutasDatos, ThreadingMixIn, HTTPServer):
                 raise TimeoutError
             entry = self.review_registry[review_id]
             helper = self.owner()
-            if operation not in ('view', 'status'):
+            if operation not in ('view', 'status', 'original'):
                 touched = entry['initiative']
             args = {'state_root': self.review_state_root, 'deadline': deadline}
             if operation == 'refresh':
@@ -240,15 +249,19 @@ class PanelServer(D.RutasDatos, ThreadingMixIn, HTTPServer):
             elif operation in ('view', 'status'):
                 function = helper.get_view if operation == 'view' else helper.get_status
                 result = function(self.project, review_id, **args)
+            elif operation == 'original':   # asked for on purpose: the exact text, neither scrubbed nor kept
+                result = helper.get_original(self.project, review_id, payload['version'], **args)
             else:
                 call_args = (self.project, review_id, payload['version'])
                 if operation == 'comments':
                     result = helper.save_comments(*call_args, payload['comments'],
                         expected_revision=payload['expected_revision'], **args)
                 else:
+                    if payload['choice'] == 'approve':
+                        args['receipt'] = payload.get('receipt')
                     result = helper.submit_decision(*call_args, payload['choice'], payload['comments'],
                         expected_revision=payload['expected_revision'], **args)
-            body = _encoded(D._scrubbed(result, self.scrub))
+            body = _encoded(result if operation == 'original' else D._scrubbed(result, self.scrub))
             if time.monotonic() >= deadline:
                 raise TimeoutError
             if len(body) > MAX_REVIEW_RESPONSE_BYTES:
@@ -581,7 +594,7 @@ class PanelHandler(BaseHTTPRequestHandler):
         route = self._route()
         if route is None:
             self._reply(404); return
-        review = self._review_route(route, ('comments', 'submit', 'refresh'), write=True)
+        review = self._review_route(route, ('comments', 'submit', 'refresh', 'original'), write=True)
         opening = REVIEW_OPEN_API.fullmatch(route) if self.server.review_scope is not None else None
         if opening is not None and opening[1] not in self.server.review_paths():
             self._reply(404); return  # unknown initiative: before the body and before loading the owner

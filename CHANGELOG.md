@@ -11,6 +11,20 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ## [Unreleased]
 
+### Security
+
+- The tokens that Kairos 0.7.0 issues (`mpo_…`) are now hidden in the session journal, in the panel and in everything sent to a memory server. Until now, a token on its own in a text could be left in plain sight.
+- A private key whose end line is missing is now hidden up to the end of the text in all those places, even with another key joined in front of it, and it is never sent to a memory server. As the end of the key is not known, ordinary text after it is hidden too.
+- When hiding a secret would take away more than its value, the text is no longer saved or sent with a part missing and no warning. This happens with an incomplete private key, with quotes that never close, with a sign such as `;` joined to the value, or when the secret is in an address and its server or path would disappear too. The console rejects the message, answer or note and keeps what you wrote; knowledge proposals and templates are rejected and say which line has the problem and how to fix it.
+- The console no longer lets you allow an operation before you have seen its exact text. The preview shows paths and emails as they are. When it hides a secret or an invisible character, or does not fit, press "Mostrar completa" (show in full): you see what is going to run, secrets included, and then decide. Denying is always possible. That text is only shown in your browser and is never stored. The same applies to the agent's questions and to approving a plan in the panel.
+- When the agent asks a question, the console shows every option whole with its description, the header, the server that asks and the value that is sent, and lets you pick several when the question allows it. Anything else the agent sends is on the card too, so an ordinary question is answered with no extra step.
+- The session journal, which is versioned and can be sent to a memory server, no longer keeps emails, your home folder or your user name when they appear in your messages. If your account is named like an ordinary word (`dev`, `docker`), that word stays. Entries written earlier do not change: review them if they contain such data.
+- When you allow file changes from Codex, the console shows the changes. If Codex does not send them, you can only deny.
+- When a secret is recognised inside an address, as in `https://token:…@server/path`, only the secret is hidden and the server and path stay in view, unless they look like a secret too.
+- A private key now ends only at its own end line. Before, the end line of another kind of key left the rest in plain sight.
+- A document can include a private key example with no content, such as `...` or `<your key>`, or a whole key inside a diff or a quote: it is hidden and the rest is saved.
+- The agent activity summary no longer shows the start of a token cut by the length limit.
+
 ### Changed
 
 - The panel and the console open with a list of what needs your attention: sessions waiting for an answer, blocked tasks, reviews that do not close, hours far above the estimate and pending decisions. Each row gives its reason and leads to the exact place, and "Nada pendiente de ti" (nothing pending) only appears when everything could be read.
@@ -23,6 +37,12 @@ Historical ADR/LES/GOT identifiers remain as references; their documents are not
 
 ### Fixed
 
+- Task notes keep the emails and paths you write, so the agent gets the real destination instead of `<correo>`.
+- The 5.0.0 migration guide explains how to sign in with Kairos 0.7.0 and kairos-mem 1.4.3 or later, and how to create a token for CI. Kairos no longer creates `mp_` keys; the ones you have stay valid.
+- `/doctor` warns 14 days before the token of a Kairos key file expires, as it already did with a kairos-mem session.
+- When your Kairos credential lacks a permission, `/doctor` says what to check with Kairos 0.7.0 too, and the pending item stays in the queue as a configuration problem. The same applies when capture is disabled for the project.
+- The migration guide says which permission each CI token needs: `write_key_file` takes a read and write token, even if you only capture.
+- If Kairos is slow to say when a token expires, `/doctor` still checks the queue and the other memory services.
 - The roadmap index shows the estimated hours and cost as soon as they exist, each in its own column, instead of always saying there are none. What you wrote by hand in a row is left alone.
 - Roadmap metrics no longer treat what was never measured as zero, and the panel drops a cost comparison that mixed two different things.
 - The panel and the console no longer count cancelled tasks or resolved review findings as pending, and show closed initiatives as closed. When a task ledger is too large to read, progress shows no figures instead of wrong ones.

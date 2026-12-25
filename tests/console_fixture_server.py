@@ -32,6 +32,23 @@ class FixtureDriver:
         if 'ask-permission' in text:
             self.emit({'type':'approval','id':'fixture-approval','title':'Escribir el archivo de prueba','preview':'pilot.txt','choices':['allow','deny']})
             return
+        if 'ask-secret' in text or 'ask-home' in text:
+            # The secret is invented and built here; the folder is the one of whoever runs the fixture and never leaves the page.
+            command='scp informe.pdf ana@h.example.com:/srv'
+            if 'ask-secret' in text:command='deploy --key '+'gh'+'p_'+'Ab1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2'+'\n'+command+' \u202e'
+            self.emit({'type':'approval','id':'fixture-exact-'+str(self.seq),'title':'Bash','choices':['allow','deny'],
+                       'preview':{'command':command,'cwd':str(Path.home()/'proyecto')}})
+            return
+        if 'ask-options' in text:
+            # The same native message that Claude Code sends, read by its own driver module.
+            claude=load('console_claude.py')
+            long='Copiar  la carpeta de datos\n'*60+'y borrar la original'
+            native={'type':'control_request','request_id':'r','request':{'subtype':'can_use_tool','tool_name':'AskUserQuestion','input':{'questions':[
+                {'question':'\u00bfQu\u00e9 hago con los datos?','header':'Datos','multiSelect':False,'options':[
+                    {'label':'No tocar nada','description':'Se queda como est\u00e1'},{'label':long,'description':'No se puede deshacer'}]}]}}}
+            self.emit({'type':'question','id':'fixture-options-'+str(self.seq),'choices':['submit','cancel'],'native':native,'title':'Pregunta de Claude',
+                       'technical':{**claude.TECHNICAL,('request','tool_name'):lambda _:True},'fields':claude.question_plan(native['request']['input'])})
+            return
         self.emit({'type':'message','id':'reply-'+str(self.seq),'role':'assistant','text':'Respuesta de prueba: '+text})
         self.emit({'type':'status','status':'idle'})
     def answer(self,key,payload):

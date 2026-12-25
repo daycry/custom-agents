@@ -1,9 +1,9 @@
 {
   "origen": "https://github.com/daycry/kairos-mem",
   "ruta": "contracts/cli/v1",
-  "commit": "9fce5a3703de0d6c2f55dcc27feb529c0cc97e34",
-  "etiqueta": "kairos-mem--v1.0.0",
-  "version": "1.0.0",
+  "commit": "883ff37cea3bfa24832fb7a0f47155d25f544546",
+  "etiqueta": "kairos-mem--v1.4.3",
+  "version": "1.4.3",
   "sha256": {
     "call-result.schema.json": "a978a5fa5b37cba177394fb57d2f3aaace74bdf116fc53c337ca8bd46608fa90",
     "error.schema.json": "4baa0742bbfc9d834a187be8434b82517372a61476beac1c65267087724669b1",

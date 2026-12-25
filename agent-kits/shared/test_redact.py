@@ -35,7 +35,7 @@ def test_redacta_jwt():
 
 
 # (prefijo, longitud mínima): construidos en ejecución para no dejar un literal con forma de secreto.
-PREFIJOS_CON_MINIMO = [pytest.param("kin" + "v_", 43, id="invitacion"), pytest.param("GOC" + "SPX-", 20, id="google")]
+PREFIJOS_CON_MINIMO = [pytest.param("mp" + "o_", 43, id="token-de-kairos"), pytest.param("kin" + "v_", 43, id="invitacion"), pytest.param("GOC" + "SPX-", 20, id="google")]
 
 
 @pytest.mark.parametrize("prefijo,minimo", PREFIJOS_CON_MINIMO)
@@ -43,7 +43,7 @@ PREFIJOS_CON_MINIMO = [pytest.param("kin" + "v_", 43, id="invitacion"), pytest.p
     ("antes ", " despues"), ("https://kairos.example.com/app/invite#", "\nsiguiente"), ("(", ")."), ('{"url":"', '"}'),
     ("next=https%3A%2F%2Fkairos.example.com%2Finvite%23", ""), (r"linea\n", r"\nfin"), ("\x1b[31m", "\x1b[0m"),
 ])
-def test_redacta_invitaciones_y_secretos_de_cliente_de_google(prefijo, minimo, antes, despues):
+def test_redacta_tokens_e_invitaciones_de_kairos_y_secretos_de_cliente_de_google(prefijo, minimo, antes, despues):
     # el cuerpo puede contener otro prefijo conocido: se tapa entero, no solo desde ese prefijo
     for cuerpo in ("F" * minimo, "-_" + "a" * minimo, "FF-sk-" + "F" * minimo):
         assert redact.redactar(antes + prefijo + cuerpo + despues) == antes + redact.REDACTADO + despues
@@ -118,10 +118,11 @@ started=time.process_time()   # CPU, no pared: la carga ajena no cambia el vered
 if case=='show':
     result=module.query(root,operation='show',id='ADR-001')
     assert result['selected']['id']=='ADR-001' and len(result['selected']['texto'])<=12000
-    assert result['status']=='partial' and 'text_budget' in result['issues']
+    assert result['selected']['texto'].rstrip().endswith('[secreto redactado]')
 else:
     text=pathlib.Path(fixture).read_text(encoding='utf8')
-    assert module.redactar(text)==text
+    # una clave privada sin cierre se oculta hasta el final; lo demás no lleva secretos
+    assert module.redactar(text)==(module.REDACTADO if case=='pem' else text)
 d=time.process_time()-started
 print(round(d,4),round(min(r0,ref()),4))   # CPU del caso y de una referencia lineal medida en el MISMO hijo
 '''
@@ -143,9 +144,7 @@ print(round(d,4),round(min(r0,ref()),4))   # CPU del caso y de una referencia li
     'before -----BEGIN PRIVATE KEY-----\ndata\n-----END PRIVATE KEY----- after',
     '-----BEGIN RSA PRIVATE KEY-----x-----END OPENSSH PRIVATE KEY-----',
     '-----BEGIN  PRIVATE KEY-----x-----END EC PRIVATE KEY-----',
-    '-----BEGIN PRIVATE KEY-----a-----BEGIN EC PRIVATE KEY-----b-----END PRIVATE KEY-----c-----END EC PRIVATE KEY-----',
     '-----BEGIN PRIVATE KEY-----x-----END PRIVATE KEY----- -----BEGIN DSA PRIVATE KEY-----y-----END DSA PRIVATE KEY-----',
-    '-----END PRIVATE KEY----- -----BEGIN PRIVATE KEY-----unterminated',
     '-----BEGIN private key-----unchanged-----END private key-----',
     '-----BEGIN RSA2 PRIVATE KEY-----unchanged-----END RSA2 PRIVATE KEY-----',
     '-----BEGIN PRIVATE KEY-----unfinished -----BEGIN EC PRIVATE KEY-----x-----END EC PRIVATE KEY-----',
@@ -154,6 +153,11 @@ def test_linear_pem_preserves_previous_marker_semantics(text):
     import re
     previous = re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----', re.S)
     assert redact.redactar(text) == previous.sub(redact.REDACTADO, text)
+
+
+def test_a_key_opened_inside_another_is_hidden_until_its_own_end():
+    text = '-----BEGIN PRIVATE KEY-----a-----BEGIN EC PRIVATE KEY-----b-----END PRIVATE KEY-----c-----END EC PRIVATE KEY----- d'
+    assert redact.redactar(text) == redact.REDACTADO + ' d'       # before, only END PRIVATE KEY counted and `c` was left in sight
 
 
 def test_linear_assignment_preserves_previous_precision_and_greedy_values():
@@ -173,13 +177,20 @@ def test_linear_assignment_preserves_previous_precision_and_greedy_values():
         assert redact._redactar_tramos(text, redact._tramos_asignaciones(text), redact.REDACTADO) == expected, repr(text)
 
 
-def test_unterminated_pem_preserves_content_but_later_secret_is_redacted_before_clip():
-    secret = 'sk-' + 'A' * 30
-    text = '-----BEGIN PRIVATE KEY-----\n' + 'x' * 11965 + ' ' + secret + ' suffix'
-    result = redact.redactar(text)
-    assert result.startswith('-----BEGIN PRIVATE KEY-----\n')
-    assert secret not in result and redact.REDACTADO in result
-    assert 'sk-' not in result[:12000]
+@pytest.mark.parametrize('cabecera', ['PRIVATE KEY', 'RSA PRIVATE KEY', 'OPENSSH PRIVATE KEY', 'PGP PRIVATE KEY BLOCK'])
+@pytest.mark.parametrize('delante', ['', 'antes ', '-----END PRIVATE KEY----- ', 'antes mp' + 'o_' + 'F' * 43, 'antes sk' + '-' + 'F' * 32])
+def test_una_clave_privada_sin_cierre_se_oculta_hasta_el_final_aunque_lleve_un_token_delante(cabecera, delante):
+    # 5.0.2 la dejaba a la vista y un token pegado delante se llevaba su línea BEGIN (Kairos 0.7.0 la busca antes)
+    visible = delante.partition('mp' + 'o_')[0].partition('sk-')[0]
+    for salto in ('\n', r'\n', ' '):
+        salida = redact.redactar(f'{delante}-----BEGIN {cabecera}-----{salto}cuerpo-sintetico{salto}mas-cuerpo')
+        assert salida == visible + redact.REDACTADO
+        assert redact.redactar(salida) == salida
+
+
+def test_un_bloque_pgp_completo_se_oculta_y_lo_que_sigue_se_conserva():
+    bloque = '-----BEGIN PGP PRIVATE KEY BLOCK-----\ncuerpo-sintetico\n-----END PGP PRIVATE KEY BLOCK-----'
+    assert redact.redactar(f'antes {bloque} despues') == f'antes {redact.REDACTADO} despues'
 
 
 def test_journal_usa_redact_del_mismo_kit():
@@ -446,6 +457,43 @@ def test_anonimizar_posix_distingue_mayusculas_y_respeta_limites_de_componente()
         "./src/a.py · ~/.ssh/config · /home/anabel/z · /HOME/<usuario>/w · ~.")
 
 
+@pytest.mark.parametrize("home,texto,limpio", [
+    (r"C:\Users\cuentainventada", "~/.claude/projects/C--Users-cuentainventada-Proyectos-demo/x.jsonl", "~/.claude/projects/~-Proyectos-demo/x.jsonl"),
+    (r"C:\Users\cuenta.inventada", "projects/c--users-cuenta-inventada", "projects/~"),
+    ("/home/cuentainventada", "projects/-home-cuentainventada-demo/x y -home-cuentainventadas", "projects/~-demo/x y -home-cuentainventadas"),
+    (r"C:\Users\cuentainventada", "/mnt/c/Users/cuentainventada/demo y /mnt/d/Users/cuentainventada", "~/demo y /mnt/d/Users/cuentainventada"),
+    ("/root", "find -root /root/x", "find -root ~/x"),
+])
+def test_anonimizar_otras_formas_de_la_carpeta_personal(home, texto, limpio):
+    # La carpeta de proyectos de Claude Code (cada signo es un guion) y la unidad de Windows vista desde WSL.
+    assert redact.anonimizar(texto, None, home, None) == limpio
+
+
+def test_anonimizar_una_racha_de_barras_delante_de_la_carpeta_personal():
+    for texto, limpio in (("////home/ana/x", "~/x"), ("file:///home/ana/x", "file:~/x"), ("a//home/ana", "a/~"), ("a/home/ana", "a/home/ana")):
+        assert redact.anonimizar(texto, None, "/home/ana", None) == limpio
+
+
+@pytest.mark.parametrize("home", ["/home/ana", r"C:\Users\ana"])
+@pytest.mark.parametrize("pieza", ["/", "\\", "/home/", "/home", "-home-", "/mnt/c/", "git@a:", "a@b."])
+def test_anonimizar_cuesta_en_proporcion_al_texto(home, pieza):
+    """Con ocho veces más texto, unas ocho veces más CPU; con el patrón cuadrático eran sesenta y cuatro."""
+    import time
+
+    def coste(largo):
+        texto, veces, inicio = pieza * (largo // len(pieza)), 0, time.process_time()
+        while time.process_time() - inicio < .12:
+            redact.anonimizar(texto, None, home, "ana")
+            veces += 1
+        return (time.process_time() - inicio) / veces
+    assert min(coste(24000) / coste(3000) for _ in range(3)) < 24
+
+
+def test_anonimizar_la_direccion_de_un_repositorio_no_es_un_correo():
+    texto = "git clone git@servidor.example.com:org/repo.git; avisa a git@servidor.example.com y a digit@servidor.example.com:x"
+    assert redact.anonimizar(texto, None, None, None) == "git clone git@servidor.example.com:org/repo.git; avisa a <correo> y a <correo>:x"
+
+
 def test_anonimizar_correo_antes_que_usuario():
     texto = "Autor: Ana <ana.perez@example.org>, revisó ana.perez y anaperez2024@corp.example.com"
     assert redact.anonimizar(texto, None, None, "ana.perez") == (
@@ -678,3 +726,29 @@ def test_journal_sin_redact_redacta_todo_y_avisa(tmp_path):
     r = subprocess.run([sys.executable, str(bundle / 'journal.py'), 'status', '--root', str(tmp_path)],
                        capture_output=True, text=True, encoding='utf-8', errors='replace')
     assert 'Traceback' not in r.stderr and 'redact.py no disponible' in r.stderr
+
+
+# ---- lo que no se ve se escribe: por propiedad de Unicode, no por una lista a mano ------------------------------------------------
+SIN_DIBUJO = (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180F, 0x2800, 0x2D7F, 0x3164, 0xFE00, 0xFE0F, 0xFFA0, 0xFFFC, 0x1107F, 0x13441, 0x13442,
+              0x16FE4, 0x1BC9D, 0x1D159, 0xE0100, 0xE01EF, 0x202E, 0x200B, 0xAD, 0xA0, 0x85, 0xE000, 0xD800, 0x10FFFF)
+CON_DIBUJO = "aé€ñ漢あ한अ␢␀␠∅〿�⚠✅🐍𝐀"
+
+
+def test_cada_caracter_que_se_pinta_vacio_se_escribe_con_su_codigo():
+    for codigo in SIN_DIBUJO:
+        assert redact.visible("a" + chr(codigo) + "b") == f"a⟨U+{codigo:04X}⟩b", hex(codigo)
+    assert redact.visible(CON_DIBUJO) == CON_DIBUJO
+
+
+def test_en_todo_unicode_lo_que_se_llama_relleno_hueco_o_union_queda_marcado():
+    import re
+    import unicodedata
+    vacio = re.compile(r"\bFILLER\b|\bBLANK\b|JOINER\b|\bSELECTOR\b|OBJECT REPLACEMENT|NULL NOTEHEAD|VOWEL INHERENT")
+    vistos = 0
+    for codigo in range(0x80, sys.maxunicode + 1):
+        letra = chr(codigo)
+        clase = unicodedata.category(letra)
+        if clase[0] in "CZ" or codigo != 0x2422 and clase[0] != "P" and vacio.search(unicodedata.name(letra, "")):
+            vistos += 1
+            assert redact.visible(letra) == f"⟨U+{codigo:04X}⟩", hex(codigo)
+    assert vistos > 1000

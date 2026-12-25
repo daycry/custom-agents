@@ -107,8 +107,53 @@ runtime. Cada proyecto debe tener instalada y configurada la extensión adecuada
 
 Esta versión no controla ventanas Desktop, no importa automáticamente todas las
 conversaciones históricas y no admite adjuntos desde el chat. Los formularios
-nativos complejos requieren su interfaz original. Una vista previa recortada
-no permite aprobar; sólo ofrece rechazar/cancelar si el runtime lo permite.
+nativos complejos requieren su interfaz original.
+
+**Nunca se permite una operación sin haber tenido delante su texto exacto.**
+
+- Si la vista previa es idéntica a lo que envió el agente, «Permitir una vez» está disponible.
+- Las rutas personales, los nombres de usuario y los correos se ven tal cual: dicen adónde va la
+  operación. Esa vista solo llega a tu navegador y desaparece al resolverse la solicitud; la
+  actividad y los títulos de las herramientas siguen sin ellos.
+- Si oculta un secreto o un carácter invisible, o no cabe en 2000 caracteres, la tarjeta dice por
+  qué y ofrece **Mostrar completa**. Al pulsarlo ves cada
+  campo entero, como texto, con los caracteres invisibles escritos como `⟨U+202E⟩`, y entonces
+  puedes permitir.
+- «Rechazar» está disponible en los dos casos. Una solicitud de más de 200 KiB, o a la que el
+  entorno no adjunta lo que va a hacer, solo se puede rechazar aquí.
+- Las preguntas del agente siguen la misma regla antes de enviar la respuesta. La tarjeta enseña
+  la cabecera, el servidor que pregunta, el nombre del campo, el valor por defecto y cada opción
+  entera con su descripción; los botones solo eligen y remiten a ese texto. Si la pregunta admite
+  varias respuestas, puedes marcar varias. La opción se elige por su posición y vuelve al agente
+  tal como él la escribió, aunque haya dos con el mismo texto; si se envía otro valor, la tarjeta
+  lo dice. Un valor que se podría confundir con otro va entre comillas: `1` es un número y `"1"`,
+  un texto.
+- La comparación se hace con el mensaje completo del agente. Un campo que la tarjeta no conoce se
+  enseña como «Otros datos de la solicitud», también en una pregunta: una pregunta corriente se
+  contesta sin pulsar **Mostrar completa**. La tarjeta avisa si se admite otra respuesta que aquí no
+  se puede escribir, si el agente sigue trabajando mientras tanto o si seguirá solo pasado un
+  tiempo, y si Claude pide que la decisión la tome una persona. Solo se omiten identificadores
+  de la conexión y constantes que no dicen nada, de una lista cerrada por programa (`TECHNICAL`,
+  `QUESTION` y `FORM` en `console_claude.py`, `console_codex.py` y `console_opencode.py`), y solo
+  si tienen la forma esperada.
+- Un texto que no cabe en su recuadro dice cuántas líneas y caracteres tiene, y se puede recorrer
+  con el teclado.
+- El servidor lo impone. `POST …/sessions/<id>/original` entrega el texto exacto y un recibo de
+  esa solicitud, solo mientras está pendiente; `…/answer` sin ese recibo (o, si la vista es
+  exacta, sin su `version`) responde `409 original_not_shown`. Si el agente cambia la solicitud,
+  el recibo anterior no sirve.
+- El texto exacto vive solo en la memoria de la solicitud pendiente. No pasa por disco, notas,
+  actividad, journal, registros ni URL. Se quita de la página en cuanto el servidor acepta la
+  decisión, aunque después no se pueda leer la sesión, y al salir.
+
+Un mensaje, una respuesta o una nota llega al agente con los correos y las rutas que escribiste.
+Lo que el journal de sesión extrae de ellos se guarda sin correos, sin tu carpeta personal y sin tu
+nombre de usuario, salvo que la cuenta se llame como una palabra corriente (`dev`, `docker`).
+Un secreto se sustituye por su marca; si con él se perdería otra cosa (texto pegado, el servidor
+o la ruta de una dirección), se rechaza con `text_would_be_cut` y no se guarda. Si se
+reconoce un secreto en una dirección (`https://token:…@servidor/ruta`), se oculta solo el secreto cuando el
+resto no parece otro.
+
 No se muestra razonamiento interno. Las herramientas declaradas se distinguen
 de las operaciones realmente observadas.
 

@@ -64,7 +64,7 @@ def send(server, op='view', payload=None, *, method='GET', rid=RID, raw=None, he
     body = raw if raw is not None else json.dumps(payload, ensure_ascii=False).encode('utf8') if method == 'POST' else None
     request_headers = {'Content-Type': 'application/json', **(headers or {})}
     # Early header rejections must not race unread TCP data on Windows.
-    early = method == 'POST' and (op not in ('comments', 'submit', 'refresh') or len(body) > 16384
+    early = method == 'POST' and (op not in ('comments', 'submit', 'refresh', 'original') or len(body) > 16384
         or any(key in request_headers for key in ('Host', 'Origin', 'Sec-Fetch-Site'))
         or request_headers['Content-Type'] != 'application/json')
     if early: request_headers['Content-Length'] = str(len(body))
@@ -338,6 +338,53 @@ def test_actual_owner_receipt_comment_cas_submit_consume_restart(real_review):
     assert code == 503 and unavailable['review']['validity'] == 'unavailable'
     assert unavailable['review']['state'] == 'consumida' and unavailable['review']['decision']['decision_id'] == decision_id
     assert unavailable['review']['current_version'] is None
+
+@pytest.mark.parametrize('line', ['token=' + 'canario' + 'Inventado77', 'uno\u200bdos', 'uno\u202edos'],
+                         ids=['secret', 'zero-width', 'bidi'])
+def test_a_plan_whose_view_is_not_exact_is_approved_only_after_its_original(real_review, line, capfd):
+    server, plan, _ = real_review
+    plan.write_text('# Plan\n\n' + line + '\n', encoding='utf8')
+    code, _, raw = send(server, 'refresh', {'review_id': real_view_id(server)}, method='POST', rid=real_view_id(server))
+    assert code == 200, raw
+    view = json.loads(raw)['review']; rid = view['review_id']
+    assert view['exact'] is False and ('\u200b' in line or line not in json.dumps(view['sections'], ensure_ascii=False))
+    approve = {'version': view['version'], 'comments': [], 'expected_revision': 0, 'choice': 'approve'}
+    for extra in ({}, {'receipt': 'f' * 64}, {'receipt': view['version']['raw_sha256']}):
+        code, _, raw = send(server, 'submit', {**approve, **extra}, method='POST', rid=rid)
+        assert code == 409 and json.loads(raw)['reason'] == 'original_not_shown', raw
+    look = {'version': view['version']}
+    assert send(server, 'original', look, method='POST', rid=rid, headers={'Origin': 'http://evil.test'})[0] == 403
+    assert send(server, 'original', {}, method='POST', rid=rid)[0] == 400 and send(server, 'original', rid=rid)[0] == 404
+    code, headers, raw = send(server, 'original', look, method='POST', rid=rid)
+    shown = json.loads(raw)
+    assert code == 200 and headers['Cache-Control'] == 'no-store'
+    assert shown['text'] == '# Plan\n\n' + line.replace('\u200b', '\u27e8U+200B\u27e9').replace('\u202e', '\u27e8U+202E\u27e9') + '\n'
+    code, _, raw = send(server, 'submit', {**approve, 'receipt': shown['receipt']}, method='POST', rid=rid)
+    assert code == 200 and json.loads(raw)['review']['decision']['choice'] == 'approve', raw
+    if 'canario' in line:
+        state = [path for path in server.review_selection['state_root'].rglob('*') if path.is_file()]
+        assert state and not [path for path in state if b'Inventado77' in path.read_bytes()]
+        assert 'Inventado77' not in ''.join(capfd.readouterr())
+
+
+def test_a_plan_with_addresses_and_personal_paths_is_shown_as_it_is_and_approved_straight_away(real_review):
+    server, plan, _ = real_review
+    server.scrub = lambda text: text.replace('ana@h.example.com', '<correo>').replace('/home/personainventada', '~')
+    line = 'Avisar a ana@h.example.com y copiar en /home/personainventada/notas'
+    plan.write_text('# Plan\n\n' + line + '\n', encoding='utf8')
+    rid = real_view_id(server)
+    view = json.loads(send(server, 'refresh', {'review_id': rid}, method='POST', rid=rid)[2])['review']
+    assert view['exact'] is True and line in view['sections'][0]['text']
+    approve = {'version': view['version'], 'comments': [], 'expected_revision': 0, 'choice': 'approve'}
+    code, _, raw = send(server, 'submit', approve, method='POST', rid=view['review_id'])
+    assert code == 200, raw
+    state = [path for path in server.review_selection['state_root'].rglob('*') if path.is_file()]
+    assert state and not [path for path in state if b'personainventada' in path.read_bytes() or b'ana@h' in path.read_bytes()]
+
+
+def real_view_id(server):
+    return next(iter(server.review_registry))
+
 
 def test_actual_owner_changed_plan_explicit_refresh_does_not_transfer_draft(real_review):
     server,plan,_ = real_review

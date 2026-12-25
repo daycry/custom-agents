@@ -48,6 +48,7 @@ SECRET_KEYS = {
     "proveedor": privacy.CASOS_19["ghp_"],
     "jwt": privacy.CASOS_19["JWT"],
     "mp": privacy.CASOS_19["mp_"].split()[-1],
+    "mpo": privacy.CASOS_19["mpo_"].split()[-1],
 }
 
 

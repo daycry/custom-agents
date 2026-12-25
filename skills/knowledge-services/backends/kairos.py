@@ -998,7 +998,8 @@ def campos_config():
         {"nombre": "read_key_file", "tipo": "string", "secreto": True, "requerido": False,
          "ayuda": "Solo para el modo con claves propias (sin kairos-mem). Ruta al fichero privado de la clave de lectura, fuera del proyecto."},
         {"nombre": "write_key_file", "tipo": "string", "secreto": True, "requerido": False,
-         "ayuda": "Ruta al fichero privado de la clave de escritura, fuera del proyecto. Opcional para solo lectura."},
+         "ayuda": "Ruta al fichero privado de la clave de escritura, fuera del proyecto. Opcional para solo lectura. "
+                  "Un token de CI necesita lectura y escritura, tambi\u00e9n si solo capturas."},
         {"nombre": "journal", "tipo": "boolean", "secreto": False, "predeterminado": False,
          "ayuda": "Activa el env\u00edo de res\u00famenes de sesi\u00f3n cuando el proyecto permite la captura."},
         {"nombre": "hitos", "tipo": "boolean", "secreto": False, "predeterminado": False,
@@ -1172,7 +1173,7 @@ def _remedio_sonda(sonda):
         if mensaje == "Resource not found":
             return ("Proyecto no visible para esta clave: no existe, su propietario perdi\u00f3 "
                     "el acceso o no est\u00e1 en los `project_ids` de la clave")
-        if mensaje == "Operation not permitted":
+        if mensaje.startswith("Operation not permitted"):        # Kairos 0.7.0 añade qué permiso falta
             # Las dos herramientas que usa la sonda requieren read, incluida la
             # consulta de politica que se hace con la clave de escritura.
             return ("El permiso efectivo es la intersecci\u00f3n de los scopes de la clave "
@@ -1391,8 +1392,8 @@ def _ahora():
     return datetime.now(timezone.utc)
 
 
-def _fila_caducidad(datos):
-    """`expires_at` de `kairos-mem status`: aviso a 14 días o menos y error al caducar; sin dato, nada."""
+def _fila_caducidad(datos, nombre="credencial", sujeto="La sesi\u00f3n de Kairos", remedio=_LOGIN):
+    """`expires_at` de `kairos-mem status` o de `/v1/auth/me`: aviso a 14 días o menos y error al caducar; sin dato, nada."""
     caduca = datos.get("expires_at")
     if not isinstance(caduca, str):
         return None
@@ -1404,12 +1405,50 @@ def _fila_caducidad(datos):
         return None
     restante = fin - _ahora()
     if restante.total_seconds() <= 0:
-        return {"nombre": "credencial", "estado": "degradado", "detalle": "La sesi\u00f3n de Kairos caduc\u00f3",
-                "remedio": _LOGIN}
+        return {"nombre": nombre, "estado": "degradado", "detalle": f"{sujeto} caduc\u00f3", "remedio": remedio}
     if restante <= timedelta(days=_AVISO_CADUCIDAD_DIAS):
-        return {"nombre": "credencial", "estado": "aviso", "remedio": _LOGIN,
-                "detalle": f"La sesi\u00f3n de Kairos caduca en {restante.days} d\u00edas"}
+        return {"nombre": nombre, "estado": "aviso", "remedio": remedio,
+                "detalle": f"{sujeto} caduca en {restante.days} d\u00edas"}
     return None
+
+
+_TOPE_CADUCIDAD_S = 1.0
+
+
+def _filas_caducidad_claves(cfg, clientes, vencimiento):
+    """Caducidad de los ficheros de clave según `GET /v1/auth/me`: un token de CI caduca siempre y no se renueva solo.
+
+    `clientes` va por campo de configuración. Es un aviso añadido: si el servidor no da la fecha, no hay fila ni error."""
+    mcp, _ = _recursos_mcp()
+    url, exacta = _base_mcp(cfg, mcp)
+    if exacta:
+        if not url.rstrip("/").endswith("/mcp"):
+            return []
+        url = url.rstrip("/").removesuffix("/mcp")
+    campos = {}
+    for campo, cliente in clientes.items():
+        campos.setdefault(cliente._bearer, []).append(campo)
+    filas = []
+    for clave, usados in campos.items():
+        respuesta = mcp.http_request(
+            f"{url}/v1/auth/me", method="GET", headers={"Authorization": f"Bearer {clave}", "Accept": "application/json"},
+            allow_remote=cfg.get("allow_remote", False), deadline_at=vencimiento)
+        if respuesta.get("status") != 200:
+            continue
+        try:
+            identidad = json.loads(respuesta["body"])
+        except (KeyError, TypeError, ValueError, RecursionError):
+            continue
+        datos = identidad.get("key") if isinstance(identidad, dict) else None
+        if not isinstance(datos, dict):
+            continue
+        nombre = "credencial de " + " y ".join({"read_key_file": "lectura", "write_key_file": "escritura"}[campo] for campo in usados)
+        ficheros = " y ".join(f"`{campo}`" for campo in usados)
+        fila = _fila_caducidad(datos, nombre, f"El token de {ficheros}",
+                               f"Crea otro token en el portal de Kairos y sustituye el fichero de {ficheros}")
+        if fila is not None:
+            filas.append(fila)
+    return filas
 
 
 def _fila_aviso(nombre, detalle, remedio=None):
@@ -1448,12 +1487,15 @@ def health(cfg):
     politica_lectura = listado if "error" in listado else lectura.call_tool("capture_policy", args)
     fila_lectura = _fila_sondeada("lectura", _CAPACIDADES[0][1], _herramientas(listado), politica_lectura)
     filas = [_fila_con_aviso_mcp(fila_lectura, inicio_lectura, listado, politica_lectura)]
+    aceptadas = {} if "error" in inicio_lectura else {"read_key_file": lectura}
     if escritura is None:
         filas.extend(_fila_no_aplica(nombre) if nombre == "captura" and not captura_activa
-                     else _fila(nombre, "Sin clave de escritura", "Configura write_key_file")
+                     else _fila(nombre, "Sin clave de escritura", "Configura write_key_file con un token de lectura y escritura")
                      for nombre, _ in _CAPACIDADES[1:])
     else:
         inicio = escritura.initialize()
+        if "error" not in inicio:
+            aceptadas["write_key_file"] = escritura
         listado = inicio if "error" in inicio else escritura.list_tools()
         herramientas = _herramientas(listado)
         politica = listado if "error" in listado else escritura.call_tool("capture_policy", args)
@@ -1471,6 +1513,8 @@ def health(cfg):
     entrega = _fila_entrega(cfg, vencimiento)
     if entrega is not None:
         filas.append(entrega)
+    # Lo opcional va al final y con su propio tope: colgado, no quita tiempo ni a la cola ni a los demás backends.
+    filas.extend(_filas_caducidad_claves(cfg, aceptadas, min(vencimiento, monotonic() + _TOPE_CADUCIDAD_S)))
     aplicables = [fila for fila in filas if fila["estado"] not in ("no_aplica", "aviso")]
     sanas = sum(fila["estado"] == "sano" for fila in aplicables)
     no_aplican = sum(fila["estado"] == "no_aplica" for fila in filas)

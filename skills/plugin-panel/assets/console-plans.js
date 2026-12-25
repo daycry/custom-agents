@@ -145,7 +145,9 @@ export function createPlans(app){
   const root=$('task-comments');root.replaceChildren()
   for(const note of value.comments||[]){
    const node=el('article',undefined,'comment'),header=el('header')
-   header.append(el('span',note.actor),el('time',timeLabel(note.created_at)));node.append(header,el('p',note.text));root.append(node)
+   header.append(el('span',note.actor),el('time',timeLabel(note.created_at)));node.append(header,el('p',note.text))
+   if(note.truncated)node.append(el('p','Esta nota está recortada: al ocultar un dato sensible se pierde algo más que su valor.','small-muted'))
+   root.append(node)
   }
   if(!value.comments?.length)root.append(el('p','Todavía no hay notas para esta tarea.','small-muted'))
  }

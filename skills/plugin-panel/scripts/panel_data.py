@@ -1449,7 +1449,6 @@ _DISPLAY_KEYS = frozenset(('titular', 'texto', 'evidencia', 'estado_detalle', 'r
                            'correccion', 'candidato', 'ui_url', 'resumen', 'objetivo', 'punto_actual',
                            'siguientes_pasos', 'bloqueos', 'descartados', 'decisiones', 'pendientes',
                            'motivo_bloqueo', 'desbloquea', 'notas', 'tarea_titulo', 'motivo_atencion'))
-_SECTION_KEYS = frozenset(('title', 'text'))
 # Ceilings the browser validators enforce on each displayed field, as (code points, UTF-8 bytes or None):
 # `panel-memory.js` (`string(...,160|1000|12000)`) and `panel-review.js` (`noteValid`: 1000/2048 for an
 # agent answer, 500/1024 for a verification note). Anonymizing lengthens the text (`<usuario>` is longer than
@@ -1485,22 +1484,23 @@ def _clip(text, chars, nbytes=None):
     return text[:cut]
 
 
-def _scrubbed(value, scrub, key=None, in_section=False):
+def _scrubbed(value, scrub, key=None):
     """Apply the panel's single scrubber (redact -> anonymize) to the displayed free text of a JSON
-    answer coming from another owner (memory notes; review plan sections and agent answers), then cut it
-    to the ceiling of the browser validator."""
+    answer coming from another owner (memory notes, agent answers of a review), then cut it to the ceiling of
+    the browser validator. The sections of a plan under review stay as their owner gives them, with its secrets hidden:
+    they are what the person approves, and they only reach that page."""
     if scrub is None:                       # sin nada que ocultar, los topes se aplican igual
-        return _scrubbed(value, str, key, in_section)
+        return _scrubbed(value, str, key)
     if isinstance(value, str):
-        if key in _DISPLAY_KEYS or (in_section and key in _SECTION_KEYS):
+        if key in _DISPLAY_KEYS:
             value = scrub(value)
             if key in _CAPS:
                 value = _clip(value, *_CAPS[key])
         return value
     if isinstance(value, list):
-        return [_scrubbed(item, scrub, key, in_section) for item in value]
+        return [_scrubbed(item, scrub, key) for item in value]
     if isinstance(value, dict):
-        return {k: _scrubbed(item, scrub, k, in_section or key == 'sections') for k, item in value.items()}
+        return {k: _scrubbed(item, scrub, k) for k, item in value.items()}
     return value
 
 

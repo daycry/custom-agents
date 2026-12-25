@@ -13,10 +13,10 @@ una configuración de Kairos con claves `mp_` sigue funcionando.
 | Usas Kairos con claves `mp_` | Actualiza. Pásate a kairos-mem [cuando te convenga](#pasar-de-claves-mp_-a-kairos-mem) |
 | Quieres empezar a usar Kairos | Actualiza y [conecta un proyecto](#conectar-un-proyecto-con-kairos-mem) |
 
-> **El inicio de sesión de kairos-mem aún no funciona** (23 de diciembre de 2026). Ninguna versión publicada de
-> Kairos, incluida la 0.6.0, acepta todavía `kairos-mem login`. La memoria local de kairos-mem sí funciona. Para
-> conectar hoy con Kairos usa [claves `mp_`](../../skills/knowledge-services/references/kairos.md); si ya las usas,
-> **no quites todavía** `read_key_file` ni `write_key_file`.
+> **Necesitas Kairos 0.7.0 o posterior para iniciar sesión.** Con un servidor anterior, `kairos-mem login` lo dice y
+> termina; la memoria local de kairos-mem sigue funcionando y las
+> [claves `mp_`](../../skills/knowledge-services/references/kairos.md) que ya tienes siguen valiendo. No quites
+> `read_key_file` ni `write_key_file` hasta haber iniciado sesión.
 
 ## Actualizar
 
@@ -49,13 +49,17 @@ Después ejecuta `/custom-agents:doctor`. Es de solo lectura y nombra el comando
    |---|---|
    | Claude Code | `claude plugin marketplace add daycry/kairos-mem` y `claude plugin install kairos-mem@kairos-mem` |
    | Codex | `codex plugin marketplace add daycry/kairos-mem` y `codex plugin add kairos-mem@kairos-mem` |
-   | OpenCode, o solo el comando | `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.0.0/daycry-kairos-mem-1.0.0.tgz` y el paso 4 con `--client opencode` |
+   | OpenCode, o solo el comando | `npm i -g https://github.com/daycry/kairos-mem/releases/download/kairos-mem--v1.5.1/daycry-kairos-mem-1.5.1.tgz` y el paso 4 con `--client opencode` |
 
-   En Codex, **aprueba sus hooks** cuando te lo pida. Hasta entonces kairos-mem no captura nada.
+   Usa kairos-mem 1.4.3 o posterior: es la primera versión que oculta los tokens de Kairos 0.7.0 (`mpo_…`) que
+   aparezcan sueltos en una conversación. En Windows, usa la 1.5.1 o posterior: corrige un fallo de seguridad en
+   Windows. En Codex, **aprueba sus hooks** cuando te lo pida. Hasta entonces
+   kairos-mem no captura nada.
 2. Abre una sesión para que el plugin registre dónde está instalado. custom-agents lo busca en
    `KAIROS_MEM_BIN`, el PATH y `~/.kairos/install.json`, en ese orden.
-3. Inicia sesión desde tu terminal: `kairos-mem login --url <url-de-kairos>`. Para publicar conocimiento o
-   enviar hitos, usa `kairos-mem login --url <url-de-kairos> --scope write`. Sin navegador, añade `--device`.
+3. Inicia sesión desde tu terminal: `kairos-mem login --url <url-de-kairos>`. En la página de Kairos, **marca el
+   proyecto**, elige lectura y escritura si vas a publicar conocimiento o enviar hitos, y cuánto dura el acceso: 90,
+   180 o 365 días. Sin navegador en ese equipo, añade `--device` y aprueba el código desde otro.
 4. Desde la raíz del proyecto, enlázalo: `kairos-mem setup --url <url-de-kairos> --project <id>`. Las dos opciones
    van juntas. La orden solo enseña una vista previa; si es correcta, repítela con `--yes` para aplicarla. En
    OpenCode añade `--client opencode` a las dos: también registra el plugin en su configuración. Escribe
@@ -68,6 +72,21 @@ Después ejecuta `/custom-agents:doctor`. Es de solo lectura y nombra el comando
 Si solo tienes el plugin, puede que el comando `kairos-mem` no esté en tu PATH. Pide al asistente «conecta
 Kairos»: la skill del propio plugin guía el proceso.
 
+Para conectar además el servidor MCP de Kairos a tu cliente, sigue
+[la guía de Kairos para entrar sin clave](https://github.com/daycry/kairos/blob/v0.7.0/docs/install.es.md#conectar-iniciando-sesión-sin-clave).
+
+### En CI, o sin poder iniciar sesión
+
+Usa un **token de CI**. Lo crea en el portal de Kairos quien administra el proyecto. Empieza por `mpo_` y se guarda en un
+fichero, como una clave `mp_`:
+
+- `read_key_file` tiene bastante con un token de lectura.
+- `write_key_file` necesita un token de **Lectura y escritura**, también si solo capturas: antes de enviar nada, el plugin
+  consulta la política de captura, y con un token de solo escritura no puede leerla.
+
+El token **caduca siempre** a los 90, 180 o 365 días: después Kairos lo rechaza. Crea otro y sustituye el fichero antes de esa
+fecha; `/custom-agents:doctor` avisa 14 días antes. Kairos 0.7.0 ya no crea claves `mp_`.
+
 ## Pasar de claves `mp_` a kairos-mem
 
 1. Entrega lo pendiente: `episodic-sync.py --backend <id> --root . --status` muestra la cola.
@@ -77,7 +96,8 @@ Kairos»: la skill del propio plugin guía el proceso.
    backend. **Deja `base_url` y `project_id` exactamente como están**: identifican la cola local, y lo que
    siga pendiente se queda en ella.
 4. Ejecuta `/custom-agents:doctor`. Sin ficheros de clave configurados, todas las llamadas pasan por kairos-mem.
-5. Cuando todo funcione, pide al administrador de Kairos que revoque las claves antiguas y borra sus ficheros.
+5. Cuando todo funcione, revoca las claves antiguas en el portal de Kairos, o pide a su administrador que lo haga, y
+   borra sus ficheros.
 
 Para volver atrás, restaura los dos campos antes de revocar las claves.
 
@@ -96,7 +116,9 @@ no quedan en el journal. Activa kairos-mem entre sesiones, no a mitad de una.
 | Síntoma | Arreglo |
 |---|---|
 | `/doctor` no encuentra kairos-mem | Abre una sesión con el plugin activado o define `KAIROS_MEM_BIN` |
-| No hay sesión iniciada o ha caducado | `kairos-mem login`, cuando [tu Kairos lo admita](#migrar-a-la-500) |
+| No hay sesión iniciada o ha caducado | `kairos-mem login` |
+| `kairos-mem login` dice que el servidor no ofrece el inicio de sesión | Comprueba la dirección de `--url`. Si es correcta, el servidor es anterior a Kairos 0.7.0: actualízalo o sigue con claves `mp_` |
+| Un token de CI está a punto de caducar o Kairos lo rechaza | Crea otro en el portal y sustituye el fichero de clave |
 | Falta permiso de escritura | `kairos-mem login --scope write` |
 | El proyecto o la instancia no coinciden con el enlace | Compara `.kairos/project.json` con el `project_id` y el `base_url` del backend. No cambies `KAIROS_MEM_RESOURCE` para que coincida: llevaría tu credencial al servidor del enlace |
 | Los hitos no llegan a Kairos | `/custom-agents:doctor` dice la causa. Los nuevos se quedan en local y se reintentan en la siguiente sincronización; de los que ya estaban en la cola informa `episodic-sync.py --backend <id> --root . --status` |

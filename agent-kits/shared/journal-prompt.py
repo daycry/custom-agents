@@ -61,21 +61,6 @@ except AttributeError:   # paquete incompleto: sin la política de la sesión no
 _redact = _load_module('journal_prompt_redact', 'redact.py')
 
 
-_PEM_INICIO_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
-_PEM_FIN_RE = re.compile(r"-----END [A-Z ]*PRIVATE KEY-----")
-
-
-def _sin_pem_abierto(texto):
-    """Intento 3 (1, verificación del orquestador): `redactar` deja intacto un BEGIN sin su END, y un
-    PEM de más de ~17 KB tiene el END fuera de la ventana. Desde un BEGIN sin cerrar hasta el final se
-    sustituye por el marcador de redacción: en lo guardado nunca queda la cabecera ni el cuerpo."""
-    for inicio in _PEM_INICIO_RE.finditer(texto):
-        if _PEM_FIN_RE.search(texto, inicio.end()) is None:
-            marca = getattr(_redact, "REDACTADO", "[secreto redactado]") if _redact is not None else "[secreto redactado]"
-            return texto[:inicio.start()] + marca
-    return texto
-
-
 def redactar(texto):
     """`redact.py` es la fuente única; sin él (paquete parcial) se usa el respaldo de journal.py."""
     if _redact is not None:
@@ -327,8 +312,13 @@ def _ahora_iso():
     return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _texto_capturable(prompt):
-    """El turno redactado y acotado a CAPTURA_MAX_CHARS, SOLO en memoria: de él se extraen decisiones y
+def _anonimo(texto, root):
+    """Sin correos ni rutas personales: de aquí sale lo que acaba en el journal, que se versiona. Sin `redact.py` ya no queda texto."""
+    return texto if root is None or _redact is None else _redact.anonimizar_aqui(texto, root)
+
+
+def _texto_capturable(prompt, root=None):
+    """El turno redactado, anonimizado y acotado a CAPTURA_MAX_CHARS, SOLO en memoria: de él se extraen decisiones y
     pendientes y luego se descarta (T-13). Es exactamente lo que antes se escribía en el log."""
     # Revisión fase 3 intento 2 (6): se redacta una VENTANA algo mayor que lo que se guarda, no el turno
     # entero (2 MiB costaban segundos y un turno de varios MiB superaba el `timeout: 5` del hook). Con
@@ -340,18 +330,19 @@ def _texto_capturable(prompt):
     # hasta que lo redactado llegue a CAPTURA_MAX_CHARS + REDACCION_MARGEN (así el borde queda fuera de
     # lo guardado), se agote el texto o se llegue a REDACCION_TOPE; en ese último caso se descartan los
     # últimos REDACCION_MARGEN caracteres redactados, donde podría quedar el trozo de un secreto.
+    # Una clave privada con su línea END fuera de la ventana la oculta `redactar` hasta el final.
     bruto = prompt.strip()
     largo = CAPTURA_MAX_CHARS + REDACCION_MARGEN
     while True:
         ventana = bruto[:largo]
         texto = redactar(ventana)
+        texto = _anonimo(texto, root)
         if len(ventana) == len(bruto) or len(texto) >= CAPTURA_MAX_CHARS + REDACCION_MARGEN:
             break
         if largo >= REDACCION_TOPE:
             texto = texto[:max(0, len(texto) - REDACCION_MARGEN)]
             break
         largo = min(largo * 2, REDACCION_TOPE)
-    texto = _sin_pem_abierto(texto)
     if len(bruto) > len(ventana) or len(texto) > CAPTURA_MAX_CHARS:
         texto = texto[:CAPTURA_MAX_CHARS].rstrip() + " …[recortado]"
     return texto
@@ -367,10 +358,10 @@ def registro_de_turno(texto, transcript=None, ts=None, ident=None):
     return rec
 
 
-def registro_heredado(rec):
+def registro_heredado(rec, root=None):
     """Convierte un registro anterior a T-13 (`{"ts", "prompt"[, "transcript"]}`) en uno mínimo, o None si no es
-    un registro de turno. El texto heredado ya se redactó al capturarlo; las frases extraídas se redactan otra vez
-    por defensa en profundidad.
+    un registro de turno. El texto heredado ya se redactó al capturarlo, pero no se anonimizó: aquí se hacen las dos
+    cosas sobre el turno entero, antes de extraer y recortar sus frases.
 
     El `id` es aleatorio, como el de un turno nuevo (fix1 de T-13, CWE-759): uno derivado del contenido (un hash
     sin sal de la línea, que lleva `ts` y el turno) acababa en `captura_hasta` de la entrada versionada y dejaba
@@ -379,9 +370,7 @@ def registro_heredado(rec):
     solo existe en memoria nunca se consume (`journal.capturas`)."""
     if not isinstance(rec, dict) or not isinstance(rec.get("prompt"), str) or not rec["prompt"].strip():
         return None
-    nuevo = registro_de_turno(rec["prompt"], ts=rec.get("ts") if isinstance(rec.get("ts"), str) else None)
-    nuevo["decisiones"] = [redactar(x) for x in nuevo["decisiones"]]
-    nuevo["pendientes"] = [redactar(x) for x in nuevo["pendientes"]]
+    nuevo = registro_de_turno(_anonimo(redactar(rec["prompt"]), root), ts=rec.get("ts") if isinstance(rec.get("ts"), str) else None)
     if isinstance(rec.get("transcript"), str):
         nuevo["transcript"] = rec["transcript"]
     return nuevo
@@ -414,7 +403,7 @@ def capture(root, payload):
     # SOLO si pasa `_transcript_seguro`. Vive en este log local no versionado; nunca llega a la entrada.
     tp = payload.get("transcript_path")
     seguro = tp if isinstance(tp, str) and len(tp) <= ENVELOPE_STR_MAX and _transcript_seguro(tp, sid) else None
-    rec = registro_de_turno(_texto_capturable(prompt), transcript=seguro)
+    rec = registro_de_turno(_texto_capturable(prompt, root), transcript=seguro)
     if runtime := _politica.runtime_actual():
         rec["runtime"] = runtime
     with _cerrojo(path):

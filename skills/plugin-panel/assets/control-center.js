@@ -25,6 +25,11 @@ const errors={
  plan_unavailable:'No se ha podido leer el plan de esta iniciativa. Revisa su tasks.md o elige otra tarea.',
  plan_source_unavailable:'No se ha podido leer el tasks.md o el plan de esta iniciativa. Revisa que existan y sean legibles.',
  version_changed:'Las notas cambiaron. Se conserva tu texto; actualiza antes de guardarlo.',
+ text_would_be_cut:'No se ha enviado ni guardado: al ocultar datos sensibles se perdería algo más que su valor. Deja el dato solo, sin espacios ni signos pegados como ; | & o comas, y en la línea de su nombre. Escribe las direcciones sin su contraseña. Cierra o quita una línea BEGIN … PRIVATE KEY suelta. Si es muy largo, acórtalo. Después, repite.',
+ original_not_shown:'No se ha permitido: falta ver el texto exacto de esta solicitud. Pulsa «Mostrar completa» y decide después.',
+ request_changed:'La solicitud ha cambiado. Revisa la que se muestra ahora.',
+ request_not_pending:'Esta solicitud ya no está pendiente.',
+ original_unavailable:'El texto exacto de esta solicitud no se puede mostrar aquí. Recházala o decide en el entorno nativo.',
  request_conflict:'Esta petición ya se utilizó con otro contenido. Comprueba lo que se recibió.',
  session_state_unavailable:'El registro de sesiones necesita revisión; no se sobrescribirá.',
  session_connections:'Hay ocho conexiones ocupadas. Cierra una conexión propia disponible.',
@@ -109,6 +114,7 @@ app.observed=(source,value)=>{
 app.openDialog=id=>{const node=$(id);node.returnFocus=document.activeElement;if(!node.open)node.showModal()}
 app.closeDialog=(id,{returnFocus=true}={})=>{const node=$(id);if(node.open){node.skipReturnFocus=!returnFocus;node.close()}}   // the close event is asynchronous: a caller that navigates opts out of the focus return
 app.sessions=createSessions(app)
+addEventListener('pagehide',()=>app.sessions.forget())   // nor in a page that the browser keeps to go back
 app.plans=createPlans(app)
 app.context=createContext(app)
 
@@ -122,6 +128,7 @@ function route(){
 app.navigate=async(view,{plan=null,session=null,document:tab='board',focus=true}={})=>{
  if(!titles[view])view='overview'
  state.navigation++;state.view=view
+ if(view!=='sessions')app.sessions.forget()
  if(plan){state.plan=plan;app.plans.show(tab)}
  for(const [name] of Object.entries(titles))$('view-'+name).hidden=name!==view
  document.querySelectorAll('[data-view]').forEach(node=>{

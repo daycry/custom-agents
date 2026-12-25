@@ -65,43 +65,61 @@ def identidad(nombre):
     return copy.deepcopy(cargar(DIRECTORIO / f"{nombre}.json")["respuesta"]["cuerpo"])
 
 
-def test_hay_identidades_con_y_sin_features_y_con_y_sin_caducidad():
+def test_hay_identidades_con_y_sin_features_y_de_cada_clase_de_credencial():
     cuerpos = [cargar(p)["respuesta"]["cuerpo"] for p in IDENTIDADES]
-    features = [c.get("capabilities", {}).get("features") for c in cuerpos]
-    assert any(f and "event_category" in f for f in features)
-    assert any(f is not None and "event_category" not in f for f in features)
-    assert any(c.get("capabilities") and "features" not in c["capabilities"] for c in cuerpos)
+    assert {"features" in c["capabilities"] for c in cuerpos} == {True, False}
     claves = [c["key"] for c in cuerpos if "key" in c]
-    assert any("expires_at" in k for k in claves) and any("expires_at" not in k for k in claves)
+    assert {k.get("kind") for k in claves} == {"oauth", "ci", "legacy", None} and len(claves) < len(cuerpos)
+    assert any(k.get("expires_at") for k in claves) and any(not k.get("expires_at") for k in claves)
+    assert any(k.get("client_name") for k in claves)
 
 
 @pytest.mark.parametrize("cambio", [
     pytest.param(lambda c: c.update(extra=1), id="campo-desconocido-en-identity"),
     pytest.param(lambda c: c["key"].update(secreto="x"), id="campo-desconocido-en-key"),
     pytest.param(lambda c: c["capabilities"].update(nueva=True), id="campo-desconocido-en-capabilities"),
-    pytest.param(lambda c: c["capabilities"]["actions"].append("users.delete"), id="accion-fuera-del-conjunto-cerrado"),
+    pytest.param(lambda c: c["capabilities"]["actions"].append(7), id="accion-que-no-es-texto"),
+    pytest.param(lambda c: c["capabilities"]["features"].update(nueva=1), id="campo-desconocido-en-features"),
+    pytest.param(lambda c: c["capabilities"]["projects"]["kairos"].update(nuevo=1), id="campo-desconocido-en-el-proyecto"),
+    pytest.param(lambda c: c["capabilities"]["projects"]["kairos"].pop("permissions"), id="proyecto-sin-permisos"),
+    pytest.param(lambda c: c["actor"].pop("id"), id="actor-sin-id"),
     pytest.param(lambda c: c.pop("csrf_token"), id="sin-csrf"),
     pytest.param(lambda c: c["key"].pop("prefix"), id="key-sin-prefix"),
-    pytest.param(lambda c: c["capabilities"].update(delegate="si"), id="delegate-no-booleano"),
+    pytest.param(lambda c: c["capabilities"].update(delegate=True), id="delegate-no-es-un-mapa"),
 ])
 def test_la_deriva_del_contrato_de_identidad_se_detecta(cambio):
-    cuerpo = identidad("auth_me_con_caducidad_y_event_category")
+    cuerpo = identidad("auth_me_token_de_aplicacion")
     cambio(cuerpo)
     with pytest.raises(contrato.ContratoInvalido):
         contrato.validar_identidad(cuerpo)
 
 
-def test_los_campos_aditivos_de_k0_son_opcionales_y_se_admiten():
-    cuerpo = identidad("auth_me_con_caducidad_y_event_category")
-    cuerpo["key"].update(project_ids=["p"], scopes=["s"])
+@pytest.mark.parametrize("campo", ["project_ids", "scopes", "kind", "client_name"])
+def test_los_campos_aditivos_de_la_clave_son_opcionales(campo):
+    cuerpo = identidad("auth_me_token_de_aplicacion")
+    del cuerpo["key"][campo]
     contrato.validar_identidad(cuerpo)
+
+
+def test_una_clase_de_credencial_y_una_accion_nuevas_se_admiten_porque_kairos_las_declara_abiertas():
+    cuerpo = identidad("auth_me_token_de_aplicacion")
+    cuerpo["key"]["kind"] = "clase_nueva"
+    cuerpo["capabilities"]["actions"].append("accion.nueva")
+    contrato.validar_identidad(cuerpo)
+
+
+@pytest.mark.parametrize("cabeceras", [{}, {"WWW-Authenticate": "Basic realm=x"}], ids=["sin-cabecera", "otro-esquema"])
+def test_un_401_sin_www_authenticate_bearer_es_deriva(cabeceras):
+    with pytest.raises(contrato.ContratoInvalido):
+        contrato.validar_error(401, {"error": {"code": "unauthorized", "message": "m"}, "request_id": "r"}, cabeceras)
 
 
 @pytest.mark.parametrize("status,codigo", [(401, "forbidden"), (403, "unauthorized"), (429, "conflict"),
                                            (404, "no_encontrado")])
 def test_un_codigo_conocido_en_el_estado_equivocado_se_rechaza(status, codigo):
     with pytest.raises(contrato.ContratoInvalido):
-        contrato.validar_error(status, {"error": {"code": codigo, "message": "m"}}, {})
+        contrato.validar_error(status, {"error": {"code": codigo, "message": "m"}},
+                               {"WWW-Authenticate": "Bearer", "Retry-After": "1"})
 
 
 def test_un_422_con_codigo_desconocido_es_valido_porque_el_conjunto_es_abierto():
@@ -117,7 +135,6 @@ def test_las_constantes_del_validador_coinciden_con_el_fichero_congelado():
     congelado = cargar(DIRECTORIO / "contrato_cerrado.json")
     contrato.validar_origen(congelado)
     assert tuple(congelado["event_type"]) == contrato.EVENT_TYPES
-    assert set(congelado["capabilities_actions"]) == contrato.ACCIONES
     assert {int(k): set(v) for k, v in congelado["codigos_error"].items()} == contrato.CODIGOS
     aditivos = set(congelado["campos_opcionales_aditivos"])
     assert aditivos == contrato.CAMPOS_ADITIVOS
@@ -132,9 +149,10 @@ def test_las_constantes_del_validador_coinciden_con_el_fichero_congelado():
     pytest.param(lambda c: c.update(capabilities=None), id="capabilities"),
     pytest.param(lambda c: c["capabilities"].update(features=None), id="features"),
     pytest.param(lambda c: c["key"].update(project_ids=None, scopes=None), id="project_ids-y-scopes"),
+    pytest.param(lambda c: c["key"].update(kind=None, client_name=None), id="kind-y-client_name"),
 ])
 def test_un_opcional_con_null_se_acepta_como_ausente(cambio):
-    cuerpo = identidad("auth_me_con_caducidad_y_event_category")
+    cuerpo = identidad("auth_me_token_de_aplicacion")
     cambio(cuerpo)
     contrato.validar_identidad(cuerpo)
 
@@ -148,9 +166,11 @@ def test_un_opcional_con_null_se_acepta_como_ausente(cambio):
     pytest.param(lambda c: c.update(actor=[]), id="actor-lista"),
     pytest.param(lambda c: c.update(actor=7), id="actor-numero"),
     pytest.param(lambda c: c["key"].update(id=7), id="id-numerico"),
+    pytest.param(lambda c: c["key"].update(kind=7), id="kind-numerico"),
+    pytest.param(lambda c: c["key"].update(client_name=[]), id="client_name-lista"),
 ])
 def test_un_opcional_con_tipo_equivocado_se_rechaza(cambio):
-    cuerpo = identidad("auth_me_con_caducidad_y_event_category")
+    cuerpo = identidad("auth_me_token_de_aplicacion")
     cambio(cuerpo)
     with pytest.raises(contrato.ContratoInvalido):
         contrato.validar_identidad(cuerpo)
@@ -170,11 +190,6 @@ def test_un_429_sin_la_cabecera_retry_after_se_rechaza(cabeceras, cuerpo):
 def test_las_fixtures_con_valores_inventados_los_declaran_ilustrativos(nombre):
     ilustrativo = cargar(DIRECTORIO / f"{nombre}.json").get("ilustrativo")
     assert isinstance(ilustrativo, list) and ilustrativo and all(isinstance(x, str) and x for x in ilustrativo)
-
-
-def test_las_identidades_declaran_ilustrativo_el_tipo_de_actor():
-    for ruta in IDENTIDADES:
-        assert any("actor" in x for x in cargar(ruta).get("ilustrativo", [])), ruta.name
 
 
 # --- fase `contratos` del arnés -------------------------------------------------------
@@ -215,10 +230,12 @@ class PilaFalsa(ThreadingHTTPServer):
             if self.path == "/v1/auth/me" and self.headers.get("Authorization") == f"Bearer {self.server.clave_valida}":
                 estado, cuerpo = 200, self.server.identidad_servida
             else:
-                estado, cuerpo = 401, {"error": {"code": "unauthorized", "message": "m"}}
+                estado, cuerpo = 401, {"error": {"code": "unauthorized", "message": "m"}, "request_id": "r"}
             datos = json.dumps(cuerpo).encode()
             self.send_response(estado)
             self.send_header("Content-Type", "application/json")
+            if estado == 401:
+                self.send_header("WWW-Authenticate", 'Bearer resource_metadata="https://kairos.example.test/x", error="invalid_token"')
             self.send_header("Content-Length", str(len(datos)))
             self.end_headers()
             self.wfile.write(datos)
@@ -240,14 +257,14 @@ def con_pila(identidad_servida):
 
 
 def test_la_fase_contratos_acepta_una_pila_que_cumple_las_fixtures():
-    resultado, pila, _ = con_pila(identidad("auth_me_con_caducidad_y_event_category"))
+    resultado, pila, _ = con_pila(identidad("auth_me_token_de_aplicacion"))
     assert resultado.returncode == 0, resultado.stdout
     assert "OK" in resultado.stdout.splitlines()[-1]
     assert "/v1/auth/me" in pila.rutas
 
 
 def test_la_fase_contratos_detecta_la_deriva_de_la_pila_sin_imprimir_la_clave():
-    deriva = identidad("auth_me_con_caducidad_y_event_category")
+    deriva = identidad("auth_me_token_de_aplicacion")
     deriva["campo_nuevo"] = 1
     resultado, _, clave = con_pila(deriva)
     assert resultado.returncode == 1

@@ -1,8 +1,8 @@
 {
   "origen": {
-    "commit": "6d8590b",
+    "commit": "6227b5a",
     "repositorio": "kairos",
-    "procedencia": "contrato acordado con la sesión kairos el 2026-12-16 sobre 6d8590b"
+    "procedencia": "etiqueta v0.7.0: server/memory_platform/models.py y docs/contracts/kairos-oauth-clients.examples.json, leidos el 2026-12-24"
   },
   "ilustrativo": [
     "El código `codigo_desconocido_ficticio` es ilustrativo: el conjunto de códigos 422 es abierto."
@@ -20,7 +20,8 @@
       "error": {
         "code": "codigo_desconocido_ficticio",
         "message": "mensaje ficticio"
-      }
+      },
+      "request_id": "00000000-0000-4000-8000-000000000003"
     }
   }
 }
