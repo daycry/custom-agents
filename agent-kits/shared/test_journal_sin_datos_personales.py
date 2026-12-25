@@ -107,3 +107,39 @@ def test_las_entradas_ya_escritas_de_otras_sesiones_no_se_tocan(proyecto):
     captura.capture(str(proyecto), {"session_id": "sesion-1", "prompt": frase(proyecto)})
     escribir(proyecto)
     assert antigua.read_bytes() == antes
+
+
+def test_la_continuidad_de_la_entrada_previa_sale_anonimizada(proyecto, tmp_path):
+    """Una entrada escrita antes de esta regla, de la misma sesión: lo que se conserva de ella también se limpia."""
+    aporte = tmp_path / "aporte.json"
+    aporte.write_text(json.dumps({"objetivo": "MARCA", "siguientes_pasos": ["MARCA"], "decisiones": ["MARCA"]}), encoding="utf-8")
+    ruta, _ = escribir(proyecto, enrich=str(aporte))
+    previa = Path(ruta)
+    dato = json.dumps(frase(proyecto), ensure_ascii=False)[1:-1]
+    previa.write_text(previa.read_text(encoding="utf-8").replace("MARCA", dato), encoding="utf-8")
+    escribir(proyecto)
+    texto = previa.read_text(encoding="utf-8")
+    assert "Decidimos copiar" in texto and not [d for d in PERSONAL if d in texto]
+
+
+def test_un_correo_que_cruza_el_corte_de_una_frase_heredada_no_deja_su_mitad(proyecto):
+    """Los registros de una versión anterior guardan el turno, o frases sin límite: el corte va después de anonimizar."""
+    for relleno in range(captura.ITEM_MAX_CHARS - 40, captura.ITEM_MAX_CHARS + 2, 3):
+        larga = "Decidimos " + "x" * (relleno - 10) + " ana@h.example.com y " + str(proyecto.parent / "copia")
+        minimo = {**captura.registro_de_turno("nada"), "decisiones": [larga]}
+        for registro in ({"ts": "2026-01-01T00:00:00Z", "prompt": larga}, minimo):
+            sesion = f"sesion-{relleno}-{len(registro)}"
+            Path(captura.log_path(str(proyecto), sesion)).write_text(json.dumps(registro) + "\n", encoding="utf-8")
+            ruta, _ = journal.escribir_sesion(str(proyecto), sesion, "manual", fuente="cli", ia="off")
+            texto = Path(ruta).read_text(encoding="utf-8")
+            assert "Decidimos" in texto and "ana@" not in texto and "casa-inv" not in texto, texto
+
+
+@pytest.mark.parametrize("cuenta", ["dev", "build", "docker", "jenkins", "claude", "codex", "opencode", "git", "ci", "deploy"])
+def test_una_cuenta_con_nombre_de_palabra_corriente_no_borra_esa_palabra(proyecto, monkeypatch, cuenta):
+    for variable in ("USER", "USERNAME", "LOGNAME"):
+        monkeypatch.setenv(variable, cuenta)
+    turno = f"Decidimos usar {cuenta} en git@servidor.example.com:org/repo"
+    captura.capture(str(proyecto), {"session_id": "sesion-1", "prompt": turno})
+    ruta, _ = escribir(proyecto)
+    assert turno in Path(ruta).read_text(encoding="utf-8")

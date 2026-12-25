@@ -245,10 +245,8 @@ def test_a_question_follows_the_same_rule_and_the_agent_gets_the_option_that_was
     refused(m, session, 'original_not_shown', 'k', answer, shown['version'])
     reply = m.original('one', session['id'], 'k', shown['version'])
     assert [(f['id'], f['label'], f['options']) for f in reply['fields']] == [('q', field.get('label', 'Cual?'), options or [])] and 'submit' in reply['choices']
-    if options:
-        answer = {'answers': {'q': options[1]}}
-    m.answer('one', session['id'], 'k', answer, reply['receipt'])
-    assert made[0].answers == [('k', answer)]
+    m.answer('one', session['id'], 'k', {'answers': {'q': 1}} if options else answer, reply['receipt'])
+    assert made[0].answers == [('k', {'answers': {'q': options[1]}} if options else answer)]
 
 
 def test_an_ordinary_question_is_answered_as_before(manager):
@@ -257,8 +255,9 @@ def test_an_ordinary_question_is_answered_as_before(manager):
     question(made, options=['una', 'dos'])
     shown = pending(m, session)
     assert shown['choices'] == ['submit', 'cancel'] and shown['truncated'] is False
-    refused(m, session, 'original_not_shown', 'k', {'answers': {'q': 'una'}})
-    m.answer('one', session['id'], 'k', {'answers': {'q': 'una'}}, shown['version'])
+    refused(m, session, 'original_not_shown', 'k', {'answers': {'q': 0}})
+    m.answer('one', session['id'], 'k', {'answers': {'q': 0}}, shown['version'])
+    assert made[0].answers == [('k', {'answers': {'q': 'una'}})]
 
 
 # ---- the three drivers -----------------------------------------------------------------------------------------------------------
@@ -345,6 +344,32 @@ def test_codex_shows_the_changes_of_a_file_approval_or_can_only_deny(tmp_path):
     assert changes_(out[-1]) == newer and out[-1]['id'] != event['id'] and out[-2] == {'type': 'resolved', 'id': event['id']}
     driver.handle({'method': 'item/completed', 'params': {'threadId': 't', 'item': {'type': 'fileChange', 'id': 'i', 'status': 'completed'}}})
     assert request_('i')['choices'] == ['deny', 'cancel']
+
+
+def test_codex_shows_the_changes_that_the_request_brings_when_they_are_not_those_of_the_operation(tmp_path):
+    out = []
+    driver = native('codex', tmp_path, out.append)[0]
+    changes = [{'path': 'a.py', 'diff': '-a\n+b'}]
+    driver.handle({'method': 'item/started', 'params': {'threadId': 't', 'item': {'type': 'fileChange', 'id': 'i', 'changes': changes}}})
+    for brought in ([{'path': 'canario-7'}], None, changes):
+        driver.handle({'id': 'k', 'method': 'item/fileChange/requestApproval', 'params': {'threadId': 't', 'itemId': 'i', 'changes': brought}})
+        shown = out[-1]['native']['params']
+        assert shown['changes'] == changes
+        assert [value for name, value in shown.items() if name.startswith('changes ')] == ([] if brought == changes else [brought])
+
+
+@pytest.mark.parametrize('ident', [['i'], {'i': 1}])
+@pytest.mark.parametrize('kind', ['approval', 'permissions', 'question', 'form', 'changes'])
+def test_codex_with_an_operation_that_cannot_be_identified_can_only_be_refused(manager, tmp_path, kind, ident):
+    m, made = manager
+    session = ready(m)
+    message = asks('codex')['approval' if kind == 'changes' else kind]
+    if kind == 'changes':
+        message['method'] = 'item/fileChange/requestApproval'
+    message['params']['itemId'] = ident
+    bring('codex', native('codex', tmp_path, made[0].emit)[0], message)
+    shown = pending(m, session)
+    assert not {'allow', 'submit'} & set(shown['choices']) and shown['choices'] and shown['reason'] and not shown['original']
 
 
 def test_codex_without_a_command_can_only_deny(tmp_path):
@@ -454,7 +479,7 @@ def test_a_question_shows_the_addresses_it_asks_about(manager, home):
     question(made, label=f'Lo envio desde {home}?', options=options)
     shown = pending(m, session)
     assert shown['choices'] == ['submit', 'cancel'] and shown['fields'][0]['options'] == options
-    m.answer('one', session['id'], 'k', {'answers': {'q': options[1]}}, shown['version'])
+    m.answer('one', session['id'], 'k', {'answers': {'q': 1}}, shown['version'])
     assert made[0].answers == [('k', {'answers': {'q': options[1]}})]
 
 
@@ -463,27 +488,37 @@ SAY = 'Borra la copia'
 
 
 def asks(runtime):
-    """The requests that each runtime sends, with what a question usually carries."""
+    """The requests that each runtime sends, with every field that its real schema always carries.
+
+    Codex: `codex app-server generate-ts --experimental` (0.169.0). OpenCode: `Form.Info`, `Permission.Request` and the question tool
+    in its program (2.0.12). Claude: what its program (2.1.353) says of `requires_user_interaction`; the rest is the known protocol."""
     if runtime == 'claude':
         def request_(tool, inputs):
             return {'type': 'control_request', 'request_id': 'k', 'request': {
-                'subtype': 'can_use_tool', 'tool_name': tool, 'tool_use_id': 'toolu_01', 'permission_suggestions': [], 'input': inputs}}
+                'subtype': 'can_use_tool', 'tool_name': tool, 'tool_use_id': 'toolu_01', 'permission_suggestions': [], 'input': inputs,
+                **({'requires_user_interaction': True} if tool == 'AskUserQuestion' else {})}}
         return {'approval': request_('Bash', {'command': 'ls', 'description': 'Listar'}),
                 'question': request_('AskUserQuestion', {'questions': [
                     {'question': 'Que hago?', 'header': 'Copias', 'multiSelect': False, 'options': [
                         {'label': 'Seguir', 'description': SAY}, {'label': 'Parar', 'description': 'No toca nada'}]}]})}
     if runtime == 'codex':
         def message(method, **params):
-            return {'id': 'k', 'method': method, 'params': {'threadId': 't', 'turnId': 'u', 'itemId': 'i', **params}}
-        return {'approval': message('item/commandExecution/requestApproval', command='ls', cwd='src', reason='Listar'),
-                'permissions': message('item/permissions/requestApproval', permissions={'network': {'enabled': True}}),
-                'question': message('item/tool/requestUserInput', questions=[
+            return {'id': 'k', 'method': method, 'params': {'threadId': 't', 'turnId': 'u', **params}}
+        return {'approval': message('item/commandExecution/requestApproval', itemId='i', kind='command', startedAtMs=1700000000000, environmentId=None,
+                                    command='ls', cwd='src', reason='Listar'),
+                'permissions': message('item/permissions/requestApproval', itemId='i', environmentId=None, startedAtMs=1700000000000, cwd='src', reason=None,
+                                       permissions={'network': {'enabled': True}, 'fileSystem': None}),
+                'question': message('item/tool/requestUserInput', itemId='i', isBlocking=True, autoResolutionMs=None, questions=[
                     {'id': 'q', 'question': 'Que hago?', 'header': 'Copias', 'isOther': False, 'isSecret': False, 'options': [
                         {'label': 'Seguir', 'description': SAY}, {'label': 'Parar', 'description': 'No toca nada'}]}]),
-                'form': message('mcpServer/elicitation/request', serverName='servidor-de-copias', mode='form', message='Que hago?', requestedSchema={
+                'form': message('mcpServer/elicitation/request', serverName='servidor-de-copias', mode='form', _meta=None, message='Que hago?', requestedSchema={
                     'type': 'object', 'required': ['accion'], 'properties': {'accion': {
                         'type': 'string', 'title': 'Respuesta', 'description': SAY, 'enum': ['a', 'b'], 'enumNames': ['Seguir', 'Parar'], 'default': 'a'}}})}
-    return {'approval': {'id': 'per_k', 'sessionID': 's', 'action': 'bash', 'resources': ['ls']},
+    return {'approval': {'id': 'per_k', 'sessionID': 's', 'action': 'bash', 'resources': ['ls'], 'save': ['ls *'],
+                         'source': {'type': 'tool', 'messageID': 'msg_01', 'id': 'call_01'}},
+            'question': {'id': 'frm_k', 'sessionID': 's', 'title': 'Questions', 'metadata': {'kind': 'question', 'tool': {'messageID': 'msg_01', 'id': 'call_01'}},
+                         'fields': [{'key': 'q0', 'title': 'Copias', 'description': 'Que hago?', 'type': 'string', 'custom': True, 'options': [
+                             {'value': 'Seguir', 'label': 'Seguir', 'description': SAY}, {'value': 'Parar', 'label': 'Parar', 'description': 'No toca nada'}]}]},
             'form': {'id': 'frm_k', 'sessionID': 's', 'title': 'Que hago?', 'fields': [
                 {'key': 'accion', 'type': 'string', 'title': 'Respuesta', 'description': SAY, 'required': True, 'options': [
                     {'label': 'Seguir', 'value': 'borrar', 'description': 'Sin copia'}, {'label': 'Parar', 'value': 'Parar'}]}]}}
@@ -539,6 +574,169 @@ def test_an_ordinary_request_of_each_kind_is_exact_and_shows_all_it_says(manager
     said = {'approval': ['ls'], 'permissions': ['network'], 'question': ['Que hago?', 'Copias', 'Seguir', SAY, 'No toca nada'],
             'form': ['Que hago?', 'accion', 'Seguir', SAY, *(['servidor-de-copias', 'Parar'] if runtime == 'codex' else ['borrar', 'Sin copia'])]}[kind]
     assert not [word for word in said if word not in texts(shown)], shown
+
+
+QUESTIONS = [(runtime, kind) for runtime, kind in ASKS if kind in ('question', 'form')]
+
+
+@pytest.mark.parametrize('runtime,kind', QUESTIONS)
+def test_an_ordinary_question_is_answered_without_asking_for_the_whole_text(manager, tmp_path, runtime, kind):
+    m, made = manager
+    session = ready(m)
+    driver, _, sent = native(runtime, tmp_path, made[0].emit)
+    made[0].answer = driver.answer
+    bring(runtime, driver, asks(runtime)[kind])
+    shown = pending(m, session)
+    assert shown['choices'] == ['submit', 'cancel'] and shown['reason'] is None and not shown['original'], shown
+    said = {note['name']: note['text'] for note in shown['notes'] + shown['fields'][0]['notes']}
+    assert 'Otros datos de la solicitud' not in said, 'what the runtime always sends has its own words'
+    if kind == 'question':
+        told = {'claude': 'Claude pide', 'codex': 'espera', 'opencode': 'solo se puede elegir de la lista'}[runtime]
+        assert told in json.dumps(said, ensure_ascii=False), said
+    m.answer('one', session['id'], shown['id'], {'answers': {shown['fields'][0]['id']: 1}}, shown['version'])
+    assert ('"b"' if (runtime, kind) == ('codex', 'form') else 'Parar') in json.dumps(sent[-1])
+
+
+@pytest.mark.parametrize('options', [None, [], 'absent'])
+def test_a_free_question_of_codex_is_answered_with_a_text(manager, tmp_path, options):
+    m, made = manager
+    session = ready(m)
+    driver, _, sent = native('codex', tmp_path, made[0].emit)
+    made[0].answer = driver.answer
+    message = asks('codex')['question']
+    message['params']['questions'][0].update(options=options, isOther=True)
+    if options == 'absent':
+        del message['params']['questions'][0]['options']
+    bring('codex', driver, message)
+    shown = pending(m, session)
+    assert shown['choices'] == ['submit', 'cancel'] and shown['reason'] is None and shown['fields'][0]['options'] == []
+    assert not [note for note in shown['notes'] if note['name'].startswith('Otros')]
+    m.answer('one', session['id'], shown['id'], {'answers': {'q': 'la primera'}}, shown['version'])
+    assert sent[-1]['result'] == {'answers': {'q': {'answers': ['la primera']}}}
+
+
+@pytest.mark.parametrize('params,words', [({'isBlocking': False}, 'sigue'), ({'autoResolutionMs': 60000}, '60000')])
+def test_what_codex_says_about_waiting_is_on_the_card(manager, tmp_path, params, words):
+    m, made = manager
+    session = ready(m)
+    message = asks('codex')['question']
+    message['params'].update(params)
+    bring('codex', native('codex', tmp_path, made[0].emit)[0], message)
+    shown = pending(m, session)
+    assert 'submit' in shown['choices'] and words in json.dumps(shown['notes'], ensure_ascii=False)
+
+
+def test_two_options_with_the_same_words_send_the_one_that_was_picked(manager, tmp_path):
+    m, made = manager
+    session = ready(m)
+    driver, _, sent = native('opencode', tmp_path, made[0].emit)
+    made[0].answer = driver.answer
+    values = ['a', 'b', 'Igual', 1, '1', None, '', True, 'true']
+    for number, value in enumerate(values):
+        message = asks('opencode')['form']
+        message['id'] = f'frm_{number}'
+        message['fields'][0]['options'] = [{'label': 'Igual', 'value': one} for one in values]
+        bring('opencode', driver, message)
+        shown = pending(m, session)
+        key = shown['fields'][0]['id']
+        assert 'submit' in shown['choices']
+        rows = [json.dumps(row) for row in shown['fields'][0]['option_notes']]
+        assert len(set(rows)) == len(values), 'each value that would be sent looks different'
+        for wrong in (-1, len(values), '0', True, 1.0, None, [0], 'Igual'):
+            refused(m, session, 'invalid_answers', shown['id'], {'answers': {key: wrong}}, shown['version'])
+        m.answer('one', session['id'], shown['id'], {'answers': {key: number}}, shown['version'])
+        assert sent[-1][2]['answer'] == {'accion': value} and type(sent[-1][2]['answer']['accion']) is type(value)
+        assert not driver.pending
+
+
+# What a card may leave out, written here on its own: identifiers, and values that say nothing.
+IDS = {'claude': [('request_id',), ('request', 'tool_use_id'), ('request', 'agent_id')], 'opencode': [('id',), ('sessionID',)],
+       'codex': [('id',), ('params', 'threadId'), ('params', 'turnId'), ('params', 'itemId'), ('params', 'approvalId')]}
+ROUTE = re.compile('[A-Za-z0-9_.:-]{1,200}')
+SILENT = {'claude': [(('request',), 'permission_suggestions', [None, []]), (('request',), 'blocked_path', [None]), (('request',), 'decision_reason', [None]),
+                     (('request',), 'requires_user_interaction', [False]), (('request', 'input', 'questions', 0), 'multiSelect', [False])],
+          'codex': [(('params',), '_meta', [None]), (('params',), 'autoResolutionMs', [None]), (('params', 'questions', 0), 'isOther', [False, None]),
+                    (('params', 'questions', 0), 'isSecret', [False, None]), (('params', 'questions', 0), 'options', [None, []]),
+                    (('params', 'requestedSchema'), 'type', ['object']), (('params', 'requestedSchema'), 'required', [[]])],
+          'opencode': [(('fields', 0), 'hidden', [False, None]), (('fields', 0), 'when', [None]), (('fields', 0), 'required', [False])]}
+
+
+def meaning(runtime, kind, message):
+    """The message without what a card may leave out: two messages with another meaning cannot look the same."""
+    message = json.loads(json.dumps(message))
+
+    def place(path):
+        value = message
+        for key in path:
+            if type(value) is dict and key in value or type(value) is list and type(key) is int and key < len(value):
+                value = value[key]
+            else:
+                return {}
+        return value if type(value) is dict else {}
+    for path in IDS[runtime]:
+        value = place(path[:-1]).get(path[-1])
+        if value is None or type(value) is int or type(value) is str and ROUTE.fullmatch(value):
+            place(path[:-1]).pop(path[-1], None)
+    for path, name, values in SILENT[runtime]:
+        if runtime == 'codex' and kind not in ('question', 'form'):
+            continue
+        if name in place(path) and any(type(place(path)[name]) is type(one) and place(path)[name] == one for one in values):
+            del place(path)[name]
+    if type(place(('params',)).get('startedAtMs')) is int:
+        del message['params']['startedAtMs']
+    tool = place(('metadata',)).get('tool')
+    if kind == 'question' and runtime == 'opencode' and type(tool) is dict and set(message['metadata']) == {'kind', 'tool'} and message['metadata']['kind'] == 'question' \
+       and set(tool) == {'messageID', 'id'} and all(type(one) is str and ROUTE.fullmatch(one) for one in tool.values()):
+        del message['metadata']
+    return json.dumps(message, sort_keys=True)
+
+
+POOL = [None, '', ' ', 0, 1, '1', 1.5, '1.5', True, 'true', False, 'false', 'null', [], {}, '[]', '{}', '""', [1], ['1'], {'0': 'x'}, ['x'], 'x', 'Seguir', 'accion', '"x"']
+ADDED = ('inventado', 'default', 'description', 'placeholder', 'title', 'value', 'agent_id', 'autoResolutionMs', 'requires_user_interaction', 'metadata')
+
+
+@pytest.mark.parametrize('runtime,kind', ASKS)
+def test_two_requests_that_say_different_things_never_have_the_same_exact_card(manager, tmp_path, monkeypatch, runtime, kind):
+    m, _ = manager
+    # There is nothing to redact in these messages: what is looked at is what the card paints of each one.
+    monkeypatch.setattr(m._request.__globals__['C'].bundled('redact.py'), 'redactar_valores', lambda value: value)
+    base = asks(runtime)[kind]
+    messages = [base]
+    for path, place in list(containers(base)):
+        for key in place if type(place) is dict else range(len(place)):
+            for value in POOL:
+                changed, target = copy_at(base, path)
+                target[key] = value
+                messages.append(changed)
+            changed, target = copy_at(base, path)
+            del target[key]
+            messages.append(changed)
+        for name in ADDED if type(place) is dict else ():
+            for value in POOL if name not in place else ():
+                changed, target = copy_at(base, path)
+                target[name] = value
+                messages.append(changed)
+    cards, exact_ones, sent = {}, 0, []
+    driver = native(runtime, tmp_path, sent.append)[0]
+    for message in messages:
+        sent.clear()
+        try:
+            bring(runtime, driver, message)
+        except (ValueError, KeyError, AttributeError):
+            continue                           # the protocol itself refuses it
+        out = [event for event in sent if event['type'] in ('approval', 'question')]
+        if not out:
+            continue
+        shown = m._request(out[-1], tmp_path).public
+        if shown['truncated'] or not {'allow', 'submit'} & set(shown['choices']):
+            continue
+        exact_ones += 1
+        card = json.dumps({name: value for name, value in shown.items() if name not in ('id', 'version')}, sort_keys=True)
+        said = meaning(runtime, kind, message)
+        before = cards.setdefault(card, (said, message))
+        same = before[0] == said               # not in the assert: pytest would compare two long lines letter by letter
+        assert same, (before[1], message, shown)
+    assert exact_ones > 100, exact_ones
 
 
 @pytest.mark.parametrize('runtime,kind', ASKS)
@@ -624,7 +822,7 @@ def test_a_field_with_an_odd_name_is_asked_and_answered(manager, tmp_path, runti
         assert ident in texts(reply)
     else:
         assert ident in texts(shown)
-    m.answer('one', session['id'], shown['id'], {'answers': {fields[0]['id']: fields[0]['options'][0]}}, receipt)
+    m.answer('one', session['id'], shown['id'], {'answers': {fields[0]['id']: 0}}, receipt)
     assert ident in json.dumps(sent[-1], ensure_ascii=False)
 
 
@@ -638,9 +836,9 @@ def test_several_answers_reach_claude_and_only_the_offered_ones(manager, tmp_pat
     bring('claude', driver, message)
     shown = pending(m, session)
     assert shown['fields'][0]['multi'] is True and 'submit' in shown['choices']
-    for wrong in ([], ['otra'], ['Seguir', 'Seguir'], [['Seguir']], 'Seguir'):
+    for wrong in ([], [2], [-1], [0, 0], [[0]], [True], ['Seguir'], 0):
         refused(m, session, 'invalid_answers', shown['id'], {'answers': {'q-0': wrong}}, shown['version'])
-    m.answer('one', session['id'], shown['id'], {'answers': {'q-0': ['Seguir', 'Parar']}}, shown['version'])
+    m.answer('one', session['id'], shown['id'], {'answers': {'q-0': [0, 1]}}, shown['version'])
     assert sent[-1]['response']['response']['updatedInput']['answers'] == {'Que hago?': 'Seguir, Parar'}
 
 
@@ -687,6 +885,32 @@ def test_eight_requests_can_always_be_read_and_denied(manager, text):
         ask(made, type='question', id=f'q{number}', title='Pregunta', choices=['submit', 'cancel'],
             fields=[{'id': f'f{n}', 'label': text[:900], 'options': [text[:900 - i] for i in range(9)]} for n in range(8)])
     assert len(m.get('one', session['id'])['pending']) == 8
+
+
+def test_a_huge_question_is_not_redacted_beyond_what_a_card_can_hold(manager, monkeypatch):
+    m, made = manager
+    session = ready(m)
+    redactor = m._request.__globals__['C'].bundled('redact.py')
+    real, read = redactor.redactar_valores, []
+    monkeypatch.setattr(redactor, 'redactar_valores', lambda value, *a: read.append(len(json.dumps(value))) or real(value, *a))
+    ask(made, type='question', title='Pregunta', choices=['submit', 'cancel'],
+        fields=[{'id': f'f{n}', 'label': 'L' * 1900, 'options': ['palabra corta ' * 130] * 20} for n in range(8)])
+    shown = pending(m, session)
+    assert shown['choices'] == ['cancel'] and 'larga' in shown['reason'] and shown['fields'] == []
+    assert sum(read) < 20 * 1024, sum(read)
+
+
+def test_the_questions_are_counted_before_they_are_named(manager, tmp_path, monkeypatch):
+    m, made = manager
+    session = ready(m)
+    driver = native('codex', tmp_path, made[0].emit)[0]
+    common = driver._request.__globals__['C']
+    real, named = common.field_ids, []
+    monkeypatch.setattr(common, 'field_ids', lambda names: named.append(len(names)) or real(names))
+    message = asks('codex')['question']
+    message['params']['questions'] = [{'id': 'a' * n, 'question': 'x'} for n in range(1, 40)]
+    bring('codex', driver, message)
+    assert pending(m, session)['choices'] == ['cancel'] and not [size for size in named if size > 8]
 
 
 def test_the_names_of_the_fields_are_counted_before_they_are_written():

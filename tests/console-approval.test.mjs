@@ -142,7 +142,7 @@ test('a question with something hidden is answered on the fields that were shown
  assert.deepEqual(inputs.map(n=>n.type),['radio','radio']);inputs[1].checked=true
  assert.ok(button('Enviar respuesta'))
  await root.querySelector('.request-card').fire('submit')
- assert.deepEqual(calls.find(c=>c[0].endsWith('/answer'))[1],{request_id:'k',response:{answers:{q:'a eva@h.example.com'}},receipt:'r1'})
+ assert.deepEqual(calls.find(c=>c[0].endsWith('/answer'))[1],{request_id:'k',response:{answers:{q:1}},receipt:'r1'})
 })
 
 test('every option is painted whole as text, with what the agent says about it, and the control only points at it',async t=>{
@@ -161,8 +161,17 @@ test('every option is painted whole as text, with what the agent says about it, 
   assert.ok(![...root.querySelectorAll('label')].some(n=>n.textContent.includes(long)))
   inputs[1].checked=true
   await root.querySelector('.request-card').fire('submit')
-  assert.deepEqual(calls.find(c=>c[0].endsWith('/answer'))[1].response,{answers:{q:long}})
+  assert.deepEqual(calls.find(c=>c[0].endsWith('/answer'))[1].response,{answers:{q:1}})
  }
+})
+
+test('two options with the same words are told apart by their place',async t=>{
+ const sent=text=>[{name:'Valor que se envía',text}]
+ const {root,calls}=await open(t,{type:'question',choices:['submit','cancel'],truncated:false,original:false,reason:null,
+  fields:[{id:'q',label:'Cuál?',options:['Igual','Igual'],option_notes:[sent('a'),sent('b')]},{id:'libre',label:'Nombre',options:[]}]})
+ const inputs=[...root.querySelectorAll('input')];inputs[1].checked=true;inputs[2].value='1'
+ await root.querySelector('.request-card').fire('submit')
+ assert.deepEqual(calls.find(c=>c[0].endsWith('/answer'))[1].response,{answers:{q:1,libre:'1'}})
 })
 
 test('several options can be sent, and none is refused on the card',async t=>{
@@ -173,7 +182,7 @@ test('several options can be sent, and none is refused on the card',async t=>{
  assert.equal(calls.some(c=>c[0].endsWith('/answer')),false);assert.match(root.textContent,/al menos una/)
  inputs[0].checked=true;inputs[2].checked=true
  await root.querySelector('.request-card').fire('submit')
- assert.deepEqual(calls.find(c=>c[0].endsWith('/answer'))[1].response,{answers:{q:['a','c']}})
+ assert.deepEqual(calls.find(c=>c[0].endsWith('/answer'))[1].response,{answers:{q:[0,2]}})
 })
 
 test('an exact view that does not fit says how long it is and can be read with the keyboard',async t=>{

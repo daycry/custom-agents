@@ -105,11 +105,12 @@ def test_opencode_polling_tracks_human_requests_and_confirmed_outcomes(tmp_path)
  assert {'type':'resolved','id':'per_2'} in out
  d.message({'id':'own','type':'user','text':'Duplicate'});before=len(out);d.message({'id':'own','type':'user','text':'Duplicate'});assert len(out)==before
 
-def test_opencode_forms_translate_labels_and_allow_safe_cancellation(tmp_path):
+def test_opencode_forms_send_the_value_and_allow_safe_cancellation(tmp_path):
  d,c,out=fixture('opencode').driver(tmp_path);d.native_id='ses_one'
  request={'id':'frm_one','sessionID':'ses_one','fields':[{'key':'q','type':'string','title':'Choose','options':[{'label':'A','value':'native-A'}]}]}
  d.form(request);assert out[-1]['type']=='question'
- d.answer('frm_one',{'answers':{'q':'A'}});assert c.calls[-1][-1]=={'answer':{'q':'native-A'}}
+ assert out[-1]['fields'][0]['options'][0]['send']==('fields',0,'options',0,'value')   # the console reads it there and hands it over
+ d.answer('frm_one',{'answers':{'q':'native-A'}});assert c.calls[-1][-1]=={'answer':{'q':'native-A'}}
  # The same native form again is another request for the person: another public id, the native one towards OpenCode.
  d.form(request);d.answer(out[-1]['id'],{'decision':'cancel'});assert c.calls[-1][:2]==('DELETE','/api/session/ses_one/form/frm_one')
  d.form({**request,'fields':[{'key':'q','type':'number'}]});assert out[-1]['choices']==['cancel']

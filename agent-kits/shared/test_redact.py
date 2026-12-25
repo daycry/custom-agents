@@ -457,6 +457,43 @@ def test_anonimizar_posix_distingue_mayusculas_y_respeta_limites_de_componente()
         "./src/a.py · ~/.ssh/config · /home/anabel/z · /HOME/<usuario>/w · ~.")
 
 
+@pytest.mark.parametrize("home,texto,limpio", [
+    (r"C:\Users\cuentainventada", "~/.claude/projects/C--Users-cuentainventada-Proyectos-demo/x.jsonl", "~/.claude/projects/~-Proyectos-demo/x.jsonl"),
+    (r"C:\Users\cuenta.inventada", "projects/c--users-cuenta-inventada", "projects/~"),
+    ("/home/cuentainventada", "projects/-home-cuentainventada-demo/x y -home-cuentainventadas", "projects/~-demo/x y -home-cuentainventadas"),
+    (r"C:\Users\cuentainventada", "/mnt/c/Users/cuentainventada/demo y /mnt/d/Users/cuentainventada", "~/demo y /mnt/d/Users/cuentainventada"),
+    ("/root", "find -root /root/x", "find -root ~/x"),
+])
+def test_anonimizar_otras_formas_de_la_carpeta_personal(home, texto, limpio):
+    # La carpeta de proyectos de Claude Code (cada signo es un guion) y la unidad de Windows vista desde WSL.
+    assert redact.anonimizar(texto, None, home, None) == limpio
+
+
+def test_anonimizar_una_racha_de_barras_delante_de_la_carpeta_personal():
+    for texto, limpio in (("////home/ana/x", "~/x"), ("file:///home/ana/x", "file:~/x"), ("a//home/ana", "a/~"), ("a/home/ana", "a/home/ana")):
+        assert redact.anonimizar(texto, None, "/home/ana", None) == limpio
+
+
+@pytest.mark.parametrize("home", ["/home/ana", r"C:\Users\ana"])
+@pytest.mark.parametrize("pieza", ["/", "\\", "/home/", "/home", "-home-", "/mnt/c/", "git@a:", "a@b."])
+def test_anonimizar_cuesta_en_proporcion_al_texto(home, pieza):
+    """Con ocho veces más texto, unas ocho veces más CPU; con el patrón cuadrático eran sesenta y cuatro."""
+    import time
+
+    def coste(largo):
+        texto, veces, inicio = pieza * (largo // len(pieza)), 0, time.process_time()
+        while time.process_time() - inicio < .12:
+            redact.anonimizar(texto, None, home, "ana")
+            veces += 1
+        return (time.process_time() - inicio) / veces
+    assert min(coste(24000) / coste(3000) for _ in range(3)) < 24
+
+
+def test_anonimizar_la_direccion_de_un_repositorio_no_es_un_correo():
+    texto = "git clone git@servidor.example.com:org/repo.git; avisa a git@servidor.example.com y a digit@servidor.example.com:x"
+    assert redact.anonimizar(texto, None, None, None) == "git clone git@servidor.example.com:org/repo.git; avisa a <correo> y a <correo>:x"
+
+
 def test_anonimizar_correo_antes_que_usuario():
     texto = "Autor: Ana <ana.perez@example.org>, revisó ana.perez y anaperez2024@corp.example.com"
     assert redact.anonimizar(texto, None, None, "ana.perez") == (

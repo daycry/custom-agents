@@ -397,7 +397,7 @@ test('shared console: a request with a secret is allowed only after reading its 
     await page.focus('.request-card input[type="radio"]');await page.keyboard.press('ArrowDown')
     assert.equal(await page.evaluate(()=>document.getElementById(document.activeElement.getAttribute('aria-describedby')).textContent.includes('No se puede deshacer')),true)
     await tabTo('Enviar respuesta');await page.keyboard.press('Enter');await idle()
-    assert.deepEqual(await page.evaluate(()=>window.__answer.response),{answers:{'q-0':long}})
+    assert.deepEqual(await page.evaluate(()=>window.__answer.response),{answers:{'q-0':1}})
 
     // The decision is accepted and the reading that follows fails: the exact text is not on the page any more.
     await ask('ask-secret');await page.click('.request-card button.primary');await page.waitForSelector('.request-original')
