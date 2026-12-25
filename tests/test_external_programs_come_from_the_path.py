@@ -5,6 +5,8 @@ Dos partes:
 - **Lista cerrada**: `LANZAN` y `LANZAN_JS` nombran cada fichero del plugin que lanza procesos. Uno nuevo falla
   hasta que se clasifica. En Python cada uno lleva la misma instrucción (`GUARDA`) antes de cualquier función; en
   JavaScript, `child_process` se importa solo con nombres y ningún lanzamiento recibe un nombre sin carpeta.
+  Los adaptadores de memoria no pueden tocar el entorno al cargarse: aplican la misma regla al entorno de cada
+  proceso que lanzan (`_problemas_adaptador` y las pruebas de su sección).
 - **Conducta**: los scripts, el adaptador de OpenCode y el lanzador de hooks corren en un proyecto con ficheros de
   prueba (`SENUELOS`), que dejan una marca si alguien los ejecuta.
 
@@ -66,7 +68,7 @@ LANZAN = {
     "skills/changelog-sync/scripts/mutantes.py": "distribuido",
     "skills/code-health/scripts/code-health.py": "distribuido",
     "skills/dependency-upgrade/scripts/deps-inventory.py": "distribuido",
-    "skills/knowledge-services/backends/kairos.py": "distribuido",
+    "skills/knowledge-services/backends/kairos.py": "adaptador",
     "skills/plugin-panel/scripts/console_measure.py": "distribuido",
     "skills/plugin-panel/scripts/console_transport.py": "distribuido",
     "skills/training-data-services/scripts/export-cases.py": "distribuido",
@@ -176,12 +178,12 @@ def test_every_python_file_that_starts_programs_is_listed():
     assert encontrados == set(LANZAN), "clasifica en LANZAN lo nuevo y quita lo que ya no lanza"
 
 
-@pytest.mark.parametrize("rel", sorted(LANZAN))
+@pytest.mark.parametrize("rel", sorted(r for r, clase in LANZAN.items() if clase != "adaptador"))
 def test_the_search_rule_is_set_before_anything_can_start_a_program(rel):
     assert _problemas((ROOT / rel).read_text(encoding="utf-8")) == []
 
 
-@pytest.mark.parametrize("rel", sorted(r for r, clase in LANZAN.items() if clase == "distribuido"))
+@pytest.mark.parametrize("rel", sorted(r for r, clase in LANZAN.items() if clase != "desarrollo"))
 def test_programs_are_looked_up_only_through_the_wrapper(rel):
     assert _which_sueltos(ast.parse((ROOT / rel).read_text(encoding="utf-8"))) == []
 
@@ -333,6 +335,160 @@ def test_the_first_module_keeps_what_the_user_had_and_the_next_ones_do_not_chang
     exec(compile(GUARDA, "guarda", "exec"), {"os": falso})
     assert falso._entorno_del_usuario == {"PATH": "bin:/una", VARIABLE: None}
     assert falso.environ == {"PATH": "/una", VARIABLE: "1", "OTRA": "x"}
+
+
+# ------------------------------------------------------------------ adaptadores de memoria
+
+BACKENDS = "skills/knowledge-services/backends/"
+ADAPTADORES = sorted(rel for rel, clase in LANZAN.items() if clase == "adaptador")
+# adaptador → cada lanzamiento: función que lo hace, llamada y programa. `orden` lo comprueba el lanzador; `taskkill`
+# sale de `_ruta_taskkill`.
+LANZAMIENTOS = {
+    BACKENDS + "kairos.py": [("_lanzar_con_plazo", "subprocess.Popen", "orden"),
+                             ("_matar_arbol", "subprocess.run", "taskkill")],
+}
+_NO_LANZA = {"PIPE", "DEVNULL", "STDOUT", "TimeoutExpired", "SubprocessError", "CalledProcessError",
+             "CREATE_NEW_PROCESS_GROUP", "CREATE_NO_WINDOW"}
+_ENTORNO = {"environ", "environb", "getenv", "getenvb", "putenv", "unsetenv", "_entorno_del_usuario"}
+
+
+def _al_cargar(nodo):
+    """Los nodos que se ejecutan al cargar el módulo: todo menos el cuerpo de las funciones."""
+    for campo, valor in ast.iter_fields(nodo):
+        if campo == "body" and isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            continue
+        for hijo in valor if isinstance(valor, list) else [valor]:
+            if isinstance(hijo, ast.AST):
+                yield hijo
+                yield from _al_cargar(hijo)
+
+
+def _lanzamientos_adaptador(arbol):
+    """(función, llamada, programa) de cada uso de `subprocess` que no sea una constante o una excepción."""
+    usos = []
+    funciones = [n for n in arbol.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    for nodo in ast.walk(arbol):
+        if isinstance(nodo, ast.Attribute) and getattr(nodo.value, "id", "") == "subprocess" and nodo.attr not in _NO_LANZA:
+            dueno = next((f for f in funciones if any(n is nodo for n in ast.walk(f))), arbol)
+            llamada = next((n for n in ast.walk(dueno) if isinstance(n, ast.Call) and n.func is nodo and n.args), None)
+            programa = llamada and llamada.args[0]
+            if isinstance(programa, ast.List) and programa.elts:
+                programa = programa.elts[0]
+            usos.append((getattr(dueno, "name", ""), ast.unparse(nodo), ast.unparse(programa) if programa else ""))
+    return sorted(usos)
+
+
+def _problemas_adaptador(texto, lanzamientos):
+    """Por qué un adaptador no cumple su regla (lista vacía si la cumple)."""
+    arbol = ast.parse(texto)
+    problemas = []
+    if any(isinstance(n, ast.Attribute) and n.attr in _ENTORNO or isinstance(n, ast.Constant) and n.value in _ENTORNO
+           or isinstance(n, ast.alias) and n.name in _ENTORNO for n in _al_cargar(arbol)):
+        problemas.append("usa el entorno al cargarse")
+    if _lanzamientos_adaptador(arbol) != sorted(lanzamientos):
+        problemas.append("lanza algo que no está en LANZAMIENTOS")
+    bases = {id(n.value) for n in ast.walk(arbol) if isinstance(n, ast.Attribute)}
+    if any(isinstance(n, ast.Name) and n.id == "subprocess" and id(n) not in bases for n in ast.walk(arbol)):
+        problemas.append("usa `subprocess` como un valor")
+    arbol.body = [n for n in arbol.body if ast.unparse(n) != "import subprocess"]
+    if _lanza(arbol):
+        problemas.append("puede lanzar por otro camino")
+    return problemas
+
+
+def _cargador():
+    spec = importlib.util.spec_from_file_location("cargador_de_adaptadores", ROOT / BACKENDS / "__init__.py")
+    cargador = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cargador)
+    return cargador
+
+
+def _cargar_adaptador(rel):
+    return _cargador().cargar_adaptador(Path(rel).stem.replace("_", "-"), directorios=[str(ROOT / BACKENDS)])
+
+
+def test_only_a_real_adapter_can_use_the_adapter_rule():
+    """La clase «adaptador» es la de la carpeta de adaptadores, y cada uno pasa el contrato del cargador."""
+    assert ADAPTADORES == sorted(rel for rel in LANZAN if rel.startswith(BACKENDS)) == sorted(LANZAMIENTOS)
+    for rel in ADAPTADORES:
+        assert Path(_cargar_adaptador(rel).__file__).resolve() == ROOT / rel
+
+
+@pytest.mark.parametrize("rel", ADAPTADORES)
+def test_an_adapter_starts_programs_only_where_it_is_listed(rel):
+    assert _problemas_adaptador((ROOT / rel).read_text(encoding="utf-8"), LANZAMIENTOS[rel]) == []
+
+
+@pytest.mark.parametrize("codigo", [
+    GUARDA, "x = os.environ.get('PATH')", "def f(x=os.getenv('A')):\n    pass", "class C:\n    x = os.environ",
+    "from os import environ", "x = getattr(os, 'environ')", "subprocess.run(['x'])",
+    "def otra():\n    subprocess.Popen(orden)", "def lanzar():\n    subprocess.Popen(otra)",
+    "def f():\n    p = subprocess.Popen\n    p(['x'])", "def f():\n    s = subprocess\n    s.run(['x'])",
+    "def f():\n    import subprocess as s", "from subprocess import run", "def f():\n    os.system('x')",
+    "def f():\n    return shutil.which('x')"])
+def test_the_adapter_scan_sees_these_forms(codigo):
+    base = "import os\nimport shutil\nimport subprocess\ndef lanzar(orden):\n    subprocess.Popen(orden, env=os.environ)\n"
+    permitido = [("lanzar", "subprocess.Popen", "orden")]
+    assert _problemas_adaptador(base, permitido) == []
+    assert _problemas_adaptador(base + codigo, permitido)
+
+
+@pytest.mark.parametrize("rel", ADAPTADORES)
+def test_loading_an_adapter_leaves_the_environment_as_it_was(rel, monkeypatch):
+    monkeypatch.setenv("PATH", os.pathsep.join(["bin", os.environ["PATH"], "."]))
+    monkeypatch.delenv(VARIABLE, raising=False)
+    antes = dict(os.environ)
+    _cargar_adaptador(rel)
+    assert dict(os.environ) == antes
+
+
+@pytest.mark.parametrize("rel", ADAPTADORES)
+@pytest.mark.parametrize("clave", [None, "PATH", "Path"])
+def test_a_program_started_by_an_adapter_gets_only_the_absolute_folders(rel, clave, tmp_path, monkeypatch):
+    """`clave` es el nombre del PATH en el dict del llamador; sin ella, el lanzador usa el entorno del proceso."""
+    if clave == "Path" and os.name != "nt":
+        pytest.skip("fuera de Windows, `Path` es otra variable")
+    adaptador = _cargar_adaptador(rel)
+    carpeta = str(tmp_path.resolve())
+    path = os.pathsep.join(["", ".", "bin", carpeta, ".."])
+    monkeypatch.setenv("PATH", path)
+    monkeypatch.delenv(VARIABLE, raising=False)
+    env = None if clave is None else {**{k: v for k, v in os.environ.items() if k != "PATH"}, clave: path}
+    antes, del_llamador = dict(os.environ), env and dict(env)
+    codigo, salida = adaptador._lanzar_con_plazo(
+        [sys.executable, "-I", "-S", "-c", "import json, os; print(json.dumps(dict(os.environ)))"], None, env, 60)
+    recibido = {k.upper(): v for k, v in json.loads(salida).items()}
+    assert codigo == 0 and recibido["PATH"] == carpeta and recibido[VARIABLE.upper()] == "1"
+    assert dict(os.environ) == antes and env == del_llamador
+
+
+@pytest.mark.parametrize("rel", ADAPTADORES)
+@pytest.mark.parametrize("sistema", ["nt", "posix"])
+@pytest.mark.parametrize("path", [None, "", ".", "bin;C:\\una;\"C:\\dos tres\";C:cuatro", "bin:/una:\"/dos\": /tres:/cuatro "])
+def test_the_adapter_rule_gives_the_same_path_as_the_common_one(rel, sistema, path, monkeypatch):
+    adaptador = _cargar_adaptador(rel)
+    comun = _aplicar_guarda(sistema, path, OTRA="x")
+    entorno = {"OTRA": "x"} if path is None else {"OTRA": "x", "PATH": path}
+    monkeypatch.setattr(adaptador, "os", comun)
+    assert adaptador._entorno_del_hijo(entorno) == comun.environ
+    if sistema == "nt" and path:      # un dict normal distingue mayúsculas; Windows no
+        assert adaptador._entorno_del_hijo({"OTRA": "x", "Path": path, VARIABLE.upper(): "0"}) == comun.environ
+        assert adaptador._entorno_del_hijo({"OTRA": "x", "Path": "C:\\otra", "PATH": path}) == comun.environ
+
+
+@pytest.mark.parametrize("rel", ADAPTADORES)
+def test_an_adapter_does_not_start_a_name_without_a_folder(rel, tmp_path, monkeypatch):
+    adaptador = _cargar_adaptador(rel)
+    with pytest.raises(OSError, match="ruta absoluta"):
+        adaptador._lanzar_con_plazo([Path(sys.executable).name, "--version"], None, None, 60)
+    herramienta = tmp_path / "sistema/System32/taskkill.exe"
+    herramienta.parent.mkdir(parents=True)
+    herramienta.touch()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SystemRoot", str(tmp_path / "sistema"))
+    assert adaptador._ruta_taskkill() == str(herramienta)
+    monkeypatch.setenv("SystemRoot", "sistema")
+    assert adaptador._ruta_taskkill() is None
 
 
 # ------------------------------------------------------------------ conducta
