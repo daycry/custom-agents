@@ -545,8 +545,7 @@ cambios. Por la línea de órdenes no se puede aprobar un plan con algo oculto: 
 Las solicitudes de la consola siguen la misma regla: «Permitir» solo aparece si ves el texto
 exacto, con sus rutas y direcciones, y si no, tras pulsar **Mostrar completa**. «Rechazar» está
 siempre disponible. En una pregunta ves la cabecera, el servidor que pregunta y cada opción entera
-con su descripción; si el agente envía algo que la tarjeta no enseña, también hay que pulsar
-**Mostrar completa** antes de responder. El detalle está en la
+con su descripción, y cualquier otro dato que envíe el agente. El detalle está en la
 [referencia de la consola](../skills/plugin-panel/references/control-center.md).
 
 Un comentario, un mensaje, una respuesta o una nota no se guarda ni se envía si al ocultar un

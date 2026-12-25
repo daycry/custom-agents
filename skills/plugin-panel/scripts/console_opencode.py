@@ -41,7 +41,11 @@ class Client:
 
 # What is left out of the card, and nothing else: routing of the message and the constants that say nothing.
 TECHNICAL={('id',):C.ident,('sessionID',):C.ident}
-FORM={**TECHNICAL,('fields','*','type'):C.only('string'),('fields','*','hidden'):C.only(False,None),('fields','*','when'):C.only(None),('fields','*','required'):C.only(True,None)}
+def origin(value):
+    """The label that the question tool puts on its forms: which call asks, and nothing else."""
+    return type(value) is dict and set(value)=={'kind','tool'} and value['kind']=='question' and type(value['tool']) is dict \
+        and set(value['tool'])=={'messageID','id'} and all(type(one) is str and C.IDENT.fullmatch(one) for one in value['tool'].values())
+FORM={**TECHNICAL,('metadata',):origin,('fields','*','type'):C.only('string'),('fields','*','hidden'):C.only(False,None),('fields','*','when'):C.only(None),('fields','*','required'):C.only(True,False)}
 
 def form_plan(fields):
     """The fields of a form, or None if this console cannot ask them. An option may send something else than what its label says."""
@@ -53,12 +57,13 @@ def form_plan(fields):
         options=field.get('options')
         if options is not None and type(options) is not list:return None
         if not all(type(o) is dict and type(o.get('label')) is str and 'value' in o for o in options or []):return None
-        base=('fields',i);notes=[('Nombre del campo',(*base,'key'))]
+        base=('fields',i);notes=[('Nombre del campo',(*base,'key'))] if field.get('title') else []   # without a title, it is the label
         notes+=[(name,(*base,key)) for name,key in (('Descripci\u00f3n','description'),('Ejemplo','placeholder'),('Valor por defecto','default'))]
-        if field.get('required') is False:notes.append(('Obligatorio',(*base,'required'),'no para quien pregunta'))
-        plan.append({'id':ident,'label':(*base,'title') if field.get('title') else field['key'],'notes':notes,
-                     'options':[{'label':(*base,'options',j,'label'),'notes':[('Valor que se env\u00eda',(*base,'options',j,'value')),
-                                                                            ('Descripci\u00f3n',(*base,'options',j,'description'))]} for j in range(len(options or []))]})
+        if field.get('required') is not True:notes.append(('Obligatorio','no para quien pregunta'))   # as OpenCode reads it
+        if field.get('custom') is True:notes.append(('Admite otra respuesta',(*base,'custom'),'s\u00ed; aqu\u00ed solo se puede elegir de la lista' if options else 's\u00ed'))
+        plan.append({'id':ident,'label':(*base,'title') if field.get('title') else (*base,'key'),'notes':notes,
+                     'options':[{'label':(*base,'options',j,'label'),'send':(*base,'options',j,'value'),
+                                 'notes':[('Descripci\u00f3n',(*base,'options',j,'description'))]} for j in range(len(options or []))]})
     return plan
 
 class Driver:
@@ -195,13 +200,8 @@ class Driver:
                 C.need(payload.get('decision') in ('allow','deny'),'invalid_decision')
                 self.client.call('POST',base+'/permission/'+native+'/reply',{'decision':'once' if payload['decision']=='allow' else 'reject'})
             elif 'answers' in payload:
-                fields=item['request'].get('fields') or [];answer={}
-                for ident,field in zip(C.field_ids([f['key'] for f in fields]),fields):
-                    value=payload['answers'][ident]
-                    options=field.get('options') or []
-                    matches=[o['value'] for o in options if o['label']==value]
-                    C.need(len(matches)<=1,'ambiguous_native_option')
-                    answer[field['key']]=matches[0] if matches else value
+                names=[f['key'] for f in item['request'].get('fields') or []]
+                answer={name:payload['answers'][ident] for ident,name in zip(C.field_ids(names),names)}   # already the value of the option
                 self.client.call('POST',base+'/form/'+native+'/reply',{'answer':answer})
             else:
                 C.need(payload.get('decision')=='cancel','invalid_decision')

@@ -834,7 +834,8 @@ _MARCAS_PROPIAS = frozenset(m for m in (ANON_RAIZ, ANON_HOME, ANON_USUARIO, ANON
                             if m.startswith("<") and m.endswith(">"))
 _ANON_USUARIO_MIN = 3   # «a», «yo»: un usuario tan corto casaría con palabras corrientes
 # Local-part y dominio con TLD alfabético: «chart.js@4.5.1» o «@playwright/test» no son correos.
-_CORREO_RE = re.compile(r"(?<![\w.%+\-])[\w.%+\-]+@[\w\-]+(?:\.[\w\-]+)*\.[A-Za-z]{2,}(?![\w\-])")
+# `git@servidor:org/repo` es la dirección de un repositorio: `git` no es una persona.
+_CORREO_RE = re.compile(r"(?<![\w.%+\-])(?!git@[\w.\-]+:[^\s:])[\w.%+\-]+@[\w\-]+(?:\.[\w\-]+)*\.[A-Za-z]{2,}(?![\w\-])")
 _DRIVE_RE = re.compile(r"^([A-Za-z]):(?:[\\/]|$)")
 _SEP = r"[\\/]+"                         # separador de ruta: barra invertida o barra, repetidas
 _ANTES_RUTA = r"(?<![\w.\-])"            # no empieza en mitad de un nombre («docs/home/x»)
@@ -855,7 +856,9 @@ def _corto_83(componente):
 
 def _patron_ruta(ruta):
     """Regex de una ruta absoluta con cualquier separador, en sus formas equivalentes. Windows (con
-    unidad): sin distinguir mayúsculas, también `/c/…` (Git Bash) y los alias 8.3. POSIX: literal."""
+    unidad): sin distinguir mayúsculas, también `/c/…` (Git Bash), `/mnt/c/…` (WSL) y los alias 8.3. POSIX: literal.
+    En una racha de barras solo se prueba la primera y, detrás de otra, una suelta: probar la racha entera desde cada una
+    de sus barras costaba tiempo cuadrático."""
     ruta = str(ruta).strip()
     unidad = _DRIVE_RE.match(ruta)
     partes = _componentes(ruta[2:] if unidad else ruta)
@@ -864,8 +867,18 @@ def _patron_ruta(ruta):
     if unidad:
         cuerpo = _SEP.join("(?:" + re.escape(p) + ("|" + _corto_83(p) if _corto_83(p) else "") + ")" for p in partes)
         letra = re.escape(unidad.group(1))
-        return re.compile(_ANTES_RUTA + "(?:" + letra + ":|/" + letra + ")" + _SEP + cuerpo + _TRAS_RUTA, re.I)
-    return re.compile(_ANTES_RUTA + _SEP + _SEP.join(re.escape(p) for p in partes) + _TRAS_RUTA)
+        return re.compile(_ANTES_RUTA + "(?:" + letra + ":|(?:/mnt|/cygdrive)?/" + letra + ")" + _SEP + cuerpo + _TRAS_RUTA, re.I)
+    return re.compile(r"(?:(?<![\w.\-\\/])" + _SEP + r"|(?<=[\\/])[\\/])" + _SEP.join(re.escape(p) for p in partes) + _TRAS_RUTA)
+
+
+def _patron_con_guiones(ruta):
+    """La carpeta personal como nombre de una carpeta de proyectos de Claude Code, que cambia cada signo por un guion
+    (`C--Users-ana-demo`). Una ruta POSIX de un solo tramo (`/root`) se confundiría con una opción (`-root`)."""
+    ruta = str(ruta).strip().rstrip("\\/")
+    unidad = _DRIVE_RE.match(ruta + "/")
+    if len(_componentes(ruta)) < 2:
+        return None
+    return re.compile(r"(?<!\w)" + re.escape(re.sub(r"[^A-Za-z0-9]", "-", ruta)) + r"(?!\w)", re.I if unidad else 0)
 
 
 def _alias(valor):
@@ -895,12 +908,12 @@ def anonimizar(texto, raiz, home, usuario):
       3. los correos → `<correo>` (antes que el usuario: `ana@x.org` no deja `<usuario>@x.org`);
       4. el usuario como palabra entera → `<usuario>`, sin distinguir mayúsculas.
     Las rutas casan con barra invertida o `/`, solo en límite de componente y nunca dentro de una ruta
-    relativa; las de Windows (con unidad) sin distinguir mayúsculas y también como `/c/…` y con
-    sus nombres cortos 8.3. Un usuario de menos de 3 caracteres, la raíz `/` o una unidad sola
+    relativa; las de Windows (con unidad) sin distinguir mayúsculas y también como `/c/…`, `/mnt/c/…` y con
+    sus nombres cortos 8.3; el home, también con guiones (`C--Users-ana-demo`). Un usuario de menos de 3 caracteres, la raíz `/` o una unidad sola
     se ignoran. Va DESPUÉS de `redactar` (ver el orden del módulo)."""
     texto = str(texto)
-    for valor, marca in ((raiz, ANON_RAIZ), (home, ANON_HOME)):
-        for patron in filter(None, (_patron_ruta(r) for r in sorted(_alias(valor), key=len, reverse=True))):
+    for valor, marca, formas in ((raiz, ANON_RAIZ, (_patron_ruta,)), (home, ANON_HOME, (_patron_ruta, _patron_con_guiones))):
+        for patron in filter(None, (forma(r) for r in sorted(_alias(valor), key=len, reverse=True) for forma in formas)):
             texto = patron.sub(marca, texto)
     texto = _CORREO_RE.sub(ANON_CORREO, texto)
     usuario = str(usuario or "").strip()
@@ -932,8 +945,13 @@ def hogares_con_alias(hogares):
 
 
 # Cuentas que no dicen quién es nadie: «root» en una frase es una palabra, no una persona. La carpeta personal se quita igual.
+# De sistema o de reparto, de integración continua y servicios, de rol, y nombres de los programas que ejecutan el plugin.
 _CUENTAS_GENERICAS = frozenset(("root", "admin", "administrator", "administrador", "user", "usuario", "runner", "node", "ubuntu", "vscode",
-                                "codespace", "test", "guest"))
+                                "codespace", "test", "guest", "users", "home", "default", "public", "system", "service", "daemon", "nobody", "local", "demo", "vagrant",
+                                "debian", "fedora", "centos", "alpine", "arch", "linux", "windows", "ci", "cd", "build", "builder", "deploy", "deployer", "release", "agent",
+                                "worker", "docker", "container", "podman", "jenkins", "gitlab", "github", "actions", "circleci", "azure", "aws", "git", "www", "web", "app",
+                                "api", "server", "backup", "postgres", "mysql", "redis", "nginx", "apache", "dev", "devel", "developer", "development", "desarrollo", "desarrollador",
+                                "ops", "devops", "qa", "tester", "staging", "production", "support", "claude", "codex", "opencode", "python", "code"))
 
 
 def anonimizar_aqui(valor, raiz):

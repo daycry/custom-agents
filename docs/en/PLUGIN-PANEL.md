@@ -549,8 +549,7 @@ hidden cannot be approved from the command line: use the panel.
 Console requests follow the same rule: "Permitir" (allow) only appears when you see the exact
 text, with its paths and addresses, or, otherwise, after pressing **Mostrar completa**. "Rechazar"
 (deny) is always available. On a question you see its header, the server that asks and every option
-whole, with its description; if the agent sends anything that the card does not show, you also have
-to press **Mostrar completa** before answering. Details are in the
+whole, with its description, and anything else that the agent sends. Details are in the
 [console reference](../../skills/plugin-panel/references/control-center.md) (in Spanish).
 
 A comment, message, answer or note is neither saved nor sent when hiding a secret would take away

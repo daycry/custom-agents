@@ -124,10 +124,15 @@ nativos complejos requieren su interfaz original.
 - Las preguntas del agente siguen la misma regla antes de enviar la respuesta. La tarjeta enseña
   la cabecera, el servidor que pregunta, el nombre del campo, el valor por defecto y cada opción
   entera con su descripción; los botones solo eligen y remiten a ese texto. Si la pregunta admite
-  varias respuestas, puedes marcar varias. La opción que eliges vuelve al agente tal como él la
-  escribió.
+  varias respuestas, puedes marcar varias. La opción se elige por su posición y vuelve al agente
+  tal como él la escribió, aunque haya dos con el mismo texto; si se envía otro valor, la tarjeta
+  lo dice. Un valor que se podría confundir con otro va entre comillas: `1` es un número y `"1"`,
+  un texto.
 - La comparación se hace con el mensaje completo del agente. Un campo que la tarjeta no conoce se
-  enseña o, en una pregunta, obliga a pulsar **Mostrar completa**. Solo se omiten identificadores
+  enseña como «Otros datos de la solicitud», también en una pregunta: una pregunta corriente se
+  contesta sin pulsar **Mostrar completa**. La tarjeta avisa si se admite otra respuesta que aquí no
+  se puede escribir, si el agente sigue trabajando mientras tanto o si seguirá solo pasado un
+  tiempo, y si Claude pide que la decisión la tome una persona. Solo se omiten identificadores
   de la conexión y constantes que no dicen nada, de una lista cerrada por programa (`TECHNICAL`,
   `QUESTION` y `FORM` en `console_claude.py`, `console_codex.py` y `console_opencode.py`), y solo
   si tienen la forma esperada.
@@ -143,7 +148,7 @@ nativos complejos requieren su interfaz original.
 
 Un mensaje, una respuesta o una nota llega al agente con los correos y las rutas que escribiste.
 Lo que el journal de sesión extrae de ellos se guarda sin correos, sin tu carpeta personal y sin tu
-nombre de usuario.
+nombre de usuario, salvo que la cuenta se llame como una palabra corriente (`dev`, `docker`).
 Un secreto se sustituye por su marca; si con él se perdería otra cosa (texto pegado, el servidor
 o la ruta de una dirección), se rechaza con `text_would_be_cut` y no se guarda. Si se
 reconoce un secreto en una dirección (`https://token:…@servidor/ruta`), se oculta solo el secreto cuando el

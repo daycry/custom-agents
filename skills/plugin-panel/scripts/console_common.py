@@ -96,6 +96,14 @@ def whole(text,root=None,maximum=12000):
 
 def written(value):return value if type(value) is str else json.dumps(value,ensure_ascii=False)
 
+def said(value):
+    """A loose value of a request as text that cannot be mistaken for another value: a text that JSON would read as something, or an
+    empty one, goes in quotes. So `1` and `"1"`, or `null` and `""`, do not look the same."""
+    if type(value) is str and value:
+        try:json.loads(value)
+        except (ValueError,RecursionError):return value
+    return json.dumps(value,ensure_ascii=False)
+
 def approval_view(value,maximum):
     """`(what is shown of a request, why it is not its exact text or None)`.
 
@@ -158,7 +166,8 @@ def card(event):
     """The only place that decides what a request says: over the whole native message, never over what a driver picked from it.
 
     A driver gives the message, where each thing that the card paints is in it, and its closed list of technical fields. The values are
-    read here. Everything else of the message is `left`: a field that nobody expected is there until somebody paints it.
+    read here, and what is read is painted: nothing counts as shown because it says little. Everything else of the message is `left`,
+    and the card paints that too, so a field that nobody expected is always there.
     Returns `(title, body, left, notes, fields)`; `fields` is None if the question cannot be asked."""
     plan=event if 'native' in event else _own_plan(event)
     native,technical,shown=plan['native'],plan.get('technical',{}),set()
@@ -167,17 +176,15 @@ def card(event):
         value=at(native,source)
         if value is not ABSENT:shown.add(source)
         return value
-    def notes(rows,beside=None):
-        """What says nothing (empty, or the same as the text next to it) is not repeated."""
+    def notes(rows):
         result=[]
         for name,source,*instead in rows or []:
             value=read(source)
-            if value is ABSENT or value is None or value=='' or value==beside:continue
-            result.append((name,written(instead[0] if instead else value)))
+            if value is not ABSENT:result.append((name,instead[0] if instead else said(value)))
         return result
-    title=read(plan.get('title'))
-    title='Solicitud' if title is ABSENT or title is None else written(title)
-    head=notes(plan.get('notes'),title);fields=None
+    title=read(plan.get('title','Solicitud'))
+    title='Solicitud' if title is ABSENT else said(title)
+    head=notes(plan.get('notes'));fields=None
     if event['type']=='question':
         wanted=plan.get('fields');fields=[]
         for field in wanted if type(wanted) is list and 0<len(wanted)<=8 else [None]:
@@ -185,11 +192,15 @@ def card(event):
                or type(field.get('options')) is not list or len(field['options'])>20:fields=None;break
             label=read(field['label']);options=[]
             for option in field['options']:
-                text=read(option['label']);options.append({'label':text,'notes':notes(option.get('notes'),text)})
+                text=read(option['label']);send=text;about=notes(option.get('notes'))
+                if 'send' in option:   # what goes back is the label itself, or it is painted
+                    send=at(native,option['send']);shown.add(option['send'])
+                    if type(send) is not str or send!=text:about.insert(0,('Valor que se env\u00eda',said(send)))
+                options.append({'label':text,'send':send,'notes':about})
             if type(label) is not str or any(type(o['label']) is not str for o in options):fields=None;break
             multi=at(native,field['multi']) if 'multi' in field else ABSENT
             if type(multi) is bool and (options or not multi):shown.add(field['multi'])
-            fields.append({'id':field['id'],'label':label,'multi':multi is True and bool(options),'notes':notes(field.get('notes'),label),'options':options})
+            fields.append({'id':field['id'],'label':label,'multi':multi is True and bool(options),'notes':notes(field.get('notes')),'options':options})
     body=ABSENT
     if 'body' in plan:
         body=rest(at(native,plan['body']),shown,technical,plan['body'])

@@ -1505,7 +1505,7 @@ def _msg_seguro(ex):
 _ID_REGISTRO_RE = re.compile(r"[0-9a-f]{1,64}")   # ids que escribe la captura y la conversión (`os.urandom`)
 
 
-def _registros(data):
+def _registros(data, root=None):
     """`[(linea, registro | None, heredado)]` de los bytes de un log: `registro` es el estado mínimo de la línea
     (una línea heredada con `prompt` se convierte en memoria, con un id aleatorio que solo vale si se persiste) o
     None si la línea no es un registro de turno (rota, vacía, de otra forma)."""
@@ -1519,7 +1519,7 @@ def _registros(data):
             out.append((raw, None, False))
             continue
         if isinstance(rec, dict) and "prompt" in rec:
-            out.append((raw, registro_heredado(rec), True))
+            out.append((raw, registro_heredado(rec, root), True))
         elif isinstance(rec, dict) and isinstance(rec.get("id"), str) and _ID_REGISTRO_RE.fullmatch(rec["id"]):
             limpio = {"ts": rec["ts"] if isinstance(rec.get("ts"), str) else "", "id": rec["id"],
                       "decisiones": [x for x in rec.get("decisiones") or [] if isinstance(x, str)][:MAX_ITEMS]
@@ -1562,7 +1562,7 @@ def capturas(root, session_id):
         if data is None:return []
     except (OSError, ValueError):
         return []
-    regs = _registros(data)
+    regs = _registros(data, root)
     if any(her for _raw, _r, her in regs):
         raise OSError("log anterior a la captura mínima sin convertir; se reintentará")
     return [r for _raw, r, _her in regs if r is not None]
@@ -1581,10 +1581,10 @@ def _reescribir_log(path, transformar):
             pass
 
 
-def _convertir(data):
+def _convertir(data, root=None):
     """Bytes del log con las líneas heredadas convertidas al estado mínimo y las líneas que no son registros
     descartadas (nunca se conserva texto que no sea un registro). Sin cambios si ya está convertido."""
-    regs = _registros(data)
+    regs = _registros(data, root)
     if not any(her or r is None for _raw, r, her in regs):
         return data
     return _serializar(r for _raw, r, _her in regs if r is not None)
@@ -1608,7 +1608,8 @@ def _migrar_log_heredado(path):
     if not _es_heredado(path):
         return False
     info = os.stat(path)
-    _reescribir_log(path, _convertir)
+    root = os.path.dirname(os.path.dirname(os.path.abspath(path)))      # `<root>/.claude/session-prompts-*.log`
+    _reescribir_log(path, lambda data: _convertir(data, root))
     if os.path.lexists(path):
         os.utime(path, (info.st_atime, info.st_mtime))
     return True
@@ -1625,7 +1626,7 @@ def _retirar_estado(root, session_id, hasta):
         return
 
     def quitar(data):
-        regs = [r for _raw, r, _her in _registros(data) if r is not None]
+        regs = [r for _raw, r, _her in _registros(data, root) if r is not None]
         ids = [r["id"] for r in regs]
         if hasta in ids:
             regs = regs[len(ids) - ids[::-1].index(hasta):]
@@ -1894,8 +1895,9 @@ def draft(root, session_id=None, transcript=None, reason=None, enrich=None, capt
     else:
         hasta_previo = None
     n_turnos = turnos_previos + len(registros)
-    decisiones = _acotar(dec_previas + [x for r in registros for x in r["decisiones"]])
-    pendientes = _acotar(pen_previos + [x for r in registros for x in r["pendientes"]])
+    # Lo que guardó una versión anterior también se anonimiza antes de recortarlo.
+    decisiones = _acotar(_anonimo(dec_previas + [x for r in registros for x in r["decisiones"]], root))
+    pendientes = _acotar(_anonimo(pen_previos + [x for r in registros for x in r["pendientes"]], root))
     captura_hasta = registros[-1]["id"] if registros else hasta_previo
     tocados = ficheros_tocados(root, avisos, timeout=git_timeout)
     if enr.get("resumen"):
@@ -2161,7 +2163,7 @@ def write(root, e, fuente="hook"):
             break
     # Continuidad (D-085): lo OMITIDO en esta escritura conserva el valor de la entrada previa de la misma
     # sesión; lo vaciado explícitamente lo sustituye. Un replay del hook sin `--enrich` no borra nada.
-    cont = {k: previa[k] for k in CONTINUIDAD if previa is not None and k in previa
+    cont = {k: _anonimo(previa[k], root) for k in CONTINUIDAD if previa is not None and k in previa
             and isinstance(previa[k], list if k in CONTINUIDAD_LISTAS else str)}
     cont.update(continuidad_de(e.get("continuidad"), e.setdefault("avisos", [])))
     if cont:

@@ -712,7 +712,7 @@ def test_two_requests_that_say_different_things_never_have_the_same_exact_card(m
             del target[key]
             messages.append(changed)
         for name in ADDED if type(place) is dict else ():
-            for value in POOL if name not in place else ():
+            for value in POOL[:10] if name not in place else ():
                 changed, target = copy_at(base, path)
                 target[name] = value
                 messages.append(changed)

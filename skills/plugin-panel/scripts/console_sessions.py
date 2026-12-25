@@ -24,6 +24,7 @@ def native_factory(workspace,runtime,emit):
     return module.Driver(workspace,emit)
 
 GRANTS=('allow','submit')
+CARD=12*1024   # bytes of a request in the answer of `get`: eight of them have to fit
 
 class Request:
     """A pending request. `public` is all that `get` returns. The original lives only here, so it goes away with the request."""
@@ -179,7 +180,15 @@ class SessionManager:
         if event.get('missing') is not None:blocked=C.scrub(str(event['missing']),root,300)
         try:title,body,left,notes,fields=C.card(event)
         except (TypeError,ValueError,RecursionError):title,body,left,notes,fields='Solicitud',C.ABSENT,C.ABSENT,[],None;blocked=blocked or 'La solicitud no se puede mostrar'
-        view=lambda value,maximum=2000:seen.append(C.approval_view(value,maximum)) or seen[-1][0]
+        size=0
+        def fits(value,maximum):
+            """Each text is measured before it is redacted: once the card is full, nothing else is read."""
+            nonlocal size
+            try:text='' if value is C.ABSENT else C.written(value)
+            except (TypeError,ValueError,RecursionError):text=''   # `approval_view` says so
+            if len(text)<=maximum:size+=len(text.encode('utf-8','surrogatepass'))   # a longer one is not redacted at all
+            return size<=CARD
+        view=lambda value,maximum=2000:seen.append(C.approval_view(value,maximum) if fits(value,maximum) else ('',None)) or seen[-1][0]
         def told(rows):return [{'name':name,'text':view(text)} for name,text in rows]
         public={'id':event['id'],'version':uuid.uuid4().hex,'type':kind,'title':view(title,300),'preview':view(body),'notes':told(notes)}
         whole=[]
@@ -187,10 +196,9 @@ class SessionManager:
             if fields is None:blocked=blocked or 'La pregunta no se puede mostrar entera'
             public['fields']=[{'id':f['id'],'label':view(f['label']),'multi':f['multi'],'notes':told(f['notes']),
                                'options':[view(o['label']) for o in f['options']],'option_notes':[told(o['notes']) for o in f['options']]} for f in fields or []]
-            if left is not C.ABSENT:reasons.append('Esto no es todo: el agente env\u00eda datos que esta tarjeta no ense\u00f1a')
-        elif left is not C.ABSENT:public['notes']+=told([('Otros datos de la solicitud',C.written(left))])
+        if left is not C.ABSENT:public['notes']+=told([('Otros datos de la solicitud',left)])
         # The limit is on what is sent, not on what it was before writing the invisible characters: it has to be read to be denied.
-        if len(C.encoded(public))>12*1024:
+        if size>CARD or len(C.encoded(public))>CARD:
             public.update(preview=C.TOO_LONG_TO_PREVIEW,notes=[]);reasons.append('La solicitud es m\u00e1s larga que la vista previa')
             if kind=='question':public['fields']=[]
         reasons=[why for _,why in seen if why]+reasons;reason=reasons[0] if reasons else None;original=None
@@ -206,7 +214,7 @@ class SessionManager:
         if blocked and kind=='question':public['fields']=[]
         exact=not (reason or blocked)
         public.update(choices=choices if exact else [x for x in choices if x not in GRANTS],truncated=not exact,reason=blocked or reason,original=original is not None)
-        offered={} if blocked else {f['id']:(f['multi'],[o['label'] for o in f['options']]) for f in fields or []}
+        offered={} if blocked else {f['id']:(f['multi'],[o['send'] for o in f['options']]) for f in fields or []}
         return Request(public,choices,exact,original,offered)
     def emit(self,ident,event,generation=None):
         request=None
@@ -321,15 +329,16 @@ class SessionManager:
             return request.show()
     def _answers(self,request,answers):
         C.need(set(answers)==set(request.options),'invalid_answers')
-        visible=C.bundled('redact.py').visible;result={}
+        result={}
         for key,value in answers.items():
             multi,offered=request.options[key]
-            raw={visible(option):option for option in offered}                    # an option goes back as the agent wrote it
-            if multi:
-                C.need(type(value) is list and 0<len(value)<=20 and all(type(v) is str and v in raw for v in value) and len(set(value))==len(value),'invalid_answers')
-                result[key]=[raw[v] for v in value];continue
-            C.need(type(value) is str and (value in raw or len(value)<=2000),'invalid_answers')
-            result[key]=raw[value] if value in raw else C.whole(value,maximum=2000)
+            if not offered:
+                C.need(type(value) is str and len(value)<=2000,'invalid_answers')
+                result[key]=C.whole(value,maximum=2000);continue
+            # An option is picked by its place, because two of them may say the same, and goes back as the agent wrote it.
+            picked=value if multi else [value]
+            C.need(type(picked) is list and picked and all(type(v) is int and 0<=v<len(offered) for v in picked) and len(set(picked))==len(picked),'invalid_answers')
+            result[key]=[offered[v] for v in picked] if multi else offered[value]
         return {'answers':result}
     def answer(self,workspace,ident,request_id,payload,receipt=None):
         """Allowing needs the proof that the exact text of THIS request was in front of the person. Denying and cancelling never do."""

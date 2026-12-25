@@ -16,12 +16,18 @@ TRANSPORT=C.sibling('console_transport.py')
 # What is left out of the card, and nothing else: routing of the message and the constants that say nothing.
 TECHNICAL={('type',):C.only('control_request'),('request_id',):C.ident,('request','subtype'):C.only('can_use_tool'),
            ('request','tool_use_id'):C.ident,('request','agent_id'):C.ident,
-           ('request','permission_suggestions'):C.only(None,[]),('request','blocked_path'):C.only(None),('request','decision_reason'):C.only(None)}
+           ('request','permission_suggestions'):C.only(None,[]),('request','blocked_path'):C.only(None),('request','decision_reason'):C.only(None),
+           ('request','requires_user_interaction'):C.only(False)}
+
+def asks_you(request):
+    """Claude marks what a one-tap approval must not answer. Its question tool always has the mark; on a permission it is a warning."""
+    return [('Claude pide que lo leas y respondas t\u00fa',('request','requires_user_interaction'),'s\u00ed; no vale una aprobaci\u00f3n de un toque')] \
+        if request.get('requires_user_interaction') is True else []
 
 def question_plan(inputs):
     """The fields of AskUserQuestion, or None if it cannot be asked: the answers go back by the text of each question."""
     questions=inputs.get('questions')
-    if type(questions) is not list or not questions or not all(type(q) is dict and type(q.get('question')) is str for q in questions):return None
+    if type(questions) is not list or not 0<len(questions)<=8 or not all(type(q) is dict and type(q.get('question')) is str for q in questions):return None
     if len({q['question'] for q in questions})!=len(questions):return None
     fields=[]
     for i,question in enumerate(questions):
@@ -77,10 +83,10 @@ class Driver:
         with self.lock:key,replaced=self.pending.admit(key,request)
         if replaced:self.emit({'type':'resolved','id':replaced})
         if tool=='AskUserQuestion':
-            self.emit({'type':'question','id':key,'choices':['submit','cancel'],'native':message,'title':'Pregunta de Claude','fields':question_plan(inputs),
+            self.emit({'type':'question','id':key,'choices':['submit','cancel'],'native':message,'title':'Pregunta de Claude','notes':asks_you(request),'fields':question_plan(inputs),
                        'technical':{**TECHNICAL,('request','tool_name'):C.only('AskUserQuestion')}})
         else:
-            self.emit({'type':'approval','id':key,'choices':['allow','deny'],'native':message,'technical':TECHNICAL,
+            self.emit({'type':'approval','id':key,'choices':['allow','deny'],'native':message,'technical':TECHNICAL,'notes':asks_you(request),
                        'title':('request','tool_name') if 'tool_name' in request else tool,'body':('request','input')})
     def _assistant(self,message):
         body=message.get('message') or {};content=body.get('content') or []

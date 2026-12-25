@@ -219,7 +219,7 @@ export function createSessions(app){
       if(field.multi)group.append(el('p','Puedes elegir varias.','small-muted'))
       field.options.forEach((option,index)=>{
        const row=el('div',undefined,'request-option'),pick=el('label'),input=el('input'),about=el('div'),text=el('pre',option,'request-text')
-       input.type=field.multi?'checkbox':'radio';input.name=name;input.value=option;input.required=!field.multi;input.disabled=disabled
+       input.type=field.multi?'checkbox':'radio';input.name=name;input.value=String(index);input.required=!field.multi;input.disabled=disabled
        input.id=nodeId('option');pick.htmlFor=input.id;about.id=nodeId('about');input.setAttribute('aria-describedby',about.id)
        pick.append(input,el('span','Opción '+(index+1)));about.append(text)
        if(field.option_notes?.[index]?.length)about.append(noteList(field.option_notes[index]))
@@ -308,7 +308,7 @@ export function createSessions(app){
     if(!box.reportValidity())return
     const answers={}
     for(const [id,{field,nodes}] of inputs){
-     const chosen=nodes.filter(node=>node.checked).map(node=>node.value)
+     const chosen=nodes.filter(node=>node.checked).map(node=>Number(node.value))   // the place of the option: two may say the same
      if(field.options?.length&&!chosen.length){error.textContent=field.multi?'Elige al menos una opción en cada pregunta.':'Elige una opción en cada pregunta.';nodes[0].focus();return}
      answers[id]=!field.options?.length?nodes[0].value:field.multi?chosen:chosen[0]
     }

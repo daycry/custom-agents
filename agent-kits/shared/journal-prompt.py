@@ -358,10 +358,10 @@ def registro_de_turno(texto, transcript=None, ts=None, ident=None):
     return rec
 
 
-def registro_heredado(rec):
+def registro_heredado(rec, root=None):
     """Convierte un registro anterior a T-13 (`{"ts", "prompt"[, "transcript"]}`) en uno mínimo, o None si no es
-    un registro de turno. El texto heredado ya se redactó al capturarlo; las frases extraídas se redactan otra vez
-    por defensa en profundidad.
+    un registro de turno. El texto heredado ya se redactó al capturarlo, pero no se anonimizó: aquí se hacen las dos
+    cosas sobre el turno entero, antes de extraer y recortar sus frases.
 
     El `id` es aleatorio, como el de un turno nuevo (fix1 de T-13, CWE-759): uno derivado del contenido (un hash
     sin sal de la línea, que lleva `ts` y el turno) acababa en `captura_hasta` de la entrada versionada y dejaba
@@ -370,9 +370,7 @@ def registro_heredado(rec):
     solo existe en memoria nunca se consume (`journal.capturas`)."""
     if not isinstance(rec, dict) or not isinstance(rec.get("prompt"), str) or not rec["prompt"].strip():
         return None
-    nuevo = registro_de_turno(rec["prompt"], ts=rec.get("ts") if isinstance(rec.get("ts"), str) else None)
-    nuevo["decisiones"] = [redactar(x) for x in nuevo["decisiones"]]
-    nuevo["pendientes"] = [redactar(x) for x in nuevo["pendientes"]]
+    nuevo = registro_de_turno(_anonimo(redactar(rec["prompt"]), root), ts=rec.get("ts") if isinstance(rec.get("ts"), str) else None)
     if isinstance(rec.get("transcript"), str):
         nuevo["transcript"] = rec["transcript"]
     return nuevo
