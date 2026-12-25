@@ -11,6 +11,8 @@ Los identificadores históricos ADR/LES/GOT se conservan como referencia; sus do
 
 ## [Sin publicar]
 
+## [5.1.0] - 2026-12-25
+
 ### Security
 
 - Los tokens que emite Kairos 0.7.0 (`mpo_…`) se ocultan ya en el journal de sesión, en el panel y en todo lo que se envía a un servidor de memoria. Hasta ahora, un token suelto en un texto podía quedar en claro.
@@ -1663,6 +1665,7 @@ Adopción de las mejores prácticas de las colecciones top de agentes (coleccion
 
 Versiones anteriores a la introducción de este changelog: bundle con los agentes `nemesis`, `evaluator`, `planner`, `pdfy` y `qa`, y las skills compartidas `cybersecurity` y `to-pdf`. Empaquetado como plugin + marketplace.
 
+[5.1.0]: https://github.com/daycry/custom-agents/releases/tag/v5.1.0
 [5.0.2]: https://github.com/daycry/custom-agents/releases/tag/v5.0.2
 [5.0.1]: https://github.com/daycry/custom-agents/releases/tag/v5.0.1
 [5.0.0]: https://github.com/daycry/custom-agents/releases/tag/v5.0.0
