@@ -1,0 +1,80 @@
+{
+  "origen": {
+    "commit": "6227b5a",
+    "repositorio": "kairos",
+    "procedencia": "etiqueta v0.7.0: server/memory_platform/models.py y docs/contracts/kairos-oauth-clients.examples.json, leidos el 2026-12-24"
+  },
+  "peticion": {
+    "metodo": "GET",
+    "ruta": "/v1/auth/me"
+  },
+  "respuesta": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "cuerpo": {
+      "actor": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "username": "ana@ejemplo.org",
+        "scopes": [
+          "read",
+          "write",
+          "publish",
+          "validate"
+        ],
+        "project_ids": [
+          "kairos"
+        ]
+      },
+      "csrf_token": "",
+      "key": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "clave ficticia",
+        "prefix": "mp_AbCdE",
+        "expires_at": null,
+        "project_ids": [
+          "kairos"
+        ],
+        "scopes": [
+          "read",
+          "write",
+          "publish",
+          "validate"
+        ],
+        "kind": "legacy",
+        "client_name": null
+      },
+      "capabilities": {
+        "actions": [],
+        "delegate": {},
+        "delegate_keys": {},
+        "projects": {
+          "kairos": {
+            "permissions": [
+              "read",
+              "write",
+              "publish",
+              "validate"
+            ]
+          }
+        },
+        "features": {
+          "observation_state": true,
+          "version": 1,
+          "server_extraction": false,
+          "fact_predicates": 1,
+          "projects": {
+            "kairos": {
+              "temporal_projection": true
+            }
+          },
+          "tool_profiles": [
+            "agent"
+          ]
+        }
+      }
+    }
+  },
+  "nota": "Una clave `mp_` anterior a 0.7.0, sin caducidad."
+}

@@ -36,7 +36,10 @@ def sondear(adapter_module, config, monkeypatch):
         tools = [{"name": nombre, "inputSchema": {"properties": {"project_id": {"type": "string"}}}}
                  for nombre in TOOLS]
 
-        def responder(url, *, method, body, headers, write, **kwargs):
+        def responder(url, *, method, headers, body=None, write=False, **kwargs):
+            if method == "GET":                 # la caducidad de las claves: la prueba `test_caducidad_credencial_aviso.py`
+                assert url.endswith("/v1/auth/me") and not write
+                return {"status": 404, "headers": {}, "body": b""}
             solicitud = json.loads(body)
             operacion = solicitud.get("params", {}).get("name", solicitud["method"])
             clave = headers["Authorization"]
@@ -139,6 +142,8 @@ def test_http_404_da_el_remedio_de_base_url(sondear):
                  id="proyecto-no-visible"),
     pytest.param("Operation not permitted", ("intersección", "scopes", "propietario", "falta", "read"),
                  id="permiso-efectivo"),
+    pytest.param('Operation not permitted: this key does not have the "read" permission. Use one that has it',
+                 ("intersección", "scopes", "propietario", "falta", "read"), id="permiso-efectivo-kairos-0-7"),
 ])
 def test_error_de_herramienta_da_el_remedio_de_permisos(sondear, error, fragmentos):
     filas, peticiones = sondear(tool_error=error)
