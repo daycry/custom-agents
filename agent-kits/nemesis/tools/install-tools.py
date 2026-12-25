@@ -30,10 +30,25 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass  # noqa: BLE001
 
+# Los programas externos se buscan solo en las carpetas absolutas del PATH.
+vars(os).setdefault("_entorno_del_usuario", {
+    k: os.environ.get(k) for k in ("PATH", "NoDefaultCurrentDirectoryInExePath")})
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(d for d in (
+    e.strip('"') if os.name == "nt" else e for e in os.environ.get("PATH", os.defpath).split(os.pathsep))
+    if os.path.isabs(d)) or os.sep)
+
 HERE = Path(__file__).resolve().parent
 MAX_DOWNLOAD = 256 * 1024 * 1024
 MAX_FILES = 20000
 MAX_METADATA = 4 * 1024 * 1024
+
+def _which(nombre):
+    """`shutil.which` que solo devuelve rutas absolutas."""
+    ruta = shutil.which(nombre)
+    if ruta and not os.path.isabs(ruta):
+        ruta = shutil.which(nombre, path=os.environ["PATH"] + os.pathsep + os.curdir)
+    return ruta if ruta and os.path.isabs(ruta) else None
+
 
 def require(value, code):
     if not value:
@@ -278,7 +293,7 @@ class Installer:
                         argv = [shell_path(sys.executable), "-I", "-B", "-c", code]
                     else:
                         require(tool["runner"] in ("bash", "perl"), "runner")
-                        runner = shutil.which(tool["runner"])
+                        runner = _which(tool["runner"])
                         require(runner, "missing_runtime")
                         argv = [shell_path(runner), shell_path(entry)]
                 elif tool["kind"] == "python":

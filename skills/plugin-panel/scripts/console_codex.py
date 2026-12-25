@@ -1,7 +1,6 @@
 """Codex app-server adapter. Native policies stay owned by Codex."""
 import importlib.util
 import json
-import os
 from pathlib import Path
 import re
 import threading
@@ -21,7 +20,7 @@ def discover(workspace,peer_factory=None,command=None):
     try:
         factory=peer_factory or TRANSPORT.JsonPeer
         peer=factory((command or TRANSPORT.executable('codex',workspace.root))+['app-server'],workspace.root,
-                     lambda _:None,env=dict(os.environ,CUSTOM_AGENTS_RUNTIME='codex'))
+                     lambda _:None,env=TRANSPORT.user_environment(CUSTOM_AGENTS_RUNTIME='codex'))
         peer.start()
         call('initialize',{'clientInfo':{'name':'custom_agents_inventory','title':'custom-agents project inventory','version':'1.0.0'}})
         peer.send({'method':'initialized','params':{}})
@@ -129,7 +128,7 @@ class Driver:
         self.turn_revision=0
         factory=peer_factory or TRANSPORT.JsonPeer
         self.peer=factory((command or TRANSPORT.executable('codex',self.workspace.root))+['app-server'],workspace.root,
-                          self.handle,self._exit,env=dict(os.environ,CUSTOM_AGENTS_RUNTIME='codex'))
+                          self.handle,self._exit,env=TRANSPORT.user_environment(CUSTOM_AGENTS_RUNTIME='codex'))
     def _scope(self,thread):
         C.need(type(thread) is dict and type(thread.get('cwd')) is str,'native_scope_unverified',503)
         C.need(C.same_root(thread['cwd'],self.workspace.root),'native_scope_mismatch',403)

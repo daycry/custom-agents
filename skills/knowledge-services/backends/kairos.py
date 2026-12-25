@@ -29,7 +29,6 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass  # noqa: BLE001 — stream sin reconfigure, ya leído o None
 
-
 _CAPACIDADES = (
     ("lectura", ("capture_policy", "search", "details", "context")),
     ("publicaci\u00f3n", ("publish_document", "document_status")),
@@ -369,7 +368,7 @@ def _resolver_node(env):
 def _ruta_taskkill():
     """`taskkill.exe` por su ruta absoluta de System32: nunca se resuelve desde el directorio actual (CWE-427)."""
     ruta = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "taskkill.exe")
-    return ruta if os.path.isfile(ruta) else None
+    return ruta if os.path.isabs(ruta) and os.path.isfile(ruta) else None
 
 
 def _matar_arbol(proceso):
@@ -391,12 +390,29 @@ def _matar_arbol(proceso):
         pass
 
 
+def _entorno_del_hijo(env):
+    """Copia de `env` (None: el del proceso) cuyo PATH solo tiene carpetas absolutas, para el proceso que se lanza.
+
+    Es la regla que otros scripts del plugin aplican a su propio entorno al arrancar; cargar un adaptador no puede
+    tocarlo. En Windows las variables no distinguen mayúsculas, pero las claves de un dict sí: queda una sola."""
+    hijo = dict(os.environ if env is None else env)
+    marca, en_windows = "NoDefaultCurrentDirectoryInExePath", os.name == "nt"
+    propias = {n: [hijo.pop(k) for k in sorted(hijo) if (k.upper() == n.upper() if en_windows else k == n)]
+               for n in ("PATH", marca)}
+    path = next(filter(None, propias["PATH"]), "" if propias["PATH"] else os.defpath)
+    entradas = (e.strip('"') if en_windows else e for e in path.split(os.pathsep))
+    hijo.update({marca: "1", "PATH": os.pathsep.join(d for d in entradas if os.path.isabs(d)) or os.sep})
+    return hijo
+
+
 def _lanzar_con_plazo(orden, entrada, env, plazo_s):
-    """ÚNICO lanzador de kairos-mem: sin shell, grupo propio y plazo duro que mata el árbol entero.
+    """ÚNICO lanzador de kairos-mem: sin shell, por ruta absoluta, grupo propio y plazo duro que mata el árbol entero.
 
     Devuelve (código, stdout) o None si venció el plazo; OSError si no se pudo arrancar."""
+    if not os.path.isabs(orden[0]):
+        raise OSError("el programa no es una ruta absoluta")
     opciones = {"stdin": subprocess.PIPE if entrada is not None else subprocess.DEVNULL,
-                "stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "env": env}
+                "stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "env": _entorno_del_hijo(env)}
     if os.name == "nt":
         opciones["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
     else:

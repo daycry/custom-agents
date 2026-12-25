@@ -186,7 +186,10 @@ const postEdit = hook === 'post-edit';
 const ledgerHook = hook === 'ledger-post.py' || postEdit;
 const warn = message => { if (!activity && !fileContext) process.stderr.write(`custom-agents hooks: ${message}\n`); };
 const windows = process.platform === 'win32';
-// NoDefaultCurrentDirectoryInExePath: hook children never resolve commands from the project cwd (Windows).
+// Programs come only from absolute PATH entries. Every spawn below gets a path of its own; the
+// variable and the filtered PATH are for the children, which inherit both.
+process.env.NoDefaultCurrentDirectoryInExePath = '1';
+if (process.env.PATH !== undefined) process.env.PATH = pathEntries(process.env.PATH).join(delimiter) || sep;
 const env = { ...process.env, CLAUDE_PLUGIN_ROOT: root, PYTHONIOENCODING: 'utf-8:replace', NoDefaultCurrentDirectoryInExePath: '1' };
 const guard = hook === 'native-guardrail';
 const guardMessage = 'custom-agents: role guard unavailable; normal permissions continue';
@@ -257,8 +260,10 @@ function guardResult(output) {
 
 // Only absolute PATH entries: empty or relative ones (`.`, `bin`, `C:bin`) resolve against the
 // project cwd, where an untrusted repository could plant an interpreter (review attempt 3, C6).
-function absolutePathEntry(dir) {
-  return windows ? /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(dir) : isAbsolute(dir);
+// An entry is used exactly as it was checked: only Windows allows quotes and blanks around it.
+function pathEntries(path) {
+  return path.split(delimiter).map(dir => windows ? dir.trim().replace(/^"|"$/g, '') : dir)
+    .filter(dir => windows ? /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(dir) : isAbsolute(dir));
 }
 
 // T-09 (auditoria-astra): a candidate must be a regular file; on POSIX the user also needs its execute
@@ -333,14 +338,13 @@ function staleVenv(path) {
 
 // Lazy: the usual case stops at the first PATH entry that holds the program. With a deadline, the scan
 // stops once it is spent (T-09 fix2): skipped candidates cannot hold the hook past its budget.
-function* candidates(names, deadline = Infinity) {
-  for (const raw of (env.PATH || env.Path || '').split(delimiter)) {
+// `everywhere` keeps the Windows folders that a search by a default name skips.
+function* candidates(names, deadline = Infinity, everywhere = false) {
+  for (const dir of pathEntries(env.PATH || env.Path || '')) {
     if (performance.now() >= deadline) return;
-    const dir = raw.trim().replace(/^"|"$/g, '');
-    if (!dir || !absolutePathEntry(dir)) continue;
     for (const name of names) {
       const path = join(dir, name);
-      if ((!windows || !/[/\\](WindowsApps|System32)[/\\]/i.test(path)) && startable(path)) yield path;
+      if ((!windows || everywhere || !/[/\\](WindowsApps|System32)[/\\]/i.test(path)) && startable(path)) yield path;
     }
   }
 }
@@ -350,11 +354,17 @@ function first(iterable) {
   return undefined;
 }
 
-// Interpreters in preference order. An explicit CUSTOM_AGENTS_PYTHON is the only one tried; otherwise
+// Interpreters in preference order. An explicit CUSTOM_AGENTS_PYTHON is the only one tried (a bare name is
+// looked up in PATH, with the extensions Windows itself would add); otherwise
 // main() moves on to the next one when a candidate fails to start (T-09). The `py.exe` query (Windows
 // fallback) is bounded by what is left of the hook deadline.
 function* interpreters(override, deadline) {
-  if (override) { yield { command: override, args: [] }; return; }
+  if (override) {
+    const names = windows ? [...(override.includes('.') ? [override] : []), `${override}.com`, `${override}.exe`] : [override];
+    const command = /[\\/]/.test(override) ? override : first(candidates(names, deadline, true));
+    if (command) yield { command, args: [] };
+    return;
+  }
   for (const command of candidates(windows ? ['python3.exe', 'python.exe'] : ['python3', 'python'], deadline)) yield { command, args: [] };
   if (windows) {
     const launcher = first(candidates(['py.exe']));
@@ -501,7 +511,7 @@ async function main() {
       // Other hooks (and the ledger half of post-edit) retain their existing conservative fallback.
     }
   }
-  // Builds the child invocation for one interpreter; null when Git Bash is missing (Windows).
+  // Builds the child invocation for one interpreter; null when Bash is missing.
   const invocation = py => {
     let command, args;
     // Capture and native guards use contained Python without shell startup.
@@ -530,7 +540,7 @@ async function main() {
       else if (activity) { /* The activity root is explicit above. */ }
       else if (env.CLAUDE_PROJECT_DIR) args.push('--root', env.CLAUDE_PROJECT_DIR);
     } else {
-      command = windows ? first(candidates(['bash.exe'])) : 'bash';
+      command = first(candidates([windows ? 'bash.exe' : 'bash']));
       if (!command) return null;
       env.CUSTOM_AGENTS_PYTHON = windows ? py.command.replaceAll('\\', '/') : py.command;
       if (windows) {
@@ -557,7 +567,7 @@ async function main() {
   for (const py of interpreters(env.CUSTOM_AGENTS_PYTHON, deadline)) {
     if (performance.now() >= deadline) break;
     const call = invocation(py);
-    if (!call) { warn('Git Bash unavailable; hook skipped'); return; }
+    if (!call) { warn(`${windows ? 'Git ' : ''}Bash unavailable; hook skipped`); return; }
     // Only an interpreter that never started is retried; a missing Bash is not a Python problem.
     if (await launch(py, call.command, call.args, call.command === py.command) !== START_FAILED) return;
     tried += 1;

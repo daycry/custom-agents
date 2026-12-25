@@ -379,7 +379,7 @@ def test_sondear_herramienta_stacks_no_pytest_y_desconocido(monkeypatch=None):
     d = tempfile.mkdtemp(prefix="cg-")
     real_which = cg.shutil.which
     try:
-        cg.shutil.which = lambda nombre: "/x/" + nombre
+        cg.shutil.which = lambda nombre: os.path.abspath("/x/" + nombre)
         assert cg.sondear_herramienta("jest", d) == "disponible"
         assert cg.sondear_herramienta("vitest", d) == "disponible"
         assert cg.sondear_herramienta("phpunit", d) == "disponible"

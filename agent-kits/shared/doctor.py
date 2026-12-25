@@ -110,6 +110,13 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass  # noqa: BLE001 — sin reconfigure, ya leído o None (capsys, pythonw)
 
+# Los programas externos se buscan solo en las carpetas absolutas del PATH.
+vars(os).setdefault("_entorno_del_usuario", {
+    k: os.environ.get(k) for k in ("PATH", "NoDefaultCurrentDirectoryInExePath")})
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(d for d in (
+    e.strip('"') if os.name == "nt" else e for e in os.environ.get("PATH", os.defpath).split(os.pathsep))
+    if os.path.isabs(d)) or os.sep)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 
@@ -173,6 +180,14 @@ FECHA_RE = re.compile(r"(\d{4}-\d{2}-\d{2})")
 
 
 # ------------------------------------------------------------------ utilidades
+
+def _which(nombre):
+    """`shutil.which` que solo devuelve rutas absolutas."""
+    ruta = shutil.which(nombre)
+    if ruta and not os.path.isabs(ruta):
+        ruta = shutil.which(nombre, path=os.environ["PATH"] + os.pathsep + os.curdir)
+    return ruta if ruta and os.path.isabs(ruta) else None
+
 
 def linea(estado, que, detalle="", arreglo=""):
     """Una fila del informe. `arreglo` es OBLIGATORIO en ⚠️/❌ (lo comprueban los tests)."""
@@ -286,14 +301,14 @@ def _herramientas_basicas():
         ls.append(linea(ERROR, "python3", f"{ver} — el plugin necesita 3.9+",
                         "instala Python 3.9 o superior; sin él los scripts deterministas no corren"))
 
-    if shutil.which("git"):
+    if _which("git"):
         ls.append(linea(OK, "git", "en PATH"))
     else:
         ls.append(linea(AVISO, "git", "no está en PATH",
                         "instala git: sin él no hay ramas, `scope-check.py`, hotspots de "
                         "`code-health` ni ficheros tocados en el journal (el resto sigue funcionando)"))
 
-    if shutil.which("bash"):
+    if _which("bash"):
         ls.append(linea(OK, "bash", "en PATH"))
     else:
         ls.append(linea(AVISO, "bash", "no está en PATH",
@@ -304,13 +319,13 @@ def _herramientas_basicas():
 def _herramientas_opcionales():
     """jq/node-npm/Playwright: opcionales, solo informan si faltan."""
     ls = []
-    if shutil.which("jq"):
+    if _which("jq"):
         ls.append(linea(OK, "jq", "en PATH (opcional)"))
     else:
         ls.append(linea(INFO, "jq", "no está (opcional)",
                         "no hace falta: la statusline usa `python3` como alternativa"))
 
-    node, npm = shutil.which("node"), shutil.which("npm")
+    node, npm = _which("node"), _which("npm")
     if node and npm:
         ls.append(linea(OK, "node/npm", "en PATH (opcional)"))
     elif not node:
@@ -923,7 +938,7 @@ def _estado_codex_nativo(project):
     """Consulta el helper compartido; nunca expone stdout/stderr del runtime ni repara configs."""
     project = os.path.abspath(project)
     unknown = {"state": "unknown", "enabled": None, "version": None, "reason": "query-unavailable"}
-    node = shutil.which("node")
+    node = _which("node")
     if not node:
         return dict(unknown, reason="node-unavailable")
     try:

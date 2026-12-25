@@ -193,6 +193,13 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass  # noqa: BLE001 — sin reconfigure, ya leído o None (capsys, pythonw)
 
+# Los programas externos se buscan solo en las carpetas absolutas del PATH.
+vars(os).setdefault("_entorno_del_usuario", {
+    k: os.environ.get(k) for k in ("PATH", "NoDefaultCurrentDirectoryInExePath")})
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(d for d in (
+    e.strip('"') if os.name == "nt" else e for e in os.environ.get("PATH", os.defpath).split(os.pathsep))
+    if os.path.isabs(d)) or os.sep)
+
 # fix15 (gap 9): marca MONOTONICA del arranque del proceso (`capture-end` ancla su plazo aquí); tras el snippet de consola, que el linter exige antes.
 _ARRANQUE = _tiempo.monotonic()
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -245,6 +252,14 @@ _LISTAS_FM = LISTAS + CONTINUIDAD_LISTAS     # listas que admite el frontmatter 
 _CONTINUIDAD_ETIQUETA = {"objetivo": "Objetivo", "punto_actual": "Punto actual",
                          "siguientes_pasos": "Siguientes pasos", "bloqueos": "Bloqueos",
                          "descartados": "Descartados"}
+
+
+def _which(nombre):
+    """`shutil.which` que solo devuelve rutas absolutas."""
+    ruta = shutil.which(nombre)
+    if ruta and not os.path.isabs(ruta):
+        ruta = shutil.which(nombre, path=os.environ["PATH"] + os.pathsep + os.curdir)
+    return ruta if ruta and os.path.isabs(ruta) else None
 
 
 def _load_module(name, filename):
@@ -2592,7 +2607,7 @@ def resumen_ia(extraido, borrador, runner=None, which=None, environ=None):
     hija no vuelve a entrar aquí) y exige ANTHROPIC_API_KEY. `runner`/`which`/`environ` se inyectan en
     los tests: aquí nunca se lanza `claude` de verdad."""
     runner = runner or subprocess.run
-    which = which or shutil.which
+    which = which or _which
     environ = os.environ if environ is None else environ
     if environ.get(IA_ENV_GUARD) == "0":
         return None, "resumen IA: desactivado en este proceso (guardia anti-recursión) — entrada determinista"

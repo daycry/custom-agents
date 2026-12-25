@@ -42,6 +42,13 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass  # noqa: BLE001 — sin reconfigure, ya leído o None (capsys, pythonw)
 
+# Los programas externos se buscan solo en las carpetas absolutas del PATH.
+vars(os).setdefault("_entorno_del_usuario", {
+    k: os.environ.get(k) for k in ("PATH", "NoDefaultCurrentDirectoryInExePath")})
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(d for d in (
+    e.strip('"') if os.name == "nt" else e for e in os.environ.get("PATH", os.defpath).split(os.pathsep))
+    if os.path.isabs(d)) or os.sep)
+
 EXCLUDE_DIRS = {"vendor", "node_modules", "dist", "build", ".git", "__pycache__", ".venv", "venv",
                 "target", ".next", "coverage", "bin", "obj"}
 LOCKS = {
@@ -64,6 +71,14 @@ _VER = re.compile(r"(\d+)(?:\.(\d+))?(?:\.(\d+))?")
 
 
 # ------------------------------------------------------------------ detección
+
+def _which(nombre):
+    """`shutil.which` que solo devuelve rutas absolutas."""
+    ruta = shutil.which(nombre)
+    if ruta and not os.path.isabs(ruta):
+        ruta = shutil.which(nombre, path=os.environ["PATH"] + os.pathsep + os.curdir)
+    return ruta if ruta and os.path.isabs(ruta) else None
+
 
 def manifiestos(root):
     out = []
@@ -305,7 +320,7 @@ def outdated(m, timeout, ejecutor, avisos):
         avisos.append(f"{m['manifiesto']}: sin comando «outdated» integrado para {eco} → `latest` no disponible")
         return {}
     binario, args = TOOLS[eco]
-    exe = shutil.which(binario) or (shutil.which("pip3") if binario == "pip" else None)
+    exe = _which(binario) or (_which("pip3") if binario == "pip" else None)
     if not exe:
         avisos.append(f"{m['manifiesto']}: `{binario}` no está en PATH → `latest` no disponible (no se inventa)")
         return {}

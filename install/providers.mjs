@@ -23,7 +23,7 @@
 //
 // El porqué de cada ruta está en `docs/INTEROP.md`; aquí solo vive la ruta.
 
-import { existsSync, statSync, accessSync, readFileSync, constants as fsConstants } from "node:fs"
+import { existsSync, lstatSync, statSync, accessSync, readFileSync, constants as fsConstants } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve, win32, posix } from "node:path"
 
@@ -151,7 +151,8 @@ export function buscarEnPath(cmd, { ruta = process.env.PATH ?? process.env.Path 
   const exts = win ? ["", ...String(pathext).split(";").map((e) => e.trim()).filter(Boolean)] : [""]
   const out = []
   for (const entrada of String(ruta).split(win ? ";" : ":")) {
-    const dir = entrada.trim().replace(/^"(.*)"$/, "$1")
+    // Solo Windows admite comillas y espacios alrededor de la entrada; fuera forman parte del nombre.
+    const dir = win ? entrada.trim().replace(/^"(.*)"$/, "$1") : entrada
     const absoluta = win ? /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(dir) && win32.isAbsolute(dir) : posix.isAbsolute(dir)
     if (!dir || !absoluta) continue
     for (const ext of exts) {
@@ -183,6 +184,18 @@ export function estadoCli(cmd) {
 export function rutaDe(cmd) {
   const { ruta, ejecutable } = elegirEjecutable(dondeEsta(cmd))
   return ejecutable ? ruta : null
+}
+
+/**
+ * El Python que se ha pedido: una ruta se usa tal cual y un nombre se busca en el PATH. El alias de la Microsoft
+ * Store no admite `stat`, pero se puede ejecutar: vale si no hay otro.
+ */
+export function rutaDePython(nombre) {
+  if (/[\\/]/.test(nombre)) return nombre
+  const ruta = rutaDe(nombre)
+  if (ruta || process.platform !== "win32" || !process.env.LOCALAPPDATA) return ruta
+  const alias = join(process.env.LOCALAPPDATA, "Microsoft", "WindowsApps", `${nombre}.exe`)
+  try { return lstatSync(alias) && alias } catch { return null }
 }
 
 /** ¿Está este comando en el PATH Y se puede ejecutar desde Node? */

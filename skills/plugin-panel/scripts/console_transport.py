@@ -10,9 +10,29 @@ import subprocess
 import threading
 import time
 
+# Los programas externos se buscan solo en las carpetas absolutas del PATH.
+vars(os).setdefault("_entorno_del_usuario", {
+    k: os.environ.get(k) for k in ("PATH", "NoDefaultCurrentDirectoryInExePath")})
+os.environ.update(NoDefaultCurrentDirectoryInExePath="1", PATH=os.pathsep.join(d for d in (
+    e.strip('"') if os.name == "nt" else e for e in os.environ.get("PATH", os.defpath).split(os.pathsep))
+    if os.path.isabs(d)) or os.sep)
+
 _spec=importlib.util.spec_from_file_location('console_transport_common',Path(__file__).with_name('console_common.py'))
 C=importlib.util.module_from_spec(_spec);_spec.loader.exec_module(C)
 MAX_LINE=512*1024
+
+
+def user_environment(**extra):
+    """The environment the user opened the console with, for the sessions it starts.
+
+    The search rule above is for this process: a session finds the project tools as in the user's own terminal."""
+    env=dict(os.environ)
+    for key,value in os._entorno_del_usuario.items():
+        name=key.upper() if os.name=='nt' else key
+        if value is None:env.pop(name,None)
+        else:env[name]=value
+    env.update(extra)
+    return env
 
 
 def executable(runtime,project=None):
@@ -85,8 +105,9 @@ class _WindowsJob:
 class LineProcess:
     def __init__(self,argv,cwd,on_message,on_exit,env=None):
         C.need(type(argv) is list and 0<len(argv)<=32 and all(type(x) is str and len(x)<=4096 for x in argv),'invalid_native_command')
+        C.need(Path(argv[0]).is_absolute(),'native_command_not_absolute')
         C.need(Path(argv[0]).suffix.lower() not in ('.cmd','.bat','.ps1'),'native_batch_not_allowed')
-        self.argv,self.cwd,self.on_message,self.on_exit,self.env=argv,Path(cwd),on_message,on_exit,env
+        self.argv,self.cwd,self.on_message,self.on_exit,self.env=argv,Path(cwd),on_message,on_exit,user_environment() if env is None else env
         self.process=None;self.job=None;self.lock=threading.RLock();self.queue=queue.Queue(maxsize=16)
         self.threads=[];self.closing=False;self.close_owner=None;self.closed=threading.Event();self.notified=False
         self.last_error=''

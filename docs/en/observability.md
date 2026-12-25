@@ -34,7 +34,7 @@ agents and the gate scripts) only needs Python.
 
 
 **Which Python the launcher uses.** `CUSTOM_AGENTS_PYTHON`, when set, is the only
-interpreter tried. Otherwise the launcher walks `PATH` (absolute entries only) and accepts a
+interpreter tried: a path, or a name that is looked up in `PATH`. Otherwise the launcher walks `PATH` (absolute entries only) and accepts a
 `python3`/`python` only if it is a regular file. On POSIX it also requires the execute bit;
 on Windows, which has none, it skips a venv `python.exe` whose `pyvenv.cfg` `home` (a local
 drive path) certainly no longer holds an interpreter (it would exit 103, «No Python at»);
